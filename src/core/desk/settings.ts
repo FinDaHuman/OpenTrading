@@ -1,5 +1,6 @@
 import type { Config } from "../config"
-import { isEffort, type Effort } from "../effort"
+import { isEffort, supportedEfforts, type Effort } from "../effort"
+import type { CatalogProvider } from "../catalog"
 import { DESK_SIZES, type DeskSize } from "./types"
 
 /** Defaults sized for free tiers (Gemini 500 requests a day, a 0.1-CPU MCP host). */
@@ -30,6 +31,19 @@ export interface DeskSettings {
 }
 
 const posInt = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 ? v : undefined)
+
+/**
+ * The effort levels of the model desk agents run on (desk.model, else subagents.model, else the
+ * session's): the approval card offers only these. undefined when that model is only picked at
+ * run time ("auto") or is not in the catalog.
+ */
+export function deskEffortLevels(config: Pick<Config, "desk" | "subagents" | "provider" | "model">, catalog: Record<string, CatalogProvider>): Effort[] | undefined {
+  const own = config.desk?.model ? { provider: config.desk.provider, model: config.desk.model } : config.subagents?.model ? { provider: config.subagents.provider, model: config.subagents.model } : undefined
+  const ref = own ?? { provider: config.provider, model: config.model }
+  if (!ref.model || ref.model === "auto") return undefined
+  const provider = catalog[ref.provider ?? config.provider ?? ""]
+  return provider ? supportedEfforts({ provider, model: ref.model }) : undefined
+}
 
 /** config.desk with defaults; nonsense values fall back to the default. */
 export function deskSettings(config: Pick<Config, "desk">): DeskSettings {

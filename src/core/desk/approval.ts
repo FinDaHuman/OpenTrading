@@ -19,6 +19,8 @@ export interface DeskApprovalRequest {
   maxRequests?: number
   /** "Provider · model" desk agents will use. */
   model: string
+  /** The levels that model takes (settings.ts deskEffortLevels); undefined = unknown until run time. */
+  levels?: Effort[]
   /** Why the card shows: the run was not opted into, or this playbook was never approved. */
   reason: "no-opt-in" | "first-time"
 }

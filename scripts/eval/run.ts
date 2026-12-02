@@ -4,7 +4,8 @@ import path from "node:path"
 import { agentRoots, loadAgents } from "../../src/core/agents/loader"
 import { resolveTarget } from "../../src/core/chat"
 import { loadConfig } from "../../src/core/config"
-import { EFFORT_LEVELS, isEffort, type Effort } from "../../src/core/effort"
+import { loadCatalog } from "../../src/core/catalog"
+import { EFFORT_LEVELS, isEffort, supportedEfforts, type Effort } from "../../src/core/effort"
 import { dataDir } from "../../src/core/paths"
 import { initRuntime, setAgents } from "../../src/core/runtime"
 import { loadSkills, skillRoots } from "../../src/core/skills/loader"
@@ -37,7 +38,7 @@ import type { BreakerEvent } from "../../src/core/mcp/breaker"
  *   --mcp-record    ghi câu trả lời MCP; câu đã có trong file thì không gọi server nữa
  *   --mcp-replay    chỉ dùng file đã ghi, không gọi server MCP
  *   --ablate        tắt từng phần của harness để đo (xem docs/eval/runner.md)
- *   --effort        mức suy luận của lần chạy (off|low|medium|high|xhigh|max), ghi vào config tạm; không nêu thì
+ *   --effort        mức suy luận của lần chạy, chỉ mức model có (mức khác thì dừng), ghi vào config tạm; không nêu thì
  *                   dùng mặc định của model, không đọc effort trong config của người chạy (#338)
  *   --investor      file hồ sơ nhà đầu tư cố định, chép thành INVESTOR.md của lần chạy; trace ghi sha256
  *   --memory        notebook: mỗi câu một sổ ghi nhớ rỗng (prompt có hướng dẫn memory, tool memory_read);
@@ -98,6 +99,12 @@ const yolo = process.argv.includes("--yolo")
 const resultFiles = arg("--result-files")
 const effortArg = arg("--effort")
 if (effortArg !== undefined && !isEffort(effortArg)) stop(`--effort chỉ nhận ${EFFORT_LEVELS.join(", ")} (nhận "${effortArg}").`)
+// Only a level the model takes: a run never says xhigh while it ran as high.
+if (effortArg !== undefined) {
+  const provider = (await loadCatalog())[model.provider]
+  const levels = provider ? supportedEfforts({ provider, model: model.model }) : []
+  if (!levels.includes(effortArg as Effort)) stop(`--effort ${effortArg}: ${model.model} ${levels.length ? `chỉ nhận ${levels.join(", ")}` : "không có mức effort"}.`)
+}
 const investorArg = arg("--investor")
 const investor = investorArg ? path.resolve(investorArg) : undefined
 if (investor && !(await Bun.file(investor).exists())) stop(`Không thấy file --investor: ${investor}`)
@@ -144,7 +151,8 @@ try {
   // A run with no data server only measures the model: stop before spending anything.
   if (!runtime.registry.list().some((t) => t.source?.startsWith("mcp:"))) throw new Error("Không có tool MCP nào: kiểm tra kết nối MCP.")
   const target = await resolveTarget(model)
-  const { effort, toolSearch, maxSteps } = await loadConfig()
+  const { toolSearch, maxSteps } = await loadConfig()
+  const effort = effortArg as Effort | undefined
   // The shell decides which arithmetic form runs unasked (awk on bash/sh, expressions on PowerShell).
   const settings = { effort, failure_thresholds: thresholds, ...(httpCap !== undefined ? { http_request_cap: httpCap } : {}), ...(investorSha256 ? { investor_sha256: investorSha256 } : {}), toolSearch, maxSteps, ablate, memory, shell: detectShell().kind, profile: profile ?? "terminal", ...(turnRequests !== undefined ? { turn_requests: turnRequests } : {}), permissions: yolo ? "bypass" : "unattended", ...(resultFiles ? { result_files: resultFiles } : {}), mcp: cassette?.mode ?? "live", ...(routing ? { openrouter_routing: routing } : {}), ...(tape ? { mcp_tape: path.basename(tape), mcp_answers: cassette!.size } : {}) }
   // Tallied from this run's own answers: --out may name a file that already holds earlier runs.

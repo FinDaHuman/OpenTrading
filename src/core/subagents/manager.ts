@@ -8,7 +8,8 @@ import { describeError, resolveTarget, type Target } from "../chat"
 import { loadConfig, type Config } from "../config"
 import type { Waiver } from "../memory/binding/bind"
 import type { ConstraintReader } from "../memory/binding/constraints"
-import { isEffort, type Effort } from "../effort"
+import { effectiveEffort, isEffort, savedEffort, type Effort } from "../effort"
+import type { CatalogProvider } from "../catalog"
 import { classifyFailure, retryText } from "../retry"
 import { closeDanglingToolCalls } from "../session/store"
 import type { PromptProfile } from "../prompt/assemble"
@@ -89,9 +90,16 @@ export function childRegistry(parent: ToolRegistry, origin: AgentOrigin, filter?
   return child
 }
 
-/** A run's effort: the call's or the type's, else config subagents.effort, else config effort. */
-export function subagentEffort(spec: { effort?: unknown }, config: Pick<Config, "effort" | "subagents">): Effort | undefined {
-  return [spec.effort, config.subagents?.effort, config.effort].find(isEffort)
+/**
+ * A run's effort: the call's or the type's, else config subagents.effort, else the level saved
+ * for the run's own model (effort.ts savedEffort; never another model's level stepped down).
+ */
+export function subagentEffort(
+  spec: { effort?: unknown },
+  config: Pick<Config, "effort" | "efforts" | "subagents">,
+  target?: { provider: CatalogProvider; model: string },
+): Effort | undefined {
+  return [spec.effort, config.subagents?.effort].find(isEffort) ?? (target ? savedEffort(config, target) : undefined)
 }
 
 /** What an agent type contributes to a run (spawn_subagent and send_message resolve it). */
@@ -447,18 +455,23 @@ export class SubagentManager {
       const fallback: SidechainEntry[] = []
       const prepared = this.setup.then(async () => {
         const config = await loadConfig()
-        effort = subagentEffort(spec, config)
         this.max = config.subagents?.maxConcurrent ?? this.max
         const idle = config.subagents?.idleMs
         this.idleConfigured = typeof idle === "number" && Number.isFinite(idle) && idle >= 1_000 ? idle : undefined
         this.idleMs = this.idleConfigured ?? SUBAGENT_IDLE_MS
-        return this.targetFor(spec, config.subagents, fallback)
+        const resolved = await this.targetFor(spec, config.subagents, fallback)
+        effort = subagentEffort(spec, config, resolved)
+        return resolved
       })
       this.setup = prepared.catch(() => {})
       const target = await prepared
       run.model = `${target.provider.name} · ${target.model}`
       const fell = fallback.find((e) => e.type === "notice")
       if (fell?.type === "notice") run.notice = fell.text
+      // A level written into the agent type, a playbook or subagents.effort that this model lacks
+      // still steps down (effort.ts); said on the run's row, never silent.
+      const sent = effectiveEffort(target, effort)
+      if (effort && sent && sent !== effort) run.notice = [run.notice, `effort ${effort} chạy như ${sent}: ${target.model} không có ${effort}`].filter(Boolean).join(" · ")
       if (target.provider.models[target.model]?.tool_call === false) {
         throw new Error(`Model ${target.model} does not support tool calls, so the subagent cannot run. Change "Model cho subagent" in /config.`)
       }

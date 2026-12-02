@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { loadConfig, saveConfig, type Config } from "../config"
+import type { Effort } from "../effort"
 import type { PermissionMode } from "../permission/mode"
 import type { ToolDef } from "../tools/types"
 import type { DeskApprovals, DeskDecision } from "./approval"
@@ -19,6 +20,8 @@ export interface DeskToolDeps {
   optIn: () => DeskOptIn | undefined
   mode: () => PermissionMode
   config?: () => Promise<Config>
+  /** The effort levels of the desk agents' model, for the approval card (runtime: deskEffortLevels over the catalog). */
+  effortLevels?: (config: Config) => Promise<Effort[] | undefined>
 }
 
 /** One key per playbook (sang-loc → sang_loc) holding its typed args, plus the size. */
@@ -90,6 +93,7 @@ export function deskRunTool(deps: DeskToolDeps): ToolDef<Input> {
       const optIn = deps.optIn()
       const approved = (config.desk?.approved ?? []).includes(playbook.meta.name)
       if (optIn && approved) return { run: true, size, effort: settings.effort, remember: false }
+      const levels = await deps.effortLevels?.(config).catch(() => undefined)
       const decision = await deps.approvals.ask(
         {
           playbook: playbook.meta.name,
@@ -103,6 +107,7 @@ export function deskRunTool(deps: DeskToolDeps): ToolDef<Input> {
           warnRequests: settings.warnRequests,
           maxRequests: settings.maxRequests,
           model: settings.model?.model ? `${settings.model.provider ?? ""} · ${settings.model.model}`.replace(/^ · /, "") : "theo model của subagent",
+          ...(levels ? { levels } : {}),
           reason: optIn ? "first-time" : "no-opt-in",
         },
         ctx.signal,

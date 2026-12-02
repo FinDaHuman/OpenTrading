@@ -27,6 +27,8 @@ import { DeskEngine } from "./desk/engine"
 import type { DeskOptIn } from "./desk/keyword"
 import { deskRunTool } from "./desk/tool"
 import { PLAYBOOKS } from "./desk/playbooks"
+import { deskEffortLevels } from "./desk/settings"
+import { loadCatalog } from "./catalog"
 import { toolSearchTool } from "./tools/builtin/tool-search"
 import { todoWriteTool } from "./tools/builtin/todo-write"
 import { webFetchTool } from "./tools/web/fetch"
@@ -278,7 +280,16 @@ export function initRuntime(opts: {
   })
   const deskApprovals = new DeskApprovals()
   const runtime: Runtime = { registry, permissions, questions, mcp, hooks: new HookBus(), memory: new NoopMemory(), constraints, redaction, subagents, desk, deskApprovals, agents: [], home, workspace, files, history, auto, shellSandbox: opts.sandbox === true }
-  registry.register(deskRunTool({ engine: desk, approvals: deskApprovals, playbooks: () => PLAYBOOKS, optIn: () => runtime.deskOptIn, mode: () => permissions.mode }))
+  registry.register(
+    deskRunTool({
+      engine: desk,
+      approvals: deskApprovals,
+      playbooks: () => PLAYBOOKS,
+      optIn: () => runtime.deskOptIn,
+      mode: () => permissions.mode,
+      effortLevels: async (config) => deskEffortLevels(config, await loadCatalog()),
+    }),
+  )
   switchMemory(runtime, opts.memory ?? new NoopMemory())
   return runtime
 }

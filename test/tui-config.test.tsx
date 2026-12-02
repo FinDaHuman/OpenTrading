@@ -172,7 +172,7 @@ test("/config: subagent limit is a number ≥ 1 applied live; subagent model lis
   runtime.subagents.setMax(10)
 })
 
-test("/effort: ←→ set each row and save at once; /effort <level>; ctrl+t steps through what the model takes", async () => {
+test("/effort: ←→ offer only the model's levels and save at once; /effort <level> refuses one it lacks; ctrl+t steps through them", async () => {
   // The app's startup (catalog, config) must not overwrite what this test sets.
   await setup.waitFor(() => Object.keys(state.catalog).length > 0)
   const saved = { provider: state.provider, model: state.model }
@@ -180,53 +180,56 @@ test("/effort: ←→ set each row and save at once; /effort <level>; ctrl+t ste
   // A model with an effort knob (gpt-oss on Groq takes low/medium/high).
   const gptOss = { id: "openai/gpt-oss-120b", name: "GPT-OSS 120B", reasoning: true, tool_call: true, modalities: { input: ["text"], output: ["text"] }, limit: { context: 131072 } }
   setState("catalog", "groq", { ...(groq ?? CATALOG.groq), models: { ...(groq ?? CATALOG.groq).models, "openai/gpt-oss-120b": gptOss } } as never)
-  setState({ provider: "groq", model: "openai/gpt-oss-120b", effort: undefined })
-  await saveConfig({ effort: undefined, subagents: {}, desk: {} })
+  setState({ provider: "groq", model: "openai/gpt-oss-120b", effort: undefined, effortSettings: {} })
+  await saveConfig({ effort: undefined, efforts: undefined, subagents: {}, desk: {} })
   try {
     await setup.mockInput.typeText("/effort")
     setup.mockInput.pressEnter()
     let frame = await setup.waitForFrame((f) => f.includes("Effort · Groq · openai/gpt-oss-120b") && f.includes("Quy mô ultradesk"))
     show(frame)
-    expect(frame).toMatch(/❯ Phiên chính\s+◂ auto ▸\s+model nhận: low · medium · high/)
-    // auto → off: gpt-oss must reason, so off runs as its lowest level and the row says so.
-    setup.mockInput.pressArrow("right")
-    await setup.waitFor(() => state.effort === "off")
-    frame = await setup.waitForFrame((f) => /Phiên chính\s+◂ ⊘ off ▸\s+model nhận: low · medium · high · off chạy như low/.test(f))
+    expect(frame).toMatch(/❯ Phiên chính\s+◂ auto ▸\s+model nhận: low · medium · high · lưu riêng cho model này/)
+    // gpt-oss cannot stop reasoning: → goes from auto straight to low, never to off.
     setup.mockInput.pressArrow("right")
     await setup.waitFor(() => state.effort === "low")
-    // Down to Ultradesk: ← from "như subagent" wraps to max.
+    frame = await setup.waitForFrame((f) => /Phiên chính\s+◂ ○ low ▸/.test(f))
+    expect(frame).not.toContain("chạy như")
+    // The subagent row follows the session's model here: its levels only.
+    expect(frame).toMatch(/Subagent\s+◂ theo model ▸\s+mức của openai\/gpt-oss-120b: low · medium · high/)
+    // Down to Ultradesk: ← from "như subagent" wraps to high, the model's top level (not max).
     setup.mockInput.pressArrow("down")
     setup.mockInput.pressArrow("down")
     setup.mockInput.pressArrow("left")
-    await setup.waitFor(async () => (await loadConfig()).desk?.effort === "max")
+    await setup.waitFor(async () => (await loadConfig()).desk?.effort === "high")
     setup.mockInput.pressArrow("down")
     setup.mockInput.pressArrow("right")
     await setup.waitFor(async () => (await loadConfig()).desk?.size === "medium")
-    frame = await setup.waitForFrame((f) => /Ultradesk\s+◂ ◉ max ▸/.test(f) && /Quy mô ultradesk\s+◂ medium ▸/.test(f))
+    frame = await setup.waitForFrame((f) => /Ultradesk\s+◂ ● high ▸/.test(f) && /Quy mô ultradesk\s+◂ medium ▸/.test(f))
     show(frame)
     setup.mockInput.pressEscape()
     await setup.waitFor(() => state.dialog === undefined)
-    expect((await loadConfig()).effort).toBe("low")
-    // The status bar shows the level the model gets.
+    const config = await loadConfig()
+    expect(config.efforts).toEqual({ groq: { "openai/gpt-oss-120b": "low" } })
+    expect(config.effort).toBeUndefined()
     await setup.waitForFrame((f) => /gpt-oss-120b ○ low/.test(f))
 
-    // /effort xhigh: saved as asked, sent as high (the model's top level).
+    // /effort xhigh: a level gpt-oss lacks is refused, with the ones it takes; nothing changes.
     await setup.mockInput.typeText("/effort xhigh")
     setup.mockInput.pressEnter()
-    await setup.waitFor(() => state.effort === "xhigh")
-    frame = await setup.waitForFrame((f) => /gpt-oss-120b ● high/.test(f))
-    expect(state.notification?.text).toContain("xhigh chạy như high")
-    await setup.mockInput.typeText("/effort ultra")
-    setup.mockInput.pressEnter()
     await setup.waitFor(() => state.notification?.level === "error")
-    expect(state.effort).toBe("xhigh")
+    expect(state.notification?.text).toContain("openai/gpt-oss-120b nhận: low, medium, high")
+    expect(state.effort).toBe("low")
+    expect((await loadConfig()).efforts).toEqual({ groq: { "openai/gpt-oss-120b": "low" } })
+    await setup.mockInput.typeText("/effort high")
+    setup.mockInput.pressEnter()
+    await setup.waitFor(() => state.effort === "high")
+    await setup.waitForFrame((f) => /gpt-oss-120b ● high/.test(f))
 
-    // ctrl+t: xhigh → (past high) auto → low.
+    // ctrl+t: high → auto → low.
     setup.mockInput.pressKey("t", { ctrl: true })
     await setup.waitFor(() => state.effort === undefined)
     setup.mockInput.pressKey("t", { ctrl: true })
     await setup.waitFor(() => state.effort === "low")
-    expect((await loadConfig()).effort).toBe("low")
+    expect((await loadConfig()).efforts).toEqual({ groq: { "openai/gpt-oss-120b": "low" } })
 
     // A model without a knob: ctrl+t says so and changes nothing.
     setState({ model: "test-model" })
@@ -234,8 +237,8 @@ test("/effort: ←→ set each row and save at once; /effort <level>; ctrl+t ste
     await setup.waitFor(() => state.notification?.text.includes("không có mức effort") === true)
     expect(state.effort).toBe("low")
   } finally {
-    await saveConfig({ effort: undefined, subagents: {}, desk: {} })
-    setState({ ...saved, effort: undefined })
+    await saveConfig({ effort: undefined, efforts: undefined, subagents: {}, desk: {} })
+    setState({ ...saved, effort: undefined, effortSettings: {} })
     setState("catalog", "groq", groq as never)
   }
 })
@@ -255,8 +258,8 @@ test("ctrl+t on an OpenRouter model steps through the levels its catalog entry l
     limit: { context: 200000 },
   }
   setState("catalog", "openrouter", { id: "openrouter", name: "OpenRouter", env: [], npm: "@openrouter/ai-sdk-provider", api: "https://openrouter.ai/api/v1", models: { "z-ai/glm-5.3": glm } } as never)
-  setState({ provider: "openrouter", model: "z-ai/glm-5.3", effort: undefined })
-  await saveConfig({ effort: undefined })
+  setState({ provider: "openrouter", model: "z-ai/glm-5.3", effort: undefined, effortSettings: {} })
+  await saveConfig({ effort: undefined, efforts: undefined })
   try {
     const seen: (string | undefined)[] = []
     for (const want of ["low", "high", "max", undefined]) {
@@ -265,15 +268,17 @@ test("ctrl+t on an OpenRouter model steps through the levels its catalog entry l
       seen.push(state.effort)
     }
     expect(seen).toEqual(["low", "high", "max", undefined])
-    // medium (saved for another model) runs as low here; the status bar shows what is sent.
+    setup.mockInput.pressKey("t", { ctrl: true })
+    await setup.waitForFrame((f) => /glm-5\.3 ○ low/.test(f))
+    // medium is not a level of GLM 5.3: refused, never saved as medium and sent as low.
     await setup.mockInput.typeText("/effort medium")
     setup.mockInput.pressEnter()
-    await setup.waitFor(() => state.effort === "medium")
-    await setup.waitForFrame((f) => /glm-5\.3 ○ low/.test(f))
-    expect(state.notification?.text).toContain("medium chạy như low")
+    await setup.waitFor(() => state.notification?.level === "error")
+    expect(state.notification?.text).toContain("z-ai/glm-5.3 nhận: low, high, max")
+    expect(state.effort).toBe("low")
   } finally {
-    await saveConfig({ effort: undefined })
-    setState({ ...saved, effort: undefined })
+    await saveConfig({ effort: undefined, efforts: undefined })
+    setState({ ...saved, effort: undefined, effortSettings: {} })
     setState("catalog", "openrouter", before as never)
   }
 })
@@ -294,28 +299,32 @@ test("ctrl+t goes through off where the model can stop reasoning; a model with o
       "nvidia/nemotron-3.5-lightning:free": entry("nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }]),
     },
   } as never)
-  setState({ provider: "openrouter", model: "openai/gpt-5.5", effort: undefined })
-  await saveConfig({ effort: undefined })
+  setState({ provider: "openrouter", model: "openai/gpt-5.5", effort: undefined, effortSettings: {} })
+  await saveConfig({ effort: undefined, efforts: undefined })
   try {
     setup.mockInput.pressKey("t", { ctrl: true })
     await setup.waitFor(() => state.effort === "off")
     await setup.waitForFrame((f) => /gpt-5\.5 ⊘ off/.test(f))
     setup.mockInput.pressKey("t", { ctrl: true })
     await setup.waitFor(() => state.effort === "low")
-    expect((await loadConfig()).effort).toBe("low")
+    expect((await loadConfig()).efforts).toEqual({ openrouter: { "openai/gpt-5.5": "low" } })
 
-    // nemotron: low is kept but not sent (no levels); ctrl+t moves to off, then auto.
+    const { rememberedEffort } = await import("../src/tui/dialogs/effort")
+    // nemotron has nothing saved: it opens on auto (gpt-5.5's low is not carried over); ctrl+t toggles auto ↔ off.
     setState({ model: "nvidia/nemotron-3.5-lightning:free" })
-    setup.mockInput.pressKey("t", { ctrl: true })
-    await setup.waitFor(() => state.effort === undefined)
+    setState("effort", rememberedEffort(state.provider, state.model))
+    expect(state.effort).toBeUndefined()
     setup.mockInput.pressKey("t", { ctrl: true })
     await setup.waitFor(() => state.effort === "off")
     await setup.waitForFrame((f) => /lightning:free ⊘ off/.test(f))
     setup.mockInput.pressKey("t", { ctrl: true })
     await setup.waitFor(() => state.effort === undefined)
+    // Back on gpt-5.5: its own low again.
+    expect(rememberedEffort("openrouter", "openai/gpt-5.5")).toBe("low")
+    expect((await loadConfig()).efforts).toEqual({ openrouter: { "openai/gpt-5.5": "low", "nvidia/nemotron-3.5-lightning:free": "auto" } })
   } finally {
-    await saveConfig({ effort: undefined })
-    setState({ ...saved, effort: undefined })
+    await saveConfig({ effort: undefined, efforts: undefined })
+    setState({ ...saved, effort: undefined, effortSettings: {} })
     setState("catalog", "openrouter", before as never)
   }
 })
@@ -327,8 +336,8 @@ test("/model → a model with effort levels → the effort step; esc goes back, 
   const groq = state.catalog.groq ? structuredClone(unwrap(state.catalog.groq)) : undefined
   const gptOss = { id: "openai/gpt-oss-120b", name: "GPT-OSS 120B", reasoning: true, tool_call: true, modalities: { input: ["text"], output: ["text"] }, limit: { context: 131072 } }
   setState("catalog", "groq", { ...(groq ?? CATALOG.groq), models: { ...(groq ?? CATALOG.groq).models, "openai/gpt-oss-120b": gptOss } } as never)
-  setState({ effort: undefined })
-  await saveConfig({ effort: undefined })
+  setState({ effort: undefined, effortSettings: {} })
+  await saveConfig({ effort: undefined, efforts: undefined })
   try {
     await setup.mockInput.typeText("/model")
     setup.mockInput.pressEnter()
@@ -337,7 +346,7 @@ test("/model → a model with effort levels → the effort step; esc goes back, 
     setup.mockInput.pressEnter()
     let frame = await setup.waitForFrame((f) => f.includes("Effort cho openai/gpt-oss-120b"))
     show(frame)
-    expect(frame).toMatch(/❯\s+auto\s+đang dùng/)
+    expect(frame).toMatch(/❯\s+auto\s+đã lưu cho model này/)
     expect(frame).toMatch(/◐ medium\s+reasoningEffort medium/)
     setup.mockInput.pressEscape()
     frame = await setup.waitForFrame((f) => f.includes("Chọn model") && f.includes("› gpt-oss"))
@@ -349,11 +358,11 @@ test("/model → a model with effort levels → the effort step; esc goes back, 
     await setup.waitFor(() => state.dialog === undefined)
     expect({ provider: state.provider, model: state.model, effort: state.effort }).toEqual({ provider: "groq", model: "openai/gpt-oss-120b", effort: "high" })
     const config = await loadConfig()
-    expect({ provider: config.provider, model: config.model, effort: config.effort }).toEqual({ provider: "groq", model: "openai/gpt-oss-120b", effort: "high" })
+    expect({ provider: config.provider, model: config.model, efforts: config.efforts }).toEqual({ provider: "groq", model: "openai/gpt-oss-120b", efforts: { groq: { "openai/gpt-oss-120b": "high" } } })
     await setup.waitForFrame((f) => /gpt-oss-120b ● high/.test(f))
   } finally {
-    await saveConfig({ ...saved, effort: undefined } as never)
-    setState({ ...saved, effort: undefined, modelPrefs: prefs })
+    await saveConfig({ ...saved, effort: undefined, efforts: undefined } as never)
+    setState({ ...saved, effort: undefined, effortSettings: {}, modelPrefs: prefs })
     setState("catalog", "groq", groq as never)
   }
 })

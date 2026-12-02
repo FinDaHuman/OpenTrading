@@ -7,7 +7,6 @@ import type { MemoryChoice, Runtime } from "../../core/runtime"
 import { DEFAULT_MAX_CONCURRENT } from "../../core/subagents/manager"
 import { AUTO_MODEL } from "../../core/subagents/model-pick"
 import { DEFAULT_MAX_STEPS } from "../../core/agent"
-import { isEffort } from "../../core/effort"
 import { clampPercent, DEFAULT_COMPACT_PERCENT, MIN_COMPACT_WINDOW } from "../../core/compact"
 import { IDLE_COMPACT_CHOICES } from "../../core/idle-compact"
 import { fmtTokens, groupDigits } from "../../core/subagents/result"
@@ -468,8 +467,8 @@ export function ConfigDialog(props: { runtime: Runtime }) {
               },
               {
                 label: "Effort",
-                hint: `phiên ${config()?.effort ?? "auto"} · subagent ${config()?.subagents?.effort ?? "theo phiên"} · ultradesk ${config()?.desk?.effort ?? "như subagent"} · enter mở /effort (ctrl+t đổi nhanh)`,
-                mark: isEffort(config()?.effort) ? "●" : "○",
+                hint: `phiên ${state.effort ?? "auto"} (lưu riêng cho ${state.model ?? "model"}) · subagent ${config()?.subagents?.effort ?? "theo model"} · ultradesk ${config()?.desk?.effort ?? "như subagent"} · enter mở /effort (ctrl+t đổi nhanh)`,
+                mark: state.effort ? "●" : "○",
                 value: "effort" as Setting,
               },
               {

@@ -59,7 +59,7 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
   - số subagent đang chạy;
   - gợi ý phím: `esc dừng` khi agent đang chạy, `? phím tắt · / lệnh` khi rảnh.
 - **Status bar** (dòng cuối cùng): provider · model, effort (khi model nhận effort), MCP, skill đang bật, và context đang dùng.
-  - Effort hiện mức thật sự gửi đi, ví dụ `● high` (⊘ off · ○ low · ◐ medium · ● high · ◉ xhigh/max); `ctrl+t` đổi nhanh, `/effort` chỉnh cả subagent và ultradesk (xem [effort.md](effort.md)).
+  - Effort hiện mức đã lưu cho model đang dùng, cũng là mức gửi đi, ví dụ `● high` (⊘ off · ○ low · ◐ medium · ● high · ◉ xhigh/max); `ctrl+t` đổi nhanh, `/effort` chỉnh cả subagent và ultradesk (xem [effort.md](effort.md)).
   - Luôn hiện `ctx N% · đã dùng/cửa sổ` (như opencode, Codex). Cửa sổ là `limit.input` của model (không có thì `limit.context`), hoặc trần `compactWindow` nếu thấp hơn. Số đã dùng là token của request gần nhất theo provider (đầu vào gồm cả cache, cộng đầu ra), cập nhật sau mỗi bước gọi model.
   - Khi còn ≤ 15% tới ngưỡng tự nén, thêm `còn N% tới tự nén`; N tính theo ngưỡng, như Claude Code.
   - Khi không có gì tự nén nữa (tự nén đã tắt, đã lỗi 3 lần liền, hoặc đã vượt ngưỡng), thêm `· /compact` màu đỏ.
@@ -89,10 +89,10 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
   - gõ để lọc trên mọi provider.
 - **Bước chọn effort** (giống popup reasoning của Codex): Enter trên một model có hơn một mức effort chưa đổi model ngay. Thay vào đó, bảng `Effort cho <model>` hiện ra.
   - Bảng gồm `auto` và các mức model đó nhận. Cột phải ghi giá trị gửi đi, ví dụ `thinkingLevel high` hoặc `thinkingBudget 8192`.
-  - Dòng tô sẵn là mức effort đã lưu sẽ chạy thành với model này. **Enter** ngay trên dòng đó (chưa di chuyển) giữ nguyên effort đã lưu, nên `max` vẫn là `max` khi đi qua một model chỉ tới `high`. Chọn dòng khác thì lưu model và effort cùng lúc.
+  - Dòng tô sẵn là mức đã lưu cho chính model này (`đã lưu cho model này`; model chưa đặt thì là `auto`). **Enter** ngay trên dòng đó (chưa di chuyển) chỉ đổi model. Chọn dòng khác thì lưu model và mức đó cho model đó.
   - **Esc** quay về danh sách, giữ chữ lọc và dòng đang chọn, không đổi gì.
   - Model không có mức effort thì đổi ngay như trước.
-  - Tắt bước này trong `/config` → **Hỏi effort khi chọn model** (`"ui": { "askEffort": false }`). Khi tắt, `/model` chỉ đổi model, effort giữ nguyên.
+  - Tắt bước này trong `/config` → **Hỏi effort khi chọn model** (`"ui": { "askEffort": false }`). Khi tắt, `/model` chỉ đổi model, và phiên chạy mức đã lưu cho model mới.
 - Yêu thích không dùng được (provider chưa kết nối, hoặc model không còn trong danh mục) hiện màu xám, kèm lý do.
 - Danh sách yêu thích và gần đây lưu ở `~/.opentrading/model.json`.
 - Các picker model trong `/config` dùng cùng cách nhóm này.

@@ -20,6 +20,15 @@ adopt Semantic Versioning when it exposes a stable public API.
   reason runs it as its lowest level, and `/effort` says so. `auto` still sends nothing. No reasoning level ever
   steps down to off: `low` on a model with only off/high/xhigh runs as `high`.
 
+- Effort is remembered per model (`efforts` in config.json: provider → model → level), and every picker offers
+  only the levels of the model it applies to: the main row of `/effort`, `/effort <level>` (a level the model
+  lacks is refused with the ones it takes), ctrl+t, the effort step of `/model` (preselects that model's level),
+  the subagent and ultradesk rows (their own model's levels) and the ultradesk approval card. Switching models runs
+  the level saved for the new one; a model with nothing saved runs `auto` instead of another model's level stepped
+  down. The older single `effort` still applies to a model without its own entry, only where the model has exactly
+  that level. A level written into agent frontmatter, a playbook or `subagents.effort` that a run's model lacks
+  still steps down, and the run's row says so. `eval --effort` stops on a level the model lacks.
+
 ### Fixed
 
 - The auto-mode (▸▸) classifier on an OpenRouter model asks for the least reasoning the model allows (off where it

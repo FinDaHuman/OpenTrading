@@ -69,8 +69,8 @@ import { PLAYBOOKS } from "../core/desk/playbooks"
 import { DeskApprovalCard } from "./dialogs/desk-approval"
 import { HoldCard } from "./hold-card"
 import { DESK_STATUS, DeskDialog, runStats } from "./dialogs/desk"
-import { currentTarget, EffortDialog, effortText, supportNote } from "./dialogs/effort"
-import { EFFORT_LEVELS, EFFORT_SYMBOL, effectiveEffort, isEffort, stepEffort, supportedEfforts, type Effort } from "../core/effort"
+import { currentTarget, EffortDialog, effortText, rememberedEffort, saveEffortFor, supportNote } from "./dialogs/effort"
+import { EFFORT_LEVELS, EFFORT_SYMBOL, effectiveEffort, effortChoices, isEffort, stepEffort, supportedEfforts, UnsupportedEffort, type Effort } from "../core/effort"
 import { KeywordMark } from "./prompt/keyword"
 import { fmtSeconds, fmtTokens } from "../core/subagents/result"
 import { ToolsDialog } from "./dialogs/tools"
@@ -1102,8 +1102,10 @@ export function App(props: {
       modelPrefs,
       deskKeywordOn: deskSettings(config).keyword,
       deskMode: deskSettings(config).alwaysOn,
-      effort: isEffort(config.effort) ? config.effort : undefined,
+      effortSettings: { effort: config.effort, efforts: config.efforts },
     })
+    // The level saved for the model the session opens on (needs the catalog set just above).
+    setState("effort", rememberedEffort(state.provider, state.model))
     void announceUpdate(config)
     // Set to open in ▸▸ auto without ever having said yes (config or /config): ask now.
     if (config.permissions?.defaultMode === "auto" && !state.autoAcknowledged) setState("autoOptIn", { from: props.runtime.permissions.mode })
@@ -1811,18 +1813,20 @@ export function App(props: {
   }
 
   /** /desk: the runs; on|off for the session; resume <run> runs a cut run again from its journal. */
-  /** Save the main agent's effort (undefined = auto) and say what the model will get. */
+  /** Save the current model's effort (undefined = auto) and say what it takes. */
   async function setEffort(next: Effort | undefined) {
+    const target = currentTarget()
+    if (!target) return say("Chưa chọn model: /model trước, rồi đặt effort.", "warning", 3000)
     try {
-      await saveConfig({ effort: next })
+      await saveEffortFor(target, next)
     } catch (error) {
+      if (error instanceof UnsupportedEffort) return say(`Không đặt ${next}: ${error.message}`, "error")
       return say(`Không lưu được effort: ${error instanceof Error ? error.message : String(error)}`, "error")
     }
-    setState("effort", next)
-    say(`Effort ${effortText(next, "auto")} · ${supportNote(next).text} · /effort`, "success", 3000)
+    say(`Effort ${effortText(state.effort, "auto")} cho ${target.model} · ${supportNote().text} · /effort`, "success", 3000)
   }
 
-  /** /effort opens the panel; /effort <level|auto> sets the main agent's level at once. */
+  /** /effort opens the panel; /effort <level|auto> sets the current model's level at once (only one it takes). */
   async function effortCommand(args: string) {
     const wanted = args.trim().toLowerCase()
     if (!wanted) return setState("dialog", "effort")
@@ -1833,9 +1837,8 @@ export function App(props: {
   /** ctrl+t: auto → each level the current model takes → auto. */
   async function cycleEffort() {
     const target = currentTarget()
-    const levels = target ? supportedEfforts(target) : []
-    if (levels.length === 0) return say("Model này không có mức effort để đổi. /effort chỉnh effort của subagent và ultradesk.", "warning", 3000)
-    await setEffort(stepEffort(state.effort, [undefined, ...levels], 1))
+    if (!target || supportedEfforts(target).length === 0) return say("Model này không có mức effort để đổi. /effort chỉnh effort của subagent và ultradesk.", "warning", 3000)
+    await setEffort(stepEffort(state.effort, effortChoices(target), 1))
   }
 
   async function deskCommand(args: string) {
@@ -2264,7 +2267,7 @@ const backgroundRunning = () =>
  */
 function StatusBar() {
   const target = () => ` ${state.provider ? `${providerName(state.provider)} · ${state.model ?? "chưa chọn model"}` : "chưa kết nối"} `
-  /** "◐ medium" when the main agent's level reaches the model (stepped down to what it takes). */
+  /** "◐ medium": the level saved for the current model, as it is sent. */
   const effort = () => {
     const t = currentTarget()
     const sent = t ? effectiveEffort(t, state.effort) : undefined
