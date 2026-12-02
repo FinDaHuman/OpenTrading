@@ -269,6 +269,47 @@ test("with ui.askEffort off, a model with levels switches at once and the effort
   expect(await configJson()).toEqual({ effort: "high", provider: "google", model: "gemini-3.1-pro" })
 })
 
+test("an OpenRouter model gets the effort step with the levels its catalog entry lists", async () => {
+  await writeFile(path.join(home, "config.json"), "{}\n")
+  const openrouter = {
+    id: "openrouter",
+    name: "OpenRouter",
+    env: [],
+    npm: "@openrouter/ai-sdk-provider",
+    api: "https://openrouter.ai/api/v1",
+    models: {
+      "anthropic/claude-sonnet-4.6": {
+        ...model("anthropic/claude-sonnet-4.6", "Anthropic: Claude Sonnet 4.6"),
+        reasoning: true,
+        reasoning_options: [{ type: "effort", values: ["none", "low", "medium", "high", "max"] }],
+      },
+    },
+  }
+  setState({ catalog: { ...catalog, openrouter } as never, connected: ["google", "groq", "openrouter"] })
+  try {
+    await open()
+    await setup!.mockInput.typeText("sonnet 4.6")
+    await frameWith("Claude Sonnet 4.6")
+    setup!.mockInput.pressEnter()
+    const f = await frameWith("Effort cho anthropic/claude-sonnet-4.6")
+    if (process.env.SHOW_FRAME) console.log(f)
+    expect(f).toMatch(/○ low\s+reasoning\.effort low/)
+    expect(f).toMatch(/◐ medium\s+reasoning\.effort medium/)
+    expect(f).toMatch(/● high\s+reasoning\.effort high/)
+    expect(f).toMatch(/◉ max\s.*reasoning\.effort max/)
+    expect(f).not.toContain("xhigh")
+    expect(f).not.toContain("none")
+    setup!.mockInput.pressArrow("down") // low
+    setup!.mockInput.pressArrow("down") // medium
+    setup!.mockInput.pressArrow("down") // high
+    setup!.mockInput.pressEnter()
+    await until(() => state.dialog === undefined, 5_000, "the dialog to close")
+    expect(await configJson()).toEqual({ provider: "openrouter", model: "anthropic/claude-sonnet-4.6", effort: "high" })
+  } finally {
+    setState({ catalog: catalog as never, connected: ["google", "groq"] })
+  }
+})
+
 test("manual entry of a model with levels goes on to the effort step too; esc comes back to the entry", async () => {
   await writeFile(path.join(home, "config.json"), "{}\n")
   await open()

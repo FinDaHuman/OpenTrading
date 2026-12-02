@@ -32,10 +32,12 @@ Không đặt gì (`auto`) thì harness không gửi effort, và provider dùng 
 | OpenAI gpt-5.2 trở lên (endpoint chính thức) | `reasoningEffort` | low → xhigh |
 | OpenAI gpt-5, o-series (endpoint chính thức) | `reasoningEffort` | low, medium, high |
 | Groq gpt-oss | `reasoningEffort` | low, medium, high |
+| OpenRouter (openrouter.ai) | `reasoning.effort` | tùy model: các mức model đó ghi trong catalog models.dev (`reasoning_options`), ví dụ Claude Sonnet 4.6 low/medium/high/max, Grok 4.7 low → xhigh |
 
 - Model không có mức được chọn thì dùng **mức thấp hơn gần nhất** mà nó có. Ví dụ, `xhigh` chạy là `high` trên Opus 4.6, và `medium` chạy là `low` trên Gemini 3 Pro.
 - Với Claude, mức trên `high` chỉ dùng cho model luôn bật suy luận. Harness không bật `thinking`, và Anthropic từ chối `xhigh`/`max` khi suy luận đang tắt trên một số model (Claude Code cũng hạ về `high` cho Opus 5).
-- Model không suy luận (models.dev ghi `reasoning: false`), Claude đời cũ và gateway bên thứ ba dùng `@ai-sdk/openai` thì không nhận effort; harness bỏ qua.
+- Model không suy luận (models.dev ghi `reasoning: false`), Claude đời cũ và gateway bên thứ ba dùng `@ai-sdk/openai` hoặc SDK của OpenRouter (ví dụ standardcompute) thì không nhận effort; harness bỏ qua.
+- OpenRouter: một model id ở đó có thể do nhiều hãng phục vụ, nên mức effort lấy theo từng model trong catalog chứ không đoán theo tên. Model OpenRouter chỉ có công tắc bật/tắt suy luận, chỉ có ngân sách token, hoặc không ghi mức nào thì chưa có mức effort để chọn. Với Claude đời cũ và Gemini 2.5, OpenRouter tự đổi mức thành ngân sách token suy luận.
 - Gemini gói miễn phí tính quota theo request, không theo token suy luận. Mức cao chỉ làm chậm hơn và tốn token-mỗi-phút (TPM) hơn.
 
 Mã nguồn: `src/core/effort.ts`.

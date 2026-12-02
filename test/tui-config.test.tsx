@@ -236,6 +236,44 @@ test("/effort: ←→ set each row and save at once; /effort <level>; ctrl+t ste
   }
 })
 
+test("ctrl+t on an OpenRouter model steps through the levels its catalog entry lists; the status bar shows them", async () => {
+  await setup.waitFor(() => Object.keys(state.catalog).length > 0)
+  const saved = { provider: state.provider, model: state.model }
+  const before = state.catalog.openrouter ? structuredClone(unwrap(state.catalog.openrouter)) : undefined
+  // z-ai/glm-5.3 lists low/high/max (highest first here, as OpenRouter's own API does).
+  const glm = {
+    id: "z-ai/glm-5.3",
+    name: "Z.ai: GLM 5.3",
+    reasoning: true,
+    reasoning_options: [{ type: "effort", values: ["max", "high", "low"] }],
+    tool_call: true,
+    modalities: { input: ["text"], output: ["text"] },
+    limit: { context: 200000 },
+  }
+  setState("catalog", "openrouter", { id: "openrouter", name: "OpenRouter", env: [], npm: "@openrouter/ai-sdk-provider", api: "https://openrouter.ai/api/v1", models: { "z-ai/glm-5.3": glm } } as never)
+  setState({ provider: "openrouter", model: "z-ai/glm-5.3", effort: undefined })
+  await saveConfig({ effort: undefined })
+  try {
+    const seen: (string | undefined)[] = []
+    for (const want of ["low", "high", "max", undefined]) {
+      setup.mockInput.pressKey("t", { ctrl: true })
+      await setup.waitFor(() => state.effort === want)
+      seen.push(state.effort)
+    }
+    expect(seen).toEqual(["low", "high", "max", undefined])
+    // medium (saved for another model) runs as low here; the status bar shows what is sent.
+    await setup.mockInput.typeText("/effort medium")
+    setup.mockInput.pressEnter()
+    await setup.waitFor(() => state.effort === "medium")
+    await setup.waitForFrame((f) => /glm-5\.3 ○ low/.test(f))
+    expect(state.notification?.text).toContain("medium chạy như low")
+  } finally {
+    await saveConfig({ effort: undefined })
+    setState({ ...saved, effort: undefined })
+    setState("catalog", "openrouter", before as never)
+  }
+})
+
 test("/model → a model with effort levels → the effort step; esc goes back, enter saves both", async () => {
   await setup.waitFor(() => Object.keys(state.catalog).length > 0)
   const saved = { provider: state.provider, model: state.model }
