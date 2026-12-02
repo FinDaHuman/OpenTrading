@@ -213,12 +213,33 @@ function leastReasoning(target: EffortTarget): ProviderOptions | undefined {
   if (npm === "@openrouter/ai-sdk-provider") {
     // OpenRouter: effort "none" or enabled:false turn reasoning off; `exclude` only hides it
     // from the response (still spent). A model with mandatory reasoning lists no "none".
-    if (efforts.includes("none")) return { openrouter: { reasoning: { effort: "none" } } }
+    // Claude rejects "none" (OpenRouter's reasoning docs) even where the catalog lists it.
+    if (efforts.includes("none")) return { openrouter: { reasoning: CLAUDE_ID.test(target.model) ? { enabled: false } : { effort: "none" } } }
     if (options.some((o) => o.type === "toggle")) return { openrouter: { reasoning: { enabled: false } } }
     const level = lowest(efforts)
     return level ? { openrouter: { reasoning: { effort: level } } } : undefined
   }
   return lowThinking(target) as ProviderOptions | undefined
+}
+
+/** An Anthropic model on OpenRouter (`anthropic/…`, or a `~anthropic/…-latest` alias). */
+const CLAUDE_ID = /^~?anthropic\//
+
+/**
+ * The auto-mode classifier's settings: thinking as little as the model allows, and whether to
+ * add THINKING_HEADROOM. OpenRouter takes its catalog's least reasoning (lowThinking has no
+ * OpenRouter branch, so the classifier ran at the model's default: high on deepseek and grok),
+ * with headroom whenever the model reasons, since some ignore the off switch. Every other
+ * provider keeps lowThinking, the setting the classifier's recall was measured with.
+ */
+export function classifierThinking(target: EffortTarget): { providerOptions?: ProviderOptions; headroom: boolean } {
+  if (sdkOf(target.provider, target.model).npm === "@openrouter/ai-sdk-provider") {
+    const reasoning = isReasoning(target)
+    const providerOptions = reasoning ? leastReasoning(target) : undefined
+    return { ...(providerOptions ? { providerOptions } : {}), headroom: reasoning }
+  }
+  const providerOptions = lowThinking(target) as ProviderOptions | undefined
+  return { ...(providerOptions ? { providerOptions } : {}), headroom: needsHeadroom(target) }
 }
 
 /**

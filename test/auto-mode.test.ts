@@ -682,3 +682,31 @@ test("runtime wiring: ask_user answers reach the classifier's log as the user's 
   expect(runtime.permissions.auto).toBe(runtime.auto)
   // The first import of the whole runtime takes over 5 s on the Windows CI runner.
 }, 20_000)
+
+test("on OpenRouter the classifier asks for the least reasoning the model's catalog entry allows, with headroom", async () => {
+  const or = (model: string, reasoning_options: unknown[]): Target => ({
+    provider: { id: "openrouter", name: "OpenRouter", npm: "@openrouter/ai-sdk-provider", env: [], models: { [model]: { id: model, name: model, reasoning: true, reasoning_options } } } as unknown as Target["provider"],
+    model,
+    apiKey: "k",
+  })
+  const sent: { providerOptions?: unknown; maxOutputTokens: number }[] = []
+  const call = async (args: { providerOptions?: unknown; maxOutputTokens: number }) => {
+    sent.push({ providerOptions: args.providerOptions, maxOutputTokens: args.maxOutputTokens })
+    return "<block>no</block>"
+  }
+  // deepseek/deepseek-v4-pro defaults to high; it lists none.
+  await classify(input(), or("deepseek/deepseek-v4-pro", [{ type: "effort", values: ["none", "high", "xhigh"] }]), signal(), { call })
+  // nvidia/nemotron-3.5-lightning:free only has an on/off switch.
+  await classify(input(), or("nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }]), signal(), { call })
+  // x-ai/grok-4.7 must reason: its lowest level.
+  await classify(input(), or("x-ai/grok-4.7", [{ type: "effort", values: ["xhigh", "high", "medium", "low"] }]), signal(), { call })
+  // Claude rejects "none" on OpenRouter: enabled:false instead.
+  await classify(input(), or("anthropic/claude-sonnet-4.6", [{ type: "effort", values: ["none", "low", "medium", "high", "max"] }]), signal(), { call })
+  expect(sent.map((s) => s.providerOptions)).toEqual([
+    { openrouter: { reasoning: { effort: "none" } } },
+    { openrouter: { reasoning: { enabled: false } } },
+    { openrouter: { reasoning: { effort: "low" } } },
+    { openrouter: { reasoning: { enabled: false } } },
+  ])
+  expect(sent.every((s) => s.maxOutputTokens === 512 + THINKING_HEADROOM)).toBe(true)
+})
