@@ -25,14 +25,15 @@ Không đặt gì (`auto`) thì harness không gửi effort, và provider dùng 
 | --- | --- | --- |
 | Gemini 3 Flash / Flash-Lite | `thinkingLevel` | low, medium, high |
 | Gemini 3 Pro | `thinkingLevel` | low, high |
-| Gemini 2.5 Flash / Flash-Lite | `thinkingBudget` (1024 / 4096 / 8192 / 16384 token) | low → xhigh |
+| Gemini 2.5 Flash / Flash-Lite | `thinkingBudget` (0 / 1024 / 4096 / 8192 / 16384 token) | off, low → xhigh |
 | Gemini 2.5 Pro | `thinkingBudget` (tới 32768) | low → max |
 | Claude Opus/Sonnet/Haiku 5.5, Fable | `effort` | low → max |
-| Claude Opus 4.5–4.8, Sonnet 4.6, Opus/Sonnet 5 | `effort` | low, medium, high |
-| OpenAI gpt-5.2 trở lên (endpoint chính thức) | `reasoningEffort` | low → xhigh |
+| Claude Opus 4.5–4.8, Sonnet 4.6, Opus/Sonnet 5 | `effort` (off: không gửi) | off, low, medium, high |
+| OpenAI gpt-5.2 trở lên (endpoint chính thức, trừ bản `-pro`) | `reasoningEffort` (off: `none`) | off, low → xhigh |
+| OpenAI gpt-5.2-pro trở lên (endpoint chính thức) | `reasoningEffort` | low → xhigh |
 | OpenAI gpt-5, o-series (endpoint chính thức) | `reasoningEffort` | low, medium, high |
 | Groq gpt-oss | `reasoningEffort` | low, medium, high |
-| OpenRouter (openrouter.ai) | `reasoning.effort` | tùy model: các mức model đó ghi trong catalog models.dev (`reasoning_options`), ví dụ Claude Sonnet 4.6 low/medium/high/max, Grok 4.7 low → xhigh |
+| OpenRouter (openrouter.ai) | `reasoning.effort` | tùy model: các mức model đó ghi trong catalog models.dev (`reasoning_options`), ví dụ Claude Sonnet 4.6 off/low/medium/high/max, Grok 4.7 low → xhigh; `none` hoặc công tắc bật/tắt trong catalog thành `off` |
 
 - `off` khác `auto`: `auto` không gửi gì nên model dùng mặc định của nó (nhiều model, như Gemini 3.1 Flash-Lite hay GPT-5.5, mặc định vẫn suy luận). `off` gửi đúng trường tắt của provider: OpenRouter `reasoning.effort: "none"` (Claude và model chỉ có công tắc: `reasoning.enabled: false`), Gemini 2.5 Flash/Flash-Lite `thinkingBudget: 0`, OpenAI gpt-5.2 trở lên `reasoningEffort: "none"`; Claude 4.5–4.8/Sonnet 4.6/Opus-Sonnet 5 không gửi `effort` (harness không bật thinking). Model không tắt được (Gemini 3, Gemini 2.5 Pro, Claude 5.5, gpt-5/o-series, Groq gpt-oss, Grok 4.7…) chạy `off` như mức thấp nhất, và `/effort` ghi `off chạy như low`.
 - Một mức suy luận không bao giờ bị hạ thành `off`: `low` trên model chỉ có `off/high/xhigh` chạy như `high`. Model OpenRouter chỉ có công tắc bật/tắt chỉ có mức `off`; đặt mức khác thì không gửi gì.

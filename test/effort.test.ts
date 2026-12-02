@@ -283,6 +283,7 @@ test("off per provider: what is sent, and where it runs as the lowest level", ()
   // OpenAI gpt-5.2+: none; gpt-5 and the o-series: low.
   expect(effortOptions(target("@ai-sdk/openai", "gpt-5.5"), "off")).toEqual({ openai: { reasoningEffort: "none" } })
   expect(effectiveEffort(target("@ai-sdk/openai", "gpt-5-mini"), "off")).toBe("low")
+  expect(effectiveEffort(target("@ai-sdk/openai", "gpt-5.5-pro"), "off")).toBe("low")
   // Claude without always-on thinking: off sends nothing; always-on models run it as low.
   expect(effectiveEffort(target("@ai-sdk/anthropic", "claude-opus-4-6"), "off")).toBe("off")
   expect(effortOptions(target("@ai-sdk/anthropic", "claude-opus-4-6"), "off")).toBeUndefined()

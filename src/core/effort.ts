@@ -68,8 +68,9 @@ function schemeFor(target: EffortTarget): Scheme | undefined {
   }
   // The official OpenAI endpoint only: a third party behind @ai-sdk/openai may reject the field.
   if (npm === "@ai-sdk/openai" && !baseURL) {
-    // "none" turns reasoning off from gpt-5.1 on (opencode: models before 2025-11-13 reject it).
-    if (/^gpt-5\.([2-9]|\d{2,})|^gpt-([6-9]|\d{2,})/.test(id)) return openai(["off", "low", "medium", "high", "xhigh"])
+    // "none" turns reasoning off from gpt-5.1 on (opencode: models before 2025-11-13 reject it);
+    // the -pro models must reason (OpenRouter lists gpt-5.5-pro as mandatory).
+    if (/^gpt-5\.([2-9]|\d{2,})|^gpt-([6-9]|\d{2,})/.test(id)) return openai([...(/-pro\b/.test(id) ? [] : ["off" as const]), "low", "medium", "high", "xhigh"])
     if (/^(gpt-5|o\d)/.test(id)) return openai(UP_TO_HIGH)
     return undefined
   }

@@ -246,7 +246,7 @@ Rows: main session, subagents (follow the session unless the agent type sets its
   - A level the model lacks runs as the nearest lower one (`xhigh` on a model that stops at `high` → `high`); `/effort` says so.
   - Models without effort levels (most non-reasoning models): `ctrl+t` says it cannot change; the value is still saved for other models.
 
-Which model takes which level (Gemini 3/2.5, Claude, OpenAI, Groq gpt-oss): [docs/effort.md](docs/effort.md).
+Which model takes which level (Gemini 3/2.5, Claude, OpenAI, Groq gpt-oss, OpenRouter): [docs/effort.md](docs/effort.md).
 
 ## Commands in the TUI
 
