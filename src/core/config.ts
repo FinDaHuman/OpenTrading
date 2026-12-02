@@ -1,5 +1,5 @@
 import type { DeskSize } from "./desk/types"
-import type { Effort } from "./effort"
+import type { Effort, SavedEfforts } from "./effort"
 import { configFile } from "./paths"
 import type { ProviderId } from "./providers"
 import { readJson, updateJson } from "./store"
@@ -106,8 +106,14 @@ export interface Config {
    */
   subagents?: { maxConcurrent?: number; idleMs?: number; provider?: string; model?: string; effort?: Effort }
   /**
-   * Reasoning effort of the main agent: low | medium | high | xhigh | max (effort.ts maps it
-   * per provider; a level the model lacks steps down). Unset: the provider's default.
+   * Reasoning effort per model (effort.ts savedEffort): provider id → model id → off | low |
+   * medium | high | xhigh | max | "auto". Only levels the model takes are saved; a model with no
+   * entry runs auto (or `effort` below when it has exactly that level).
+   */
+  efforts?: SavedEfforts
+  /**
+   * The older single effort for every model. Still read, for a model without its own entry in
+   * `efforts`, but only where the model has exactly this level: it is never stepped down.
    */
   effort?: Effort
   /**

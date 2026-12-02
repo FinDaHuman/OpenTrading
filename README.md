@@ -232,19 +232,21 @@ Effort cho model biết nên suy nghĩ bao nhiêu trước khi trả lời: `low
 
 ```
 Effort · Groq · openai/gpt-oss-120b
-❯ Phiên chính      ◂ ◐ medium ▸        model nhận: low · medium · high
-  Subagent         ◂ theo phiên ▸      loại agent có effort riêng thì dùng của nó
-  Ultradesk        ◂ ● high ▸          agent trong mỗi run; đổi riêng từng run trên thẻ duyệt
+❯ Phiên chính      ◂ ◐ medium ▸        model nhận: low · medium · high · lưu riêng cho model này
+  Subagent         ◂ theo model ▸      mức của openai/gpt-oss-120b: low · medium · high
+  Ultradesk        ◂ ● high ▸          mức của openai/gpt-oss-120b: low · medium · high
   Quy mô ultradesk ◂ small ▸           mặc định trên thẻ duyệt (small → unrestricted)
 ↑↓ chọn · ←→ đổi (lưu ngay) · enter/esc đóng · ctrl+t đổi nhanh effort phiên chính
 ```
 
 - `←→` đổi và lưu ngay; lượt hỏi tiếp theo dùng mức mới.
-- `/effort high` (hoặc `off`, `low`, `medium`, `xhigh`, `max`, `auto`) đặt thẳng cho phiên chính.
-- `/model`: chọn model có nhiều mức effort thì hiện bảng `auto` + các mức model đó nhận. Enter ngay trên dòng tô sẵn (chưa di chuyển) giữ effort đã lưu; esc quay lại danh sách model. Tắt bước này trong `/config` → **Hỏi effort khi chọn model**.
+- **Mỗi model nhớ mức riêng** và chỉ hiện mức nó có (danh sách lấy từ catalog trên máy, không tốn request). Đổi model thì phiên chạy mức đã lưu cho model mới; model chưa đặt thì chạy `auto`.
+- `/effort high` (hoặc `off`, `low`, `medium`, `xhigh`, `max`, `auto`) đặt thẳng cho model đang dùng. Mức model không có thì báo lỗi kèm các mức nó nhận.
+- `/model`: chọn model có nhiều mức effort thì hiện bảng `auto` + các mức model đó nhận, tô sẵn mức đã lưu cho model đó; esc quay lại danh sách model. Tắt bước này trong `/config` → **Hỏi effort khi chọn model**.
 - **`ctrl+t`** ở ô nhập: xoay vòng `auto` → các mức model đang dùng nhận được → `auto`.
-- Thanh trạng thái hiện mức model thật sự nhận, ví dụ `Groq · openai/gpt-oss-120b ● high`. Mức model không có thì chạy như mức thấp hơn gần nhất (`xhigh` trên model chỉ tới `high` → `high`); bảng `/effort` ghi rõ điều đó.
-- Model không có mức effort (đa số model không suy luận): `ctrl+t` báo không đổi được; giá trị vẫn lưu cho model khác.
+- Thanh trạng thái hiện mức model đang chạy, ví dụ `Groq · openai/gpt-oss-120b ● high`.
+- Mức viết sẵn trong loại agent hoặc playbook ultradesk mà model không có thì chạy mức thấp hơn gần nhất; dòng của run ghi △.
+- Model không có mức effort (đa số model không suy luận): `ctrl+t` báo không đổi được.
 
 Model nào nhận mức nào (Gemini 3/2.5, Claude, OpenAI, Groq gpt-oss, OpenRouter): [docs/effort.md](docs/effort.md).
 
@@ -355,7 +357,7 @@ Hầu hết cài đặt chỉnh trong TUI (`/config`, `/effort`, `/model`, `/per
 
 | File | Nội dung |
 | --- | --- |
-| `config.json` | Provider/model, `effort`, `subagents`, `desk` (quy mô, trần agent/request, effort, keyword…), tự nén, quyền, giao diện, `update` (báo bản mới) |
+| `config.json` | Provider/model, `efforts` (theo từng model), `subagents`, `desk` (quy mô, trần agent/request, effort, keyword…), tự nén, quyền, giao diện, `update` (báo bản mới) |
 | `auth.json` | API key (quyền 600) |
 | `mcp.json` (và `.mcp.json` của project) | MCP server, cùng dạng với Claude Code |
 | `model.json` | Model yêu thích và dùng gần đây |

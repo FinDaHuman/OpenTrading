@@ -172,6 +172,43 @@ export function stepEffort(current: Effort | undefined, choices: (Effort | undef
   return choices[(at + dir + choices.length) % choices.length]
 }
 
+/** What config keeps per model: provider id, then model id (OpenRouter ids hold a `/`), then the level; "auto" = none. */
+export type SavedEfforts = Record<string, Record<string, Effort | "auto">>
+type EffortSettings = { effort?: unknown; efforts?: SavedEfforts }
+
+/** The choices of a picker for `target`: auto, then the levels it takes. */
+export const effortChoices = (target: EffortTarget): (Effort | undefined)[] => [undefined, ...supportedEfforts(target)]
+
+/**
+ * The level remembered for this model, never one it lacks: its own entry ("auto" = none), else
+ * the older single `effort` setting when the model has exactly that level, else auto. A model
+ * never inherits another model's level by stepping it down (02/12: "xhigh that runs as high").
+ */
+export function savedEffort(config: EffortSettings, target: EffortTarget): Effort | undefined {
+  const own = config.efforts?.[target.provider.id]?.[target.model]
+  if (own === "auto") return undefined
+  const levels = supportedEfforts(target)
+  if (isEffort(own)) return levels.includes(own) ? own : undefined
+  return isEffort(config.effort) && levels.includes(config.effort) ? config.effort : undefined
+}
+
+/** Thrown for a level the model does not take; the message lists the ones it does. */
+export class UnsupportedEffort extends Error {}
+
+/**
+ * The `efforts` patch that remembers `level` (undefined = auto) for this model, keeping every
+ * other model's entry. Build it from the config read inside saveConfig's lock: the save replaces
+ * `efforts` whole.
+ */
+export function withEffort(config: EffortSettings, target: EffortTarget, level: Effort | undefined): { efforts: SavedEfforts } {
+  const levels = supportedEfforts(target)
+  if (level && !levels.includes(level)) {
+    throw new UnsupportedEffort(levels.length ? `${target.model} nhận: ${levels.join(", ")} (hoặc auto).` : `${target.model} không có mức effort.`)
+  }
+  const id = target.provider.id
+  return { efforts: { ...config.efforts, [id]: { ...config.efforts?.[id], [target.model]: level ?? "auto" } } }
+}
+
 /** Deep-merges provider options (two levels: provider, then its keys; thinkingConfig merged too). */
 export function mergeProviderOptions(...parts: (ProviderOptions | undefined)[]): ProviderOptions | undefined {
   let out: ProviderOptions | undefined

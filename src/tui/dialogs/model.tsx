@@ -2,7 +2,8 @@ import { useKeys } from "../ui/keys"
 import { createMemo, createSignal, Match, Show, Switch } from "solid-js"
 import type { CatalogProvider } from "../../core/catalog"
 import { saveConfig } from "../../core/config"
-import { EFFORT_SYMBOL, effectiveEffort, effortDetail, supportedEfforts, type Effort } from "../../core/effort"
+import { EFFORT_SYMBOL, effortDetail, supportedEfforts, withEffort, type Effort } from "../../core/effort"
+import { rememberedEffort, syncEffort } from "./effort"
 import { saveModelPrefs, sameModel, toggleFavorite, withRecent, type ModelRef } from "../../core/model-prefs"
 import type { ProviderId } from "../../core/providers"
 import { say, saySaveFailure } from "../notify"
@@ -43,20 +44,16 @@ function targetOf(ref: ModelRef): { provider: CatalogProvider; model: string } |
 type Level = Effort | "auto"
 
 /**
- * The effort step of /model: auto and the levels this model takes. The row the saved effort
- * runs as is highlighted; enter on it before moving keeps the saved value (a saved max stays
- * max on a model that stops at high, as Claude Code's picker writes only once the user moved).
+ * The effort step of /model: auto and the levels this model takes. The level saved for this
+ * model is highlighted; enter on it before moving saves nothing (Claude Code's picker writes
+ * only once the user moved).
  */
 function EffortStep(props: { model: ModelRef; onPick: (effort?: { level: Effort | undefined }) => void }) {
   const target = targetOf(props.model)!
   const levels = supportedEfforts(target)
-  const runs = effectiveEffort(target, state.effort)
-  const preset: Level = runs ?? "auto"
+  const preset: Level = rememberedEffort(props.model.provider, props.model.model) ?? "auto"
   let moved = false
-  const now = (level: Level) => {
-    if (level !== preset) return undefined
-    return state.effort && runs !== state.effort ? `đang dùng · ${state.effort} chạy như ${runs} với model này` : "đang dùng"
-  }
+  const now = (level: Level) => (level === preset ? "đã lưu cho model này" : undefined)
   const items = (["auto", ...levels] as Level[]).map((level) => ({
     label: level,
     mark: level === "auto" ? " " : EFFORT_SYMBOL[level],
@@ -114,14 +111,18 @@ export function ModelDialog() {
     return apply(ref)
   }
 
-  /** Switch to `ref`; `effort` only when the user picked a level (undefined = auto). */
+  /**
+   * Switch to `ref`; `effort` only when the user picked a level (undefined = auto), saved for
+   * that model. Without one the model runs at the level it already has saved.
+   */
   async function apply(ref: ModelRef, effort?: { level: Effort | undefined }) {
-    await saveConfig(effort ? { ...ref, effort: effort.level } : ref)
-    setState({ provider: ref.provider, model: ref.model, modelPrefs: withRecent(state.modelPrefs, ref), ...(effort ? { effort: effort.level } : {}) })
-    void persist()
     const target = targetOf(ref)
+    const saved = await saveConfig((c) => ({ ...ref, ...(effort && target ? withEffort(c, target, effort.level) : {}) }))
+    setState({ provider: ref.provider, model: ref.model, modelPrefs: withRecent(state.modelPrefs, ref) })
+    syncEffort(saved)
+    void persist()
     const levels = target ? supportedEfforts(target) : []
-    const runs = target && levels.length > 0 ? ` · effort ${effectiveEffort(target, state.effort) ?? "auto"}` : ""
+    const runs = target && levels.length > 0 ? ` · effort ${state.effort ?? "auto"}` : ""
     say(`Model: ${providerName(ref.provider)} · ${ref.model}${runs}`, "success")
     closeDialog()
   }

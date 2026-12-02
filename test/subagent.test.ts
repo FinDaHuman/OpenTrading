@@ -27,6 +27,8 @@ const CATALOG = {
       other: { id: "other", name: "Other", tool_call: true, modalities: text },
       plain: { id: "plain", name: "Plain", tool_call: false, modalities: text },
       "llama-3.1-8b-instant": { id: "llama-3.1-8b-instant", name: "Llama Instant", tool_call: true, modalities: text, limit: { context: 131_072 } },
+      // low/medium/high on Groq (effort.ts).
+      "openai/gpt-oss-120b": { id: "openai/gpt-oss-120b", name: "GPT-OSS 120B", reasoning: true, tool_call: true, modalities: text },
     },
   },
 }
@@ -466,6 +468,25 @@ test("a denied child write reaches the child as a denial; without a UI (headless
   await collect(runAgent({ history: [], input: "x", skills: [], registry }))
   expect(wrote).toBe(0)
   expect(JSON.stringify(childBodies.at(-1)!.messages.find((m) => m.role === "tool"))).toContain("there is no interface to ask")
+})
+
+test("a subagent runs at the level saved for its own model; a set level its model lacks steps down and says so on the row", async () => {
+  await saveConfig({ provider: "groq", model: "tooly", subagents: { model: "openai/gpt-oss-120b" }, efforts: { groq: { "openai/gpt-oss-120b": "medium", tooly: "auto" } } })
+  let { registry, manager } = setup()
+  parentCalls = [spawn("FPT")]
+  await collect(runAgent({ history: [], input: "x", skills: [], registry }))
+  expect(childBodies[0]!.model).toBe("openai/gpt-oss-120b")
+  expect((childBodies[0] as { reasoning_effort?: string }).reasoning_effort).toBe("medium")
+  expect(manager.list()[0]!.notice).toBeUndefined()
+
+  await saveConfig({ subagents: { model: "openai/gpt-oss-120b", effort: "xhigh" } })
+  childBodies.length = 0
+  ;({ registry, manager } = setup())
+  parentCalls = [spawn("MWG")]
+  await collect(runAgent({ history: [], input: "x", skills: [], registry }))
+  expect((childBodies[0] as { reasoning_effort?: string }).reasoning_effort).toBe("high")
+  expect(manager.list()[0]!.notice).toContain("effort xhigh chạy như high: openai/gpt-oss-120b không có xhigh")
+  await saveConfig({ subagents: undefined, efforts: undefined })
 })
 
 test("a subagent model that cannot be used falls back to the session's model", async () => {

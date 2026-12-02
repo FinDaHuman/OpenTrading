@@ -24,7 +24,7 @@ import { DEFAULT_SCROLL_SPEED } from "./scroll"
 import type { AttachedFile } from "../core/mentions"
 import type { DeskApprovalRequest } from "../core/desk/approval"
 import type { DeskRunView } from "../core/desk/types"
-import type { Effort } from "../core/effort"
+import type { Effort, SavedEfforts } from "../core/effort"
 import type { DeskOptIn } from "../core/desk/keyword"
 
 export type ToolStatus = "running" | "ok" | "error"
@@ -227,8 +227,10 @@ export const [state, setState] = createStore({
   deskRuns: {} as Record<string, DeskRunView>,
   /** /desk on: every request of the session may run playbooks (config desk.alwaysOn at start). */
   deskMode: false,
-  /** Reasoning effort of the main agent (config `effort`); undefined = the provider's default. */
+  /** Reasoning effort of the main agent: the level saved for the current model; undefined = the provider's default. */
   effort: undefined as Effort | undefined,
+  /** Config `efforts` and the older `effort`, mirrored so pickers show each model's saved level. */
+  effortSettings: {} as { effort?: Effort; efforts?: SavedEfforts },
   /** Config desk.keyword: the ultradesk keyword opts a request in. */
   deskKeywordOn: true,
   /** The approval card of a desk run waiting for the user. */

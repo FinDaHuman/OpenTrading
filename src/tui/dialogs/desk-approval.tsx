@@ -2,7 +2,7 @@ import { useKeyboard } from "@opentui/solid"
 import { createSignal, For, Show } from "solid-js"
 import type { DeskApprovalRequest, DeskApprovals } from "../../core/desk/approval"
 import { DESK_SIZES, type DeskSize } from "../../core/desk/types"
-import { EFFORT_LEVELS, type Effort } from "../../core/effort"
+import { EFFORT_LEVELS, stepEffort, type Effort } from "../../core/effort"
 import { groupDigits } from "../../core/subagents/result"
 import { color } from "../theme"
 import { truncate } from "../ui/text"
@@ -19,8 +19,6 @@ import { enterGrace } from "../ui/clock"
  */
 
 const SIZE_LABEL: Record<DeskSize, string> = { small: "small", medium: "medium", large: "large", unrestricted: "không giới hạn" }
-/** undefined = the default effort (config desk.effort, else as subagents). */
-const EFFORTS: (Effort | undefined)[] = [undefined, ...EFFORT_LEVELS]
 
 type Row = "size" | "effort" | "run" | "remember" | "args" | "no"
 const ROWS: Row[] = ["size", "effort", "run", "remember", "args", "no"]
@@ -30,6 +28,8 @@ export function DeskApprovalCard(props: { request: DeskApprovalRequest; approval
   const [row, setRow] = createSignal<Row>("run")
   const [size, setSize] = createSignal<DeskSize>(r().size)
   const [effort, setEffort] = createSignal<Effort | undefined>(r().effort)
+  /** undefined = the default effort (config desk.effort, else as subagents), then the levels of the agents' model (all when it is picked at run time). */
+  const efforts = (): (Effort | undefined)[] => [undefined, ...(r().levels ?? EFFORT_LEVELS)]
   const [showArgs, setShowArgs] = createSignal(false)
   // Enter right after the card appears was meant for the prompt.
   const inGrace = enterGrace()
@@ -48,7 +48,7 @@ export function DeskApprovalCard(props: { request: DeskApprovalRequest; approval
     if (evt.name === "left" || evt.name === "right") {
       const step = evt.name === "left" ? -1 : 1
       if (row() === "size") setSize((s) => cycle(DESK_SIZES, s, step))
-      if (row() === "effort") setEffort((e) => cycle(EFFORTS, e, step))
+      if (row() === "effort") setEffort((e) => stepEffort(e, efforts(), step))
       return
     }
     if (evt.name === "escape" || (evt.ctrl && evt.name === "c")) return answer(false)

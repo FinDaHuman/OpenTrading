@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { generateText } from "ai"
 import type { CatalogProvider } from "../src/core/catalog"
-import { effectiveEffort, effortDetail, effortOptions, mergeProviderOptions, stepEffort, supportedEfforts, type Effort } from "../src/core/effort"
+import { effectiveEffort, effortChoices, effortDetail, effortOptions, mergeProviderOptions, savedEffort, stepEffort, supportedEfforts, UnsupportedEffort, withEffort, type Effort } from "../src/core/effort"
 import { AgentFrontmatter } from "../src/core/agents/schema"
 import { subagentEffort } from "../src/core/subagents/manager"
 import { thoughtOptions } from "../src/core/agent"
@@ -71,11 +71,43 @@ test("merging keeps Gemini's includeThoughts next to the level", () => {
   expect(mergeProviderOptions(undefined, undefined)).toBeUndefined()
 })
 
-test("the subagent's effort: call or type, then subagents.effort, then effort; junk is ignored", () => {
-  expect(subagentEffort({ effort: "high" }, { effort: "low", subagents: { effort: "medium" } })).toBe("high")
-  expect(subagentEffort({}, { effort: "low", subagents: { effort: "medium" } })).toBe("medium")
-  expect(subagentEffort({}, { effort: "low" })).toBe("low")
-  expect(subagentEffort({ effort: "ultra" }, { effort: "bogus" as Effort })).toBeUndefined()
+test("the subagent's effort: call or type, then subagents.effort, then the level saved for its own model; junk is ignored", () => {
+  const gpt = target("@ai-sdk/openai", "gpt-5.5")
+  expect(subagentEffort({ effort: "high" }, { effort: "low", subagents: { effort: "medium" } }, gpt)).toBe("high")
+  expect(subagentEffort({}, { effort: "low", subagents: { effort: "medium" } }, gpt)).toBe("medium")
+  expect(subagentEffort({}, { efforts: { openai: { "gpt-5.5": "xhigh" } } }, gpt)).toBe("xhigh")
+  // The older single effort only where the model has exactly that level.
+  expect(subagentEffort({}, { effort: "low" }, gpt)).toBe("low")
+  expect(subagentEffort({}, { effort: "max" }, gpt)).toBeUndefined()
+  expect(subagentEffort({}, { effort: "low" })).toBeUndefined()
+  expect(subagentEffort({ effort: "ultra" }, { effort: "bogus" as Effort }, gpt)).toBeUndefined()
+})
+
+test("savedEffort: each model's own level, an explicit auto, the older effort only on an exact match", () => {
+  const gpt = target("@ai-sdk/openai", "gpt-5.5")
+  const or = orTarget("nvidia/nemotron-3-ultra-550b-a55b:free", [{ type: "effort", values: ["none", "medium", "high"] }])
+  const efforts = { openai: { "gpt-5.5": "xhigh" as const }, openrouter: { "nvidia/nemotron-3-ultra-550b-a55b:free": "medium" as const } }
+  expect(savedEffort({ efforts }, gpt)).toBe("xhigh")
+  expect(savedEffort({ efforts }, or)).toBe("medium")
+  // xhigh saved for gpt-5.5 never reaches nemotron as high.
+  expect(savedEffort({ efforts: { openai: { "gpt-5.5": "xhigh" } } }, or)).toBeUndefined()
+  expect(savedEffort({ effort: "xhigh" }, or)).toBeUndefined()
+  expect(savedEffort({ effort: "high" }, or)).toBe("high")
+  // An explicit auto wins over the older single effort.
+  expect(savedEffort({ effort: "high", efforts: { openrouter: { "nvidia/nemotron-3-ultra-550b-a55b:free": "auto" } } }, or)).toBeUndefined()
+  // A hand-edited level the model lacks is not used.
+  expect(savedEffort({ efforts: { openrouter: { "nvidia/nemotron-3-ultra-550b-a55b:free": "max" } } }, or)).toBeUndefined()
+})
+
+test("withEffort keeps every other model's level and refuses one the model lacks", () => {
+  const gpt = target("@ai-sdk/openai", "gpt-5.5")
+  const or = orTarget("nvidia/nemotron-3-ultra-550b-a55b:free", [{ type: "effort", values: ["none", "medium", "high"] }])
+  const before = { efforts: { openai: { "gpt-5.5": "xhigh" as const }, openrouter: { "x/y": "low" as const } } }
+  expect(withEffort(before, or, "high")).toEqual({ efforts: { openai: { "gpt-5.5": "xhigh" }, openrouter: { "x/y": "low", "nvidia/nemotron-3-ultra-550b-a55b:free": "high" } } })
+  expect(withEffort(before, gpt, undefined).efforts.openai).toEqual({ "gpt-5.5": "auto" })
+  expect(() => withEffort(before, or, "xhigh")).toThrow(UnsupportedEffort)
+  expect(() => withEffort(before, or, "xhigh")).toThrow("off, medium, high")
+  expect(effortChoices(or)).toEqual([undefined, "off", "medium", "high"])
 })
 
 test("agent frontmatter takes effort and rejects unknown levels", () => {
@@ -321,7 +353,7 @@ test("off steps like any level and is a valid frontmatter effort", () => {
   expect(stepEffort("off", [undefined, "low", "high"], 1)).toBe("low")
   expect(stepEffort("off", [undefined, "low", "high"], -1)).toBeUndefined()
   expect(AgentFrontmatter.safeParse({ name: "a", description: "d", effort: "off" }).success).toBe(true)
-  expect(subagentEffort({}, { effort: "off" })).toBe("off")
+  expect(subagentEffort({}, { effort: "off" }, target("@ai-sdk/openai", "gpt-5.5"))).toBe("off")
 })
 
 test("wire: off reaches each SDK's own field", async () => {
@@ -329,4 +361,23 @@ test("wire: off reaches each SDK's own field", async () => {
   expect(gemini.generationConfig.thinkingConfig).toMatchObject({ thinkingBudget: 0 })
   expect(JSON.stringify(await wire("@ai-sdk/openai", "gpt-5.5", "off"))).toMatch(/"(reasoning_effort|effort)":"none"/)
   expect(JSON.stringify(await wire("@ai-sdk/anthropic", "claude-opus-4-6", "off"))).not.toContain("effort")
+})
+
+/** An openrouter.ai model with these catalog reasoning options, under provider id "openrouter". */
+function orTarget(model: string, reasoning_options: unknown[]) {
+  const t = withOptions("@openrouter/ai-sdk-provider", model, reasoning_options)
+  ;(t.provider as { id: string }).id = "openrouter"
+  return t
+}
+
+test("deskEffortLevels: the levels of the desk agents' model (desk.model > subagents.model > session); unknown when picked at run time", async () => {
+  const { deskEffortLevels } = await import("../src/core/desk/settings")
+  const groq = target("@ai-sdk/groq", "openai/gpt-oss-120b").provider
+  const openai = target("@ai-sdk/openai", "gpt-5.5").provider
+  const catalog = { groq, openai }
+  expect(deskEffortLevels({ provider: "groq", model: "openai/gpt-oss-120b" }, catalog)).toEqual(["low", "medium", "high"])
+  expect(deskEffortLevels({ provider: "groq", model: "openai/gpt-oss-120b", subagents: { provider: "openai", model: "gpt-5.5" } }, catalog)).toEqual(supportedEfforts({ provider: openai, model: "gpt-5.5" }))
+  expect(deskEffortLevels({ provider: "openai", model: "gpt-5.5", desk: { provider: "groq", model: "openai/gpt-oss-120b" } }, catalog)).toEqual(["low", "medium", "high"])
+  expect(deskEffortLevels({ provider: "groq", model: "x", subagents: { model: "auto" } }, catalog)).toBeUndefined()
+  expect(deskEffortLevels({ provider: "nope", model: "x" }, catalog)).toBeUndefined()
 })

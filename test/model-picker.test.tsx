@@ -45,7 +45,7 @@ afterEach(async () => {
   // that model back from model.json (seen with --randomize, seed 101).
   await rm(modelPrefsFile(), { force: true })
   resetNotifications()
-  setState({ dialog: undefined, modelPrefs: { favorite: [], recent: [] }, provider: undefined, model: undefined, effort: undefined, askEffort: true })
+  setState({ dialog: undefined, modelPrefs: { favorite: [], recent: [] }, provider: undefined, model: undefined, effort: undefined, effortSettings: {}, askEffort: true })
 })
 afterAll(async () => {
   setState({ catalog: {}, connected: [] })
@@ -173,7 +173,7 @@ test("enter on a model with effort levels goes on to the effort step; nothing is
   setup!.mockInput.pressEnter()
   let f = await frameWith("Effort cho gemini-3.1-pro")
   if (process.env.SHOW_FRAME) console.log(f)
-  expect(f).toMatch(/❯\s+auto\s+đang dùng · để provider tự chọn\s+mặc định của model/)
+  expect(f).toMatch(/❯\s+auto\s+đã lưu cho model này · để provider tự chọn\s+mặc định của model/)
   expect(f).toMatch(/○ low\s+thinkingLevel low/)
   expect(f).toMatch(/● high\s+thinkingLevel high/)
   expect(f).not.toContain("medium")
@@ -187,7 +187,7 @@ test("enter on a model with effort levels goes on to the effort step; nothing is
   setup!.mockInput.pressEnter()
   await until(() => state.dialog === undefined, 5_000, "the dialog to close")
   expect({ provider: state.provider, model: state.model, effort: state.effort }).toEqual({ provider: "google", model: "gemini-3.1-pro", effort: "low" })
-  expect(await configJson()).toEqual({ provider: "google", model: "gemini-3.1-pro", effort: "low" })
+  expect(await configJson()).toEqual({ provider: "google", model: "gemini-3.1-pro", efforts: { google: { "gemini-3.1-pro": "low" } } })
   expect(state.modelPrefs.recent[0]).toEqual({ provider: "google", model: "gemini-3.1-pro" })
   expect(state.notification?.text).toContain("Model: Google · gemini-3.1-pro · effort low")
 })
@@ -216,24 +216,35 @@ test("esc on the effort step goes back to the list on the same row and filter; n
   expect(await readFile(path.join(home, "config.json"), "utf8")).toBe("{}\n")
 })
 
-test("a saved level the model lacks: the row it runs as is highlighted, and enter on it keeps the saved level", async () => {
-  await writeFile(path.join(home, "config.json"), '{"effort":"max"}\n')
-  setState("effort", "max")
+test("each model's own saved level is highlighted; another model's level never shows up stepped down", async () => {
+  const efforts = { google: { "gemini-3.1-pro": "high" } }
+  await writeFile(path.join(home, "config.json"), JSON.stringify({ effort: "max", efforts }) + "\n")
+  setState({ effortSettings: { effort: "max", efforts: efforts as never } })
   await open()
-  setup!.mockInput.pressArrow("down") // Gemini 3.5 Flash Lite: up to high
+  setup!.mockInput.pressArrow("down") // Gemini 3.5 Flash Lite: up to high, nothing saved for it
   setup!.mockInput.pressEnter()
-  const f = await frameWith("Effort cho gemini-3.5-flash-lite")
-  expect(selected(f)).toMatch(/● high\s+đang dùng · max chạy như high với model này/)
+  let f = await frameWith("Effort cho gemini-3.5-flash-lite")
+  // The older single max is not a level it has: auto, not "max runs as high".
+  expect(selected(f)).toMatch(/auto\s+đã lưu cho model này/)
+  expect(f).not.toContain("chạy như")
   setup!.mockInput.pressEnter()
   await until(() => state.dialog === undefined, 5_000, "the dialog to close")
-  expect(await configJson()).toEqual({ effort: "max", provider: "google", model: "gemini-3.5-flash-lite" })
-  expect(state.effort).toBe("max")
-  expect(state.notification?.text).toContain("effort high")
+  expect(state.effort).toBeUndefined()
+  expect(state.notification?.text).toContain("effort auto")
+  // Gemini 3.1 Pro has its own high.
+  await open()
+  setup!.mockInput.pressEnter()
+  f = await frameWith("Effort cho gemini-3.1-pro")
+  expect(selected(f)).toMatch(/● high\s+đã lưu cho model này/)
+  setup!.mockInput.pressEnter()
+  await until(() => state.dialog === undefined, 5_000, "the dialog to close")
+  expect(state.effort).toBe("high")
+  expect(await configJson()).toEqual({ effort: "max", efforts, provider: "google", model: "gemini-3.1-pro" })
 })
 
-test("moving off the highlighted row and back, then enter, saves that row's level", async () => {
-  await writeFile(path.join(home, "config.json"), '{"effort":"max"}\n')
-  setState("effort", "max")
+test("moving off the highlighted row and back, then enter, saves that row's level for that model only", async () => {
+  await writeFile(path.join(home, "config.json"), JSON.stringify({ efforts: { google: { "gemini-3.5-flash-lite": "high", "gemini-3.1-pro": "low" } } }) + "\n")
+  setState({ effortSettings: { efforts: { google: { "gemini-3.5-flash-lite": "high", "gemini-3.1-pro": "low" } } } })
   await open()
   setup!.mockInput.pressArrow("down") // Gemini 3.5 Flash Lite
   setup!.mockInput.pressEnter()
@@ -242,20 +253,21 @@ test("moving off the highlighted row and back, then enter, saves that row's leve
   setup!.mockInput.pressArrow("up") // back to high
   setup!.mockInput.pressEnter()
   await until(() => state.dialog === undefined, 5_000, "the dialog to close")
-  expect(await configJson()).toEqual({ effort: "high", provider: "google", model: "gemini-3.5-flash-lite" })
+  expect(await configJson()).toEqual({ efforts: { google: { "gemini-3.5-flash-lite": "high", "gemini-3.1-pro": "low" } }, provider: "google", model: "gemini-3.5-flash-lite" })
   expect(state.effort).toBe("high")
 })
 
-test("auto clears a saved level", async () => {
+test("auto is saved for the model, over the older single effort", async () => {
   await writeFile(path.join(home, "config.json"), '{"effort":"high"}\n')
-  setState("effort", "high")
+  setState({ effortSettings: { effort: "high" } })
   await open()
-  setup!.mockInput.pressEnter() // Gemini 3.1 Pro
-  await frameWith("Effort cho gemini-3.1-pro")
+  setup!.mockInput.pressEnter() // Gemini 3.1 Pro: the older high is a level it has
+  const f = await frameWith("Effort cho gemini-3.1-pro")
+  expect(selected(f)).toMatch(/● high\s+đã lưu cho model này/)
   setup!.mockInput.pressArrow("down") // high → auto (wraps)
   setup!.mockInput.pressEnter()
   await until(() => state.dialog === undefined, 5_000, "the dialog to close")
-  expect(await configJson()).toEqual({ provider: "google", model: "gemini-3.1-pro" })
+  expect(await configJson()).toEqual({ effort: "high", efforts: { google: { "gemini-3.1-pro": "auto" } }, provider: "google", model: "gemini-3.1-pro" })
   expect(state.effort).toBeUndefined()
 })
 
@@ -295,7 +307,7 @@ test("an OpenRouter model gets the effort step with the levels its catalog entry
     if (process.env.SHOW_FRAME) console.log(f)
     expect(f).toMatch(/○ low\s+reasoning\.effort low/)
     expect(f).toMatch(/◐ medium\s+reasoning\.effort medium/)
-    expect(f).toMatch(/● high\s+reasoning\.effort high/)
+    expect(f).toMatch(/● high\s+(đã lưu cho model này\s+)?reasoning\.effort high/)
     expect(f).toMatch(/◉ max\s.*reasoning\.effort max/)
     expect(f).not.toContain("xhigh")
     expect(f).not.toContain("none")
@@ -306,7 +318,7 @@ test("an OpenRouter model gets the effort step with the levels its catalog entry
     setup!.mockInput.pressArrow("down") // high
     setup!.mockInput.pressEnter()
     await until(() => state.dialog === undefined, 5_000, "the dialog to close")
-    expect(await configJson()).toEqual({ provider: "openrouter", model: "anthropic/claude-sonnet-4.6", effort: "high" })
+    expect(await configJson()).toEqual({ provider: "openrouter", model: "anthropic/claude-sonnet-4.6", efforts: { openrouter: { "anthropic/claude-sonnet-4.6": "high" } } })
   } finally {
     setState({ catalog: catalog as never, connected: ["google", "groq"] })
   }

@@ -94,7 +94,7 @@ export async function prepareHome(from: string, to: string, target: { provider: 
   for (const file of HOME_FILES) await copyFile(path.join(from, file), path.join(to, file)).catch(() => {})
   // The pin comes from this run's flags only, never from the user's config: a run states it.
   const pin = routing ? { openrouter: { routing: { [target.model]: routing } } } : {}
-  await writeFile(path.join(to, "config.json"), JSON.stringify({ ...target, ...(options.effort ? { effort: options.effort } : {}), ...(ablated?.setup.has("tool-deferral") ? { toolSearch: "off" } : {}), ...pin }))
+  await writeFile(path.join(to, "config.json"), JSON.stringify({ ...target, ...(options.effort ? { efforts: { [target.provider]: { [target.model]: options.effort } } } : {}), ...(ablated?.setup.has("tool-deferral") ? { toolSearch: "off" } : {}), ...pin }))
   if (!options.investor) return {}
   const body = await readFile(options.investor)
   await writeFile(path.join(to, "INVESTOR.md"), body)

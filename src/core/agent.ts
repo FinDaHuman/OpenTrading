@@ -20,7 +20,7 @@ import {
   type LanguageModelMiddleware,
 } from "ai"
 import { ChatSetupError, describeError, resolveTarget, type Target } from "./chat"
-import { effortOptions, isEffort, mergeProviderOptions, type Effort } from "./effort"
+import { effortOptions, mergeProviderOptions, savedEffort, type Effort } from "./effort"
 import type { AgentEvent } from "./events"
 import type { Ablations } from "./ablation"
 import { bindLenient, bindTurn, checkFits, type Bound, type Waiver } from "./memory/binding/bind"
@@ -1161,9 +1161,9 @@ export async function summarizeConversation(
 ): Promise<string> {
   opts = { ...opts, memory: undefined, constraints: undefined }
   let head = labelsOnly(opts.head)
-  // The same effort as the conversation's turns (config `effort` unless the caller passes one).
-  const configured = (await loadConfig()).effort
-  const effort = opts.effort ?? (isEffort(configured) ? configured : undefined)
+  // The same effort as the conversation's turns (the level saved for this model unless the caller passes one).
+  const summaryTarget = opts.target ?? (await resolveTarget().catch(() => undefined))
+  const effort = opts.effort ?? (summaryTarget ? savedEffort(await loadConfig(), summaryTarget) : undefined)
   // Not an answer turn, and idle compaction runs while the user is away: a failed source is left out,
   // never held (the profile; constraints are left out above).
   const bound = await bindLenient({ role: opts.role ?? "main", constraints: opts.constraints })
@@ -1307,8 +1307,11 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   }
 
   const config = await loadConfig()
-  // The main agent's effort comes from config; a subagent's is resolved by its manager.
-  if (opts.role !== "subagent" && opts.effort === undefined && isEffort(config.effort)) opts = { ...opts, effort: config.effort }
+  // The main agent's effort is the level saved for its model; a subagent's is resolved by its manager.
+  if (opts.role !== "subagent" && opts.effort === undefined) {
+    const saved = savedEffort(config, target0)
+    if (saved) opts = { ...opts, effort: saved }
+  }
   const finance = opts.financePolicy?.enabled ? new FinancePolicyState({...opts.financePolicy,auditContext:opts.financePolicy.auditContext ?? opts.toolAuditContext}, opts.input) : undefined
   const commonLocalRejections: Record<string,unknown>[] = []
   opts = {...opts, financeState: finance}

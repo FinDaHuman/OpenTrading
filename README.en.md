@@ -226,25 +226,26 @@ Effort tells the model how much to think before answering: `low` ○, `medium` �
 
 ```
 Effort · Groq · openai/gpt-oss-120b
-❯ Phiên chính      ◂ ◐ medium ▸        model nhận: low · medium · high
-  Subagent         ◂ theo phiên ▸      loại agent có effort riêng thì dùng của nó
-  Ultradesk        ◂ ● high ▸          agent trong mỗi run; đổi riêng từng run trên thẻ duyệt
+❯ Phiên chính      ◂ ◐ medium ▸        model nhận: low · medium · high · lưu riêng cho model này
+  Subagent         ◂ theo model ▸      mức của openai/gpt-oss-120b: low · medium · high
+  Ultradesk        ◂ ● high ▸          mức của openai/gpt-oss-120b: low · medium · high
   Quy mô ultradesk ◂ small ▸           mặc định trên thẻ duyệt (small → unrestricted)
 ↑↓ chọn · ←→ đổi (lưu ngay) · enter/esc đóng · ctrl+t đổi nhanh effort phiên chính
 ```
 
-Rows: main session, subagents (follow the session unless the agent type sets its own), ultradesk agents (each run can override it on its approval card), and the default ultradesk size.
+Rows: main session, subagents (the level saved for their model unless the agent type sets its own), ultradesk agents (each run can override it on its approval card), and the default ultradesk size. Each row offers only the levels of the model it runs on.
 
 - `←→` changes a value and saves it at once; your next question uses it.
-- `/effort high` (or `off`, `low`, `medium`, `xhigh`, `max`, `auto`) sets the main session directly.
+- **Each model remembers its own level** and only its levels are offered (read from the local catalog, no request). Switching models runs the level saved for the new one; a model with nothing saved runs `auto`.
+- `/effort high` (or `off`, `low`, `medium`, `xhigh`, `max`, `auto`) sets it for the current model. A level the model lacks is refused, with the levels it takes.
 - `/model`: after a model with several effort levels, a list of `auto` plus that model's levels appears.
-  - Enter on the preselected row, before moving, keeps the saved effort.
+  - The level saved for that model is preselected; Enter on it, before moving, only switches the model.
   - Esc goes back to the model list.
   - `/config` → **Hỏi effort khi chọn model** ("ask for effort when picking a model") turns this step off.
 - **`ctrl+t`** in the prompt cycles `auto` → the levels the current model takes → `auto`.
-- The status bar shows the level the model really receives, e.g. `Groq · openai/gpt-oss-120b ● high`.
-  - A level the model lacks runs as the nearest lower one (`xhigh` on a model that stops at `high` → `high`); `/effort` says so.
-  - Models without effort levels (most non-reasoning models): `ctrl+t` says it cannot change; the value is still saved for other models.
+- The status bar shows the level the current model runs at, e.g. `Groq · openai/gpt-oss-120b ● high`.
+  - A level written into an agent type or an ultradesk playbook that the model lacks runs as the nearest lower one; the run's row shows △.
+  - Models without effort levels (most non-reasoning models): `ctrl+t` says it cannot change.
 
 Which model takes which level (Gemini 3/2.5, Claude, OpenAI, Groq gpt-oss, OpenRouter): [docs/effort.md](docs/effort.md).
 
@@ -367,7 +368,7 @@ Most settings are changed in the TUI (`/config`, `/effort`, `/model`, `/permissi
 
 | File | Contents |
 | --- | --- |
-| `config.json` | Provider/model, `effort`, `subagents`, `desk` (size, agent/request caps, effort, keyword…), auto-compact, permissions, UI, `update` (new version notice) |
+| `config.json` | Provider/model, `efforts` (per model), `subagents`, `desk` (size, agent/request caps, effort, keyword…), auto-compact, permissions, UI, `update` (new version notice) |
 | `auth.json` | API keys (mode 600) |
 | `mcp.json` (and a project's `.mcp.json`) | MCP servers, same format as Claude Code |
 | `model.json` | Favorite and recent models |

@@ -468,8 +468,8 @@ export function ConfigDialog(props: { runtime: Runtime }) {
               },
               {
                 label: "Effort",
-                hint: `phiên ${config()?.effort ?? "auto"} · subagent ${config()?.subagents?.effort ?? "theo phiên"} · ultradesk ${config()?.desk?.effort ?? "như subagent"} · enter mở /effort (ctrl+t đổi nhanh)`,
-                mark: isEffort(config()?.effort) ? "●" : "○",
+                hint: `phiên ${state.effort ?? "auto"} (lưu riêng cho ${state.model ?? "model"}) · subagent ${config()?.subagents?.effort ?? "theo model"} · ultradesk ${config()?.desk?.effort ?? "như subagent"} · enter mở /effort (ctrl+t đổi nhanh)`,
+                mark: state.effort ? "●" : "○",
                 value: "effort" as Setting,
               },
               {
