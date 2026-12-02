@@ -5,6 +5,12 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ## [Unreleased]
 
+## [0.5.2] — 2026-12-03
+
+Reasoning effort for OpenRouter models, an `off` level, and effort remembered per model: every picker offers only
+the levels the model has. Also fixes reasoning settings for side calls on OpenRouter and updates dependencies. Update
+with `ot update` (npm: `npm i -g @findahuman/opentrading@latest`).
+
 ### Added
 
 - Reasoning effort for OpenRouter models: `/effort`, ctrl+t and the effort step of `/model` now offer the levels each
@@ -45,6 +51,9 @@ adopt Semantic Versioning when it exposes a stable public API.
 - README (both languages) describes the buy/hold/sell recommendations of #437 and its disclaimer is rewritten to
   match: recommendations come from AI models and tool data, not a licensed adviser; no orders; the user decides.
   It also says the prompts sent to the model are in English, and covers `rN.json` data results and card auto-save.
+
+- Dependencies: AI SDK 7.0.181 (and its provider packages), OpenTUI 0.9.9, solid-js 1.9.20, unpdf 2.2.2. The patch
+  for babel-plugin-module-resolver is gone: OpenTUI 0.9.9 no longer uses that plugin.
 
 ## [0.5.1] — 2026-11-25
 
