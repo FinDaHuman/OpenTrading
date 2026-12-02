@@ -201,3 +201,70 @@ test("sideRequest: any Google model with effort levels gets its lowest thinkingL
     google: { thinkingConfig: { thinkingLevel: "low", includeThoughts: false } },
   })
 })
+
+// --- OpenRouter: the levels each model lists in the catalog ---
+
+const OR = "@openrouter/ai-sdk-provider"
+const efforts = (...values: unknown[]) => [{ type: "effort", values }]
+
+test("openrouter: levels come from the catalog, lowest first, without none/minimal", () => {
+  // anthropic/claude-sonnet-4.6 lists none and max but no xhigh.
+  const sonnet = withOptions(OR, "anthropic/claude-sonnet-4.6", efforts("none", "low", "medium", "high", "max"))
+  expect(supportedEfforts(sonnet)).toEqual(["low", "medium", "high", "max"])
+  expect(effectiveEffort(sonnet, "xhigh")).toBe("high")
+  expect(effortOptions(sonnet, "max")).toEqual({ openrouter: { reasoning: { effort: "max" } } })
+  expect(effortDetail(sonnet, "high")).toBe("reasoning.effort high")
+  // OpenRouter's own API lists levels highest first: the order must not matter.
+  const reversed = withOptions(OR, "x-ai/grok-4.7", efforts("xhigh", "high", "medium", "low"))
+  expect(supportedEfforts(reversed)).toEqual(["low", "medium", "high", "xhigh"])
+  expect(effectiveEffort(reversed, "max")).toBe("xhigh")
+  expect(effectiveEffort(reversed, "medium")).toBe("medium")
+})
+
+test("openrouter: a gap steps down to the level below; unknown names and nulls are dropped", () => {
+  // z-ai/glm-5.3: low/high/max.
+  const glm = withOptions(OR, "z-ai/glm-5.3", efforts("low", "high", "max", null, "turbo", "high"))
+  expect(supportedEfforts(glm)).toEqual(["low", "high", "max"])
+  expect(effectiveEffort(glm, "medium")).toBe("low")
+  expect(effectiveEffort(glm, "xhigh")).toBe("high")
+  // deepseek/deepseek-v4-pro: none/high/xhigh — low is below every level it has, so its lowest.
+  expect(effectiveEffort(withOptions(OR, "deepseek/deepseek-v4-pro", efforts("none", "high", "xhigh")), "low")).toBe("high")
+})
+
+test("openrouter: no effort list (toggle, [], budget only, not reasoning) means no knob", () => {
+  expect(supportedEfforts(withOptions(OR, "nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }]))).toEqual([])
+  expect(supportedEfforts(withOptions(OR, "deepseek/deepseek-r1-0528", []))).toEqual([])
+  expect(supportedEfforts(withOptions(OR, "x/budget", [{ type: "budget_tokens", min: 1024, max: 32000 }]))).toEqual([])
+  expect(supportedEfforts(withOptions(OR, "x/none-only", efforts("none", "minimal")))).toEqual([])
+  expect(effortOptions(withOptions(OR, "qwen/qwen3-coder", undefined, false), "high")).toBeUndefined()
+  expect(effortOptions(withOptions(OR, "x/no-options", undefined), "high")).toBeUndefined()
+})
+
+test("openrouter: a gateway that reuses the SDK (standardcompute) gets no effort", () => {
+  const gateway = withOptions(OR, "anthropic/claude-sonnet-4.6", efforts("low", "medium", "high"))
+  ;(gateway.provider as unknown as { api: string }).api = "https://api.stdcmpt.com/v1"
+  expect(supportedEfforts(gateway)).toEqual([])
+  const own = withOptions(OR, "anthropic/claude-sonnet-4.6", efforts("low", "medium", "high"))
+  ;(own.provider as unknown as { api: string }).api = "https://openrouter.ai/api/v1"
+  expect(supportedEfforts(own)).toEqual(["low", "medium", "high"])
+})
+
+test("wire: OpenRouter sends reasoning.effort, max included and stepped down where missing", async () => {
+  const capture = async (t: ReturnType<typeof withOptions>, level: Effort) => {
+    const realFetch = globalThis.fetch
+    let sent: Record<string, unknown> = {}
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body))
+      throw new Error("captured")
+    }) as unknown as typeof fetch
+    try {
+      await generateText({ model: languageModel(t.provider, t.model, "x"), prompt: "hi", maxRetries: 0, providerOptions: effortOptions(t, level) } as never).catch(() => {})
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    return sent
+  }
+  // max is outside the provider's TS type but reaches the body (its options are spread raw).
+  expect((await capture(withOptions(OR, "anthropic/claude-opus-5.5", efforts("low", "medium", "high", "xhigh", "max")), "max")).reasoning).toEqual({ effort: "max" })
+  expect((await capture(withOptions(OR, "openai/gpt-oss-120b", efforts("low", "medium", "high")), "xhigh")).reasoning).toEqual({ effort: "high" })
+})

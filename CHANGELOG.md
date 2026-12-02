@@ -5,6 +5,14 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ## [Unreleased]
 
+### Added
+
+- Reasoning effort for OpenRouter models: `/effort`, ctrl+t and the effort step of `/model` now offer the levels each
+  OpenRouter model lists in the models.dev catalog (`reasoning_options`), sent as `reasoning.effort`. A level the
+  model lacks steps down as for other providers. Models that only have an on/off switch or a token budget, and
+  gateways that reuse the OpenRouter SDK, still have no knob. Before, nothing was sent and every OpenRouter model ran
+  at its own default; ultradesk playbooks and compaction now send their effort on OpenRouter too.
+
 ### Changed
 
 - README (both languages) describes the buy/hold/sell recommendations of #437 and its disclaimer is rewritten to

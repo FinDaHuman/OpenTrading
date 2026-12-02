@@ -1,9 +1,10 @@
-import { sdkOf } from "./providers"
-import type { CatalogProvider } from "./catalog"
+import { isOpenRouter, sdkOf } from "./providers"
+import type { CatalogModel, CatalogProvider } from "./catalog"
 
 /**
  * Reasoning effort, named as Claude Code names it. Each provider spells it its own way
- * (Gemini thinkingLevel/thinkingBudget, Anthropic effort, OpenAI and Groq reasoningEffort);
+ * (Gemini thinkingLevel/thinkingBudget, Anthropic effort, OpenAI and Groq reasoningEffort,
+ * OpenRouter reasoning.effort);
  * effortOptions() translates. A level a model lacks steps down to the highest one it has
  * (Claude Code: "xhigh runs as high on Opus 4.6"; codex validates against the model's levels).
  */
@@ -67,6 +68,15 @@ function schemeFor(target: EffortTarget): Scheme | undefined {
   }
   if (npm === "@ai-sdk/groq" && /gpt-oss/.test(id)) {
     return { levels: UP_TO_HIGH, options: (level) => ({ groq: { reasoningEffort: level } }), detail: (level) => `reasoningEffort ${level}` }
+  }
+  // OpenRouter itself (not a gateway that reuses its SDK): the levels each model lists in the
+  // catalog. One id there is many vendors, so no id pattern could know them; a model that
+  // lists none (an on/off toggle, a token budget, nothing) gets no knob, as OpenRouter's own
+  // models API says ("When omitted, the model does not expose effort selection").
+  if (npm === "@openrouter/ai-sdk-provider" && isOpenRouter(baseURL)) {
+    const levels = catalogEfforts(info).filter(isEffort)
+    if (levels.length === 0) return undefined
+    return { levels, options: (level) => ({ openrouter: { reasoning: { effort: level } } }), detail: (level) => `reasoning.effort ${level}` }
   }
   return undefined
 }
@@ -175,12 +185,24 @@ const lowest = (values: string[]) =>
   [...values].sort((a, b) => (EFFORT_ORDER.indexOf(a) + 1 || 99) - (EFFORT_ORDER.indexOf(b) + 1 || 99))[0]
 
 /**
+ * The effort names a model lists in the catalog (`reasoning_options`), lowest first and without
+ * repeats. Sorted because the order is not promised: OpenRouter's own API lists them highest
+ * first, and effectiveEffort steps down along this order. Names outside EFFORT_ORDER and
+ * non-strings (opencode's schema allows null) are dropped.
+ */
+function catalogEfforts(info: CatalogModel | undefined): string[] {
+  const values = (info?.reasoning_options ?? []).flatMap((o) => (o.type === "effort" && Array.isArray(o.values) ? o.values : []))
+  const known = values.filter((v): v is string => typeof v === "string" && EFFORT_ORDER.includes(v))
+  return [...new Set(known)].sort((a, b) => EFFORT_ORDER.indexOf(a) - EFFORT_ORDER.indexOf(b))
+}
+
+/**
  * Least reasoning a model takes, from its catalog `reasoning_options`: off when it can be turned
  * off, else its lowest effort. undefined: no setting known (send nothing).
  */
 function leastReasoning(target: EffortTarget): ProviderOptions | undefined {
   const options = target.provider.models[target.model]?.reasoning_options ?? []
-  const efforts = options.flatMap((o) => (o.type === "effort" ? o.values : []))
+  const efforts = catalogEfforts(target.provider.models[target.model])
   const { npm } = sdkOf(target.provider, target.model)
   if (npm === "@ai-sdk/google") {
     // Effort levels mean thinkingLevel (Gemini 3 and later, the *-latest aliases): flash-lite's

@@ -97,7 +97,7 @@ const OPENROUTER_APP = {
 }
 
 /** Other gateways reuse the OpenRouter SDK (models.dev: standardcompute); they get no OpenRouter headers. */
-function isOpenRouter(baseURL: string | undefined) {
+export function isOpenRouter(baseURL: string | undefined) {
   if (!baseURL) return true
   try {
     const host = new URL(baseURL).hostname
