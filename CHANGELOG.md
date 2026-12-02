@@ -13,6 +13,14 @@ adopt Semantic Versioning when it exposes a stable public API.
   gateways that reuse the OpenRouter SDK, still have no knob. Before, nothing was sent and every OpenRouter model ran
   at its own default; ultradesk playbooks and compaction now send their effort on OpenRouter too.
 
+### Fixed
+
+- The auto-mode (▸▸) classifier on an OpenRouter model asks for the least reasoning the model allows (off where it
+  can be turned off, else its lowest level) and gets room for it. Before, it sent nothing, so each check ran at the
+  model's default (high on DeepSeek and Grok). Other providers keep the setting the classifier was measured with.
+- Session titles and web_fetch's page reader turn reasoning off on Claude via OpenRouter with `enabled: false`:
+  OpenRouter's docs say Claude rejects `effort: "none"`, which was sent before.
+
 ### Changed
 
 - README (both languages) describes the buy/hold/sell recommendations of #437 and its disclaimer is rewritten to

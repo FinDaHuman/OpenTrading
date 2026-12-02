@@ -1,6 +1,6 @@
 import { generateText, type LanguageModel } from "ai"
 import { describeError, type Target } from "../../chat"
-import { lowThinking, needsHeadroom, THINKING_HEADROOM } from "../../effort"
+import { classifierThinking, lowThinking, needsHeadroom, THINKING_HEADROOM } from "../../effort"
 import { languageModel } from "../../providers"
 import { classifyFailure } from "../../retry"
 import { effectiveList, labelOf, type AutoModeConfig } from "./rules"
@@ -152,8 +152,9 @@ export async function classify(input: ClassifyInput, target: Target, signal: Abo
   const model = languageModel(target.provider, target.model, target.apiKey, { routing: target.routing })
   const system = systemPrompt(input)
   const prompt = userContent(input) + (input.handoff ? HANDOFF(input.handoff) : "")
-  const providerOptions = lowThinking(target)
-  const headroom = needsHeadroom(target) ? THINKING_HEADROOM : 0
+  const thinking = classifierThinking(target)
+  const providerOptions = thinking.providerOptions
+  const headroom = thinking.headroom ? THINKING_HEADROOM : 0
   let requests = 0
   const once = (suffix: string, maxOutputTokens: number, ms: number) => {
     requests++
