@@ -36,18 +36,15 @@ adopt Semantic Versioning when it exposes a stable public API.
   model's default (high on DeepSeek and Grok). Other providers keep the setting the classifier was measured with.
 - Session titles and web_fetch's page reader turn reasoning off on Claude via OpenRouter with `enabled: false`:
   OpenRouter's docs say Claude rejects `effort: "none"`, which was sent before.
+- web_search's native search call (Gemini grounding, Claude and OpenAI web search) asks for the least reasoning the
+  model takes and gets room for it on top of its 1500 tokens, as session titles and web_fetch already do. Gemini 3
+  thinks at high by default, and its thoughts could use up the summary's budget.
 
 ### Changed
 
 - README (both languages) describes the buy/hold/sell recommendations of #437 and its disclaimer is rewritten to
   match: recommendations come from AI models and tool data, not a licensed adviser; no orders; the user decides.
   It also says the prompts sent to the model are in English, and covers `rN.json` data results and card auto-save.
-
-### Fixed
-
-- web_search's native search call (Gemini grounding, Claude and OpenAI web search) asks for the least reasoning the
-  model takes and gets room for it on top of its 1500 tokens, as session titles and web_fetch already do. Gemini 3
-  thinks at high by default, and its thoughts could use up the summary's budget.
 
 ## [0.5.1] — 2026-11-25
 
