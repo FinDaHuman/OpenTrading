@@ -49,6 +49,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const { App, deliverNotices } = await import("../src/tui/app")
 const { ConfigDialog } = await import("../src/tui/dialogs/config")
+const { memorySettingsSettled } = await import("../src/tui/dialogs/memory-settings")
 const { state, setState } = await import("../src/tui/state")
 const { resetNotifications } = await import("../src/tui/notify")
 const { closeMemory, createMemory, initRuntime, switchMemory } = await import("../src/core/runtime")
@@ -86,6 +87,8 @@ afterEach(async () => {
   setup?.renderer.destroy()
   setup = undefined
   if (runtime) {
+    // A memory choice picked in /config may still be applying: closed first, the store would open after.
+    await memorySettingsSettled(runtime)
     await startSession(runtime, "clear")
     closeMemory(runtime)
     switchMemory(runtime, new NoopMemory())
