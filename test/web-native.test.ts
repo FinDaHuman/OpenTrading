@@ -60,3 +60,19 @@ test("which providers get a native search: OpenAI only on its own API; others fa
   expect(nativeSearchSetup(target("@ai-sdk/openai"), { blocked: ["x.vn"] })).toBeUndefined()
   expect(nativeSearchSetup(target("@ai-sdk/groq"), {})).toBeUndefined()
 })
+
+test("the search call gets the least reasoning and room for it; a model that does not reason keeps 1500 tokens", async () => {
+  const thinking = target("@ai-sdk/google")
+  Object.assign(thinking.provider.models["gemini-3.1-flash-lite"]!, { reasoning: true, reasoning_options: [{ type: "effort", values: ["minimal", "low", "medium", "high"] }] })
+  await nativeSearch("VCB", thinking, {}, new AbortController().signal)
+  const config = bodies.at(-1)!.body.generationConfig as { maxOutputTokens: number; thinkingConfig: unknown }
+  expect(config.maxOutputTokens).toBe(1500 + 2048)
+  expect(config.thinkingConfig).toEqual({ thinkingLevel: "minimal", includeThoughts: false })
+
+  const plain = target("@ai-sdk/google", undefined, "gemini-2.0-flash")
+  Object.assign(plain.provider.models["gemini-2.0-flash"]!, { reasoning: false })
+  await nativeSearch("VCB", plain, {}, new AbortController().signal)
+  const plainConfig = bodies.at(-1)!.body.generationConfig as { maxOutputTokens: number; thinkingConfig?: unknown }
+  expect(plainConfig.maxOutputTokens).toBe(1500)
+  expect(plainConfig.thinkingConfig).toBeUndefined()
+})
