@@ -40,8 +40,8 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@mozilla/readability": "0.6.0",
     "@openrouter/ai-sdk-provider": "3.1.0",
-    "@opentui/core": "0.9.7",
-    "@opentui/solid": "0.9.7",
+    "@opentui/core": "0.9.9",
+    "@opentui/solid": "0.9.9",
     "ai": "7.0.181",
     "ajv": "8.20.0",
     "linkedom": "0.18.15",
@@ -61,8 +61,5 @@
     "@hono/node-server": "2.1.6",
     "glob": "14.0.2",
     "minimatch": "11.0.8"
-  },
-  "patchedDependencies": {
-    "babel-plugin-module-resolver@5.0.2": "patches/babel-plugin-module-resolver@5.0.2.patch"
   }
 }
