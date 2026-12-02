@@ -60,7 +60,7 @@ function EffortStep(props: { model: ModelRef; onPick: (effort?: { level: Effort 
   const items = (["auto", ...levels] as Level[]).map((level) => ({
     label: level,
     mark: level === "auto" ? " " : EFFORT_SYMBOL[level],
-    hint: [now(level), level === "auto" ? "để provider tự chọn" : undefined, level === "xhigh" || level === "max" ? "tốn quota nhanh hơn" : undefined].filter(Boolean).join(" · "),
+    hint: [now(level), level === "auto" ? "để provider tự chọn" : level === "off" ? "tắt suy luận" : undefined, level === "xhigh" || level === "max" ? "tốn quota nhanh hơn" : undefined].filter(Boolean).join(" · "),
     right: level === "auto" ? "mặc định của model" : effortDetail(target, level),
     value: level,
   }))

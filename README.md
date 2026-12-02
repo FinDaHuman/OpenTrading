@@ -226,7 +226,7 @@ Mở TUI thật với một model giả: gõ `ultradesk so sánh FPT, MWG, VNM, 
 
 ## Effort suy luận
 
-Effort cho model biết nên suy nghĩ bao nhiêu trước khi trả lời: `low` ○, `medium` ◐, `high` ●, `xhigh` ◉, `max` ◉ (tên giống Claude Code). Mức cao: trả lời kỹ hơn nhưng chậm hơn và tốn token/quota hơn. `auto` = không gửi effort, provider dùng mặc định.
+Effort cho model biết nên suy nghĩ bao nhiêu trước khi trả lời: `low` ○, `medium` ◐, `high` ●, `xhigh` ◉, `max` ◉ (tên giống Claude Code). Mức cao: trả lời kỹ hơn nhưng chậm hơn và tốn token/quota hơn. `auto` = không gửi effort, provider dùng mặc định. `off` ⊘ tắt suy luận ở model cho phép tắt; model bắt buộc suy luận thì chạy như mức thấp nhất của nó.
 
 **`/effort`** mở một bảng:
 
@@ -240,13 +240,13 @@ Effort · Groq · openai/gpt-oss-120b
 ```
 
 - `←→` đổi và lưu ngay; lượt hỏi tiếp theo dùng mức mới.
-- `/effort high` (hoặc `low`, `medium`, `xhigh`, `max`, `auto`) đặt thẳng cho phiên chính.
+- `/effort high` (hoặc `off`, `low`, `medium`, `xhigh`, `max`, `auto`) đặt thẳng cho phiên chính.
 - `/model`: chọn model có nhiều mức effort thì hiện bảng `auto` + các mức model đó nhận. Enter ngay trên dòng tô sẵn (chưa di chuyển) giữ effort đã lưu; esc quay lại danh sách model. Tắt bước này trong `/config` → **Hỏi effort khi chọn model**.
 - **`ctrl+t`** ở ô nhập: xoay vòng `auto` → các mức model đang dùng nhận được → `auto`.
 - Thanh trạng thái hiện mức model thật sự nhận, ví dụ `Groq · openai/gpt-oss-120b ● high`. Mức model không có thì chạy như mức thấp hơn gần nhất (`xhigh` trên model chỉ tới `high` → `high`); bảng `/effort` ghi rõ điều đó.
 - Model không có mức effort (đa số model không suy luận): `ctrl+t` báo không đổi được; giá trị vẫn lưu cho model khác.
 
-Model nào nhận mức nào (Gemini 3/2.5, Claude, OpenAI, Groq gpt-oss): [docs/effort.md](docs/effort.md).
+Model nào nhận mức nào (Gemini 3/2.5, Claude, OpenAI, Groq gpt-oss, OpenRouter): [docs/effort.md](docs/effort.md).
 
 ## Lệnh trong TUI
 

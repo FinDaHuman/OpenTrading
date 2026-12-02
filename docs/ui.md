@@ -59,7 +59,7 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
   - số subagent đang chạy;
   - gợi ý phím: `esc dừng` khi agent đang chạy, `? phím tắt · / lệnh` khi rảnh.
 - **Status bar** (dòng cuối cùng): provider · model, effort (khi model nhận effort), MCP, skill đang bật, và context đang dùng.
-  - Effort hiện mức thật sự gửi đi, ví dụ `● high` (○ low · ◐ medium · ● high · ◉ xhigh/max); `ctrl+t` đổi nhanh, `/effort` chỉnh cả subagent và ultradesk (xem [effort.md](effort.md)).
+  - Effort hiện mức thật sự gửi đi, ví dụ `● high` (⊘ off · ○ low · ◐ medium · ● high · ◉ xhigh/max); `ctrl+t` đổi nhanh, `/effort` chỉnh cả subagent và ultradesk (xem [effort.md](effort.md)).
   - Luôn hiện `ctx N% · đã dùng/cửa sổ` (như opencode, Codex). Cửa sổ là `limit.input` của model (không có thì `limit.context`), hoặc trần `compactWindow` nếu thấp hơn. Số đã dùng là token của request gần nhất theo provider (đầu vào gồm cả cache, cộng đầu ra), cập nhật sau mỗi bước gọi model.
   - Khi còn ≤ 15% tới ngưỡng tự nén, thêm `còn N% tới tự nén`; N tính theo ngưỡng, như Claude Code.
   - Khi không có gì tự nén nữa (tự nén đã tắt, đã lỗi 3 lần liền, hoặc đã vượt ngưỡng), thêm `· /compact` màu đỏ.

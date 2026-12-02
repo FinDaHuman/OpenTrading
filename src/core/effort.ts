@@ -7,8 +7,9 @@ import type { CatalogModel, CatalogProvider } from "./catalog"
  * OpenRouter reasoning.effort);
  * effortOptions() translates. A level a model lacks steps down to the highest one it has
  * (Claude Code: "xhigh runs as high on Opus 4.6"; codex validates against the model's levels).
+ * `off` turns reasoning off where the model allows it; elsewhere it runs as the lowest level.
  */
-export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const
+export const EFFORT_LEVELS = ["off", "low", "medium", "high", "xhigh", "max"] as const
 export type Effort = (typeof EFFORT_LEVELS)[number]
 
 export const isEffort = (value: unknown): value is Effort => typeof value === "string" && (EFFORT_LEVELS as readonly string[]).includes(value)
@@ -18,15 +19,17 @@ type JsonObject = { [key: string]: Json | undefined }
 type ProviderOptions = Record<string, JsonObject>
 type EffortTarget = { provider: CatalogProvider; model: string }
 
-const ALL: Effort[] = [...EFFORT_LEVELS]
+const ALL: Effort[] = ["low", "medium", "high", "xhigh", "max"]
 const UP_TO_HIGH: Effort[] = ["low", "medium", "high"]
 
-/** Gemini 2.5 thinking budgets (tokens) per level; Pro allows up to 32k, Flash up to 24k. */
-const GEMINI_BUDGET: Record<Effort, number> = { low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 32768 }
+/** Gemini 2.5 thinking budgets (tokens) per level; Pro allows up to 32k, Flash up to 24k; 0 turns Flash's off. */
+const GEMINI_BUDGET: Record<Effort, number> = { off: 0, low: 1024, medium: 4096, high: 8192, xhigh: 16384, max: 32768 }
 
 interface Scheme {
+  /** Lowest first; `off` only where the model can stop reasoning. */
   levels: Effort[]
-  options: (level: Effort) => ProviderOptions
+  /** undefined: nothing to send for that level (off on a Claude the harness never turns thinking on for). */
+  options: (level: Effort) => ProviderOptions | undefined
   /** What the provider receives for `level`, for the effort step of /model. */
   detail: (level: Effort) => string
 }
@@ -44,7 +47,8 @@ function schemeFor(target: EffortTarget): Scheme | undefined {
       return { levels, options: (level) => ({ google: { thinkingConfig: { thinkingLevel: level } } }), detail: (level) => `thinkingLevel ${level}` }
     }
     if (/gemini-2\.5/.test(id)) {
-      const levels: Effort[] = /pro/.test(id) ? ALL : ["low", "medium", "high", "xhigh"]
+      // Flash and Flash-Lite turn thinking off with a zero budget; Pro cannot (128 at least).
+      const levels: Effort[] = /pro/.test(id) ? ALL : ["off", "low", "medium", "high", "xhigh"]
       return {
         levels,
         options: (level) => ({ google: { thinkingConfig: { thinkingBudget: GEMINI_BUDGET[level] } } }),
@@ -57,12 +61,15 @@ function schemeFor(target: EffortTarget): Scheme | undefined {
     // Above high only where thinking is always on: harness requests never turn thinking on,
     // and Claude Code sends high instead to models (Opus 5) that reject the combination.
     if (/claude-(opus-5-5|sonnet-5-5|haiku-5-5|fable)/.test(id)) return anthropic(ALL)
-    if (/claude-(opus-4-[5-8]|sonnet-4-6|opus-5|sonnet-5)/.test(id)) return anthropic(UP_TO_HIGH)
+    // Thinking is off on these unless a request turns it on, which the harness never does:
+    // off sends no effort at all.
+    if (/claude-(opus-4-[5-8]|sonnet-4-6|opus-5|sonnet-5)/.test(id)) return anthropic(["off", ...UP_TO_HIGH])
     return undefined
   }
   // The official OpenAI endpoint only: a third party behind @ai-sdk/openai may reject the field.
   if (npm === "@ai-sdk/openai" && !baseURL) {
-    if (/^gpt-5\.([2-9]|\d{2,})|^gpt-([6-9]|\d{2,})/.test(id)) return openai(["low", "medium", "high", "xhigh"])
+    // "none" turns reasoning off from gpt-5.1 on (opencode: models before 2025-11-13 reject it).
+    if (/^gpt-5\.([2-9]|\d{2,})|^gpt-([6-9]|\d{2,})/.test(id)) return openai(["off", "low", "medium", "high", "xhigh"])
     if (/^(gpt-5|o\d)/.test(id)) return openai(UP_TO_HIGH)
     return undefined
   }
@@ -73,16 +80,43 @@ function schemeFor(target: EffortTarget): Scheme | undefined {
   // catalog. One id there is many vendors, so no id pattern could know them; a model that
   // lists none (an on/off toggle, a token budget, nothing) gets no knob, as OpenRouter's own
   // models API says ("When omitted, the model does not expose effort selection").
+  // `off`: effort "none" where listed (Claude rejects it: enabled:false), or the on/off toggle.
   if (npm === "@openrouter/ai-sdk-provider" && isOpenRouter(baseURL)) {
-    const levels = catalogEfforts(info).filter(isEffort)
+    const listed = catalogEfforts(info)
+    const off = offOnOpenRouter(target, listed)
+    const levels: Effort[] = [...(off ? ["off" as const] : []), ...listed.filter(isEffort).filter((l) => l !== "off")]
     if (levels.length === 0) return undefined
-    return { levels, options: (level) => ({ openrouter: { reasoning: { effort: level } } }), detail: (level) => `reasoning.effort ${level}` }
+    const offText = off && "effort" in off ? "reasoning.effort none" : "reasoning.enabled false"
+    return {
+      levels,
+      options: (level) => ({ openrouter: { reasoning: level === "off" ? off! : { effort: level } } }),
+      detail: (level) => (level === "off" ? offText : `reasoning.effort ${level}`),
+    }
   }
   return undefined
 }
 
-const anthropic = (levels: Effort[]): Scheme => ({ levels, options: (level) => ({ anthropic: { effort: level } }), detail: (level) => `effort ${level}` })
-const openai = (levels: Effort[]): Scheme => ({ levels, options: (level) => ({ openai: { reasoningEffort: level } }), detail: (level) => `reasoningEffort ${level}` })
+const anthropic = (levels: Effort[]): Scheme => ({
+  levels,
+  options: (level) => (level === "off" ? undefined : { anthropic: { effort: level } }),
+  detail: (level) => (level === "off" ? "không bật thinking" : `effort ${level}`),
+})
+const openai = (levels: Effort[]): Scheme => ({
+  levels,
+  options: (level) => ({ openai: { reasoningEffort: level === "off" ? "none" : level } }),
+  detail: (level) => `reasoningEffort ${level === "off" ? "none" : level}`,
+})
+
+/**
+ * How an OpenRouter model stops reasoning, or undefined when it cannot: effort "none" where its
+ * catalog entry lists it (enabled:false for Claude, which rejects "none"), else enabled:false
+ * where it has an on/off toggle. A model with mandatory reasoning has neither.
+ */
+function offOnOpenRouter(target: EffortTarget, listed: string[]): JsonObject | undefined {
+  if (listed.includes("none")) return CLAUDE_ID.test(target.model) ? { enabled: false } : { effort: "none" }
+  const toggle = (target.provider.models[target.model]?.reasoning_options ?? []).some((o) => o.type === "toggle")
+  return toggle ? { enabled: false } : undefined
+}
 
 /** Levels the model accepts, lowest first; empty when it has no effort knob. */
 export function supportedEfforts(target: EffortTarget): Effort[] {
@@ -95,13 +129,21 @@ export function effortDetail(target: EffortTarget, level: Effort): string | unde
   return scheme?.levels.includes(level) ? scheme.detail(level) : undefined
 }
 
-/** The level actually sent: the highest supported one at or below `wanted` (else the lowest). */
+/**
+ * The level actually sent. `off` is only ever an exact match: wanted off on a model that cannot
+ * stop reasoning runs as its lowest level, and no reasoning level steps down to off (low on
+ * deepseek-v4-pro, which lists none/high/xhigh, runs as high; high on a model with only an
+ * on/off switch sends nothing). Any other level: the highest the model has at or below it,
+ * else its lowest.
+ */
 export function effectiveEffort(target: EffortTarget, wanted: Effort | undefined): Effort | undefined {
   if (!wanted) return undefined
   const levels = schemeFor(target)?.levels
   if (!levels?.length) return undefined
+  if (wanted === "off" && levels.includes("off")) return "off"
+  const reasoning = levels.filter((l) => l !== "off")
   const rank = EFFORT_LEVELS.indexOf(wanted)
-  return levels.filter((l) => EFFORT_LEVELS.indexOf(l) <= rank).at(-1) ?? levels[0]
+  return reasoning.filter((l) => EFFORT_LEVELS.indexOf(l) <= rank).at(-1) ?? reasoning[0]
 }
 
 /** Provider options for `wanted`, or undefined (no level asked, or the model has no knob). */
@@ -110,8 +152,8 @@ export function effortOptions(target: EffortTarget, wanted: Effort | undefined):
   return level ? schemeFor(target)!.options(level) : undefined
 }
 
-/** Claude Code's effort glyphs (○ ◐ ● ◉), shown next to the level. */
-export const EFFORT_SYMBOL: Record<Effort, string> = { low: "○", medium: "◐", high: "●", xhigh: "◉", max: "◉" }
+/** Claude Code's effort glyphs (○ ◐ ● ◉), shown next to the level; ⊘ for off. */
+export const EFFORT_SYMBOL: Record<Effort, string> = { off: "⊘", low: "○", medium: "◐", high: "●", xhigh: "◉", max: "◉" }
 
 /**
  * One step through `choices` (undefined = the provider's default, "auto"), wrapping around:

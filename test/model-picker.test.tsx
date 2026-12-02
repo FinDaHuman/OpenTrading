@@ -299,6 +299,8 @@ test("an OpenRouter model gets the effort step with the levels its catalog entry
     expect(f).toMatch(/◉ max\s.*reasoning\.effort max/)
     expect(f).not.toContain("xhigh")
     expect(f).not.toContain("none")
+    expect(f).toMatch(/⊘ off\s+tắt suy luận\s+reasoning\.enabled false/)
+    setup!.mockInput.pressArrow("down") // off
     setup!.mockInput.pressArrow("down") // low
     setup!.mockInput.pressArrow("down") // medium
     setup!.mockInput.pressArrow("down") // high

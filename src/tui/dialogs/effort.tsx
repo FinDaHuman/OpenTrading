@@ -112,7 +112,7 @@ export function EffortDialog() {
           )}
         </For>
         <text fg={color.tx3} marginTop={1} wrapMode="word">
-          {`Effort cao: model nghĩ lâu hơn, trả lời chậm hơn và tốn token/quota hơn. auto = mặc định của provider. ${EFFORT_LEVELS.map((e) => `${EFFORT_SYMBOL[e]} ${e}`).join(" · ")}; mức model thiếu chạy như mức thấp hơn gần nhất.`}
+          {`Effort cao: model nghĩ lâu hơn, trả lời chậm hơn và tốn token/quota hơn. auto = mặc định của provider. ${EFFORT_LEVELS.map((e) => `${EFFORT_SYMBOL[e]} ${e}`).join(" · ")}; mức model thiếu chạy như mức thấp hơn gần nhất. off tắt suy luận nếu model cho phép, không thì chạy mức thấp nhất.`}
         </text>
       </Show>
     </DialogFrame>

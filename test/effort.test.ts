@@ -207,10 +207,10 @@ test("sideRequest: any Google model with effort levels gets its lowest thinkingL
 const OR = "@openrouter/ai-sdk-provider"
 const efforts = (...values: unknown[]) => [{ type: "effort", values }]
 
-test("openrouter: levels come from the catalog, lowest first, without none/minimal", () => {
+test("openrouter: levels come from the catalog, lowest first; none becomes off, minimal is dropped", () => {
   // anthropic/claude-sonnet-4.6 lists none and max but no xhigh.
   const sonnet = withOptions(OR, "anthropic/claude-sonnet-4.6", efforts("none", "low", "medium", "high", "max"))
-  expect(supportedEfforts(sonnet)).toEqual(["low", "medium", "high", "max"])
+  expect(supportedEfforts(sonnet)).toEqual(["off", "low", "medium", "high", "max"])
   expect(effectiveEffort(sonnet, "xhigh")).toBe("high")
   expect(effortOptions(sonnet, "max")).toEqual({ openrouter: { reasoning: { effort: "max" } } })
   expect(effortDetail(sonnet, "high")).toBe("reasoning.effort high")
@@ -231,11 +231,11 @@ test("openrouter: a gap steps down to the level below; unknown names and nulls a
   expect(effectiveEffort(withOptions(OR, "deepseek/deepseek-v4-pro", efforts("none", "high", "xhigh")), "low")).toBe("high")
 })
 
-test("openrouter: no effort list (toggle, [], budget only, not reasoning) means no knob", () => {
-  expect(supportedEfforts(withOptions(OR, "nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }]))).toEqual([])
+test("openrouter: no effort list means no levels; an on/off toggle (or none alone) gives off only", () => {
+  expect(supportedEfforts(withOptions(OR, "nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }]))).toEqual(["off"])
   expect(supportedEfforts(withOptions(OR, "deepseek/deepseek-r1-0528", []))).toEqual([])
   expect(supportedEfforts(withOptions(OR, "x/budget", [{ type: "budget_tokens", min: 1024, max: 32000 }]))).toEqual([])
-  expect(supportedEfforts(withOptions(OR, "x/none-only", efforts("none", "minimal")))).toEqual([])
+  expect(supportedEfforts(withOptions(OR, "x/none-only", efforts("none", "minimal")))).toEqual(["off"])
   expect(effortOptions(withOptions(OR, "qwen/qwen3-coder", undefined, false), "high")).toBeUndefined()
   expect(effortOptions(withOptions(OR, "x/no-options", undefined), "high")).toBeUndefined()
 })
@@ -267,4 +267,65 @@ test("wire: OpenRouter sends reasoning.effort, max included and stepped down whe
   // max is outside the provider's TS type but reaches the body (its options are spread raw).
   expect((await capture(withOptions(OR, "anthropic/claude-opus-5.5", efforts("low", "medium", "high", "xhigh", "max")), "max")).reasoning).toEqual({ effort: "max" })
   expect((await capture(withOptions(OR, "openai/gpt-oss-120b", efforts("low", "medium", "high")), "xhigh")).reasoning).toEqual({ effort: "high" })
+})
+
+// --- off: reasoning off where the model allows it, else its lowest level ---
+
+test("off per provider: what is sent, and where it runs as the lowest level", () => {
+  // OpenRouter: none where listed, enabled:false for Claude and for an on/off toggle.
+  expect(effortOptions(withOptions(OR, "openai/gpt-5.5", efforts("none", "low", "medium", "high", "xhigh")), "off")).toEqual({ openrouter: { reasoning: { effort: "none" } } })
+  expect(effortOptions(withOptions(OR, "anthropic/claude-sonnet-4.6", efforts("none", "low", "medium", "high", "max")), "off")).toEqual({ openrouter: { reasoning: { enabled: false } } })
+  expect(effortOptions(withOptions(OR, "nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }]), "off")).toEqual({ openrouter: { reasoning: { enabled: false } } })
+  // Gemini 2.5 Flash: a zero budget; Pro and Gemini 3 cannot stop thinking.
+  expect(effortOptions(target("@ai-sdk/google", "gemini-2.5-flash"), "off")).toEqual({ google: { thinkingConfig: { thinkingBudget: 0 } } })
+  expect(effectiveEffort(target("@ai-sdk/google", "gemini-2.5-pro"), "off")).toBe("low")
+  expect(effectiveEffort(target("@ai-sdk/google", "gemini-3.1-flash-lite"), "off")).toBe("low")
+  // OpenAI gpt-5.2+: none; gpt-5 and the o-series: low.
+  expect(effortOptions(target("@ai-sdk/openai", "gpt-5.5"), "off")).toEqual({ openai: { reasoningEffort: "none" } })
+  expect(effectiveEffort(target("@ai-sdk/openai", "gpt-5-mini"), "off")).toBe("low")
+  // Claude without always-on thinking: off sends nothing; always-on models run it as low.
+  expect(effectiveEffort(target("@ai-sdk/anthropic", "claude-opus-4-6"), "off")).toBe("off")
+  expect(effortOptions(target("@ai-sdk/anthropic", "claude-opus-4-6"), "off")).toBeUndefined()
+  expect(effortDetail(target("@ai-sdk/anthropic", "claude-opus-4-6"), "off")).toBe("không bật thinking")
+  expect(effortOptions(target("@ai-sdk/anthropic", "claude-opus-5-5"), "off")).toEqual({ anthropic: { effort: "low" } })
+  // Groq gpt-oss and OpenRouter grok-4.7 must reason.
+  expect(effectiveEffort(target("@ai-sdk/groq", "openai/gpt-oss-120b"), "off")).toBe("low")
+  expect(effectiveEffort(withOptions(OR, "x-ai/grok-4.7", efforts("xhigh", "high", "medium", "low")), "off")).toBe("low")
+})
+
+test("off is only an exact match: no reasoning level steps down to it", () => {
+  // deepseek/deepseek-v4-pro (none/high/xhigh): low and medium run as high, not off.
+  const deepseek = withOptions(OR, "deepseek/deepseek-v4-pro", efforts("none", "high", "xhigh"))
+  expect(supportedEfforts(deepseek)).toEqual(["off", "high", "xhigh"])
+  expect(effectiveEffort(deepseek, "low")).toBe("high")
+  expect(effectiveEffort(deepseek, "medium")).toBe("high")
+  expect(effectiveEffort(deepseek, "off")).toBe("off")
+  // A Gemini image model (none/minimal/high): medium runs as high.
+  expect(effectiveEffort(withOptions(OR, "google/gemini-3.1-flash-image", efforts("high", "minimal", "none")), "medium")).toBe("high")
+  // Only an on/off switch: a reasoning level sends nothing (the model's default), off turns it off.
+  const toggle = withOptions(OR, "nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }])
+  expect(effectiveEffort(toggle, "high")).toBeUndefined()
+  expect(effortOptions(toggle, "high")).toBeUndefined()
+  expect(effectiveEffort(toggle, "off")).toBe("off")
+  // Gemini 2.5 Flash: low stays low.
+  expect(effectiveEffort(target("@ai-sdk/google", "gemini-2.5-flash"), "low")).toBe("low")
+})
+
+test("off steps like any level and is a valid frontmatter effort", () => {
+  const choices: (Effort | undefined)[] = [undefined, "off", "low", "medium"]
+  expect(stepEffort(undefined, choices, 1)).toBe("off")
+  expect(stepEffort("off", choices, 1)).toBe("low")
+  expect(stepEffort("off", choices, -1)).toBeUndefined()
+  // off on a model without it: up goes to its lowest level, down to auto.
+  expect(stepEffort("off", [undefined, "low", "high"], 1)).toBe("low")
+  expect(stepEffort("off", [undefined, "low", "high"], -1)).toBeUndefined()
+  expect(AgentFrontmatter.safeParse({ name: "a", description: "d", effort: "off" }).success).toBe(true)
+  expect(subagentEffort({}, { effort: "off" })).toBe("off")
+})
+
+test("wire: off reaches each SDK's own field", async () => {
+  const gemini = (await wire("@ai-sdk/google", "gemini-2.5-flash", "off")) as { generationConfig: { thinkingConfig: unknown } }
+  expect(gemini.generationConfig.thinkingConfig).toMatchObject({ thinkingBudget: 0 })
+  expect(JSON.stringify(await wire("@ai-sdk/openai", "gpt-5.5", "off"))).toMatch(/"(reasoning_effort|effort)":"none"/)
+  expect(JSON.stringify(await wire("@ai-sdk/anthropic", "claude-opus-4-6", "off"))).not.toContain("effort")
 })
