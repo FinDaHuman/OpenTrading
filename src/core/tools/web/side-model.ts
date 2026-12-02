@@ -113,7 +113,9 @@ export async function nativeSearch(query: string, target: Target, opts: NativeOp
     abortSignal: signal,
     // A side request: retries would spend the user's quota (3 requests per search on a 429).
     maxRetries: 0,
-    maxOutputTokens: 1500,
+    // Least reasoning, with room for it (effort.ts sideRequest): Gemini 3 thinks at high by
+    // default, and its thoughts would otherwise eat the summary's 1500 tokens.
+    ...sideRequest(target, 1500),
   }))
   const sources: SearchSource[] = []
   for (const s of result.sources ?? []) {
