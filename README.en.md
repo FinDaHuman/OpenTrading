@@ -220,7 +220,7 @@ This opens the real TUI with a fake model. Type `ultradesk so sánh FPT, MWG, VN
 
 ## Reasoning effort
 
-Effort tells the model how much to think before answering: `low` ○, `medium` ◐, `high` ●, `xhigh` ◉, `max` ◉ (the same names as Claude Code). Higher levels give more careful answers, but they are slower and use more tokens and quota. `auto` sends no effort, so the provider's default applies.
+Effort tells the model how much to think before answering: `low` ○, `medium` ◐, `high` ●, `xhigh` ◉, `max` ◉ (the same names as Claude Code). Higher levels give more careful answers, but they are slower and use more tokens and quota. `auto` sends no effort, so the provider's default applies. `off` ⊘ turns reasoning off on models that allow it; a model that must reason runs it as its lowest level.
 
 **`/effort`** opens a panel (UI text in Vietnamese):
 
@@ -236,7 +236,7 @@ Effort · Groq · openai/gpt-oss-120b
 Rows: main session, subagents (follow the session unless the agent type sets its own), ultradesk agents (each run can override it on its approval card), and the default ultradesk size.
 
 - `←→` changes a value and saves it at once; your next question uses it.
-- `/effort high` (or `low`, `medium`, `xhigh`, `max`, `auto`) sets the main session directly.
+- `/effort high` (or `off`, `low`, `medium`, `xhigh`, `max`, `auto`) sets the main session directly.
 - `/model`: after a model with several effort levels, a list of `auto` plus that model's levels appears.
   - Enter on the preselected row, before moving, keeps the saved effort.
   - Esc goes back to the model list.
@@ -246,7 +246,7 @@ Rows: main session, subagents (follow the session unless the agent type sets its
   - A level the model lacks runs as the nearest lower one (`xhigh` on a model that stops at `high` → `high`); `/effort` says so.
   - Models without effort levels (most non-reasoning models): `ctrl+t` says it cannot change; the value is still saved for other models.
 
-Which model takes which level (Gemini 3/2.5, Claude, OpenAI, Groq gpt-oss): [docs/effort.md](docs/effort.md).
+Which model takes which level (Gemini 3/2.5, Claude, OpenAI, Groq gpt-oss, OpenRouter): [docs/effort.md](docs/effort.md).
 
 ## Commands in the TUI
 

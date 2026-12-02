@@ -13,6 +13,13 @@ adopt Semantic Versioning when it exposes a stable public API.
   gateways that reuse the OpenRouter SDK, still have no knob. Before, nothing was sent and every OpenRouter model ran
   at its own default; ultradesk playbooks and compaction now send their effort on OpenRouter too.
 
+- An `off` effort level (⊘): `/effort off`, ctrl+t, `/model`, `subagents.effort`, `desk.effort` and agent
+  frontmatter. It sends each provider's own "no reasoning" setting where the model has one (OpenRouter
+  `reasoning.effort: "none"`, or `enabled: false` for Claude and on/off-only models; Gemini 2.5 Flash
+  `thinkingBudget: 0`; OpenAI gpt-5.2+ `reasoningEffort: "none"`; no `effort` on Claude 4.5–4.8). A model that must
+  reason runs it as its lowest level, and `/effort` says so. `auto` still sends nothing. No reasoning level ever
+  steps down to off: `low` on a model with only off/high/xhigh runs as `high`.
+
 ### Fixed
 
 - The auto-mode (▸▸) classifier on an OpenRouter model asks for the least reasoning the model allows (off where it

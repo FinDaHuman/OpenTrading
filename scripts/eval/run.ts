@@ -37,7 +37,7 @@ import type { BreakerEvent } from "../../src/core/mcp/breaker"
  *   --mcp-record    ghi câu trả lời MCP; câu đã có trong file thì không gọi server nữa
  *   --mcp-replay    chỉ dùng file đã ghi, không gọi server MCP
  *   --ablate        tắt từng phần của harness để đo (xem docs/eval/runner.md)
- *   --effort        mức suy luận của lần chạy (low|medium|high|xhigh|max), ghi vào config tạm; không nêu thì
+ *   --effort        mức suy luận của lần chạy (off|low|medium|high|xhigh|max), ghi vào config tạm; không nêu thì
  *                   dùng mặc định của model, không đọc effort trong config của người chạy (#338)
  *   --investor      file hồ sơ nhà đầu tư cố định, chép thành INVESTOR.md của lần chạy; trace ghi sha256
  *   --memory        notebook: mỗi câu một sổ ghi nhớ rỗng (prompt có hướng dẫn memory, tool memory_read);

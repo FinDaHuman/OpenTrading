@@ -188,6 +188,10 @@ test("/effort: ←→ set each row and save at once; /effort <level>; ctrl+t ste
     let frame = await setup.waitForFrame((f) => f.includes("Effort · Groq · openai/gpt-oss-120b") && f.includes("Quy mô ultradesk"))
     show(frame)
     expect(frame).toMatch(/❯ Phiên chính\s+◂ auto ▸\s+model nhận: low · medium · high/)
+    // auto → off: gpt-oss must reason, so off runs as its lowest level and the row says so.
+    setup.mockInput.pressArrow("right")
+    await setup.waitFor(() => state.effort === "off")
+    frame = await setup.waitForFrame((f) => /Phiên chính\s+◂ ⊘ off ▸\s+model nhận: low · medium · high · off chạy như low/.test(f))
     setup.mockInput.pressArrow("right")
     await setup.waitFor(() => state.effort === "low")
     // Down to Ultradesk: ← from "như subagent" wraps to max.
@@ -267,6 +271,48 @@ test("ctrl+t on an OpenRouter model steps through the levels its catalog entry l
     await setup.waitFor(() => state.effort === "medium")
     await setup.waitForFrame((f) => /glm-5\.3 ○ low/.test(f))
     expect(state.notification?.text).toContain("medium chạy như low")
+  } finally {
+    await saveConfig({ effort: undefined })
+    setState({ ...saved, effort: undefined })
+    setState("catalog", "openrouter", before as never)
+  }
+})
+
+test("ctrl+t goes through off where the model can stop reasoning; a model with only an on/off switch toggles auto ↔ off", async () => {
+  await setup.waitFor(() => Object.keys(state.catalog).length > 0)
+  const saved = { provider: state.provider, model: state.model }
+  const before = state.catalog.openrouter ? structuredClone(unwrap(state.catalog.openrouter)) : undefined
+  const entry = (id: string, reasoning_options: unknown[]) => ({ id, name: id, reasoning: true, reasoning_options, tool_call: true, modalities: { input: ["text"], output: ["text"] }, limit: { context: 200000 } })
+  setState("catalog", "openrouter", {
+    id: "openrouter",
+    name: "OpenRouter",
+    env: [],
+    npm: "@openrouter/ai-sdk-provider",
+    api: "https://openrouter.ai/api/v1",
+    models: {
+      "openai/gpt-5.5": entry("openai/gpt-5.5", [{ type: "effort", values: ["xhigh", "high", "medium", "low", "none"] }]),
+      "nvidia/nemotron-3.5-lightning:free": entry("nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }]),
+    },
+  } as never)
+  setState({ provider: "openrouter", model: "openai/gpt-5.5", effort: undefined })
+  await saveConfig({ effort: undefined })
+  try {
+    setup.mockInput.pressKey("t", { ctrl: true })
+    await setup.waitFor(() => state.effort === "off")
+    await setup.waitForFrame((f) => /gpt-5\.5 ⊘ off/.test(f))
+    setup.mockInput.pressKey("t", { ctrl: true })
+    await setup.waitFor(() => state.effort === "low")
+    expect((await loadConfig()).effort).toBe("low")
+
+    // nemotron: low is kept but not sent (no levels); ctrl+t moves to off, then auto.
+    setState({ model: "nvidia/nemotron-3.5-lightning:free" })
+    setup.mockInput.pressKey("t", { ctrl: true })
+    await setup.waitFor(() => state.effort === undefined)
+    setup.mockInput.pressKey("t", { ctrl: true })
+    await setup.waitFor(() => state.effort === "off")
+    await setup.waitForFrame((f) => /lightning:free ⊘ off/.test(f))
+    setup.mockInput.pressKey("t", { ctrl: true })
+    await setup.waitFor(() => state.effort === undefined)
   } finally {
     await saveConfig({ effort: undefined })
     setState({ ...saved, effort: undefined })
