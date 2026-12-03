@@ -178,12 +178,12 @@ Notion, Linear, Sentry, Atlassian… dùng OAuth: không cần token, chỉ cầ
     - `_meta["anthropic/alwaysLoad"]: true`: tool đó không bị hoãn;
     - `_meta["anthropic/searchHint"]`: thêm từ khoá cho `tool_search`, ví dụ thuật ngữ tiếng Việt cho tool mô tả bằng tiếng Anh.
   - Skill khai `requires_tools` thì nạp skill cũng nạp luôn các tool đó (xem `docs/contracts.md`).
-- **Hướng dẫn của server**: `instructions` mà server gửi lúc kết nối được đưa vào system prompt (block `<huong_dan_mcp>`, cắt ở 2048 ký tự mỗi server). Chỉ server đã được cho phép mới gửi được hướng dẫn. `/context` có dòng "Hướng dẫn từ MCP server".
+- **Hướng dẫn của server**: `instructions` mà server gửi lúc kết nối được đưa vào system prompt (block `<huong_dan_mcp>`, cắt ở 2048 ký tự mỗi server). Chỉ server đã được cho phép mới gửi được hướng dẫn. `/context` › Thứ tự gửi có dòng "Hướng dẫn từ MCP server", dưới đó là từng server kèm số ký tự, và ghi chú nếu bị cắt lúc kết nối.
   - `/tools` ghi `hoãn ·` / `đã nạp ·` trước mô tả. `/context` có dòng "Danh sách tool hoãn".
 - **Giới hạn số tool**: OpenAI, Gemini và Anthropic nhận tối đa khoảng 128 tool mỗi request.
   - Với tìm tool đang tắt (hoặc tool không hoãn được), vượt mức thì OpenTrading giữ tool có sẵn trước, rồi tới tool MCP theo thứ tự server trong file cấu hình, và báo một lần trong chat là đang ẩn bao nhiêu tool của server nào.
   - Model chọn tool kém đi khi có quá nhiều tool (từ khoảng 30–50); tìm tool hoặc `enabledTools`/`disabledTools` giải quyết việc này.
-  - `/context` hiện số token mà định nghĩa tool chiếm.
+  - `/context` › Thứ tự gửi có nhóm "Định nghĩa tool", tách theo nguồn (có sẵn, memory, từng MCP server). Enter trên một dòng hiện đúng định nghĩa sẽ gửi.
 
 ## 8. Quản lý bằng `/mcp`
 

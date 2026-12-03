@@ -265,7 +265,7 @@ Type `/` for the list (keep typing to filter, `tab` completes, enter runs).
 | `/tasks` | The session's subagents, running and done; see results, stop (`ctrl+x`) |
 | `/watchlist [name]` | Personal watchlists with prices; `new`/`add`/`rm`/`rename`/`del` to edit |
 | `/profile` | Open your investor profile, `~/.opentrading/INVESTOR.md` |
-| `/context` | The context layers sent to the model, with token counts |
+| `/context` | The next request in send order: window and cache bars, each block (enter shows its text), a history breakdown |
 | `/mcp` | MCP server status; enable/disable, allow project servers, reconnect, sign in |
 | `/tools` | Every tool the model can call right now |
 | `/sessions`, `/new` | Reopen a saved session; start a new one |
