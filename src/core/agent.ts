@@ -22,6 +22,7 @@ import {
 import { ChatSetupError, describeError, resolveTarget, type Target } from "./chat"
 import { effortOptions, mergeProviderOptions, savedEffort, type Effort } from "./effort"
 import type { AgentEvent } from "./events"
+import { cacheDetails, groupTools, historyBreakdown, mcpDetail, toolText, wireSections } from "./context-report"
 import type { Ablations } from "./ablation"
 import { bindLenient, bindTurn, checkFits, type Bound, type Waiver } from "./memory/binding/bind"
 import type { ConstraintReader } from "./memory/binding/constraints"
@@ -714,8 +715,7 @@ async function* relay(
           if (input === undefined && output === undefined) break
           outcome.usage = { input: (outcome.usage?.input ?? 0) + (input ?? 0), output: (outcome.usage?.output ?? 0) + (output ?? 0) }
           // Input the provider served from its prompt cache, when it says (#278: 74% of B0's input).
-          const cached = part.usage?.inputTokenDetails?.cacheReadTokens
-          yield { type: "step-usage", inputTokens: input ?? 0, outputTokens: output ?? 0, ...(cached !== undefined ? { cachedInputTokens: cached } : {}) }
+          yield { type: "step-usage", inputTokens: input ?? 0, outputTokens: output ?? 0, ...cacheDetails(part.usage) }
           break
         }
         case "text-delta":
@@ -1221,10 +1221,45 @@ export async function previewContext(opts: TurnInput) {
     if (!(error instanceof ChatSetupError)) throw error
   }
   const bound = await bindLenient({ role: opts.role ?? "main", constraints: opts.constraints })
-  const { assembled, tier, built } = await assembleFor(opts, target, bound)
+  const { assembled, tier, built, toolNames } = await assembleFor(opts, target, bound)
   const loaded = new Set(loadedTools(opts.history ?? []))
+  const history = opts.history ?? []
+  const flavor = toolSetOptions(target).flavor
+  // The tools the next request offers, as requestFor picks them: on-mention tools wait to be named.
+  const offered = built ? (activeFor(built, history) ?? built.names) : []
+  const toolGroups = groupTools(
+    offered.flatMap((name) => {
+      const def = opts.registry.get(name)
+      if (!def) return []
+      const description = (built!.tools[name] as { description?: string } | undefined)?.description ?? def.description
+      return [{ name, source: def.source, ...toolText(name, description, opts.registry.jsonSchemaFor(def, flavor)) }]
+    }),
+  )
+  // What the next turn adds once the message is typed: recall from memory, skill hints.
+  const pending = [
+    ...(opts.memory?.recall ? ["memory_lien_quan"] : []),
+    ...(toolNames.includes("load_skill") && !opts.disabled?.has("skill-hints") ? ["goi_y_skill"] : []),
+  ]
+  const anthropic = target?.provider.npm === "@ai-sdk/anthropic"
   return {
     report: assembled.report,
+    /** The request in send order (context-report.ts). */
+    sections: wireSections({
+      report: assembled.report,
+      blocks: assembled.blocks,
+      toolsFirst: anthropic,
+      toolGroups,
+      toolNote: assembled.report.find((r) => r.id === "tool_schemas")?.note,
+      history,
+      pending,
+    }),
+    /** Tools travel in a request field of their own; Anthropic caches them ahead of the system prompt. */
+    toolsFirst: anthropic,
+    history: historyBreakdown(history),
+    mcp: mcpDetail(opts.serverInstructions?.() ?? []),
+    /** Deferred tools (names only in <tool_hoan>), per server. */
+    deferredByServer: built && built.deferred.length > 0 ? deferredByServer(opts.registry, built.deferred) : [],
+    hidden: built?.hidden ?? [],
     tier,
     /** Tool search state: tools sent by name only, and deferred tools already loaded. */
     deferred: built?.deferred ?? [],

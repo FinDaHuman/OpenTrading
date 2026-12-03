@@ -7,7 +7,7 @@ import { rememberedEffort, syncEffort } from "./effort"
 import { saveModelPrefs, sameModel, toggleFavorite, withRecent, type ModelRef } from "../../core/model-prefs"
 import type { ProviderId } from "../../core/providers"
 import { say, saySaveFailure } from "../notify"
-import { blocked, closeDialog, providerName, setState, state } from "../state"
+import { blocked, closeDialog, NO_CACHE_USAGE, providerName, setState, state } from "../state"
 import { color } from "../theme"
 import { DialogFrame } from "./frame"
 import { choiceKey, modelChoices, type ModelChoice } from "./model-choices"
@@ -118,7 +118,9 @@ export function ModelDialog() {
   async function apply(ref: ModelRef, effort?: { level: Effort | undefined }) {
     const target = targetOf(ref)
     const saved = await saveConfig((c) => ({ ...ref, ...(effort && target ? withEffort(c, target, effort.level) : {}) }))
-    setState({ provider: ref.provider, model: ref.model, modelPrefs: withRecent(state.modelPrefs, ref) })
+    // Another model caches nothing of this conversation yet.
+    const changed = ref.provider !== state.provider || ref.model !== state.model
+    setState({ provider: ref.provider, model: ref.model, modelPrefs: withRecent(state.modelPrefs, ref), ...(changed ? NO_CACHE_USAGE : {}) })
     syncEffort(saved)
     void persist()
     const levels = target ? supportedEfforts(target) : []
