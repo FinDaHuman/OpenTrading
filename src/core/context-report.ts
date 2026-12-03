@@ -2,7 +2,7 @@ import type { LanguageModelUsage, ModelMessage } from "ai"
 import { isCompactMarker } from "./compact-marker"
 import { PRUNED_ERROR_TEXT, PRUNED_TEXT, splitTurns, tokensOf } from "./compact"
 import { INSTRUCTIONS_CUT_MARK, MAX_INSTRUCTIONS } from "./mcp/manager"
-import type { AssembledBlock, Channel, LayerReport } from "./prompt/assemble"
+import { REMINDER_ORDER, type AssembledBlock, type Channel, type LayerReport } from "./prompt/assemble"
 import { estimateTokens } from "./prompt/budget"
 import { REMINDER_TAG } from "./reminder-tag"
 
@@ -76,6 +76,17 @@ function rowsOf(report: LayerReport[], blocks: AssembledBlock[], channel: Channe
   return rows
 }
 
+/** Turns counted as the Lịch sử tab counts them (a compaction summary is not a turn). */
+function historyNote(history: readonly ModelMessage[]) {
+  const summary = history.length > 0 && isCompactMarker(history[0]!)
+  return `${historyTurns(history)} lượt${summary ? " + tóm tắt" : ""} · ${history.length} tin nhắn`
+}
+
+function historyTurns(history: readonly ModelMessage[]) {
+  const rest = history.length > 0 && isCompactMarker(history[0]!) ? history.slice(history[1]?.role === "assistant" ? 2 : 1) : history
+  return splitTurns(rest).filter((t) => t[0]?.role === "user").length
+}
+
 const sum = (rows: ContextRow[]) => rows.reduce((n, r) => n + (r.dropped ? 0 : (r.tokens ?? 0)), 0)
 
 export function wireSections(input: WireInput): ContextSection[] {
@@ -89,14 +100,20 @@ export function wireSections(input: WireInput): ContextSection[] {
   if (toolRows.length > 0 && input.toolNote) toolRows[0]!.note = input.toolNote
 
   const context = rowsOf(input.report, input.blocks, "context")
-  const reminders = rowsOf(input.report, input.blocks, "reminder")
-  const turns = splitTurns(input.history).length
+  // Reminders known now and those computed at send time, in the order assemble() emits them.
+  const rank = (id: string) => {
+    const at = (REMINDER_ORDER as readonly string[]).indexOf(id)
+    return at < 0 ? REMINDER_ORDER.length : at
+  }
+  const reminders = [...rowsOf(input.report, input.blocks, "reminder"), ...input.pending.map((id): ContextRow => ({ id, pending: true }))]
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => rank(a.row.id) - rank(b.row.id) || a.i - b.i)
+    .map((x) => x.row)
   const messages: ContextRow[] = [
     // Empty history: the context rides the new message itself, still ahead of its reminders.
     ...context.map((r) => ({ ...r, note: r.note ?? (input.history.length > 0 ? "đầu tin nhắn đầu tiên" : "đầu tin nhắn mới") })),
-    ...(input.history.length > 0 ? [{ id: "history", tokens: tokensOf(input.history), note: `${turns} lượt · ${input.history.length} tin nhắn` }] : []),
+    ...(input.history.length > 0 ? [{ id: "history", tokens: tokensOf(input.history), note: historyNote(input.history) }] : []),
     ...reminders,
-    ...input.pending.map((id) => ({ id, pending: true })),
     { id: "input", pending: true },
   ]
 
@@ -191,7 +208,7 @@ export function historyBreakdown(history: readonly ModelMessage[]): HistoryBreak
     out.summary = tokensOf(history.slice(0, pair))
     rest = history.slice(pair)
   }
-  out.turns = splitTurns(rest).filter((t) => t[0]?.role === "user").length
+  out.turns = historyTurns(history)
   const byTool = new Map<string, { count: number; tokens: number }>()
   for (const m of rest) {
     out.images += countImages(m.content)

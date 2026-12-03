@@ -6,7 +6,7 @@ import { compactPair } from "../src/core/compact-marker"
 import { PRUNED_TEXT } from "../src/core/compact"
 import { cacheDetails, groupTools, historyBreakdown, mcpDetail, toolText, wireSections, type WireInput } from "../src/core/context-report"
 import { INSTRUCTIONS_CUT_MARK, MAX_INSTRUCTIONS } from "../src/core/mcp/manager"
-import { assemble, type AssembleInput } from "../src/core/prompt/assemble"
+import { assemble, REMINDER_ORDER, type AssembleInput } from "../src/core/prompt/assemble"
 import { loadCalendar } from "../src/core/prompt/market-clock"
 import { addToTurn, cacheSeen, requestCache } from "../src/tui/cache-usage"
 
@@ -89,6 +89,36 @@ test("messages: context first, then history, reminders, what is computed at send
   expect(first.map((r) => r.id)).toEqual(["memory", "phien_giao_dich", "memory_lien_quan", "input"])
   expect(first[0]!.note).toBe("đầu tin nhắn mới")
   expect(first[0]!.text).toBe("- FPT: theo dõi")
+})
+
+test("REMINDER_ORDER is the order assemble() emits every reminder in", () => {
+  const a = assemble(
+    base({
+      tools: ["current_time", "load_skill", "tool_search", "todo_write"],
+      skills: [{ name: "devil", description: "phản biện", activation: "auto", body: "BODY", dir: "/x", source: "bundled", triggers: { keywords: ["phản biện"] } }],
+      input: "phản biện giúp tôi",
+      recalled: "- FPT: đã ghi",
+      todos: [{ content: "Lấy giá", status: "in_progress" }],
+      hookContext: ["từ hook"],
+      desk: "ultradesk on",
+      fileAccess: "workspace D:/x",
+    }),
+  )
+  const ids = a.blocks.filter((b) => b.channel === "reminder").map((b) => b.id)
+  expect(ids).toEqual([...REMINDER_ORDER])
+})
+
+test("rows computed at send time take their place among the reminders, not after them", () => {
+  const a = assemble(base({ tools: ["current_time", "load_skill", "tool_search", "todo_write"], todos: [{ content: "Lấy giá", status: "pending" }] }))
+  const rows = wireSections({ ...wire(), report: a.report, blocks: a.blocks, pending: ["memory_lien_quan", "goi_y_skill"] }).at(-1)!.rows
+  expect(rows.map((r) => r.id)).toEqual(["memory", "phien_giao_dich", "memory_lien_quan", "viec_can_lam", "goi_y_skill", "input"])
+})
+
+test("after a compaction the history row counts turns as the breakdown does", () => {
+  const history: ModelMessage[] = [...compactPair("Tóm tắt.", { tools: [], skills: [], todos: [] }), { role: "user", content: "Giá FPT?" }, { role: "assistant", content: "120" }]
+  const row = wireSections(wire({ history })).at(-1)!.rows.find((r) => r.id === "history")!
+  expect(row.note).toBe("1 lượt + tóm tắt · 4 tin nhắn")
+  expect(historyBreakdown(history).turns).toBe(1)
 })
 
 test("a dropped layer keeps its place in the order, without text", () => {

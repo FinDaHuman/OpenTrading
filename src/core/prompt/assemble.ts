@@ -118,6 +118,9 @@ export interface AssembledBlock {
 
 export const PROMPTS_DIR = path.join(BUNDLED_ROOT, "prompts")
 
+/** The order assemble() emits reminders in (/context places rows computed at send time by it). */
+export const REMINDER_ORDER = ["phien_giao_dich", "quyen_tep", "memory_lien_quan", "viec_can_lam", "hook_context", "ultradesk", "goi_y_skill"] as const
+
 /** Trusted host configuration only, never inferred from user text or tool output. */
 export function validatePromptDir(dir: string): string {
   if (!path.isAbsolute(dir)) throw new Error("promptDir must be an absolute directory")

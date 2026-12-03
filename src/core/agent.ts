@@ -1225,8 +1225,10 @@ export async function previewContext(opts: TurnInput) {
   const loaded = new Set(loadedTools(opts.history ?? []))
   const history = opts.history ?? []
   const flavor = toolSetOptions(target).flavor
+  // The tools the next request offers, as requestFor picks them: on-mention tools wait to be named.
+  const offered = built ? (activeFor(built, history) ?? built.names) : []
   const toolGroups = groupTools(
-    (built?.names ?? []).flatMap((name) => {
+    offered.flatMap((name) => {
       const def = opts.registry.get(name)
       if (!def) return []
       const description = (built!.tools[name] as { description?: string } | undefined)?.description ?? def.description
