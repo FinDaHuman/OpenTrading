@@ -1,4 +1,5 @@
 import type { AgentEvent } from "../core/events"
+import { short } from "./ui/bar"
 
 /**
  * The provider's prompt-cache split of the main agent's requests, for /context and the cache-expiry note.
@@ -44,3 +45,27 @@ export function addToTurn(turn: TurnCache | undefined, request: RequestCache): T
 
 /** The provider has shown it caches this conversation's prompt: it read or wrote some of it. */
 export const cacheSeen = (request: RequestCache | undefined) => !!request && ((request.cacheRead ?? 0) > 0 || (request.cacheWrite ?? 0) > 0)
+
+export interface ExpiryInput {
+  now: number
+  lastRequest: RequestCache | undefined
+  /** The provider's cache lifetime (core/cache-ttl.ts); undefined = not known, never warn. */
+  ttl: number | undefined
+  /** A turn or a compaction is running: the cache is being used right now. */
+  busy: boolean
+  /** The next request's size, as the status bar shows it. */
+  contextTokens: number | undefined
+}
+
+/**
+ * The note under the prompt once the cache has likely expired: the next request pays for its whole prompt
+ * again. Only for a provider with a known lifetime that has shown it caches this conversation.
+ */
+export function cacheExpiryNotice(input: ExpiryInput): string | undefined {
+  const r = input.lastRequest
+  if (input.busy || input.ttl === undefined || !r || !cacheSeen(r)) return undefined
+  const idle = input.now - r.at
+  if (idle < input.ttl) return undefined
+  const size = input.contextTokens ?? r.input
+  return `Cache có thể đã hết hạn (${Math.floor(idle / 60_000)} phút không gửi, TTL ${Math.round(input.ttl / 60_000)} phút): lượt tới gửi ~${short(size)} token uncached · /compact để giảm`
+}

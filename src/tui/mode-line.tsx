@@ -1,6 +1,9 @@
 import { useTerminalDimensions } from "@opentui/solid"
-import { Show } from "solid-js"
+import { createSignal, onCleanup, Show } from "solid-js"
+import { cacheTtlMs } from "../core/cache-ttl"
 import { MODE_LABEL } from "../core/permission/mode"
+import { sdkOf } from "../core/providers"
+import { cacheExpiryNotice } from "./cache-usage"
 import { noticeText, type NoticeLevel } from "./notify"
 import { state } from "./state"
 import { color } from "./theme"
@@ -10,7 +13,8 @@ import { width as cells } from "./ui/text"
  * The line under the prompt, after Claude Code's prompt footer: the permission mode
  * (with "(shift+tab đổi)" while there is room), what runs in the background, a key hint on
  * the left; notifications and exit prompts on the right. A notice too long for what is left
- * gets its own wrapped row under the line: a message cut off is worse than none.
+ * gets its own wrapped row under the line: a message cut off is worse than none. With nothing else to say,
+ * the right side warns once the provider's prompt cache has likely expired (cache-usage.ts).
  *
  *   ▸ sửa có hỏi (shift+tab đổi) · esc dừng                         ✓ Đã copy 42 ký tự
  */
@@ -27,6 +31,20 @@ const time = (ms: number) => new Date(ms).toLocaleTimeString("vi-VN", { timeZone
 
 export function ModeLine(props: { hint?: string }) {
   const dims = useTerminalDimensions()
+  // The cache note counts idle minutes: a slow clock is enough.
+  const [now, setNow] = createSignal(Date.now())
+  const tick = setInterval(() => setNow(Date.now()), 30_000)
+  onCleanup(() => clearInterval(tick))
+  const expiry = () => {
+    const provider = state.provider ? state.catalog[state.provider] : undefined
+    return cacheExpiryNotice({
+      now: now(),
+      lastRequest: state.lastRequest,
+      ttl: provider && state.model ? cacheTtlMs(sdkOf(provider, state.model).npm, state.model) : undefined,
+      busy: state.streaming || state.compacting,
+      contextTokens: state.contextTokens,
+    })
+  }
   const mode = () => {
     if (state.yoloWarning) return `${MODE_LABEL.bypass} (chờ xác nhận)`
     if (state.autoOptIn) return `${MODE_LABEL.auto} (chờ xác nhận)`
@@ -56,7 +74,9 @@ export function ModeLine(props: { hint?: string }) {
     if (state.exiting) return { text: "Đang thoát…", fg: color.tham }
     if (state.exitArmed) return { text: `Nhấn ${state.exitArmed} lần nữa để thoát`, fg: color.tham }
     const n = state.notification
-    return n ? { text: noticeText(n), fg: NOTICE_COLOR[n.level] } : undefined
+    if (n) return { text: noticeText(n), fg: NOTICE_COLOR[n.level] }
+    const note = expiry()
+    return note ? { text: note, fg: color.tham } : undefined
   }
   /** Columns left of the line (3 + 2 of padding, 2 between the sides). */
   const free = () => dims().width - 7 - cells(mode() + cycleHint() + left())
