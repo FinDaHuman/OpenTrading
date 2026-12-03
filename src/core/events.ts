@@ -46,8 +46,11 @@ export type AgentEvent =
   /** One finished model request; `servedBy` = the upstream provider that answered, when the gateway says (OpenRouter). */
   | { type: "step"; servedBy?: string }
   /** Billed tokens of one model request (sent after each step that reported usage). */
-  /** `cachedInputTokens`: the part of `inputTokens` read from the provider's prompt cache, when it reports one. */
-  | { type: "step-usage"; inputTokens: number; outputTokens: number; cachedInputTokens?: number }
+  /**
+   * Parts of `inputTokens` (always the whole prompt), each only when the provider reports it:
+   * `cachedInputTokens` read from its prompt cache, `cacheWriteTokens` written to it, `noCacheTokens` neither.
+   */
+  | { type: "step-usage"; inputTokens: number; outputTokens: number; cachedInputTokens?: number; cacheWriteTokens?: number; noCacheTokens?: number }
   /** The model is streaming reasoning: never shown, but it is progress (stall timer, subagent watchdog). */
   | { type: "progress" }
   /** Messages to append to history. Never contains a tool call without its result. */

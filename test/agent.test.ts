@@ -1974,3 +1974,27 @@ test("#414 review: an echoed instruction at the step cap is never the answer", a
   expect(retract).toBeGreaterThan(-1)
   expect(text).toBeGreaterThan(retract)
 })
+
+test("/context preview: the request in send order, tools grouped by source, history and MCP detail", async () => {
+  const { previewContext } = await import("../src/core/agent")
+  const r = registry()
+  r.register({ name: "mcp__ot__quote", description: "giá", input: z.object({ s: z.string() }), readOnly: true, source: "mcp:ot", execute: async () => ({ output: "x" }) })
+  const history: ModelMessage[] = [
+    { role: "user", content: "Giá FPT?" },
+    { role: "assistant", content: "FPT 120.000" },
+  ]
+  const p = await previewContext({ input: "", skills: [], registry: r, history, serverInstructions: () => [{ server: "ot", text: "Dùng quote." }] })
+  expect(p.sections.map((s) => s.kind)).toEqual(["system", "tools", "messages"])
+  expect(p.toolsFirst).toBe(false)
+  const tools = p.sections[1]!
+  expect(tools.rows.map((row) => row.id)).toEqual(["tools:builtin", "tools:mcp:ot"])
+  expect(tools.rows[1]!.text).toContain("mcp__ot__quote")
+  // The section counts what the tool_schemas row counted (per tool, so rounding may add a token each).
+  const counted = p.report.find((row) => row.id === "tool_schemas")!.tokens
+  expect(tools.tokens - counted).toBeGreaterThanOrEqual(0)
+  expect(tools.tokens - counted).toBeLessThanOrEqual(tools.rows.reduce((n, row) => n + (row.count ?? 0), 0))
+  expect(p.sections[2]!.rows.map((row) => row.id)).toContain("history")
+  expect(p.sections[2]!.rows.at(-1)).toMatchObject({ id: "input", pending: true })
+  expect(p.history).toMatchObject({ turns: 1, messages: 2 })
+  expect(p.mcp).toEqual([{ server: "ot", chars: 11, tokens: expect.any(Number), cut: false }])
+})

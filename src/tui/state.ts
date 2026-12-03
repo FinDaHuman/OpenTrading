@@ -1,6 +1,7 @@
 import type { Card, CardOutcome, CardState } from "../core/memory/cards/types"
 import type { ModelMessage } from "ai"
 import { contextLimits as limitsOf, DEFAULT_COMPACT_PERCENT, type ContextLimits } from "../core/compact"
+import type { RequestCache, TurnCache } from "./cache-usage"
 import { IDLE_COMPACT_MIN_TOKENS, IDLE_COMPACT_MINUTES } from "../core/idle-compact"
 import type { Todo } from "../core/tools/todos"
 import type { ChartData } from "../core/tools/chart/data"
@@ -166,6 +167,10 @@ export const [state, setState] = createStore({
   compactFloor: undefined as number | undefined,
   /** Consecutive failed automatic compactions in this session. */
   compactFailures: 0,
+  /** The main agent's last request: its prompt-cache split (cache-usage.ts); undefined = none since the prefix last changed. */
+  lastRequest: undefined as RequestCache | undefined,
+  /** Every request of the main agent's last turn, summed. */
+  lastTurnCache: undefined as TurnCache | undefined,
   compacting: false,
   /** Messages waiting for the running answer to finish. */
   queue: [] as Queued[],
@@ -249,7 +254,17 @@ export const contextLimits = (): ContextLimits | undefined =>
   })
 
 /** Fresh-session values for the compaction bookkeeping. */
-export const NO_COMPACTION = { contextTokens: undefined, contextEstimated: false, compactFloor: undefined, compactFailures: 0 } as const
+export const NO_COMPACTION = {
+  contextTokens: undefined,
+  contextEstimated: false,
+  compactFloor: undefined,
+  compactFailures: 0,
+  lastRequest: undefined,
+  lastTurnCache: undefined,
+} as const
+
+/** What the provider cached belongs to a prompt that changed (compaction, another model): forget it. */
+export const NO_CACHE_USAGE = { lastRequest: undefined, lastTurnCache: undefined } as const
 
 export function pushLine(line: Line) {
   setState("lines", (lines) => [...lines, line])

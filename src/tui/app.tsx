@@ -91,7 +91,8 @@ import {
 import { resolveExportPath, writeExport } from "../core/session/export"
 import { cycleMode } from "../core/permission/mode"
 
-import { armExit, type HoldChoice, type Queued, closeDialog, contextLimits, EXIT_WINDOW_MS, onExitRequest, providerName, pushLine, setState, state, type Line } from "./state"
+import { armExit, type HoldChoice, type Queued, closeDialog, contextLimits, EXIT_WINDOW_MS, NO_CACHE_USAGE, onExitRequest, providerName, pushLine, setState, state, type Line } from "./state"
+import { addToTurn, requestCache, type TurnCache } from "./cache-usage"
 import { flash, notify, say } from "./notify"
 import { watchAutoBlocks } from "./auto-notice"
 import { ModeLine } from "./mode-line"
@@ -223,7 +224,8 @@ export async function compact(runtime: Runtime, trigger: "auto" | "manual" | "id
     }
     if (result.summary !== undefined || result.pruned > 0) {
       // The clock reminder lived in the dropped turns: send it again next turn.
-      setState({ history: result.messages, contextTokens: result.after, contextEstimated: true, clock: undefined })
+      // The cached prefix is gone with the old messages.
+      setState({ history: result.messages, contextTokens: result.after, contextEstimated: true, clock: undefined, ...NO_CACHE_USAGE })
       recordCompact({ trigger: trigger === "manual" ? "manual" : "auto", before: result.before, after: result.after, messages: result.messages })
       pushLine({ kind: "compact", summary: result.summary, before: result.before, after: result.after, pruned: result.pruned })
     }
@@ -564,6 +566,8 @@ async function sendTurn(
   const mine = epoch
   const live = () => epoch === mine
   let failed = false
+  /** This turn's requests, summed as their usage comes in. */
+  let turnCache: TurnCache | undefined
   /** Held before sending (memory/binding): turnWithHolds shows the card. */
   let held: TurnHeldError | undefined
   /** Held, but the user had already stopped the turn while the sources were read: no card. */
@@ -744,10 +748,15 @@ async function sendTurn(
           if (held) pushLine(held)
           break
         }
-        case "step-usage":
+        case "step-usage": {
           // Live during a long tool loop: each step's prompt plus its answer (opencode).
           if (event.inputTokens > 0) setState({ contextTokens: event.inputTokens + event.outputTokens, contextEstimated: false })
+          // The provider's cache split of this request, and of the turn so far (/context).
+          const request = requestCache(event, Date.now())
+          turnCache = addToTurn(turnCache, request)
+          setState({ lastRequest: request, lastTurnCache: turnCache })
           break
+        }
         case "error":
           failed = true
           pushLine({ kind: "error", text: event.message })

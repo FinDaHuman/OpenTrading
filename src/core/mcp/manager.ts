@@ -207,6 +207,8 @@ const WINDOWS_EXTRA_ENV = ["PATHEXT", "COMSPEC", "WINDIR", "TMP", "ProgramData",
 const MAX_DESCRIPTION = 2048
 /** Same cap as Claude Code for a server's `instructions`. */
 export const MAX_INSTRUCTIONS = 2048
+/** Appended to instructions cut at MAX_INSTRUCTIONS (/context flags them). */
+export const INSTRUCTIONS_CUT_MARK = "… [cut]"
 const SEARCH_HINT_META = "anthropic/searchHint"
 const ALWAYS_LOAD_META = "anthropic/alwaysLoad"
 
@@ -233,7 +235,7 @@ export function mcpToolFields(
 function capInstructions(text: string | undefined) {
   const trimmed = text?.trim()
   if (!trimmed) return undefined
-  return trimmed.length > MAX_INSTRUCTIONS ? trimmed.slice(0, MAX_INSTRUCTIONS) + "… [cut]" : trimmed
+  return trimmed.length > MAX_INSTRUCTIONS ? trimmed.slice(0, MAX_INSTRUCTIONS) + INSTRUCTIONS_CUT_MARK : trimmed
 }
 const LOGIN_TIMEOUT_MS = 5 * 60_000
 const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504])

@@ -105,6 +105,15 @@ export interface Assembled {
   reminders: string[]
   clock: ClockSnapshot
   report: LayerReport[]
+  /** Each block as sent, in send order within its channel (for /context; never serialized with `report`). */
+  blocks: AssembledBlock[]
+}
+
+export interface AssembledBlock {
+  id: string
+  channel: Channel
+  /** The block's body as sent, inside its `<id>` tag. */
+  text: string
 }
 
 export const PROMPTS_DIR = path.join(BUNDLED_ROOT, "prompts")
@@ -223,6 +232,7 @@ export function gateContext(input: Pick<AssembleInput, "tools" | "declaredTools"
 export function assemble(input: AssembleInput, promptsDir = PROMPTS_DIR): Assembled {
   if (!Number.isFinite(input.now.getTime())) throw new Error("now must be a valid Date")
   const report: LayerReport[] = []
+  const blocks: AssembledBlock[] = []
   const system: string[] = []
   const context: string[] = []
   const reminders: string[] = []
@@ -231,7 +241,9 @@ export function assemble(input: AssembleInput, promptsDir = PROMPTS_DIR): Assemb
     if (!raw) return
     const fitted = fit(raw, BUDGETS[budgetKey]?.[input.tier])
     report.push({ id, layer, channel, tokens: fitted.tokens, truncated: fitted.truncated, dropped: fitted.dropped, note })
-    if (!fitted.dropped) target.push(tag(id, fitted.text))
+    if (fitted.dropped) return
+    target.push(tag(id, fitted.text))
+    blocks.push({ id, channel, text: fitted.text })
   }
 
   // Deferred tools still count: a skill may need tools the model loads on demand.
@@ -276,6 +288,7 @@ export function assemble(input: AssembleInput, promptsDir = PROMPTS_DIR): Assemb
       const tokens = estimateTokens(catalog.text)
       report.push({ id: "skill_catalog", layer: 6, channel: "system", tokens, truncated: catalog.truncated, dropped: false })
       system.push(tag("skill_catalog", catalog.text))
+      blocks.push({ id: "skill_catalog", channel: "system", text: catalog.text })
     }
   }
 
@@ -284,6 +297,7 @@ export function assemble(input: AssembleInput, promptsDir = PROMPTS_DIR): Assemb
     const listing = renderDeferred(input.deferredTools, budget)
     report.push({ id: "tool_hoan", layer: 7, channel: "system", tokens: estimateTokens(listing.text), truncated: listing.truncated, dropped: false })
     system.push(tag("tool_hoan", listing.text))
+    blocks.push({ id: "tool_hoan", channel: "system", text: listing.text })
   }
 
   if (input.tools.length > 0 && input.mcpInstructions && input.mcpInstructions.length > 0) {
@@ -335,5 +349,6 @@ ${m.text}
     reminders,
     clock: clock.snapshot,
     report,
+    blocks,
   }
 }
