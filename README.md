@@ -266,7 +266,7 @@ Gõ `/` để xem danh sách (gõ tiếp để lọc, `tab` điền, enter chạ
 | `/tasks` | Subagent của phiên: đang chạy, đã xong; xem kết quả, dừng (`ctrl+x`) |
 | `/watchlist [tên]` | Watchlist cá nhân kèm giá; `new`/`add`/`rm`/`rename`/`del` để sửa |
 | `/profile` | Mở hồ sơ nhà đầu tư `~/.opentrading/INVESTOR.md` |
-| `/context` | Các tầng ngữ cảnh gửi cho model và số token |
+| `/context` | Request tới theo thứ tự gửi: thanh cửa sổ và cache, từng khối (enter xem nội dung), phân rã lịch sử |
 | `/mcp` | Trạng thái MCP server; bật/tắt, cho phép server của project, kết nối lại, đăng nhập |
 | `/tools` | Mọi tool model đang gọi được |
 | `/sessions`, `/new` | Mở lại một phiên đã lưu; bắt đầu phiên mới |

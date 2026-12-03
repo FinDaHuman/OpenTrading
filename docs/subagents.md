@@ -67,7 +67,7 @@ Harness tự tìm model nhỏ, rẻ, gọi được tool từ các provider đã
 
 Điều kiện: model phải gọi được tool và có context ≥ 64k. Chọn xong, subagent ghi notice `Subagent tự chọn model: …` (xem `/tasks`). Không có ứng viên nào thì quay về model của phiên. Pin trong `agents/*.md` hoặc `subagents.provider/model` luôn thắng `auto`. Danh sách ưu tiên nằm ở `src/core/subagents/model-pick.ts` (`LITE_SHORTLIST`) — sửa một chỗ để đổi chính sách.
 
-`/context` có dòng `Subagent: N lần · X token tính phí`. Đây là tổng token của mọi request subagent đã gửi, không tính vào `ctx %` của agent chính.
+`/context` › Tổng quan có dòng `Subagent: N lần · X token tính phí`. Đây là tổng token của mọi request subagent đã gửi, không tính vào `ctx %` của agent chính.
 
 ## Loại agent
 

@@ -17,7 +17,7 @@ export const COMMANDS: CommandInfo[] = [
   { name: "skill", args: "<tên>", description: "Bật / tắt một skill cho cả phiên" },
   { name: "watchlist", args: "[tên]", description: "Watchlist cá nhân: xem giá; new|add|rm|rename|del để sửa" },
   { name: "profile", description: "Mở hồ sơ nhà đầu tư (INVESTOR.md)" },
-  { name: "context", description: "Xem các tầng ngữ cảnh gửi cho model và số token" },
+  { name: "context", description: "Xem request tới theo thứ tự gửi: cửa sổ, cache, từng khối, lịch sử" },
   { name: "mcp", description: "Trạng thái MCP server, cho phép / kết nối lại" },
   { name: "tools", description: "Liệt kê mọi tool model đang gọi được" },
   { name: "sessions", description: "Mở lại một phiên trước" },

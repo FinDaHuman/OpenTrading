@@ -31,10 +31,13 @@ test("/profile creates INVESTOR.md from a template", async () => {
 test("/context shows each prompt layer with its token estimate", async () => {
   await setup.mockInput.typeText("/context")
   setup.mockInput.pressEnter()
+  // Tổng quan first: the model line and the window; → shows the blocks in send order.
+  const overview = await setup.waitForFrame((f) => f.includes("Lượt tới gồm"))
+  expect(overview).toContain("hạng B")
+  setup.mockInput.pressArrow("right")
   const frame = await setup.waitForFrame((f) => f.includes("Danh tính & bất biến") && f.includes("Danh sách skill"))
   // INVESTOR.md is still the untouched template /profile wrote: its examples are comments, nothing is sent.
   expect(frame).not.toContain("Hồ sơ nhà đầu tư")
-  expect(frame).toContain("hạng B")
   show(frame)
   setup.mockInput.pressEscape()
   await setup.waitFor(() => state.dialog === undefined)
@@ -47,6 +50,8 @@ test("/context shows the investor profile layer once INVESTOR.md has real conten
     await Bun.write(file, "# Hồ sơ nhà đầu tư\n\nKhẩu vị rủi ro: thấp. Chỉ mua cổ phiếu ngân hàng, giữ trên 1 năm.\n")
     await setup.mockInput.typeText("/context")
     setup.mockInput.pressEnter()
+    await setup.waitForFrame((f) => f.includes("Lượt tới gồm"))
+    setup.mockInput.pressArrow("right")
     const frame = await setup.waitForFrame((f) => f.includes("Danh tính & bất biến") && f.includes("Hồ sơ nhà đầu tư"))
     expect(frame).toContain("Hồ sơ nhà đầu tư")
     setup.mockInput.pressEscape()
