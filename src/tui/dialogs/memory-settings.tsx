@@ -37,6 +37,25 @@ export async function saveMemoryChoice(runtime: Runtime, choice: MemoryChoice): 
   return true
 }
 
+/** Per runtime, the picks from the list still being applied: the list starts them and does not wait. */
+const applying = new WeakMap<Runtime, Promise<void>>()
+
+/**
+ * Resolves once every pick made so far for `runtime` has been applied (config saved, the store opened or
+ * closed). For teardown: a pick still running when the runtime's memory is closed would open memory.db
+ * afterwards, and nothing would close it.
+ */
+export function memorySettingsSettled(runtime: Runtime): Promise<void> {
+  return applying.get(runtime) ?? Promise.resolve()
+}
+
+function track(runtime: Runtime, run: Promise<void>) {
+  // `finally` hands a failure on to a promise nobody handles, so it is still reported as before
+  // (`void pick(…)`); `done` itself only says the pick is over.
+  const done = new Promise<void>((resolve) => void run.finally(resolve))
+  applying.set(runtime, Promise.all([memorySettingsSettled(runtime), done]).then(() => {}))
+}
+
 /** Suggestion cards (spec 007): a switch of the notebook's own, like Codex's "Generate memories". */
 export async function toggleCardsSwitch() {
   let on = false
@@ -157,7 +176,7 @@ export function MemorySettings(props: {
               ]
             : []),
         ]}
-        onPick={(c) => void pick(c)}
+        onPick={(c) => track(props.runtime, pick(c))}
       />
     </DialogFrame>
   )

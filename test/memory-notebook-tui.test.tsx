@@ -33,6 +33,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
 
 const { ConfigDialog } = await import("../src/tui/dialogs/config")
 const { MemoryDialog } = await import("../src/tui/dialogs/memory")
+const { memorySettingsSettled } = await import("../src/tui/dialogs/memory-settings")
 const { App, clearTranscript, compact } = await import("../src/tui/app")
 const { userMessage } = await import("../src/core/agent")
 const { renderLessonBlock } = await import("../src/core/memory/notebook/render")
@@ -60,6 +61,9 @@ afterEach(async () => {
   setup?.renderer.destroy()
   setup = undefined
   if (runtime) {
+    // A memory choice picked in /config may still be applying (a test that timed out leaves it running):
+    // closed first, the store would open after this and hold memory.db for every later test (EBUSY).
+    await memorySettingsSettled(runtime)
     closeMemory(runtime)
     switchMemory(runtime, new NoopMemory())
     await runtime.mcp.stop()
@@ -172,6 +176,7 @@ describe("/config: memory choices", () => {
       expect(existsSync(path.join(other, "memory.db"))).toBe(true)
       expect(existsSync(STORE)).toBe(false)
     } finally {
+      await memorySettingsSettled(runtime!)
       closeMemory(runtime!)
       switchMemory(runtime!, new NoopMemory())
       await rm(other, { recursive: true, force: true })
