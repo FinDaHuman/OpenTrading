@@ -188,3 +188,32 @@ test("bars: every non-zero part shows; widths add up; a gauge marks the threshol
   expect(mini(1, 1000, 4)).toBe("▏")
   expect(wrapText("abcdef\nxy", 4)).toEqual(["abcd", "ef", "xy"])
 })
+
+test("a short terminal: Tổng quan and Lịch sử scroll; every row is reachable, none collapses", async () => {
+  await open(preview(), { width: 80, height: 24 })
+  const top = show(await captureIdle(setup!))
+  expect(top).toContain("↓")
+  expect(top).toContain("↑↓ cuộn")
+  // Down to the end: the cache split and the turn's sum, which do not fit at first.
+  await key("down", 30)
+  const end = show(await captureIdle(setup!))
+  expect(end).toContain("uncached")
+  expect(end).toContain("Cả lượt trước")
+  expect(end).toContain("↑")
+  await key("right", 2)
+  await renderedFrame(setup!, "Kết quả tool (2)")
+  await key("down", 30)
+  const history = show(await captureIdle(setup!))
+  expect(history).toContain("· web_search (1)")
+  expect(history).toContain("request trước: 41.036 token.")
+})
+
+test("enter on the history row opens the Lịch sử tab", async () => {
+  await open(preview())
+  await key("right")
+  await renderedFrame(setup!, "① SYSTEM PROMPT")
+  const ids = preview().sections.flatMap((s) => s.rows.map((r) => r.id))
+  await key("down", ids.indexOf("history"))
+  await key("return")
+  await renderedFrame(setup!, "Kết quả tool (2)")
+})

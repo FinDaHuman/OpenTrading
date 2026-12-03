@@ -11,7 +11,7 @@ import { groupDigits } from "../../core/subagents/result"
 import { currentSession } from "../session"
 import { closeDialog, contextLimits, state } from "../state"
 import { color } from "../theme"
-import { gauge, mini, percent, stacked, type Part, type Span } from "../ui/bar"
+import { gauge, mini, percent, stacked } from "../ui/bar"
 import { useKeys } from "../ui/keys"
 import { nextTab, TabRow } from "../ui/tabs"
 import { pad, truncate, width } from "../ui/text"
@@ -133,6 +133,8 @@ export function ContextView(props: { preview: ContextPreview }) {
   const [top, setTop] = createSignal(0)
   const [open, setOpen] = createSignal<ContextRow>()
   const [scroll, setScroll] = createSignal(0)
+  /** First row shown in Tổng quan / Lịch sử. */
+  const [offset, setOffset] = createSignal(0)
   const p = () => props.preview
 
   /** Rows the frame can hold under the tab row (frame and hint take the rest; DialogFrame clips silently). */
@@ -141,6 +143,8 @@ export function ContextView(props: { preview: ContextPreview }) {
   const cols = () => Math.max(40, dims().width - 4)
 
   const lines = createMemo(() => orderLines(p()))
+  const tabRows = createMemo(() => (tab() === "overview" ? overviewRows(p(), cols()) : tab() === "history" ? historyRows(p(), cols()) : []))
+  const scrollRows = (n: number) => setOffset(Math.max(0, Math.min(n, Math.max(0, tabRows().length - room()))))
   const selectable = createMemo(() => lines().flatMap((l, i) => (l.kind === "row" ? [i] : [])))
 
   // Keep the selected row in view when it moves.
@@ -176,10 +180,17 @@ export function ContextView(props: { preview: ContextPreview }) {
     const to = nextTab(TABS, tab(), evt)
     if (to) {
       evt.preventDefault()
+      setOffset(0)
       return setTab(to)
     }
     if (evt.name === "escape") return closeDialog()
-    if (tab() !== "order") return
+    if (tab() !== "order") {
+      if (evt.name === "up") scrollRows(offset() - 1)
+      else if (evt.name === "down") scrollRows(offset() + 1)
+      else if (evt.name === "pageup") scrollRows(offset() - room())
+      else if (evt.name === "pagedown") scrollRows(offset() + room())
+      return
+    }
     const count = selectable().length
     if (count === 0) return
     if (evt.name === "up" || evt.name === "down") {
@@ -188,6 +199,12 @@ export function ContextView(props: { preview: ContextPreview }) {
       follow(next)
     } else if (evt.name === "return") {
       const line = lines()[selectable()[cursor()]!]
+      // The history has a tab of its own.
+      if (line?.kind === "row" && line.row.id === "history") {
+        evt.preventDefault()
+        setOffset(0)
+        return setTab("history")
+      }
       if (line?.kind === "row" && line.row.text) {
         evt.preventDefault()
         setScroll(0)
@@ -205,17 +222,21 @@ export function ContextView(props: { preview: ContextPreview }) {
         <DialogFrame
           title="Ngữ cảnh"
           header={header()}
-          hint={tab() === "order" ? "↑↓ chọn · enter xem nội dung · ←/→ đổi tab · esc đóng" : "←/→ đổi tab · esc đóng"}
+          hint={
+            tab() === "order"
+              ? "↑↓ chọn · enter xem nội dung · ←/→ đổi tab · esc đóng"
+              : `${tabRows().length > room() ? "↑↓ cuộn · " : ""}←/→ đổi tab · esc đóng`
+          }
         >
           <Switch>
             <Match when={tab() === "overview"}>
-              <Overview preview={p()} cols={cols()} />
+              <Rows rows={tabRows()} top={offset()} room={room()} />
             </Match>
             <Match when={tab() === "order"}>
               <OrderList lines={lines()} selected={selectable()[cursor()] ?? -1} top={top()} room={room()} cols={cols()} />
             </Match>
             <Match when={tab() === "history"}>
-              <HistoryTab preview={p()} cols={cols()} />
+              <Rows rows={tabRows()} top={offset()} room={room()} />
             </Match>
           </Switch>
         </DialogFrame>
@@ -229,7 +250,7 @@ export function ContextView(props: { preview: ContextPreview }) {
         >
           <For each={viewer().slice(scroll(), scroll() + page())}>
             {(line) => (
-              <text fg={color.tx} wrapMode="none">
+              <text fg={color.tx} wrapMode="none" flexShrink={0}>
                 {line || " "}
               </text>
             )}
@@ -374,31 +395,66 @@ function OrderList(props: { lines: OrderLine[]; selected: number; top: number; r
   )
 }
 
-/** A bar and its legend: "■ name number · share" for each part. */
-function Legend(props: { items: { label: string; value: number; fg: string; total: number; approx?: boolean; hide?: boolean }[] }) {
-  return (
-    <text wrapMode="word">
-      <For each={props.items.filter((i) => !i.hide)}>
-        {(item, i) => (
-          <>
-            <span style={{ fg: item.fg }}>{`${i() > 0 ? "   " : ""}■ `}</span>
-            <span style={{ fg: color.tx }}>{item.label}</span>
-            <span style={{ fg: color.tx2 }}>{` ${item.approx ? "~" : ""}${tok(item.value)}`}</span>
-            <span style={{ fg: color.tx3 }}>{item.total > 0 && item.value > 0 ? ` · ${percent(item.value, item.total)}` : ""}</span>
-          </>
-        )}
-      </For>
-    </text>
-  )
+/** One terminal row of a tab, as coloured pieces; [] is a blank row. Prebuilt rows let a tab scroll instead of being clipped. */
+export type Seg = { text: string; fg: string; bold?: boolean }
+export type Row = Seg[]
+
+/** A text wrapped on word boundaries to `cols` cells, as rows of one colour. */
+function textRows(text: string, fg: string, cols: number): Row[] {
+  const rows: Row[] = []
+  let line = ""
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word
+    if (width(next) <= cols) line = next
+    else {
+      if (line) rows.push([{ text: line, fg }])
+      // A word longer than a row (a long path) is cut by cells.
+      const parts = wrapText(word, cols)
+      rows.push(...parts.slice(0, -1).map((p) => [{ text: p, fg }]))
+      line = parts.at(-1) ?? ""
+    }
+  }
+  if (line) rows.push([{ text: line, fg }])
+  return rows
 }
 
-function Bar(props: { spans: Span[] }) {
-  return (
-    <text wrapMode="none">
-      <For each={props.spans}>{(s) => <span style={{ fg: s.fg }}>{s.text}</span>}</For>
-    </text>
-  )
+interface LegendItem {
+  label: string
+  value: number
+  fg: string
+  total: number
+  approx?: boolean
 }
+
+/** "■ name number · share" for each part, packed into rows of `cols` cells. */
+export function legendRows(items: LegendItem[], cols: number): Row[] {
+  const rows: Row[] = []
+  let row: Row = []
+  let used = 0
+  for (const item of items) {
+    const share = item.total > 0 && item.value > 0 ? ` · ${percent(item.value, item.total)}` : ""
+    const parts: Seg[] = [
+      { text: "■ ", fg: item.fg },
+      { text: item.label, fg: color.tx },
+      { text: ` ${item.approx ? "~" : ""}${tok(item.value)}`, fg: color.tx2 },
+      { text: share, fg: color.tx3 },
+    ]
+    const cells = parts.reduce((n, p) => n + width(p.text), 0)
+    const gap = row.length > 0 ? 3 : 0
+    if (row.length > 0 && used + gap + cells > cols) {
+      rows.push(row)
+      row = []
+      used = 0
+    }
+    if (row.length > 0) row.push({ text: "   ", fg: color.tx3 })
+    row.push(...parts)
+    used += (row.length > parts.length ? 3 : 0) + cells
+  }
+  if (row.length > 0) rows.push(row)
+  return rows
+}
+
+const title = (text: string, rest: Seg[] = []): Row => [{ text, fg: color.tx, bold: true }, ...rest]
 
 /** Tokens of the next request by part, estimated (chars/4). */
 export function composition(preview: ContextPreview) {
@@ -414,232 +470,211 @@ export function composition(preview: ContextPreview) {
   }
 }
 
-function Overview(props: { preview: ContextPreview; cols: number }) {
-  const limits = () => contextLimits()
-  const parts = () => composition(props.preview)
-  const estimate = () => Object.values(parts()).reduce((n, v) => n + v, 0)
-  const barCols = () => Math.min(props.cols, 120)
-  const used = () => state.contextTokens
-  const request = () => state.lastRequest
-  const turn = () => state.lastTurnCache
+/** Tổng quan: the window, what the next request is made of, the provider's cache split. */
+export function overviewRows(preview: ContextPreview, cols: number): Row[] {
+  const rows: Row[] = []
+  const bar = Math.min(cols, 120)
+  const parts = composition(preview)
+  const estimate = Object.values(parts).reduce((n, v) => n + v, 0)
+  rows.push([{ text: truncate(`${preview.model} · hạng ${preview.tier}`, cols), fg: color.tx2 }])
 
-  const compositionParts = (): Part[] => [
-    { value: parts().system, fg: PART.system },
-    { value: parts().tools, fg: PART.tools },
-    { value: parts().context, fg: PART.context },
-    { value: parts().history, fg: PART.history },
-    { value: parts().turn, fg: PART.turn },
+  // The window: what the provider counted, the auto-compaction threshold, the answer reserve.
+  const l = contextLimits()
+  rows.push([])
+  if (!l) rows.push(...textRows("Chưa biết cửa sổ context của model này (catalog không ghi), nên không vẽ thanh cửa sổ.", color.tx3, cols))
+  else {
+    const used = state.contextTokens
+    const measured = used !== undefined
+    rows.push(title("Cửa sổ ", [{ text: `${tok(l.window)} token${l.capped ? " (trần compactWindow)" : ""}`, fg: color.tx2 }]))
+    rows.push(
+      gauge(
+        {
+          total: l.window,
+          used: used ?? estimate,
+          marker: state.autoCompactOff ? undefined : l.threshold,
+          reserve: l.reserve,
+          colors: { used: measured ? color.tang : color.tx2, free: color.rule, marker: color.tham, reserve: color.tx3 },
+        },
+        bar,
+      ),
+    )
+    const usedText = measured
+      ? `đang dùng ${tok(used!)} (${percent(used!, l.window)}) · ${state.contextEstimated ? "ước lượng" : "provider đếm"}`
+      : `chưa có request · ước lượng ~${tok(estimate)} (${percent(estimate, l.window)})`
+    const legend: Seg[][] = [
+      [
+        { text: "■ ", fg: measured ? color.tang : color.tx2 },
+        { text: usedText, fg: color.tx },
+      ],
+      [{ text: state.autoCompactOff ? "tự nén tắt" : `│ tự nén ở ${tok(l.threshold)} (${state.compactPercent}%)`, fg: color.tham }],
+      [{ text: `▒ chừa ${tok(l.reserve)} cho trả lời`, fg: color.tx3 }],
+    ]
+    rows.push(...packRows(legend, cols))
+  }
+
+  // What the next request is made of: the parts in send order.
+  rows.push([])
+  rows.push(title("Lượt tới gồm ", [{ text: `~${tok(estimate)} token`, fg: color.tx2 }, { text: " · ước lượng chars/4, chưa gồm tin bạn sắp gõ", fg: color.tx3 }]))
+  const items: (LegendItem & { show: boolean })[] = [
+    { label: "System prompt", value: parts.system, fg: PART.system, total: estimate, show: true },
+    { label: "Tool", value: parts.tools, fg: PART.tools, total: estimate, show: parts.tools > 0 },
+    { label: "Ngữ cảnh", value: parts.context, fg: PART.context, total: estimate, show: parts.context > 0 },
+    { label: "Lịch sử", value: parts.history, fg: PART.history, total: estimate, show: true },
+    { label: "Nhắc nhở lượt mới", value: parts.turn, fg: PART.turn, total: estimate, show: parts.turn > 0 },
   ]
+  rows.push(stacked(items.map((i) => ({ value: i.value, fg: i.fg })), bar))
+  rows.push(...legendRows(items.filter((i) => i.show), cols))
 
-  return (
-    <>
-      <text fg={color.tx2} wrapMode="none">
-        {truncate(`${props.preview.model} · hạng ${props.preview.tier}`, props.cols)}
-      </text>
+  // The provider's prompt cache on the last request: what was read, written, and sent uncached.
+  rows.push([])
+  rows.push(title("Cache request trước", [{ text: " · provider đếm", fg: color.tx3 }]))
+  const r = state.lastRequest
+  if (!r || (r.noCache === undefined && r.cacheRead === undefined)) {
+    rows.push(...textRows(r ? "Provider không báo số token cache cho request trước." : "Chưa có request nào trong phiên (hoặc vừa nén / đổi model).", color.tx3, cols))
+  } else {
+    const read = r.cacheRead ?? 0
+    const write = r.cacheWrite ?? 0
+    const uncached = r.noCache ?? Math.max(0, r.input - read - write)
+    rows.push(
+      stacked(
+        [
+          { value: read, fg: color.tang },
+          { value: write, fg: color.san },
+          { value: uncached, fg: color.tham },
+        ],
+        bar,
+      ),
+    )
+    rows.push(
+      ...legendRows(
+        [
+          { label: "đọc từ cache", value: read, fg: color.tang, total: r.input },
+          ...(write > 0 ? [{ label: "ghi vào cache", value: write, fg: color.san, total: r.input }] : []),
+          { label: "uncached", value: uncached, fg: color.tham, total: r.input },
+        ],
+        cols,
+      ),
+    )
+    const t = state.lastTurnCache
+    if (t) {
+      rows.push(
+        ...textRows(
+          `Cả lượt trước: ${t.requests} request · ${tok(t.input)} token vào` +
+            (t.uncached !== undefined ? ` · uncached ${tok(t.uncached)} (${percent(t.uncached, t.input)})` : " · có request không báo phần uncached"),
+          color.tx2,
+          cols,
+        ),
+      )
+    }
+  }
 
-      {/* The window: what the provider counted, the auto-compaction threshold, the answer reserve. */}
-      <Show
-        when={limits()}
-        fallback={
-          <text fg={color.tx3} marginTop={1} wrapMode="word">
-            Chưa biết cửa sổ context của model này (catalog không ghi), nên không vẽ thanh cửa sổ.
-          </text>
-        }
-      >
-        {(l) => (
-          <>
-            <text marginTop={1} wrapMode="none">
-              <span style={{ fg: color.tx, bold: true }}>Cửa sổ </span>
-              <span style={{ fg: color.tx2 }}>{`${tok(l().window)} token${l().capped ? " (trần compactWindow)" : ""}`}</span>
-            </text>
-            <Bar
-              spans={gauge(
-                {
-                  total: l().window,
-                  used: used() ?? estimate(),
-                  marker: state.autoCompactOff ? undefined : l().threshold,
-                  reserve: l().reserve,
-                  colors: { used: used() !== undefined ? color.tang : color.tx2, free: color.rule, marker: color.tham, reserve: color.tx3 },
-                },
-                barCols(),
-              )}
-            />
-            <text wrapMode="word">
-              <span style={{ fg: used() !== undefined ? color.tang : color.tx2 }}>■ </span>
-              <span style={{ fg: color.tx }}>
-                {used() !== undefined
-                  ? `đang dùng ${tok(used()!)} (${percent(used()!, l().window)}) · ${state.contextEstimated ? "ước lượng" : "provider đếm"}`
-                  : `chưa có request · ước lượng ~${tok(estimate())} (${percent(estimate(), l().window)})`}
-              </span>
-              <span style={{ fg: color.tham }}>{state.autoCompactOff ? "   tự nén tắt" : `   │ tự nén ở ${tok(l().threshold)} (${state.compactPercent}%)`}</span>
-              <span style={{ fg: color.tx3 }}>{`   ▒ chừa ${tok(l().reserve)} cho trả lời`}</span>
-            </text>
-          </>
-        )}
-      </Show>
+  if (Object.keys(state.agents).length > 0) rows.push([], ...textRows(subagentLine(), color.tx2, cols))
+  for (const line of preview.unreadable) rows.push([], ...textRows(line, color.tham, cols))
+  rows.push([], ...textRows(`Prompt: ${PROMPTS_DIR} · hồ sơ: INVESTOR.md (/profile) · skill: ${SKILLS_DIR}`, color.tx3, cols))
+  return rows
+}
 
-      {/* What the next request is made of: the parts in send order. */}
-      <text marginTop={1} wrapMode="none">
-        <span style={{ fg: color.tx, bold: true }}>Lượt tới gồm </span>
-        <span style={{ fg: color.tx2 }}>{`~${tok(estimate())} token`}</span>
-        <span style={{ fg: color.tx3 }}>{" · ước lượng chars/4, chưa gồm tin bạn sắp gõ"}</span>
-      </text>
-      <Bar spans={stacked(compositionParts(), barCols())} />
-      <Legend
-        items={[
-          { label: "System prompt", value: parts().system, fg: PART.system, total: estimate() },
-          { label: "Tool", value: parts().tools, fg: PART.tools, total: estimate(), hide: parts().tools === 0 },
-          { label: "Ngữ cảnh", value: parts().context, fg: PART.context, total: estimate(), hide: parts().context === 0 },
-          { label: "Lịch sử", value: parts().history, fg: PART.history, total: estimate() },
-          { label: "Nhắc nhở lượt mới", value: parts().turn, fg: PART.turn, total: estimate(), hide: parts().turn === 0 },
-        ]}
-      />
-
-      {/* The provider's prompt cache on the last request: what was read, written, and sent uncached. */}
-      <text marginTop={1} wrapMode="none">
-        <span style={{ fg: color.tx, bold: true }}>Cache request trước</span>
-        <span style={{ fg: color.tx3 }}>{" · provider đếm"}</span>
-      </text>
-      <Show
-        when={request()?.noCache !== undefined || request()?.cacheRead !== undefined ? request() : undefined}
-        fallback={
-          <text fg={color.tx3} wrapMode="word">
-            {request() ? "Provider không báo số token cache cho request trước." : "Chưa có request nào trong phiên (hoặc vừa nén / đổi model)."}
-          </text>
-        }
-      >
-        {(r) => {
-          const read = () => r().cacheRead ?? 0
-          const write = () => r().cacheWrite ?? 0
-          const uncached = () => r().noCache ?? Math.max(0, r().input - read() - write())
-          return (
-            <>
-              <Bar
-                spans={stacked(
-                  [
-                    { value: read(), fg: color.tang },
-                    { value: write(), fg: color.san },
-                    { value: uncached(), fg: color.tham },
-                  ],
-                  barCols(),
-                )}
-              />
-              <Legend
-                items={[
-                  { label: "đọc từ cache", value: read(), fg: color.tang, total: r().input },
-                  { label: "ghi vào cache", value: write(), fg: color.san, total: r().input, hide: write() === 0 },
-                  { label: "uncached", value: uncached(), fg: color.tham, total: r().input },
-                ]}
-              />
-              <Show when={turn()}>
-                {(t) => (
-                  <text fg={color.tx2} wrapMode="word">
-                    {`Cả lượt trước: ${t().requests} request · ${tok(t().input)} token vào` +
-                      (t().uncached !== undefined ? ` · uncached ${tok(t().uncached!)} (${percent(t().uncached!, t().input)})` : " · có request không báo phần uncached")}
-                  </text>
-                )}
-              </Show>
-            </>
-          )
-        }}
-      </Show>
-
-      <Show when={Object.keys(state.agents).length > 0}>
-        <text fg={color.tx2} marginTop={1} wrapMode="word">
-          {subagentLine()}
-        </text>
-      </Show>
-      <For each={props.preview.unreadable}>
-        {(line) => (
-          <text fg={color.tham} marginTop={1} wrapMode="word">
-            {line}
-          </text>
-        )}
-      </For>
-      <text fg={color.tx3} marginTop={1} wrapMode="word">
-        {`Prompt: ${PROMPTS_DIR} · hồ sơ: INVESTOR.md (/profile) · skill: ${SKILLS_DIR}`}
-      </text>
-    </>
-  )
+/** Pieces of one legend packed into rows, 3 spaces apart. */
+function packRows(pieces: Seg[][], cols: number): Row[] {
+  const rows: Row[] = []
+  let row: Row = []
+  let used = 0
+  for (const piece of pieces) {
+    const cells = piece.reduce((n, p) => n + width(p.text), 0)
+    if (row.length > 0 && used + 3 + cells > cols) {
+      rows.push(row)
+      row = []
+      used = 0
+    }
+    if (row.length > 0) {
+      row.push({ text: "   ", fg: color.tx3 })
+      used += 3
+    }
+    row.push(...piece.map((p) => ({ ...p, text: truncate(p.text, cols, true) })))
+    used += cells
+  }
+  if (row.length > 0) rows.push(row)
+  return rows
 }
 
 /** One part of the history: name, tokens, a mini bar against the largest part, a note. */
-function HistoryRow(props: { label: string; tokens: number; max: number; fg: string; note?: string; cols: number; indent?: boolean }) {
+function historyRow(label: string, tokens: number, max: number, fg: string, cols: number, note?: string, indent = false): Row {
   const nameCols = 24
-  const barCols = () => (props.cols >= 100 ? 24 : 12)
-  return (
-    <text wrapMode="none">
-      <span style={{ fg: props.indent ? color.tx2 : color.tx }}>{pad(`${props.indent ? "  · " : ""}${props.label}`, nameCols)}</span>
-      <span style={{ fg: color.tx2 }}>{`~${tok(props.tokens)}`.padStart(9)}</span>
-      <span style={{ fg: props.fg }}>{"  " + pad(mini(props.tokens, props.max, barCols()), barCols())}</span>
-      <span style={{ fg: color.tx3 }}>{props.note ? "  " + truncate(props.note, Math.max(0, props.cols - nameCols - 9 - barCols() - 4)) : ""}</span>
-    </text>
-  )
+  const barCols = cols >= 100 ? 24 : 12
+  return [
+    { text: pad(`${indent ? "  · " : ""}${label}`, nameCols), fg: indent ? color.tx2 : color.tx },
+    { text: `~${tok(tokens)}`.padStart(9), fg: color.tx2 },
+    { text: "  " + pad(mini(tokens, max, barCols), barCols), fg },
+    { text: note ? "  " + truncate(note, Math.max(0, cols - nameCols - 9 - barCols - 4)) : "", fg: color.tx3 },
+  ]
 }
 
-function HistoryTab(props: { preview: ContextPreview; cols: number }) {
-  const h = () => props.preview.history
-  const parts = () => [
-    { label: "Bản tóm tắt nén", value: h().summary ?? 0, fg: color.tran },
-    { label: "Bạn gõ", value: h().user, fg: color.tx },
-    { label: "Nhắc nhở đã gửi", value: h().reminders, fg: color.tx2 },
-    { label: "Model trả lời", value: h().assistant, fg: color.tang },
-    { label: "Gọi tool", value: h().toolCalls.tokens, fg: color.san },
-    { label: "Kết quả tool", value: h().toolResults.tokens, fg: color.tham },
+/** Lịch sử: what the history is made of, tool results per tool. */
+export function historyRows(preview: ContextPreview, cols: number): Row[] {
+  const h = preview.history
+  if (h.messages === 0) return textRows("Chưa có lịch sử: lượt tới chỉ gồm system prompt, tool và tin bạn gõ.", color.tx2, cols)
+  const parts = [
+    { label: "Bản tóm tắt nén", value: h.summary ?? 0, fg: color.tran },
+    { label: "Bạn gõ", value: h.user, fg: color.tx },
+    { label: "Nhắc nhở đã gửi", value: h.reminders, fg: color.tx2 },
+    { label: "Model trả lời", value: h.assistant, fg: color.tang },
+    { label: `Gọi tool (${h.toolCalls.count})`, value: h.toolCalls.tokens, fg: color.san },
+    { label: `Kết quả tool (${h.toolResults.count})`, value: h.toolResults.tokens, fg: color.tham, results: true },
   ]
-  const max = () => Math.max(1, ...parts().map((x) => x.value))
-  const shares = () => parts().reduce((n, x) => n + x.value, 0)
-  const barCols = () => Math.min(props.cols, 120)
+  const max = Math.max(1, ...parts.map((x) => x.value))
+  const shares = parts.reduce((n, x) => n + x.value, 0)
+  const rows: Row[] = [
+    title(`${h.turns} lượt`, [
+      { text: `${h.summary !== undefined ? " + bản tóm tắt" : ""} · ${h.messages} tin nhắn · ~${tok(h.total)} token`, fg: color.tx2 },
+      { text: " · ước lượng chars/4", fg: color.tx3 },
+    ]),
+    stacked(parts.map((x) => ({ value: x.value, fg: x.fg })), Math.min(cols, 120)),
+    ...legendRows(parts.filter((x) => x.value > 0).map((x) => ({ label: x.label.replace(/ \(\d+\)$/, ""), value: x.value, fg: x.fg, total: shares, approx: true })), cols),
+    [],
+  ]
+  for (const x of parts) {
+    if (x.value <= 0) continue
+    const pruned = x.results && h.toolResults.pruned > 0 ? `${h.toolResults.pruned} kết quả cũ đã cắt bớt` : undefined
+    rows.push(historyRow(x.label, x.value, max, x.fg, cols, pruned))
+    if (!x.results) continue
+    for (const t of h.byTool.slice(0, 5)) rows.push(historyRow(`${t.name} (${t.count})`, t.tokens, max, x.fg, cols, undefined, true))
+    if (h.byTool.length > 5) rows.push([{ text: `    … ${h.byTool.length - 5} tool khác`, fg: color.tx3 }])
+  }
+  if (h.images > 0) rows.push([{ text: `Ảnh: ${h.images} (mỗi ảnh tính ~1.600 token)`, fg: color.tx2 }])
+  rows.push([])
+  rows.push(
+    ...textRows(
+      `Từng phần ước lượng riêng nên cộng lại có thể lệch tổng một chút.${
+        state.contextTokens !== undefined && !state.contextEstimated ? ` Provider đếm cả request trước: ${tok(state.contextTokens)} token.` : ""
+      }`,
+      color.tx3,
+      cols,
+    ),
+  )
+  return rows
+}
 
+/** A window of prebuilt rows; never taller than `room` (+ the scroll line), so nothing is clipped. */
+function Rows(props: { rows: Row[]; top: number; room: number }) {
+  const overflow = () => props.rows.length > props.room
+  const shown = () => props.rows.slice(props.top, props.top + (overflow() ? props.room : props.rows.length))
+  const below = () => Math.max(0, props.rows.length - props.top - props.room)
   return (
-    <Show
-      when={h().messages > 0}
-      fallback={
-        <text fg={color.tx2} wrapMode="word">
-          Chưa có lịch sử: lượt tới chỉ gồm system prompt, tool và tin bạn gõ.
+    <>
+      <For each={shown()}>
+        {(row) => (
+          <text wrapMode="none" flexShrink={0}>
+            {row.length === 0 ? " " : ""}
+            <For each={row}>{(s) => <span style={{ fg: s.fg, bold: s.bold }}>{s.text}</span>}</For>
+          </text>
+        )}
+      </For>
+      <Show when={overflow()}>
+        <text fg={color.tx3} wrapMode="none" flexShrink={0}>
+          {[props.top > 0 ? `↑ ${props.top} dòng` : "", below() > 0 ? `↓ ${below()} dòng` : ""].filter(Boolean).join(" · ")}
         </text>
-      }
-    >
-      <text wrapMode="none">
-        <span style={{ fg: color.tx, bold: true }}>{`${h().turns} lượt`}</span>
-        <span style={{ fg: color.tx2 }}>{`${h().summary !== undefined ? " + bản tóm tắt" : ""} · ${h().messages} tin nhắn · ~${tok(h().total)} token`}</span>
-        <span style={{ fg: color.tx3 }}>{" · ước lượng chars/4"}</span>
-      </text>
-      <Bar spans={stacked(parts().map((x) => ({ value: x.value, fg: x.fg })), barCols())} />
-      <Legend items={parts().map((x) => ({ label: x.label, value: x.value, fg: x.fg, total: shares(), approx: true, hide: x.value === 0 }))} />
-      <box marginTop={1} flexDirection="column">
-        <For each={parts().filter((x) => x.value > 0)}>
-          {(x) => (
-            <>
-              <HistoryRow
-                label={x.label === "Gọi tool" ? `Gọi tool (${h().toolCalls.count})` : x.label === "Kết quả tool" ? `Kết quả tool (${h().toolResults.count})` : x.label}
-                tokens={x.value}
-                max={max()}
-                fg={x.fg}
-                note={x.label === "Kết quả tool" && h().toolResults.pruned > 0 ? `${h().toolResults.pruned} kết quả cũ đã cắt bớt` : undefined}
-                cols={props.cols}
-              />
-              <Show when={x.label === "Kết quả tool"}>
-                <For each={h().byTool.slice(0, 5)}>
-                  {(t) => <HistoryRow label={`${t.name} (${t.count})`} tokens={t.tokens} max={max()} fg={x.fg} cols={props.cols} indent />}
-                </For>
-                <Show when={h().byTool.length > 5}>
-                  <text fg={color.tx3} wrapMode="none">{`    … ${h().byTool.length - 5} tool khác`}</text>
-                </Show>
-              </Show>
-            </>
-          )}
-        </For>
-      </box>
-      <Show when={h().images > 0}>
-        <text fg={color.tx2} wrapMode="none">{`Ảnh: ${h().images} (mỗi ảnh tính ~1.600 token)`}</text>
       </Show>
-      <text fg={color.tx3} marginTop={1} wrapMode="word">
-        {`Từng phần ước lượng riêng nên cộng lại có thể lệch tổng một chút.${
-          state.contextTokens !== undefined && !state.contextEstimated ? ` Provider đếm cả request trước: ${tok(state.contextTokens)} token.` : ""
-        }`}
-      </text>
-    </Show>
+    </>
   )
 }
 
