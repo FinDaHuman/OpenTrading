@@ -1,4 +1,4 @@
-import { For } from "solid-js"
+import { For, Show } from "solid-js"
 import { color } from "../theme"
 
 export interface Tab<T extends string> {
@@ -18,13 +18,13 @@ export function TabRow<T extends string>(props: { title: string; tabs: Tab<T>[];
       <span style={{ bold: true }}>{props.title}</span>
       {"  "}
       <For each={props.tabs}>
-        {(tab) =>
-          tab.id === props.selected ? (
+        {/* <Show>, not a ternary: For runs this callback once per tab, so a plain comparison would keep
+            the first highlight while a dialog that stays mounted (/context) switches tabs. */}
+        {(tab) => (
+          <Show when={tab.id === props.selected} fallback={<span style={{ fg: color.tx2 }}>{` ${tab.label} `}</span>}>
             <span style={{ fg: color.panel, bg: color.tang, bold: true }}>{` ${tab.label} `}</span>
-          ) : (
-            <span style={{ fg: color.tx2 }}>{` ${tab.label} `}</span>
-          )
-        }
+          </Show>
+        )}
       </For>
     </text>
   )

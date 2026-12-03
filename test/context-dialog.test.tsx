@@ -217,3 +217,26 @@ test("enter on the history row opens the Lịch sử tab", async () => {
   await key("return")
   await renderedFrame(setup!, "Kết quả tool (2)")
 })
+
+test("the highlighted tab follows ←/→ (one frame stays mounted, so the tab row must update in place)", async () => {
+  const { RGBA } = await import("@opentui/core")
+  const { color } = await import("../src/tui/theme")
+  await open(preview())
+  const highlighted = () =>
+    setup!
+      .captureSpans()
+      .lines.flatMap((l) => l.spans)
+      .filter((s) => s.bg.equals(RGBA.fromHex(color.tang)))
+      .map((s) => s.text.trim())
+      .join("")
+  expect(highlighted()).toBe("Tổng quan")
+  await key("right")
+  await renderedFrame(setup!, "① SYSTEM PROMPT")
+  expect(highlighted()).toBe("Thứ tự gửi")
+  await key("right")
+  await renderedFrame(setup!, "Kết quả tool (2)")
+  expect(highlighted()).toBe("Lịch sử")
+  await key("left", 2)
+  await renderedFrame(setup!, "Lượt tới gồm")
+  expect(highlighted()).toBe("Tổng quan")
+})
