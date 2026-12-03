@@ -34,6 +34,13 @@ const requests: string[] = []
 const bodies: { messages: { role: string; content?: unknown }[] }[] = []
 /** The turns' own requests (streamed), not the side ones such as the session title: that one may come in before the turn ends. */
 const mainBodies = () => bodies.filter((b) => (b as { stream?: boolean }).stream)
+/**
+ * A fresh session's first turn asks for its title in the background (src/tui/session.ts retitleOnce), and on
+ * a busy machine that request can come in after the turn has ended. Before counting what comes next, wait
+ * until it is in: from then on the earlier turn sends nothing more.
+ */
+const titleRequested = () =>
+  until(() => bodies.some((b) => !(b as { stream?: boolean }).stream), 10_000, "the first turn's session-title request")
 let reply = "Đã rõ."
 const realFetch = globalThis.fetch
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -83,6 +90,9 @@ beforeEach(async () => {
   reply = "Đã rõ."
 })
 afterEach(async () => {
+  // A turn's late title request belongs to this test: the next one starts counting from zero. Waited for
+  // first, reported last: the cleanup below runs either way.
+  const lateTitle = mainBodies().length > 0 ? await titleRequested().then(() => undefined, (e: unknown) => e) : undefined
   realClock()
   setup?.renderer.destroy()
   setup = undefined
@@ -108,6 +118,7 @@ afterEach(async () => {
   rmSync(path.join(home, "auth.json"), { force: true })
   // Nothing may still hold the store: removing it fails on Windows otherwise.
   for (const name of readdirSync(home).filter((n) => n.startsWith("memory.db"))) rmSync(path.join(home, name))
+  if (lateTitle) throw lateTitle
 })
 afterAll(async () => {
   globalThis.fetch = realFetch
@@ -539,6 +550,8 @@ describe("a notebook command is not a chat turn", () => {
     expect(state.dialog).toBeUndefined()
     expect(other.reader.constraints("constraint")).toHaveLength(2)
     await until(async () => (await sessionFiles()).includes("Phân tích HPG"))
+    // Every request but the command's own is in: the turn's and its session title's.
+    await titleRequested()
 
     const before = requests.length
     await command("/nho Không bán khống " + MARK, "Ghi nhớ")
