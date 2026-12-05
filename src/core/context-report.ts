@@ -266,6 +266,15 @@ export function cacheDetails(usage: LanguageModelUsage | undefined): { cachedInp
   const out: { cachedInputTokens?: number; cacheWriteTokens?: number; noCacheTokens?: number } = {}
   if (d.cacheReadTokens !== undefined) out.cachedInputTokens = d.cacheReadTokens
   if (d.cacheWriteTokens !== undefined) out.cacheWriteTokens = d.cacheWriteTokens
-  if (d.noCacheTokens !== undefined) out.noCacheTokens = Math.max(0, d.noCacheTokens)
+  if (d.noCacheTokens !== undefined) {
+    // The three parts must not overlap. @ai-sdk/anthropic reports them apart; the OpenRouter SDK computes
+    // noCache = prompt − cacheRead, so its noCache also holds the tokens written to the cache. Whatever
+    // the parts sum to beyond the whole prompt is that overlap: uncached is then what is neither read nor written.
+    const read = d.cacheReadTokens ?? 0
+    const write = d.cacheWriteTokens ?? 0
+    const total = usage?.inputTokens
+    const overlap = total !== undefined && read + write + d.noCacheTokens > total
+    out.noCacheTokens = Math.max(0, overlap ? total - read - write : d.noCacheTokens)
+  }
   return out
 }
