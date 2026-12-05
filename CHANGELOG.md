@@ -5,6 +5,47 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ## [Unreleased]
 
+## [0.5.3] — 2026-12-06
+
+`/context` shows the next request in the order it is sent, with bars for the context window and the provider's
+prompt cache, and a warning under the prompt when the cache has likely expired. Claude models through OpenRouter now
+use the prompt cache: before, every request was billed in full. Update with `ot update` (npm:
+`npm i -g @findahuman/opentrading@latest`).
+
+### Added
+
+- `/context` has three tabs (←/→):
+  - **Tổng quan**:
+    - a bar for the context window: used tokens as the provider counted them, the auto-compaction threshold and
+      the room kept for the answer;
+    - a bar for what the next request is made of: system prompt, tools, context, history and reminders;
+    - the provider's cache split of the last request: read, written and uncached tokens, and the uncached total
+      of the last turn.
+  - **Thứ tự gửi**: every block in the order the request goes out, in numbered sections (system prompt, tool
+    definitions, messages; Claude caches the tools first). Each block has full names and a size bar. MCP
+    servers are listed under their instructions, with a note when an instruction was cut at 2,048 characters, and
+    deferred tools under their list. Enter shows the exact text a block sends.
+  - **Lịch sử**: turns, the compaction summary, what you typed, reminders, answers, tool calls and tool results
+    (the five heaviest tools), pruned results and images.
+
+  The tabs scroll, so nothing is cut off on a small terminal.
+
+- A note under the prompt when the provider's prompt cache has likely expired, for example "Cache có thể đã hết
+  hạn (7 phút không gửi, TTL 5 phút): lượt tới gửi ~41k token uncached · /compact để giảm". It is shown only where
+  the cache lifetime is known (Claude and Gemini, directly or through OpenRouter) and only after the provider has
+  cached the conversation.
+
+### Fixed
+
+- Claude models through OpenRouter (`anthropic/*`) use the prompt cache. The system prompt and the last two
+  messages of each step are marked with `cache_control`, as with Anthropic directly. Before, nothing was marked, so
+  every request was billed in full: in one real turn, 7 requests read 0 tokens from cache. The mark on a step with
+  several tool results goes on the last result only, which keeps a step with many parallel calls within Claude's
+  limit of 4 marks.
+- Requests to OpenRouter carry the conversation id as `x-session-id`, so OpenRouter keeps a conversation on the
+  provider that holds its cache ("provider sticky routing"). Claude is served by several providers, each with
+  its own cache. A subagent sends its own id.
+- `/context` counts tokens written to the cache once: OpenRouter reports them inside the uncached part too.
 ## [0.5.2] — 2026-12-03
 
 Reasoning effort for OpenRouter models, an `off` level, and effort remembered per model: every picker offers only
