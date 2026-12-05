@@ -1039,29 +1039,55 @@ async function prepare(opts: TurnInput, bound: Bound, extras: TurnExtras): Promi
 /** Messages that carry an Anthropic cache breakpoint: the last two (with the system prompt, 3 of the 4 allowed). */
 export const CACHED_TAIL_MESSAGES = 2
 
-/** A message without a cache mark an earlier step left on it. */
-function unmarked<M extends { providerOptions?: Record<string, unknown> }>(m: M): M {
-  const anthropic = m.providerOptions?.anthropic as Record<string, unknown> | undefined
-  if (!anthropic || !("cacheControl" in anthropic)) return m
+type WithOptions = { providerOptions?: Record<string, unknown> }
+const CACHE_MARK = { type: "ephemeral" } as const
+
+/** Options without a cache mark an earlier step left on them. */
+function withoutMark<T extends WithOptions>(x: T): T {
+  const anthropic = x.providerOptions?.anthropic as Record<string, unknown> | undefined
+  if (!anthropic || !("cacheControl" in anthropic)) return x
   const { cacheControl: _, ...rest } = anthropic
-  return { ...m, providerOptions: { ...m.providerOptions, anthropic: rest } }
+  return { ...x, providerOptions: { ...x.providerOptions, anthropic: rest } }
+}
+
+const withMark = <T extends WithOptions>(x: T): T => ({
+  ...x,
+  providerOptions: { ...x.providerOptions, anthropic: { ...(x.providerOptions?.anthropic as object | undefined), cacheControl: CACHE_MARK } },
+})
+
+/** A message without the marks an earlier step left on it or its parts. */
+function unmarked<M extends WithOptions & { content?: unknown }>(m: M): M {
+  const out = withoutMark(m)
+  if (!Array.isArray(out.content)) return out
+  const parts = (out.content as WithOptions[]).map(withoutMark)
+  return parts.every((p, i) => p === (out.content as WithOptions[])[i]) ? out : { ...out, content: parts }
+}
+
+/**
+ * A message marked as one cache breakpoint. A tool message holds every result of a step's parallel
+ * calls: the OpenRouter SDK sends each result as a message of its own and copies a message-level mark
+ * onto all of them, so 7 parallel calls made 9 breakpoints and Anthropic refused the request ("A maximum
+ * of 4 blocks with cache_control may be provided"). Its last result carries the mark instead, which is
+ * where the Anthropic SDK puts a message-level mark anyway.
+ */
+function marked<M extends WithOptions & { role: string; content?: unknown }>(m: M): M {
+  const clean = unmarked(m)
+  if (m.role === "tool" && Array.isArray(clean.content) && clean.content.length > 0) {
+    const parts = [...(clean.content as WithOptions[])]
+    parts[parts.length - 1] = withMark(parts[parts.length - 1]!)
+    return { ...clean, content: parts }
+  }
+  return withMark(clean)
 }
 
 /**
  * Anthropic cache breakpoints on the last messages of a request (copies: the history is not
  * changed). Marks on older messages are taken off, so a request holds at most `count` of them
- * besides the system prompt's (Anthropic allows 4). The SDK puts a message's cacheControl on its
- * last content part.
+ * besides the system prompt's (Anthropic allows 4), whatever SDK turns them into blocks.
  */
-export function withCacheMarks<M extends { role: string; providerOptions?: Record<string, unknown> }>(messages: M[], count = CACHED_TAIL_MESSAGES): M[] {
+export function withCacheMarks<M extends { role: string; providerOptions?: Record<string, unknown>; content?: unknown }>(messages: M[], count = CACHED_TAIL_MESSAGES): M[] {
   const from = Math.max(0, messages.length - count)
-  return messages.map((m, i) =>
-    m.role === "system"
-      ? m
-      : i < from
-        ? unmarked(m)
-        : { ...m, providerOptions: { ...m.providerOptions, anthropic: { ...(m.providerOptions?.anthropic as object | undefined), cacheControl: { type: "ephemeral" } } } },
-  )
+  return messages.map((m, i) => (m.role === "system" ? m : i < from ? unmarked(m) : marked(m)))
 }
 
 /**

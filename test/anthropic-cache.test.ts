@@ -11,10 +11,79 @@ const history: ModelMessage[] = [
   { role: "tool", content: [{ type: "tool-result", toolCallId: "c1", toolName: "quote", output: { type: "text", value: "FPT 120.000" } }] },
 ]
 
-test("#333: the last two messages get a cache breakpoint; the history itself is unchanged", () => {
+/** Where a message's mark is: on the message, on one of its parts (index), or nowhere. */
+const markOf = (m: ModelMessage) => {
+  if ((m.providerOptions?.anthropic as { cacheControl?: unknown } | undefined)?.cacheControl) return "message"
+  const parts = Array.isArray(m.content) ? (m.content as { providerOptions?: { anthropic?: { cacheControl?: unknown } } }[]) : []
+  const at = parts.findIndex((p) => p.providerOptions?.anthropic?.cacheControl)
+  return at >= 0 ? `part ${at}` : "none"
+}
+
+test("#333: the last two messages get a cache breakpoint (a tool message on its last result); the history itself is unchanged", () => {
   const marked = withCacheMarks(history)
-  expect(marked.map((m) => Boolean(m.providerOptions?.anthropic))).toEqual([false, true, true])
+  expect(marked.map(markOf)).toEqual(["none", "message", "part 0"])
   expect(history.every((m) => m.providerOptions === undefined)).toBe(true)
+  expect(JSON.stringify(history)).not.toContain("cacheControl")
+})
+
+/** One step with parallel calls: one assistant message with N calls, one tool message with N results. */
+const parallel = (n: number): ModelMessage[] => [
+  { role: "user", content: "So sánh FPT, CMG, GEE." },
+  { role: "assistant", content: Array.from({ length: n }, (_, i) => ({ type: "tool-call" as const, toolCallId: `c${i}`, toolName: "quote", input: { s: `S${i}` } })) },
+  { role: "tool", content: Array.from({ length: n }, (_, i) => ({ type: "tool-result" as const, toolCallId: `c${i}`, toolName: "quote", output: { type: "text" as const, value: `kết quả ${i}` } })) },
+]
+
+test("parallel tool results: only the last one is marked, and marks from an earlier step come off parts too", () => {
+  const marked = withCacheMarks(parallel(7))
+  expect(marked.map(markOf)).toEqual(["none", "message", "part 6"])
+  // The next step: those messages are older now; nothing of their marks stays.
+  const next = withCacheMarks<ModelMessage>([...marked, { role: "assistant", content: "Xong." }, { role: "user", content: "Còn HPG?" }])
+  expect(next.map(markOf)).toEqual(["none", "none", "none", "message", "message"])
+})
+
+const SYSTEM = { role: "system" as const, content: "SYSTEM", providerOptions: { anthropic: { cacheControl: { type: "ephemeral" as const } } } }
+
+test("seven parallel tool results through OpenRouter: 3 cache_control blocks, never more than Anthropic's 4", async () => {
+  let body = ""
+  const openrouter = createOpenRouter({
+    apiKey: "test",
+    fetch: (async (_url: string, init: RequestInit) => {
+      body = String(init.body)
+      return Response.json({ error: { message: "stub" } }, { status: 400 })
+    }) as unknown as typeof fetch,
+  })
+  await generateText({
+    model: wrapLanguageModel({ model: openrouter("anthropic/claude-haiku-5.5"), middleware: anthropicCacheMiddleware() }),
+    system: SYSTEM,
+    messages: parallel(7),
+    maxRetries: 0,
+  }).catch(() => undefined)
+  // Was 9 (system, the assistant message, all 7 results): "A maximum of 4 blocks with cache_control may be provided. Found 9."
+  expect(body.match(/"cache_control"/g)?.length).toBe(3)
+  const sent = JSON.parse(body) as { messages: { role: string; tool_call_id?: string; cache_control?: unknown }[] }
+  const tools = sent.messages.filter((m) => m.role === "tool")
+  expect(tools).toHaveLength(7)
+  expect(tools.map((m) => m.cache_control !== undefined)).toEqual([false, false, false, false, false, false, true])
+})
+
+test("seven parallel tool results through Anthropic: still 3 blocks, the last tool_result marked", async () => {
+  let body = ""
+  const anthropic = createAnthropic({
+    apiKey: "test",
+    fetch: (async (_url: string, init: RequestInit) => {
+      body = String(init.body)
+      return new Response(
+        JSON.stringify({ id: "m", type: "message", role: "assistant", model: "claude-test", content: [{ type: "text", text: "ok" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } }),
+        { headers: { "content-type": "application/json" } },
+      )
+    }) as typeof fetch,
+  })
+  await generateText({ model: wrapLanguageModel({ model: anthropic("claude-test"), middleware: anthropicCacheMiddleware() }), system: SYSTEM, messages: parallel(7) })
+  expect(body.match(/"cache_control"/g)?.length).toBe(3)
+  const sent = JSON.parse(body) as { messages: { role: string; content: { type: string; cache_control?: unknown }[] }[] }
+  const results = sent.messages.at(-1)!.content.filter((p) => p.type === "tool_result")
+  expect(results).toHaveLength(7)
+  expect(results.at(-1)!.cache_control).toEqual({ type: "ephemeral" })
 })
 
 test("#333: the Anthropic request carries system + 2 message breakpoints (within the limit of 4)", async () => {
