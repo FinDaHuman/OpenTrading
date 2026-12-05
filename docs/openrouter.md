@@ -45,7 +45,9 @@ Mỗi provider giữ prompt cache của riêng mình. Ví dụ Claude Haiku trê
   - Sticky routing hết hạn sau 60 phút không gửi, và bị bỏ khi provider đó lỗi (OpenRouter chuyển sang provider khác, cache mất).
   - Khi đã ghim `order`, OpenRouter không dùng sticky routing, vì request vốn đã đi cố định một provider.
 
-Xem kết quả ở `/context` › Tổng quan: "đọc từ cache" của request trước và tổng uncached của cả lượt. Gateway khác dùng lại SDK OpenRouter không nhận header này.
+Ngoài hai việc trên, danh sách tool gửi đi phải giữ nguyên thứ tự giữa các request; xem mục "Tìm tool" trong [docs/mcp.md](mcp.md). Request ngay sau mỗi lần `tool_search` nạp tool vẫn phải ghi cache lại từ đầu.
+
+Xem kết quả ở `/context` › Tổng quan: "đọc từ cache" của request trước, tổng uncached của cả lượt, và lý do khi danh sách tool đổi. Gateway khác dùng lại SDK OpenRouter không nhận header này.
 
 ## Khi không có provider nào khớp
 

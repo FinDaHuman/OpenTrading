@@ -50,7 +50,16 @@ export type AgentEvent =
    * Parts of `inputTokens` (always the whole prompt), each only when the provider reports it:
    * `cachedInputTokens` read from its prompt cache, `cacheWriteTokens` written to it, `noCacheTokens` neither.
    */
-  | { type: "step-usage"; inputTokens: number; outputTokens: number; cachedInputTokens?: number; cacheWriteTokens?: number; noCacheTokens?: number }
+  | {
+      type: "step-usage"
+      inputTokens: number
+      outputTokens: number
+      cachedInputTokens?: number
+      cacheWriteTokens?: number
+      noCacheTokens?: number
+      /** The tools the request declared, in the order sent: a change from the previous request is a full cache write (agent.ts sendOrder). */
+      tools?: string[]
+    }
   /** The model is streaming reasoning: never shown, but it is progress (stall timer, subagent watchdog). */
   | { type: "progress" }
   /** Messages to append to history. Never contains a tool call without its result. */

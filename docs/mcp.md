@@ -170,7 +170,21 @@ Notion, Linear, Sentry, Atlassian… dùng OAuth: không cần token, chỉ cầ
     | `off` | Gửi mọi tool như trước |
 
   - Danh sách tên tool hoãn nằm trong system prompt (`<tool_hoan>`), nhóm theo server. Danh sách quá dài thì chỉ ghi số tool của mỗi server.
-  - Giữ cache: `<tool_hoan>` liệt kê mọi tool bị hoãn theo chính sách, kể cả tool đã nạp, nên nạp tool không làm đổi system prompt. Tool đã nạp được nối sau các tool hiện sẵn theo thứ tự nạp, không chen vào giữa. Request ngay sau lần nạp vẫn đổi khối tools, nên provider đặt tools trước system và messages trong cache (Anthropic, OpenAI) vẫn trượt gần hết cache ở request đó; phần giữ được là tiền tố ổn định ở các request sau.
+  - Giữ cache: `<tool_hoan>` liệt kê mọi tool bị hoãn theo chính sách, kể cả tool đã nạp, nên nạp tool không làm đổi system prompt.
+  - Thứ tự tool gửi đi chỉ phụ thuộc vào bộ tool, chế độ quyền và lịch sử hội thoại, và chỉ nối thêm vào cuối:
+    1. tool luôn gửi;
+    2. tool của chế độ quyền (`write_file`, `edit_file` ở ▸ và ▸▸);
+    3. mọi tool được kích hoạt sau đó, theo thứ tự lần đầu kích hoạt: nạp qua `tool_search` hoặc `load_skill`, được gọi, hoặc được nhắc tới (`read_result`).
+
+    Thứ tự này giữ nguyên giữa các bước, giữa các lượt và khi resume phiên. Anthropic cache theo thứ tự tools → system → messages, và một tool bị thêm, bớt hay đổi chỗ làm mất cả ba tầng. Trước bản này, tool nạp ở lượt N đổi chỗ từ lượt N+1, nên request đầu của mỗi lượt đọc 0 token từ cache.
+  - Vẫn còn những lần danh sách tool đổi, và request ngay sau đó ghi cache lại từ đầu:
+    - request ngay sau mỗi lần nạp tool;
+    - đổi chế độ quyền (shift+tab);
+    - server MCP kết nối hoặc ngắt (bộ tool và chế độ hoãn có thể đổi);
+    - lượt dùng ultradesk;
+    - nén hội thoại.
+
+    `/context` › Tổng quan ghi lý do khi request trước có danh sách tool khác request trước nó.
   - `tool_search` nhận `select:a,b` (tên đầy đủ, `server/tool` hoặc tên ngắn) hoặc từ khoá. Tìm từ khoá không phân biệt dấu và hiểu một số thuật ngữ tiếng Việt như "lịch sử giá", "khối ngoại", "BCTC".
   - Tool đã nạp gọi được ngay ở bước kế tiếp và giữ nguyên trong cả phiên, kể cả sau `--resume`, vì OpenTrading suy ra từ lịch sử hội thoại. Model gọi thẳng tên ngắn thì OpenTrading tự đổi sang tên đầy đủ.
   - Muốn một server luôn gửi đủ schema thì đặt `"alwaysLoad": true` trong cấu hình server đó.

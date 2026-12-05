@@ -240,3 +240,10 @@ test("the highlighted tab follows ←/→ (one frame stays mounted, so the tab r
   await renderedFrame(setup!, "Lượt tới gồm")
   expect(highlighted()).toBe("Tổng quan")
 })
+
+test("Tổng quan says why the last request cached its whole prompt again: its tool list changed", async () => {
+  await open(preview())
+  setState({ lastRequest: { at: 1, input: 47_029, cacheRead: 0, cacheWrite: 47_000, noCache: 29, tools: ["a", "t007"], toolChange: { added: ["mcp__ot__stock_forensic"], removed: [], moved: false } } })
+  const f = show(await renderedFrame(setup!, "đổi danh sách tool"))
+  expect(f).toContain("thêm mcp__ot__stock_forensic")
+})
