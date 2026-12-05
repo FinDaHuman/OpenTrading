@@ -3,6 +3,7 @@ import { createAnthropic } from "@ai-sdk/anthropic"
 import { generateText, jsonSchema, stepCountIs, tool, wrapLanguageModel, type ModelMessage } from "ai"
 import { createOpenRouter } from "@openrouter/ai-sdk-provider"
 import { anthropicCacheMiddleware, marksCache, withCacheMarks } from "../src/core/agent"
+import { languageModel } from "../src/core/providers"
 
 const history: ModelMessage[] = [
   { role: "user", content: "Giá FPT?" },
@@ -107,4 +108,27 @@ test("OpenRouter sends the marks on as cache_control: the system prompt and the 
   const sent = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
   expect(JSON.stringify(sent.messages[0])).toContain('"cache_control":{"type":"ephemeral"}')
   expect(JSON.stringify(sent.messages.at(-1))).toContain('"cache_control":{"type":"ephemeral"}')
+})
+
+test("the app's own OpenRouter model (languageModel, as requestFor builds it) sends the marks for Claude", async () => {
+  const provider = { id: "openrouter", name: "OpenRouter", env: [], npm: "@openrouter/ai-sdk-provider", api: "https://openrouter.ai/api/v1", models: { "anthropic/claude-haiku-5.5": { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5" } } }
+  expect(marksCache({ model: "anthropic/claude-haiku-5.5", provider: provider as never })).toBe(true)
+  let body = ""
+  const real = globalThis.fetch
+  globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    body = String(init?.body)
+    return Response.json({ error: { message: "stub" } }, { status: 400 })
+  }) as typeof fetch
+  try {
+    await generateText({
+      model: wrapLanguageModel({ model: languageModel(provider as never, "anthropic/claude-haiku-5.5", "test"), middleware: anthropicCacheMiddleware() }),
+      system: { role: "system", content: "SYSTEM", providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } },
+      messages: history,
+      maxRetries: 0,
+    }).catch(() => undefined)
+  } finally {
+    globalThis.fetch = real
+  }
+  expect(body).toContain("anthropic/claude-haiku-5.5")
+  expect(body.match(/"cache_control"/g)?.length).toBe(3)
 })

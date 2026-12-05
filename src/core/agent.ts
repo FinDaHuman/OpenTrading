@@ -1252,7 +1252,8 @@ export async function previewContext(opts: TurnInput) {
     ...(opts.memory?.recall ? ["memory_lien_quan"] : []),
     ...(toolNames.includes("load_skill") && !opts.disabled?.has("skill-hints") ? ["goi_y_skill"] : []),
   ]
-  const anthropic = target?.provider.npm === "@ai-sdk/anthropic"
+  // Claude, direct or through OpenRouter: its cache prefix is tools, then system, then messages.
+  const anthropic = target ? marksCache(target) : false
   return {
     report: assembled.report,
     /** The request in send order (context-report.ts). */
