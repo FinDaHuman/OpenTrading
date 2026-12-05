@@ -126,25 +126,50 @@ function isOpenCode(baseURL: string | undefined) {
 
 export const USER_AGENT = `opentrading/${appVersion} (${process.platform} ${process.arch})`
 
-/** `conversation`: this request's conversation id (a subagent's own); unset = the process's current one. */
-const openCodeFetch = (base: typeof globalThis.fetch, conversation: string | undefined) =>
+/**
+ * OpenRouter serves a model from several providers (Claude: Anthropic, Vertex, Bedrock, Azure…), each
+ * with a cache of its own, and keeps a conversation on the endpoint that cached its prompt: "provider
+ * sticky routing" (openrouter.ai/docs/features/prompt-caching). It is keyed by `session_id` or the
+ * `x-session-id` header. Without one, OpenRouter guesses the conversation from a hash of the first system
+ * and first non-system message, and sticks only after a first cache hit; with one, from the first
+ * successful request — what the docs advise for multi-turn agents. At most 256 characters.
+ */
+export const OPENROUTER_SESSION_HEADER = "x-session-id"
+const OPENROUTER_SESSION_MAX = 256
+
+/** Whether requests to this endpoint go to OpenRouter itself (not a gateway reusing its SDK). */
+function toOpenRouter(baseURL: string | undefined, npm: string | undefined) {
+  return baseURL ? isOpenRouter(baseURL) : npm === "@openrouter/ai-sdk-provider"
+}
+
+/**
+ * The conversation id a gateway routes and caches by, read at request time: one model object serves
+ * every conversation of the process. `conversation`: this request's own (a subagent's); unset = the
+ * process's current one.
+ */
+const gatewayFetch = (base: typeof globalThis.fetch, conversation: string | undefined, gateway: "opencode" | "openrouter") =>
   ((input: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(init?.headers)
-    // Set last, so it replaces the SDK's "ai/<version> …" user agent.
-    headers.set("user-agent", USER_AGENT)
     const session = conversation ?? conversationId()
-    if (session) headers.set("x-opencode-session", session)
+    if (gateway === "opencode") {
+      // Set last, so it replaces the SDK's "ai/<version> …" user agent.
+      headers.set("user-agent", USER_AGENT)
+      if (session) headers.set("x-opencode-session", session)
+    } else if (session) headers.set(OPENROUTER_SESSION_HEADER, session.slice(0, OPENROUTER_SESSION_MAX))
     return base(input, { ...init, headers })
   }) as typeof globalThis.fetch
 
 /**
- * The fetch every request to a model goes through: counted (quota, eval ledger) and, for
- * opencode.ai, with OpenCode's headers. Clients built outside languageModel (native search)
- * take it too, so no path to a gateway goes out without them.
+ * The fetch every request to a model goes through: counted (quota, eval ledger) and, for a gateway
+ * that routes by conversation (opencode.ai, openrouter.ai), with its session header. Clients built
+ * outside languageModel (native search) take it too, so no path to a gateway goes out without it.
+ * `npm`: the SDK the request uses, for an endpoint the catalog gives no URL.
  */
-export function requestFetch(providerId: string, modelId: string, baseURL: string | undefined, conversation?: string): typeof globalThis.fetch {
+export function requestFetch(providerId: string, modelId: string, baseURL: string | undefined, conversation?: string, npm?: string): typeof globalThis.fetch {
   const counted = countedFetch(providerId, modelId, conversation)
-  return isOpenCode(baseURL) ? openCodeFetch(counted, conversation) : counted
+  if (isOpenCode(baseURL)) return gatewayFetch(counted, conversation, "opencode")
+  if (toOpenRouter(baseURL, npm)) return gatewayFetch(counted, conversation, "openrouter")
+  return counted
 }
 
 const COMPATIBLE = "@ai-sdk/openai-compatible"
@@ -218,7 +243,7 @@ export interface ModelOptions {
 export function languageModel(provider: CatalogProvider, modelId: string, apiKey: string, opts: ModelOptions = {}): Exclude<LanguageModel, string> {
   const target = route(provider, provider.models[modelId])
   if (!target) throw new Error(`Provider ${provider.name} chưa được hỗ trợ trong bản này.`)
-  const fetch = requestFetch(provider.id, modelId, target.baseURL, opts.conversation)
+  const fetch = requestFetch(provider.id, modelId, target.baseURL, opts.conversation, sdkOf(provider, modelId).npm)
   const options: Options = { apiKey, baseURL: target.baseURL, name: provider.id, fetch }
   return target.factory(opts.routing ? { ...options, routing: opts.routing } : options)(modelId)
 }
