@@ -1076,6 +1076,18 @@ export const anthropicCacheMiddleware = (count = CACHED_TAIL_MESSAGES): Language
 })
 
 /**
+ * Whether requests carry Anthropic cache breakpoints. Claude caches only where a request marks it,
+ * whether it is called directly or through OpenRouter: there, without marks, every request of a
+ * Claude model was billed in full (seen in /context: 7 requests, 0 tokens read from cache). The
+ * OpenRouter provider reads the same `providerOptions.anthropic.cacheControl` and sends `cache_control`.
+ */
+export function marksCache(target: { model: string; provider: { npm?: string; models: Record<string, { provider?: { npm?: string } }> } }): boolean {
+  const npm = target.provider.models[target.model]?.provider?.npm ?? target.provider.npm
+  if (npm === "@ai-sdk/anthropic") return true
+  return npm === "@openrouter/ai-sdk-provider" && target.model.toLowerCase().startsWith("anthropic/")
+}
+
+/**
  * The request as sent: placeholders for images the model cannot see, the user/session
  * context on the first user message, the cache mark for Anthropic, and the tools visible
  * now (tool search). Turns and the compaction summary share it, so both send the same prefix.
@@ -1083,7 +1095,7 @@ export const anthropicCacheMiddleware = (count = CACHED_TAIL_MESSAGES): Language
 function requestFor(p: Prepared, messages: ModelMessage[], retry: RetryOptions = {}) {
   // After /model to a model without vision, earlier screenshots become placeholders.
   const visible = p.images && p.userImages ? messages : stripImages(messages, { tool: !p.images, user: !p.userImages })
-  const anthropic = p.target.provider.npm === "@ai-sdk/anthropic"
+  const anthropic = marksCache(p.target)
   // Anthropic caches only where asked: the static system prompt is marked here, the end of each
   // step's prompt by anthropicCacheMiddleware (#333). Others cache by prefix.
   const request = withContext(visible, p.assembled.context)

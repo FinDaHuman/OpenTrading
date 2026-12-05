@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { generateText, jsonSchema, stepCountIs, tool, wrapLanguageModel, type ModelMessage } from "ai"
-import { anthropicCacheMiddleware, withCacheMarks } from "../src/core/agent"
+import { createOpenRouter } from "@openrouter/ai-sdk-provider"
+import { anthropicCacheMiddleware, marksCache, withCacheMarks } from "../src/core/agent"
 
 const history: ModelMessage[] = [
   { role: "user", content: "Giá FPT?" },
@@ -68,4 +69,42 @@ test("#333: across the steps of one turn the breakpoint follows the end of each 
   const last = bodies[1]!.messages.at(-1)!
   expect(last.content.at(-1)!.cache_control).toEqual({ type: "ephemeral" })
   expect(last.content.at(-1)!.type).toBe("tool_result")
+})
+
+test("Claude through OpenRouter is marked too; other models and providers are left to cache by prefix", () => {
+  const target = (npm: string, model: string, modelNpm?: string) => ({ model, provider: { npm, models: { [model]: modelNpm ? { provider: { npm: modelNpm } } : {} } } })
+  expect(marksCache(target("@ai-sdk/anthropic", "claude-haiku-5-5"))).toBe(true)
+  expect(marksCache(target("@openrouter/ai-sdk-provider", "anthropic/claude-haiku-5.5"))).toBe(true)
+  expect(marksCache(target("@openrouter/ai-sdk-provider", "nvidia/nemotron-3.5-lightning:free"))).toBe(false)
+  expect(marksCache(target("@ai-sdk/openai-compatible", "anthropic/claude-haiku-5.5"))).toBe(false)
+  // A model routed to another SDK inside its provider (models.dev `provider.npm`).
+  expect(marksCache(target("@ai-sdk/openai-compatible", "claude-x", "@ai-sdk/anthropic"))).toBe(true)
+})
+
+test("OpenRouter sends the marks on as cache_control: the system prompt and the last two messages", async () => {
+  let body = ""
+  const openrouter = createOpenRouter({
+    apiKey: "test",
+    fetch: (async (_url: string, init: RequestInit) => {
+      body = String(init.body)
+      return Response.json({
+        id: "c",
+        object: "chat.completion",
+        created: 1,
+        model: "anthropic/claude-haiku-5.5",
+        choices: [{ index: 0, message: { role: "assistant", content: "ok" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 10, completion_tokens: 1, prompt_tokens_details: { cached_tokens: 8 } },
+      })
+    }) as unknown as typeof fetch,
+  })
+  await generateText({
+    model: wrapLanguageModel({ model: openrouter("anthropic/claude-haiku-5.5"), middleware: anthropicCacheMiddleware() }),
+    system: { role: "system", content: "SYSTEM", providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } },
+    messages: history,
+    // Only the request body matters here: the fake answer need not pass the provider's response schema.
+  }).catch(() => undefined)
+  expect(body.match(/"cache_control"/g)?.length).toBe(3)
+  const sent = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
+  expect(JSON.stringify(sent.messages[0])).toContain('"cache_control":{"type":"ephemeral"}')
+  expect(JSON.stringify(sent.messages.at(-1))).toContain('"cache_control":{"type":"ephemeral"}')
 })
