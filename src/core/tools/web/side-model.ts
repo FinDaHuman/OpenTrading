@@ -64,8 +64,8 @@ export interface NativeOptions {
  */
 export function nativeSearchSetup(target: Target, opts: NativeOptions): { backend: string; model: LanguageModel; tools: ToolSet } | undefined {
   const { npm, baseURL } = sdkOf(target.provider, target.model)
-  // Counted like every model request, and gateways (OpenCode) get their headers here too.
-  const fetch = requestFetch(target.provider.id, target.model, baseURL)
+  // Counted like every model request, and gateways (OpenCode, OpenRouter) get their headers here too.
+  const fetch = requestFetch(target.provider.id, target.model, baseURL, undefined, npm)
   // Gemini grounding has no domain filter: the caller puts `site:` operators in the query
   // and filters the sources afterwards.
   if (npm === "@ai-sdk/google") {

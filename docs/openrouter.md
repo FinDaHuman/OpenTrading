@@ -34,6 +34,19 @@ Gateway khác có dùng lại SDK OpenRouter thì không nhận ghim.
 
 **Cẩn thận với `"*"`.** Đặt `order` hoặc `only` dưới `"*"` sẽ ghim cả model phụ (web, tiêu đề, auto mode) vào provider đó. Nếu model phụ là một model khác hãng (ví dụ Gemini qua OpenRouter) và fallback đã tắt, request của nó sẽ lỗi. Hãy ghim provider theo từng model, và chỉ đặt dưới `"*"` những khoá chung như `quantizations` hay `data_collection`.
 
+## Prompt cache
+
+Mỗi provider giữ prompt cache của riêng mình. Ví dụ Claude Haiku trên OpenRouter có Anthropic, Google Vertex, Amazon Bedrock, Azure và Claude Platform on AWS phục vụ. Request ghi cache ở Bedrock thì request sau chỉ đọc được cache nếu cũng đi Bedrock. OT làm hai việc để cache trúng:
+
+- **Đánh dấu cache cho Claude.** Claude chỉ cache phần mà request đánh dấu `cache_control`. OT đánh dấu system prompt và hai message cuối của mỗi bước, giống khi gọi Anthropic trực tiếp, cho mọi model `anthropic/*`. OpenRouter chuyển đánh dấu này tới các provider tương thích Anthropic; tài liệu của OpenRouter nêu rõ Bedrock và Vertex.
+- **Gửi mã hội thoại.** Mỗi request tới openrouter.ai mang header `x-session-id` là mã phiên của OT; subagent dùng mã riêng (`<phiên>/<agent>`).
+  - OpenRouter dùng mã này để giữ các request sau của cùng hội thoại ở provider đã có cache ("provider sticky routing", xem [tài liệu prompt caching](https://openrouter.ai/docs/features/prompt-caching)).
+  - Không có mã, OpenRouter phải đoán hội thoại từ message đầu và chỉ giữ provider sau lần trúng cache đầu tiên.
+  - Sticky routing hết hạn sau 60 phút không gửi, và bị bỏ khi provider đó lỗi (OpenRouter chuyển sang provider khác, cache mất).
+  - Khi đã ghim `order`, OpenRouter không dùng sticky routing, vì request vốn đã đi cố định một provider.
+
+Xem kết quả ở `/context` › Tổng quan: "đọc từ cache" của request trước và tổng uncached của cả lượt. Gateway khác dùng lại SDK OpenRouter không nhận header này.
+
 ## Khi không có provider nào khớp
 
 Nếu provider đã ghim không phục vụ model, hoặc đang sập mà fallback đã tắt, OpenRouter trả lỗi kiểu "No allowed providers…" hay "No endpoints found…", thường kèm mã 404 (đôi khi 502/503). OT hiện một dòng: "OpenRouter không có provider nào phục vụ được request này…" và nhắc kiểm tra `openrouter.routing`.

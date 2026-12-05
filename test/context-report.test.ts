@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
-import { generateText, type ModelMessage } from "ai"
+import { generateText, type LanguageModelUsage, type ModelMessage } from "ai"
 import { compactPair } from "../src/core/compact-marker"
 import { PRUNED_TEXT } from "../src/core/compact"
 import { cacheDetails, groupTools, historyBreakdown, mcpDetail, toolText, wireSections, type WireInput } from "../src/core/context-report"
@@ -226,4 +226,17 @@ test("turn cache sums its requests; one request without the split leaves the tur
   expect(cacheSeen(a)).toBe(true)
   expect(cacheSeen(step(500, { cachedInputTokens: 0, noCacheTokens: 500 }))).toBe(false)
   expect(cacheSeen(undefined)).toBe(false)
+})
+
+test("OpenRouter counts cache writes inside noCache: the split is made disjoint again (numbers from a real Haiku turn)", () => {
+  // @openrouter/ai-sdk-provider computeTokenUsage: total = prompt, noCache = prompt − cacheRead, cacheWrite apart.
+  const usage = (prompt: number, read: number, write?: number) =>
+    ({ inputTokens: prompt, outputTokens: 1, inputTokenDetails: { noCacheTokens: prompt - read, cacheReadTokens: read, cacheWriteTokens: write } }) as unknown as LanguageModelUsage
+  // /context showed "ghi vào cache 2.712 · uncached 2.714": the 2.712 written were counted twice.
+  expect(cacheDetails(usage(81_308, 78_594, 2_712))).toEqual({ cachedInputTokens: 78_594, cacheWriteTokens: 2_712, noCacheTokens: 2 })
+  // Nothing written: noCache is right as reported.
+  expect(cacheDetails(usage(10_000, 9_000))).toEqual({ cachedInputTokens: 9_000, noCacheTokens: 1_000 })
+  // Anthropic's own SDK reports the parts apart (total = input + write + read): unchanged.
+  const direct = { inputTokens: 950, outputTokens: 5, inputTokenDetails: { noCacheTokens: 100, cacheReadTokens: 800, cacheWriteTokens: 50 } } as unknown as LanguageModelUsage
+  expect(cacheDetails(direct)).toEqual({ cachedInputTokens: 800, cacheWriteTokens: 50, noCacheTokens: 100 })
 })

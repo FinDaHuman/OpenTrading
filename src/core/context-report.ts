@@ -266,6 +266,13 @@ export function cacheDetails(usage: LanguageModelUsage | undefined): { cachedInp
   const out: { cachedInputTokens?: number; cacheWriteTokens?: number; noCacheTokens?: number } = {}
   if (d.cacheReadTokens !== undefined) out.cachedInputTokens = d.cacheReadTokens
   if (d.cacheWriteTokens !== undefined) out.cacheWriteTokens = d.cacheWriteTokens
-  if (d.noCacheTokens !== undefined) out.noCacheTokens = Math.max(0, d.noCacheTokens)
+  // The three parts split the whole prompt: total = noCache + cacheRead + cacheWrite, as the AI SDK's own
+  // providers compute it (anthropic, openai, alibaba, perplexity). The OpenRouter SDK computes
+  // noCache = prompt − cacheRead, which still holds the tokens written to the cache, so uncached is derived
+  // from the total whenever a cache part is known; the provider's noCache only when nothing else is.
+  const total = usage?.inputTokens
+  if (total !== undefined && (d.cacheReadTokens !== undefined || d.cacheWriteTokens !== undefined)) {
+    out.noCacheTokens = Math.max(0, total - (d.cacheReadTokens ?? 0) - (d.cacheWriteTokens ?? 0))
+  } else if (d.noCacheTokens !== undefined) out.noCacheTokens = Math.max(0, d.noCacheTokens)
   return out
 }
