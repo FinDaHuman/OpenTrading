@@ -182,7 +182,7 @@ Notion, Linear, Sentry, Atlassian… dùng OAuth: không cần token, chỉ cầ
     - đổi chế độ quyền (shift+tab);
     - server MCP kết nối hoặc ngắt (bộ tool và chế độ hoãn có thể đổi);
     - lượt dùng ultradesk;
-    - nén hội thoại.
+    - nén hội thoại, và việc cắt bớt kết quả tool cũ giữa lượt khi gần ngưỡng nén (lượt sau gửi lịch sử đầy đủ, nên `read_result` có thể đổi chỗ).
 
     `/context` › Tổng quan ghi lý do khi request trước có danh sách tool khác request trước nó.
   - `tool_search` nhận `select:a,b` (tên đầy đủ, `server/tool` hoặc tên ngắn) hoặc từ khoá. Tìm từ khoá không phân biệt dấu và hiểu một số thuật ngữ tiếng Việt như "lịch sử giá", "khối ngoại", "BCTC".
