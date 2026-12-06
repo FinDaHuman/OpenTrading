@@ -5,6 +5,65 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-06
+
+Claude keeps its prompt cache and its earlier thinking when it loads tools. Deferred tools are now loaded the way
+Claude's API is built for (`defer_loading` and `tool_reference`), and Claude through OpenRouter goes through
+OpenRouter's Messages API to use it. Commands also answer to the names other harnesses use (`/resume`, `/login`,
+`/quit`…). Update with `ot update` (npm: `npm i -g @findahuman/opentrading@latest`).
+
+### Changed
+
+- Claude 4.5+ and 5.x through OpenRouter (`anthropic/*`) go through OpenRouter's Messages API instead of Chat
+  Completions, so that native tool deferral (below) applies.
+  - Effort is sent as Claude's own `effort`; `off` turns thinking off.
+  - Routing pins (`openrouter.routing`), the session id and app attribution still apply.
+  - A session saved by an earlier version keeps its thinking when resumed.
+  - Config `openrouter.messagesApi: false` goes back to Chat Completions.
+  - Older Claude models, other models and gateways that reuse the OpenRouter SDK are unchanged.
+- `/clear` is merged into `/new`: both started a new session. `/clear` and `/reset` still work; the old session
+  stays saved and `/sessions` reopens it.
+- Dependencies: AI SDK 7.0.187 (and its providers), OpenTUI 0.9.12, unpdf 2.2.3, lru-cache 11.5.4.
+
+### Added
+
+- Commands answer to the names Claude Code, Gemini CLI, Codex and opencode use for the same feature:
+  - `/resume` → `/sessions`;
+  - `/login`, `/auth` → `/connect`;
+  - `/models` → `/model`;
+  - `/reasoning` → `/effort`;
+  - `/stats` → `/context`;
+  - `/compress`, `/summarize` → `/compact`;
+  - `/restore` → `/undo`;
+  - `/approvals`, `/allowed-tools` → `/permissions`;
+  - `/remember` → `/nho`;
+  - `/settings` → `/config`;
+  - `/clear`, `/reset` → `/new`;
+  - `/?` → `/help`;
+  - `/quit` → `/exit`.
+
+  The "/" list shows which alias found a command, and `/help`'s filter finds aliases too. An alias typed in part
+  never pushes down a command whose own name matches.
+- An unknown command suggests the nearest one: "Không có lệnh /sesion. Có phải /sessions?"
+
+### Fixed
+
+- Tools are sent in one order that only grows, across steps, turns and resumes. Before:
+  - a tool loaded in one turn moved in the next;
+  - in ask and auto modes, file tools swapped places with a newly loaded tool;
+  - `read_result` joined the list by name.
+
+  Each move made Claude write its whole prompt to the cache again: in one real turn, the first request read 0
+  tokens. `/context` now says when a request changed its tool list.
+- Loading a deferred tool no longer changes Claude's tool list (Claude 4.5+ and 5.x, directly or through OpenRouter).
+  - Before, the request after each `tool_search` read nothing from the cache, and Claude dropped the thinking of
+    earlier turns from then on. Measured on Claude Haiku 5.5: 3 of 3 prompts shrank right after a load.
+  - Now every deferred tool is declared from the first request with `defer_loading`, and `tool_search` loads one
+    with a `tool_reference`. `read_result` is declared from the start too.
+  - A deferred tool called before anything loaded it does not run: the call loads it, and the model calls again.
+  - In real sessions, requests after loads and in subagents read the previous prompt from cache.
+- Claude through OpenRouter: requests ask for at most the model's own output limit; the AI SDK's 128k default
+  warning is no longer drawn over the screen.
 ## [0.5.3] — 2026-12-06
 
 `/context` shows the next request in the order it is sent, with bars for the context window and the provider's
