@@ -5,7 +5,7 @@ import { effectiveEffort, effortChoices, effortDetail, effortOptions, mergeProvi
 import { AgentFrontmatter } from "../src/core/agents/schema"
 import { subagentEffort } from "../src/core/subagents/manager"
 import { thoughtOptions } from "../src/core/agent"
-import { languageModel } from "../src/core/providers"
+import { languageModel, setOpenRouterMessages } from "../src/core/providers"
 
 const target = (npm: string, model: string, extra: { reasoning?: boolean; api?: string } = {}) => ({
   provider: {
@@ -244,8 +244,18 @@ test("openrouter: levels come from the catalog, lowest first; none becomes off, 
   const sonnet = withOptions(OR, "anthropic/claude-sonnet-4.6", efforts("none", "low", "medium", "high", "max"))
   expect(supportedEfforts(sonnet)).toEqual(["off", "low", "medium", "high", "max"])
   expect(effectiveEffort(sonnet, "xhigh")).toBe("high")
-  expect(effortOptions(sonnet, "max")).toEqual({ openrouter: { reasoning: { effort: "max" } } })
-  expect(effortDetail(sonnet, "high")).toBe("reasoning.effort high")
+  // Claude goes through OpenRouter's Messages API: the same levels, sent the Anthropic way.
+  expect(effortOptions(sonnet, "max")).toEqual({ anthropic: { effort: "max" } })
+  expect(effortDetail(sonnet, "high")).toBe("effort high")
+  // With openrouter.messagesApi false, Chat Completions as before.
+  setOpenRouterMessages(false)
+  try {
+    expect(supportedEfforts(sonnet)).toEqual(["off", "low", "medium", "high", "max"])
+    expect(effortOptions(sonnet, "max")).toEqual({ openrouter: { reasoning: { effort: "max" } } })
+    expect(effortDetail(sonnet, "high")).toBe("reasoning.effort high")
+  } finally {
+    setOpenRouterMessages(true)
+  }
   // OpenRouter's own API lists levels highest first: the order must not matter.
   const reversed = withOptions(OR, "x-ai/grok-4.7", efforts("xhigh", "high", "medium", "low"))
   expect(supportedEfforts(reversed)).toEqual(["low", "medium", "high", "xhigh"])
@@ -296,8 +306,16 @@ test("wire: OpenRouter sends reasoning.effort, max included and stepped down whe
     }
     return sent
   }
-  // max is outside the provider's TS type but reaches the body (its options are spread raw).
-  expect((await capture(withOptions(OR, "anthropic/claude-opus-5.5", efforts("low", "medium", "high", "xhigh", "max")), "max")).reasoning).toEqual({ effort: "max" })
+  // Claude: OpenRouter's Messages API, effort in output_config.
+  const opus = withOptions(OR, "anthropic/claude-opus-5.5", efforts("low", "medium", "high", "xhigh", "max"))
+  expect((await capture(opus, "max")).output_config).toEqual({ effort: "max" })
+  // Chat Completions (messagesApi false): max is outside the provider's TS type but reaches the body (its options are spread raw).
+  setOpenRouterMessages(false)
+  try {
+    expect((await capture(opus, "max")).reasoning).toEqual({ effort: "max" })
+  } finally {
+    setOpenRouterMessages(true)
+  }
   expect((await capture(withOptions(OR, "openai/gpt-oss-120b", efforts("low", "medium", "high")), "xhigh")).reasoning).toEqual({ effort: "high" })
 })
 
@@ -306,7 +324,15 @@ test("wire: OpenRouter sends reasoning.effort, max included and stepped down whe
 test("off per provider: what is sent, and where it runs as the lowest level", () => {
   // OpenRouter: none where listed, enabled:false for Claude and for an on/off toggle.
   expect(effortOptions(withOptions(OR, "openai/gpt-5.5", efforts("none", "low", "medium", "high", "xhigh")), "off")).toEqual({ openrouter: { reasoning: { effort: "none" } } })
-  expect(effortOptions(withOptions(OR, "anthropic/claude-sonnet-4.6", efforts("none", "low", "medium", "high", "max")), "off")).toEqual({ openrouter: { reasoning: { enabled: false } } })
+  // Claude on the Messages API turns thinking off; on Chat Completions enabled:false (it rejects "none").
+  const claude = withOptions(OR, "anthropic/claude-sonnet-4.6", efforts("none", "low", "medium", "high", "max"))
+  expect(effortOptions(claude, "off")).toEqual({ anthropic: { thinking: { type: "disabled" } } })
+  setOpenRouterMessages(false)
+  try {
+    expect(effortOptions(claude, "off")).toEqual({ openrouter: { reasoning: { enabled: false } } })
+  } finally {
+    setOpenRouterMessages(true)
+  }
   expect(effortOptions(withOptions(OR, "nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }]), "off")).toEqual({ openrouter: { reasoning: { enabled: false } } })
   // Gemini 2.5 Flash: a zero budget; Pro and Gemini 3 cannot stop thinking.
   expect(effortOptions(target("@ai-sdk/google", "gemini-2.5-flash"), "off")).toEqual({ google: { thinkingConfig: { thinkingBudget: 0 } } })

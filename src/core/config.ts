@@ -160,7 +160,14 @@ export interface Config {
    * OpenRouter model and a model's own block wins key by key. Sent on every request to that
    * model: main agent, subagents, compaction, title, web side calls and the auto-mode reviewer.
    */
-  openrouter?: { routing?: OpenRouterRoutingConfig }
+  openrouter?: {
+    routing?: OpenRouterRoutingConfig
+    /**
+     * Claude models (`anthropic/…`) through OpenRouter's Anthropic Messages API, which carries native tool
+     * deferral (tools/native-deferral.ts); on unless `false`, which goes back to Chat Completions.
+     */
+    messagesApi?: boolean
+  }
   /** Extra workspace folders kept across sessions (`/add-dir <thư mục> --luu`). */
   workspace?: { dirs?: string[] }
   /**

@@ -1,4 +1,4 @@
-import { isOpenRouter, sdkOf } from "./providers"
+import { isOpenRouter, isOpenRouterHost, sdkOf } from "./providers"
 import type { CatalogModel, CatalogProvider } from "./catalog"
 
 /**
@@ -57,6 +57,19 @@ function schemeFor(target: EffortTarget): Scheme | undefined {
     }
     return undefined
   }
+  // Claude on OpenRouter's Messages API (providers.ts wireOf): the levels its catalog entry lists, as for any
+  // OpenRouter model, sent the Anthropic way (output_config.effort); off turns thinking off.
+  if (npm === "@ai-sdk/anthropic" && isOpenRouterHost(baseURL)) {
+    const listed = catalogEfforts(info)
+    const off = canStopOnOpenRouter(target, listed)
+    const levels: Effort[] = [...(off ? ["off" as const] : []), ...listed.filter(isEffort).filter((l) => l !== "off")]
+    if (levels.length === 0) return undefined
+    return {
+      levels,
+      options: (level) => ({ anthropic: level === "off" ? THINKING_OFF : { effort: level } }),
+      detail: (level) => (level === "off" ? "thinking disabled" : `effort ${level}`),
+    }
+  }
   if (npm === "@ai-sdk/anthropic") {
     // Above high only where thinking is always on: harness requests never turn thinking on,
     // and Claude Code sends high instead to models (Opus 5) that reject the combination.
@@ -113,6 +126,13 @@ const openai = (levels: Effort[]): Scheme => ({
  * catalog entry lists it (enabled:false for Claude, which rejects "none"), else enabled:false
  * where it has an on/off toggle. A model with mandatory reasoning has neither.
  */
+/** Claude's "no thinking" through the Anthropic SDK. */
+const THINKING_OFF = { thinking: { type: "disabled" } }
+
+/** Whether an OpenRouter model can stop reasoning: "none" listed, or an on/off toggle. */
+const canStopOnOpenRouter = (target: EffortTarget, listed: string[]) =>
+  listed.includes("none") || (target.provider.models[target.model]?.reasoning_options ?? []).some((o) => o.type === "toggle")
+
 function offOnOpenRouter(target: EffortTarget, listed: string[]): JsonObject | undefined {
   if (listed.includes("none")) return CLAUDE_ID.test(target.model) ? { enabled: false } : { effort: "none" }
   const toggle = (target.provider.models[target.model]?.reasoning_options ?? []).some((o) => o.type === "toggle")
@@ -290,6 +310,12 @@ function leastReasoning(target: EffortTarget): ProviderOptions | undefined {
     const level = lowest(efforts)
     return level ? { google: { thinkingConfig: { thinkingLevel: level, includeThoughts: false } } } : (lowThinking(target) as ProviderOptions | undefined)
   }
+  if (npm === "@ai-sdk/anthropic" && isOpenRouterHost(sdkOf(target.provider, target.model).baseURL)) {
+    // Claude on OpenRouter's Messages API: thinking off where the catalog says it can be, else the lowest effort.
+    if (canStopOnOpenRouter(target, efforts)) return { anthropic: THINKING_OFF } as ProviderOptions
+    const level = lowest(efforts)
+    return level ? ({ anthropic: { effort: level } } as ProviderOptions) : undefined
+  }
   if (npm === "@openrouter/ai-sdk-provider") {
     // OpenRouter: effort "none" or enabled:false turn reasoning off; `exclude` only hides it
     // from the response (still spent). A model with mandatory reasoning lists no "none".
@@ -313,7 +339,8 @@ const CLAUDE_ID = /^~?anthropic\//
  * provider keeps lowThinking, the setting the classifier's recall was measured with.
  */
 export function classifierThinking(target: EffortTarget): { providerOptions?: ProviderOptions; headroom: boolean } {
-  if (sdkOf(target.provider, target.model).npm === "@openrouter/ai-sdk-provider") {
+  const wire = sdkOf(target.provider, target.model)
+  if (wire.npm === "@openrouter/ai-sdk-provider" || (wire.npm === "@ai-sdk/anthropic" && isOpenRouterHost(wire.baseURL))) {
     const reasoning = isReasoning(target)
     const providerOptions = reasoning ? leastReasoning(target) : undefined
     return { ...(providerOptions ? { providerOptions } : {}), headroom: reasoning }
