@@ -177,8 +177,13 @@ Notion, Linear, Sentry, Atlassian… dùng OAuth: không cần token, chỉ cầ
     3. mọi tool được kích hoạt sau đó, theo thứ tự lần đầu kích hoạt: nạp qua `tool_search` hoặc `load_skill`, được gọi, hoặc được nhắc tới (`read_result`).
 
     Thứ tự này giữ nguyên giữa các bước, giữa các lượt và khi resume phiên. Anthropic cache theo thứ tự tools → system → messages, và một tool bị thêm, bớt hay đổi chỗ làm mất cả ba tầng. Trước bản này, tool nạp ở lượt N đổi chỗ từ lượt N+1, nên request đầu của mỗi lượt đọc 0 token từ cache.
+  - **Tool hoãn native (Claude 4.5 trở lên và dòng 5.x, qua Anthropic hoặc API Messages của OpenRouter):** mọi tool hoãn được khai báo ngay từ request đầu với `defer_loading: true`. `tool_search` nạp một tool bằng khối `tool_reference` trong kết quả của nó, và API mở schema tool ngay tại đó. Danh sách tool không bao giờ đổi, nên nạp tool không làm mất cache, và thinking của các lượt trước cũng không bị bỏ.
+    - Lịch sử vẫn lưu kết quả dạng text (`Tools loaded: …`). Khối `tool_reference` được dựng lại từ dòng đó ở mỗi request.
+    - API không cho trộn text với `tool_reference` trong cùng một kết quả. Vì vậy trên đường này, `load_skill` không tự nạp tool mà ghi lời dặn gọi `tool_search "select:…"`.
+    - Tool đã nạp trước khi nén hội thoại được khai báo đầy đủ sau khi nén.
+    - Model khác giữ cách cũ: tool được thêm vào danh sách khi nạp.
   - Vẫn còn những lần danh sách tool đổi, và request ngay sau đó ghi cache lại từ đầu:
-    - request ngay sau mỗi lần nạp tool;
+    - request ngay sau mỗi lần nạp tool, với model không dùng tool hoãn native;
     - đổi chế độ quyền (shift+tab);
     - server MCP kết nối hoặc ngắt (bộ tool và chế độ hoãn có thể đổi);
     - lượt dùng ultradesk;

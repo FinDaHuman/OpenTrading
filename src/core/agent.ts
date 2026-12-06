@@ -39,6 +39,8 @@ import { assemble, validatePromptDir, type Assembled } from "./prompt/assemble"
 import { estimateTokens, tierOf, type Tier } from "./prompt/budget"
 import type { ClockSnapshot } from "./prompt/market-clock"
 import { languageModel } from "./providers"
+import { compactCarry, isCompactMarker } from "./compact-marker"
+import { nativeToolResults, supportsNativeDeferral } from "./tools/native-deferral"
 import type { Skill } from "./skills/schema"
 import type { HookBus } from "./hooks"
 import { MEMORY_INDEX_MAX_CHARS, MEMORY_RECALL_MAX_CHARS, MEMORY_RECALL_MAX_ITEMS, type MemoryProvider } from "./memory/types"
@@ -902,6 +904,21 @@ export function deferredByServer(registry: ToolRegistry, names: string[]) {
 export const ON_MENTION_TOOLS = ["read_result"]
 
 /**
+ * Whether this request's deferred tools go out the native way (tools/native-deferral.ts): the Anthropic Messages
+ * format, on a model that takes `defer_loading` and `tool_reference`.
+ */
+export function nativeDeferral(target: { model: string; provider: { npm?: string; models: Record<string, { provider?: { npm?: string } }> } }): boolean {
+  const npm = target.provider.models[target.model]?.provider?.npm ?? target.provider.npm
+  return npm === "@ai-sdk/anthropic" && supportsNativeDeferral(target.model)
+}
+
+/** Tools a compaction carried over (its marker lists them): declared in full, as nothing references them any more. */
+function carriedTools(history: readonly ModelMessage[]): string[] {
+  const first = history[0]
+  return first && isCompactMarker(first) ? compactCarry(first).tools : []
+}
+
+/**
  * What decides the tools a request sends, fixed for a turn: the tools sent from the start, the permission
  * mode's tools, and what this turn preloads (ultradesk's desk_run).
  */
@@ -945,9 +962,18 @@ export function sendOrder(built: BuiltToolSet, plan: ToolPlan, messages: readonl
   }
   plan.base.forEach(add)
   plan.mode.forEach(add)
+  // Native deferral: every deferred tool, from the first request on; a later load adds nothing. The on-mention
+  // tools too, declared in full: named only inside another tool's text result, they cannot be loaded by a
+  // tool_reference (it may not sit beside text), and appending read_result at its first mention re-wrote the
+  // whole prompt to the cache (06/12: request 3 of each subagent read 0 or only the tools + system).
+  if (built.native) {
+    built.deferred.forEach(add)
+    ON_MENTION_TOOLS.forEach(add)
+  }
   activationOrder(messages, { onMention: ON_MENTION_TOOLS, preload: plan.preload, preloadAt: preloadAt ?? (plan.preload.length > 0 ? messages.length : undefined) }).forEach(add)
-  // The cap cuts the tail of a list that only grows at its end: what is sent keeps its place.
-  return order.slice(0, MAX_TOOLS_PER_REQUEST)
+  // The cap cuts the tail of a list that only grows at its end: what is sent keeps its place. Tools declared
+  // with defer_loading take no context, so the cap is only for the others (toToolSet already applied it).
+  return built.native ? order : order.slice(0, MAX_TOOLS_PER_REQUEST)
 }
 
 type TurnInput = Omit<RunOptions, "history" | "signal" | "maxSteps"> & {
@@ -993,8 +1019,13 @@ async function assembleFor(opts: TurnInput, target: Target | undefined, bound: B
   // ‖ read-only sends the local write tools by name only; ▸ declares them in full.
   const mode = opts.registry.gate?.mode ?? "read-only"
   const modeTools = mode === "read-only" ? [] : opts.registry.list().filter((d) => d.effect).map((d) => d.name)
-  const loaded = new Set([...loadedTools(opts.history ?? []), ...modeTools, ...(opts.preload ?? [])])
-  const built = supportsTools ? opts.registry.toToolSet({ ...setOptions, defer, loaded, financeState: opts.financeState, groundedFinancial: opts.groundedFinancial }) : undefined
+  // Native deferral: every deferred tool is declared from the start; a load is a tool_reference, not a change of
+  // the list (tools/native-deferral.ts). Only what must be declared in full counts as loaded: the mode's tools,
+  // preloads, and tools carried through a compaction (the summary holds no tool_reference to them).
+  const native = !!defer && !!target && nativeDeferral(target)
+  const fromHistory = native ? carriedTools(opts.history ?? []) : loadedTools(opts.history ?? [])
+  const loaded = new Set([...fromHistory, ...modeTools, ...(opts.preload ?? [])])
+  const built = supportsTools ? opts.registry.toToolSet({ ...setOptions, defer, loaded, native, financeState: opts.financeState, groundedFinancial: opts.groundedFinancial }) : undefined
   const toolNames = built?.names ?? []
   const assembled = assemble({
     tier,
@@ -1038,7 +1069,7 @@ async function assembleFor(opts: TurnInput, target: Target | undefined, bound: B
       dropped: false,
       note:
         `${built.names.length} tool` +
-        (built.deferred.length > 0 ? ` · hoãn ${built.deferred.length}` : "") +
+        (built.deferred.length > 0 ? ` · hoãn ${built.deferred.length}${built.native ? " (native, defer_loading)" : ""}` : "") +
         (built.hidden.length > 0 ? ` · ẩn ${built.hidden.reduce((n, h) => n + h.count, 0)} do giới hạn ${built.names.length}` : "") +
         (share > 0.25 ? ` · chiếm ${Math.round(share * 100)}% context, nên lọc bớt tool` : ""),
     })
@@ -1153,7 +1184,9 @@ function requestFor(p: Prepared, messages: ModelMessage[], retry: RetryOptions =
   const anthropic = marksCache(p.target)
   // Anthropic caches only where asked: the static system prompt is marked here, the end of each
   // step's prompt by anthropicCacheMiddleware (#333). Others cache by prefix.
-  const request = withContext(visible, p.assembled.context)
+  // Native deferral: tool_search results go out as tool_reference blocks (tools/native-deferral.ts).
+  const shaped = p.built?.native ? nativeToolResults(visible, new Set(p.built.deferred)) : visible
+  const request = withContext(shaped, p.assembled.context)
   const system: string | SystemModelMessage = anthropic
     ? { role: "system", content: p.assembled.system, providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } }
     : p.assembled.system
@@ -1293,8 +1326,10 @@ export async function previewContext(opts: TurnInput) {
   const loaded = new Set(loadedTools(opts.history ?? []))
   const history = opts.history ?? []
   const flavor = toolSetOptions(target).flavor
-  // The tools the next request offers, as requestFor picks them: on-mention tools wait to be named.
-  const offered = built && plan ? sendOrder(built, plan, history) : []
+  // The tools the next request offers, as requestFor picks them: on-mention tools wait to be named. Under native
+  // deferral the deferred ones are sent too but take no context until a tool_reference names them.
+  const nativeDeferred = new Set(built?.native ? built.deferred : [])
+  const offered = built && plan ? sendOrder(built, plan, history).filter((n) => !nativeDeferred.has(n)) : []
   const toolGroups = groupTools(
     offered.flatMap((name) => {
       const def = opts.registry.get(name)
@@ -1331,8 +1366,11 @@ export async function previewContext(opts: TurnInput) {
     hidden: built?.hidden ?? [],
     tier,
     /** Tool search state: tools sent by name only, and deferred tools already loaded. */
-    deferred: built?.deferred ?? [],
-    loaded: built ? Object.keys(built.tools).filter((n) => loaded.has(n) && opts.registry.get(n)?.deferrable && !built.deferred.includes(n)) : [],
+    // Native deferral declares every deferred tool, loaded or not: loaded is what history referenced.
+    deferred: built ? (built.native ? built.deferred.filter((n) => !loaded.has(n)) : built.deferred) : [],
+    loaded: built
+      ? Object.keys(built.tools).filter((n) => loaded.has(n) && opts.registry.get(n)?.deferrable && (built.native || !built.deferred.includes(n)))
+      : [],
     model: target ? `${target.provider.name} · ${target.model}` : "chưa chọn model (giả định hạng B)",
     /** Sources the next turn could not read: it would be held (the preview just leaves them out). */
     unreadable: bound.unreadable ?? [],
@@ -1479,6 +1517,8 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   // Visible tools at the current step; deferred tools join once loaded (tool search).
   // The turn's user message: what this turn preloads takes its place in the tool order there.
   const turnStart = request.length - 1
+  /** Under native deferral, the tools declared with defer_loading (what a tool_reference may name). */
+  const nativeSet = new Set(built?.native ? built.deferred : [])
   let active = built && plan ? sendOrder(built, plan, request, turnStart) : undefined
   /** What the step being sent declares to the model (step-usage reports it). */
   let sent: string[] | undefined
@@ -1520,6 +1560,8 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
           midTurnSaved = Math.max(0, tokensOf(messages) - tokensOf(files.messages))
           messages = files.messages
         }
+        // This step's new tool results as tool_reference blocks too; the earlier ones already are (requestFor).
+        if (built?.native) messages = nativeToolResults(messages, nativeSet)
         active = built && plan ? sendOrder(built, plan, messages, turnStart) : undefined
         sent = active ?? Object.keys(tools)
         loaded = loadedTools(messages)
