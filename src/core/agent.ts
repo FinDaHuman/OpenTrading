@@ -1050,6 +1050,7 @@ async function assembleFor(opts: TurnInput, target: Target | undefined, bound: B
     prevClock: opts.prevClock,
     // Every tool the policy defers, loaded or not: loading one must not change the system prompt.
     deferredTools: built && built.deferrable.length > 0 ? deferredByServer(opts.registry, built.deferrable) : undefined,
+    nativeDeferral: built?.native,
     declaredTools: built ? Object.keys(built.tools) : undefined,
     mcpInstructions: opts.serverInstructions?.(),
     todos: currentTodos(opts.history ?? []),
@@ -1537,6 +1538,8 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
       instructions: system,
       messages: base,
       tools,
+      // OpenRouter's dotted Claude ids are unknown to the Anthropic SDK: without a limit it warns and assumes 128k.
+      ...(onOpenRouter ? { maxOutputTokens: target.provider.models[target.model]?.limit?.output ?? 32_000 } : {}),
       // A step that answers and closes the todo list ends the turn: no request after it.
       stopWhen: [isStepCount(Math.max(1, maxSteps - stepsUsed)), answeredAndClosedTodos, () => budgetClosed, ...(opts.finalTool ? [hasToolCall(opts.finalTool)] : [])],
       // Every step exposes what the conversation has loaded so far, so a tool found by
