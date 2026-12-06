@@ -42,6 +42,14 @@ export interface ToolSetOptions {
    * to the request's tool list instead of shifting it (prompt cache).
    */
   loaded?: ReadonlySet<string>
+  /**
+   * Native deferral (Anthropic `defer_loading`, with `defer`): the deferred tools are declared with
+   * `defer_loading: true` and sent on every request, loaded or not, so loading one never changes the
+   * request's tool list. A `tool_reference` in the tool_search result loads it (tools/native-deferral.ts).
+   * `loaded` then holds only what is declared in full: the mode's tools, preloads, tools carried
+   * through a compaction.
+   */
+  native?: boolean
 }
 
 export interface BuiltToolSet {
@@ -62,6 +70,8 @@ export interface BuiltToolSet {
   hidden: { source: string; count: number }[]
   /** Rough token cost of the visible definitions (name + description + schema, chars / 4). */
   tokens: number
+  /** `deferred` is declared with `defer_loading` and sent on every request (ToolSetOptions.native). */
+  native: boolean
 }
 
 const imageNote = (mediaType: string, why: string) => `[image ${mediaType} — ${why}]`
@@ -183,6 +193,7 @@ export class ToolRegistry {
       .filter((d) => !d.onDemand || opts.loaded?.has(d.name))
       .sort((a, b) => (a.priority ?? -1) - (b.priority ?? -1) || a.name.localeCompare(b.name))
     const byPolicy = (def: ToolDef) => !!opts.defer && !!def.deferrable && (opts.defer !== "default" || !!def.deferByDefault)
+    const native = !!opts.native && !!opts.defer
     const isDeferred = (def: ToolDef) => byPolicy(def) && !opts.loaded?.has(def.name)
     // Always-visible tools by name, then loaded deferred ones in load order (appended, never inserted).
     const loadOrder = [...(opts.loaded ?? [])]
@@ -226,10 +237,12 @@ export class ToolRegistry {
         ? structuredClone(def.input as JSONSchema7)
         : this.schemaFor(def, flavor)
       const toModelOutput = ({ output }: { output: unknown }) => modelOutput(output as ToolResult, opts.images ?? false)
+      // Native deferral: out of the model's context until a tool_reference names it, so loading it is no change.
+      const providerOptions = native && isDeferred(def) ? { anthropic: { deferLoading: true } } : undefined
       set[def.name] =
         def.input instanceof z.ZodType
-          ? tool({ description, inputSchema: def.input, execute, toModelOutput })
-          : dynamicTool({ description, inputSchema: opts.groundedFinancial && def.source?.startsWith("mcp:") ? jsonSchema(inputContract, {validate:value=>validateAuthoritativeInput(inputContract,value)}) : opts.financeState ? jsonSchema(inputContract, {validate:value=>opts.financeState!.validate({...def,input:inputContract},value)}) : jsonSchema(inputContract), execute, toModelOutput })
+          ? tool({ description, inputSchema: def.input, execute, toModelOutput, ...(providerOptions ? { providerOptions } : {}) })
+          : dynamicTool({ description, inputSchema: opts.groundedFinancial && def.source?.startsWith("mcp:") ? jsonSchema(inputContract, {validate:value=>validateAuthoritativeInput(inputContract,value)}) : opts.financeState ? jsonSchema(inputContract, {validate:value=>opts.financeState!.validate({...def,input:inputContract},value)}) : jsonSchema(inputContract), execute, toModelOutput, ...(providerOptions ? { providerOptions } : {}) })
     }
     return {
       tools: set,
@@ -239,6 +252,7 @@ export class ToolRegistry {
       deferring: opts.defer === "default" ? "default" : !!opts.defer,
       hidden: [...hiddenBySource].map(([source, count]) => ({ source, count })),
       tokens: this.estimateTokens(kept, flavor),
+      native,
     }
   }
 }
