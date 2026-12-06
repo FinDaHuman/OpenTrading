@@ -39,7 +39,8 @@ export function HelpDialog(props: { onRun: (command: string) => void }) {
   const items = createMemo<PickerItem<Entry>[]>(() => [
     ...COMMANDS.map((c) => ({
       label: `/${c.name}${c.args ? ` ${c.args}` : ""}`,
-      hint: c.description,
+      // Aliases in the hint: typing "resume" in the filter finds /sessions too.
+      hint: c.aliases?.length ? `${c.description} · còn gọi: ${c.aliases.map((a) => `/${a}`).join(", ")}` : c.description,
       group: "Lệnh",
       value: { kind: "command" as const, name: c.name },
     })),

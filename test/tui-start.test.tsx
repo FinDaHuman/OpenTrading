@@ -109,6 +109,23 @@ test("an unknown /command is reported and kept for editing, never sent to the mo
   await setup.waitForFrame((f) => f.includes("Hỏi về thị trường"))
 })
 
+test("another harness's name for a command finds it: /resume lists /sessions, and Enter opens it; a typo gets the nearest", async () => {
+  await setup.mockInput.typeText("/resume")
+  let frame = await setup.waitForFrame((f) => f.includes("(/resume) Mở lại một phiên trước"))
+  expect(frame).toContain("/sessions")
+  setup.mockInput.pressEnter()
+  frame = await setup.waitForFrame((f) => f.includes("Phiên ·") || f.includes("Phiên đã lưu"))
+  expect(frame).not.toContain("Không có lệnh")
+  setup.mockInput.pressEscape()
+  await setup.waitForFrame((f) => f.includes("Hỏi về thị trường"))
+  // With arguments the list is closed: the alias still runs as its command ("/quit" is /exit's, not tried here).
+  await setup.mockInput.typeText("/sesion ")
+  setup.mockInput.pressEnter()
+  frame = await setup.waitForFrame((f) => f.includes("Không có lệnh /sesion"))
+  expect(frame).toContain("Có phải /sessions?")
+  for (let i = 0; i < "/sesion ".length; i++) setup.mockInput.pressBackspace()
+  await setup.waitForFrame((f) => f.includes("Hỏi về thị trường"))
+})
 test("/save and /export before any turn say there is nothing to save", async () => {
   const copiedBefore = copied.length
   for (const cmd of ["/save", "/export"]) {

@@ -38,7 +38,7 @@ import { ApprovalPrompt } from "./approval"
 import { AskPrompt } from "./ask"
 import { McpPanel, STATUS } from "./mcp/panel"
 import { rank, truncate } from "./ui/text"
-import { COMMANDS, parseCommand, parsePromptArgs, promptUsage, withPlaybooks, type CommandInfo } from "./commands"
+import { aliasMatched, canonicalCommandLine, closestCommand, commandFor, COMMANDS, parseCommand, parsePromptArgs, promptUsage, withPlaybooks, type CommandInfo } from "./commands"
 import { ConfigDialog } from "./dialogs/config"
 import { announceUpdate } from "./update-notice"
 import { ConnectDialog } from "./dialogs/connect"
@@ -132,7 +132,7 @@ const MAX_OSC52_CHARS = 100_000
 /** Bumped by /clear so a stream that is still unwinding never touches the new transcript. */
 let epoch = 0
 
-/** /clear and /new: stop any running turn and start a fresh session. */
+/** /new (also typed /clear, /reset): stop any running turn and start a fresh session. */
 export async function clearTranscript(runtime: Runtime) {
   epoch++
   // A held turn's card belongs to the old session: answering it after epoch++ gives nothing back.
@@ -1172,10 +1172,10 @@ export function App(props: {
   const suggestions = createMemo(() => {
     const d = draft()
     if (!d.startsWith("/") || /\s/.test(d) || d === dismissedFor()) return []
-    return rank(allCommands(), d.slice(1), (c) => c.name, (c) => c.description)
+    return rank(allCommands(), d.slice(1), (c) => c.name, (c) => c.description, (c) => c.aliases ?? [])
   })
-  const commandItems = createMemo(() => suggestions().map(commandItem))
-  const allCommandItems = createMemo(() => allCommands().map(commandItem))
+  const commandItems = createMemo(() => suggestions().map((c) => commandItem(c, aliasMatched(c, draft().slice(1)))))
+  const allCommandItems = createMemo(() => allCommands().map((c) => commandItem(c)))
 
   /**
    * The `@` list (Claude Code, opencode): open while the word before the cursor starts with
@@ -1243,7 +1243,7 @@ export function App(props: {
   const argHint = createMemo(() => {
     const m = /^\/(\S+) $/.exec(draft())
     if (!m) return undefined
-    const c = allCommands().find((x) => x.name.toLowerCase() === m[1]!.toLowerCase())
+    const c = commandFor(m[1]!, allCommands())
     return c?.args ? c : undefined
   })
 
@@ -1671,7 +1671,8 @@ export function App(props: {
   function run(value: string, expanded?: ExpandedPrompt) {
     const shown = value.trim()
     // What the model gets: pasted text put back in place of its pill.
-    const text = (expanded?.text ?? value).trim()
+    // "/resume" runs as "/sessions": an alias is rewritten before anything reads the command name.
+    const text = canonicalCommandLine((expanded?.text ?? value).trim())
     const images = expanded?.images ?? []
     const list = suggestions()
     const highlighted = list[selected()]
@@ -1713,10 +1714,11 @@ export function App(props: {
       void send(props.runtime, { text, display: shown, images, desk, saved })
       return
     }
-    const known = allCommands().some((c) => c.name.toLowerCase() === cmd.name) || cmd.name === "quit"
+    const known = allCommands().some((c) => c.name.toLowerCase() === cmd.name)
     if (!known) {
       // Keep what was typed so it can be fixed.
-      return say(`Không có lệnh /${cmd.name}. Gõ /help để xem các lệnh.`, "error")
+      const near = closestCommand(cmd.name, allCommands())
+      return say(`Không có lệnh /${cmd.name}.${near ? ` Có phải /${near.name}?` : ""} Gõ /help để xem các lệnh.`, "error")
     }
     setInput("")
     runCommand(cmd.name, cmd.args)
@@ -1796,7 +1798,6 @@ export function App(props: {
         return cmd.args ? void mcpCommand(cmd.args) : setState("dialog", "mcp")
       case "watchlist":
         return void watchlistCommand(cmd.args)
-      case "clear":
       case "new":
         return void clearTranscript(props.runtime)
       case "compact":
@@ -1814,7 +1815,6 @@ export function App(props: {
       case "scratch":
         return void scratchCommand(props.runtime, cmd.args).then((r) => (r.level === "error" ? say(r.text, "error") : pushLine({ kind: "info", text: r.text })))
       case "exit":
-      case "quit":
         return void exit()
       default:
         say(`Không có lệnh /${cmd.name}. Gõ /help để xem các lệnh.`, "error")

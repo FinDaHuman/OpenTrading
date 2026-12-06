@@ -269,7 +269,7 @@ Gõ `/` để xem danh sách (gõ tiếp để lọc, `tab` điền, enter chạ
 | `/context` | Request tới theo thứ tự gửi: thanh cửa sổ và cache, từng khối (enter xem nội dung), phân rã lịch sử |
 | `/mcp` | Trạng thái MCP server; bật/tắt, cho phép server của project, kết nối lại, đăng nhập |
 | `/tools` | Mọi tool model đang gọi được |
-| `/sessions`, `/new` | Mở lại một phiên đã lưu; bắt đầu phiên mới |
+| `/sessions`, `/new` | Mở lại một phiên đã lưu; phiên mới, xoá màn hình (phiên cũ vẫn lưu) |
 | `/compact [hướng dẫn]` | Nén hội thoại (dọn kết quả tool cũ, tóm tắt phần đầu) |
 | `/save` | Copy toàn bộ hội thoại (Markdown, kèm input/output tool) vào clipboard |
 | `/export [đường dẫn] [--force]` | Lưu hội thoại ra `.md`; mặc định `~/.opentrading/exports/<id phiên>.md` |
@@ -278,9 +278,11 @@ Gõ `/` để xem danh sách (gõ tiếp để lọc, `tab` điền, enter chạ
 | `/permissions` | Chế độ quyền, workspace, quy tắc cho phép/chặn, các lần auto mode chặn |
 | `/memory` | Ba tab: Gợi ý (thẻ gợi ý đang chờ), Sổ ghi nhớ (xem, sửa, xoá, xuất), Cài đặt (bật/tắt memory, thẻ gợi ý); ←/→ đổi tab |
 | `/config` | Cài đặt, có hiệu lực ngay: memory, tìm tool, tự nén, số bước, subagent, model phụ, chế độ quyền khi mở, hỏi effort khi chọn model, thông báo, cuộn, báo bản mới |
-| `/clear`, `/help`, `/exit` | Xoá màn hình và bắt đầu phiên mới, trợ giúp, thoát |
+| `/help`, `/exit` | Trợ giúp, thoát |
 
 MCP server có prompt thì prompt đó cũng thành lệnh `/`.
+
+Lệnh còn nhận tên mà harness khác (Claude Code, Gemini CLI, Codex, opencode) dùng cho cùng tính năng: `/resume` → `/sessions`, `/login` `/auth` → `/connect`, `/models` → `/model`, `/reasoning` → `/effort`, `/stats` → `/context`, `/compress` `/summarize` → `/compact`, `/restore` → `/undo`, `/approvals` `/allowed-tools` → `/permissions`, `/remember` → `/nho`, `/settings` → `/config`, `/clear` `/reset` → `/new`, `/?` → `/help`, `/quit` → `/exit`. Gõ sai tên lệnh thì OpenTrading gợi ý lệnh gần nhất.
 
 ## Phím tắt
 
