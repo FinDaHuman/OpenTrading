@@ -38,7 +38,13 @@ export function pad(text: string, cells: number): string {
  * first), substring, in-order characters, then words of the description. Accent-
  * insensitive. Returns only matches; an empty query keeps the original order.
  */
-export function rank<T>(items: T[], query: string, name: (t: T) => string, description: (t: T) => string = () => ""): T[] {
+export function rank<T>(
+  items: T[],
+  query: string,
+  name: (t: T) => string,
+  description: (t: T) => string = () => "",
+  aliases: (t: T) => readonly string[] = () => [],
+): T[] {
   const q = fold(query.trim())
   if (!q) return items
   const scored: { item: T; score: number; index: number }[] = []
@@ -50,8 +56,14 @@ export function rank<T>(items: T[], query: string, name: (t: T) => string, descr
     else if (n.startsWith(q)) score = 800 - n.length
     else if (n.includes(q)) score = 600 - n.indexOf(q)
     else if (subsequence(n, q)) score = 400 - n.length
-    else if (d.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))) score = 200
-    else if (d.includes(q)) score = 100
+    // Another name ranks just under the same kind of match on a name (no in-order characters: too loose).
+    for (const alias of aliases(item).map(fold)) {
+      if (alias === q) score = Math.max(score, 999)
+      else if (alias.startsWith(q)) score = Math.max(score, 799 - alias.length)
+      else if (alias.includes(q)) score = Math.max(score, 599 - alias.indexOf(q))
+    }
+    if (score < 0 && d.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))) score = 200
+    else if (score < 0 && d.includes(q)) score = 100
     if (score >= 0) scored.push({ item, score, index })
   })
   return scored.sort((a, b) => b.score - a.score || a.index - b.index).map((s) => s.item)

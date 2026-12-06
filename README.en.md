@@ -281,6 +281,8 @@ Type `/` for the list (keep typing to filter, `tab` completes, enter runs).
 
 An MCP server's prompts also become `/` commands.
 
+Commands also answer to the names other harnesses (Claude Code, Gemini CLI, Codex, opencode) use for the same feature: `/resume` → `/sessions`, `/login` `/auth` → `/connect`, `/models` → `/model`, `/reasoning` → `/effort`, `/stats` → `/context`, `/compress` `/summarize` → `/compact`, `/rewind` `/restore` → `/undo`, `/approvals` `/allowed-tools` → `/permissions`, `/remember` → `/nho`, `/settings` → `/config`, `/reset` → `/clear`, `/?` → `/help`, `/quit` → `/exit`. A mistyped command name gets the nearest command suggested.
+
 ## Keyboard shortcuts
 
 `?` in an empty prompt opens the shortcut sheet; `/help` has the full list.

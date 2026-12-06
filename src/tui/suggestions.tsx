@@ -13,7 +13,11 @@ export interface SuggestionItem {
   description: string
 }
 
-export const commandItem = (c: CommandInfo): SuggestionItem => ({ label: `/${c.name}${c.args ? ` ${c.args}` : ""}`, description: c.description })
+/** `via`: the alias the query found it by, shown first so "/resume" visibly lands on /sessions. */
+export const commandItem = (c: CommandInfo, via?: string): SuggestionItem => ({
+  label: `/${c.name}${c.args ? ` ${c.args}` : ""}`,
+  description: via ? `(/${via}) ${c.description}` : c.description,
+})
 
 /**
  * The "/" list above the prompt, after Claude Code's footer suggestions: one line per

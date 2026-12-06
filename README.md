@@ -282,6 +282,8 @@ Gõ `/` để xem danh sách (gõ tiếp để lọc, `tab` điền, enter chạ
 
 MCP server có prompt thì prompt đó cũng thành lệnh `/`.
 
+Lệnh còn nhận tên mà harness khác (Claude Code, Gemini CLI, Codex, opencode) dùng cho cùng tính năng: `/resume` → `/sessions`, `/login` `/auth` → `/connect`, `/models` → `/model`, `/reasoning` → `/effort`, `/stats` → `/context`, `/compress` `/summarize` → `/compact`, `/rewind` `/restore` → `/undo`, `/approvals` `/allowed-tools` → `/permissions`, `/remember` → `/nho`, `/settings` → `/config`, `/reset` → `/clear`, `/?` → `/help`, `/quit` → `/exit`. Gõ sai tên lệnh thì OpenTrading gợi ý lệnh gần nhất.
+
 ## Phím tắt
 
 `?` trên ô nhập trống mở bảng phím tắt; `/help` có danh sách đầy đủ.
