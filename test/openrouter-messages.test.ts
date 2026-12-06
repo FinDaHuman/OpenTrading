@@ -98,6 +98,8 @@ test("Claude on OpenRouter goes to its Messages API: Bearer key, app attribution
   expect(r.headers.get("x-session-id")).toBe("20261206-120000-ab12")
   expect(r.body.model).toBe("anthropic/claude-haiku-5.5")
   expect(r.body.provider).toEqual({ order: ["anthropic"], allow_fallbacks: false })
+  // The SDK knows no output limit for a dotted id and would send its 128k default: the catalog's.
+  expect(r.body.max_tokens).toBe(64_000)
   expect(sdkOf(provider, "anthropic/claude-haiku-5.5")).toEqual({ npm: "@ai-sdk/anthropic", baseURL: "https://openrouter.ai/api/v1" })
   expect(marksCache({ model: "anthropic/claude-haiku-5.5", provider: provider as never })).toBe(true)
   expect(nativeDeferral({ model: "anthropic/claude-haiku-5.5", provider: provider as never })).toBe(true)
@@ -106,6 +108,10 @@ test("Claude on OpenRouter goes to its Messages API: Bearer key, app attribution
 test("other OpenRouter models, a gateway reusing the SDK, and messagesApi false stay on Chat Completions", async () => {
   await ask("deepseek/deepseek-v4")
   expect(sent[0]!.url).toBe("https://openrouter.ai/api/v1/chat/completions")
+  // An older Claude, without native tool deferral, gains nothing from the switch.
+  await ask("anthropic/claude-3.7-sonnet")
+  expect(sent.at(-1)!.url).toBe("https://openrouter.ai/api/v1/chat/completions")
+  sent.splice(1, 1)
   const gateway = { ...OPENROUTER, id: "standardcompute", api: "https://api.stdcmpt.com/v1" } as unknown as CatalogProvider
   await generateText({ model: languageModel(gateway, "anthropic/claude-haiku-5.5", "k"), prompt: "x", maxRetries: 0 }).catch(() => undefined)
   expect(sent[1]!.url).toBe("https://api.stdcmpt.com/v1/chat/completions")

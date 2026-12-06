@@ -5,7 +5,7 @@ import { generateText, type LanguageModel, type ToolSet } from "ai"
 import { resolveTarget, type Target } from "../../chat"
 import { loadConfig } from "../../config"
 import { sideRequest } from "../../effort"
-import { languageModel, requestFetch, sdkOf } from "../../providers"
+import { languageModel, requestFetch, isOpenRouterHost, sdkOf } from "../../providers"
 import { classifyFailure } from "../../retry"
 import { vnDay } from "../net-dates"
 
@@ -72,7 +72,9 @@ export function nativeSearchSetup(target: Target, opts: NativeOptions): { backen
     const google = createGoogleGenerativeAI({ apiKey: target.apiKey, fetch, ...(baseURL ? { baseURL } : {}) })
     return { backend: "gemini-grounding", model: google(target.model), tools: asTools({ google_search: google.tools.googleSearch({}) }) }
   }
-  if (npm === "@ai-sdk/anthropic") {
+  // Claude on OpenRouter's Messages API (providers.ts wireOf) has no native search here, as before 0.6.0: the
+  // caller uses another backend.
+  if (npm === "@ai-sdk/anthropic" && !isOpenRouterHost(baseURL)) {
     const anthropic = createAnthropic({ apiKey: target.apiKey, fetch, ...(baseURL ? { baseURL } : {}) })
     const domains = opts.allowed?.length ? { allowedDomains: opts.allowed } : opts.blocked?.length ? { blockedDomains: opts.blocked } : {}
     return {

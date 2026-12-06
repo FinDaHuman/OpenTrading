@@ -18,11 +18,20 @@ import type { Catalog, CatalogModel, CatalogProvider } from "./catalog"
 import { appVersion } from "./build-info"
 import { conversationId } from "./conversation"
 import { countedFetch } from "./requests"
+import { supportsNativeDeferral } from "./tools/native-deferral"
 import type { OpenRouterRouting } from "./openrouter-routing"
 
 export type ProviderId = string
 
-type Options = { apiKey: string; baseURL?: string; name: string; fetch: typeof globalThis.fetch; routing?: OpenRouterRouting }
+type Options = {
+  apiKey: string
+  baseURL?: string
+  name: string
+  fetch: typeof globalThis.fetch
+  routing?: OpenRouterRouting
+  /** The model's output limit (catalog), for an API that needs max_tokens the SDK cannot know for the id. */
+  maxOutput?: number
+}
 
 type GeminiContent = { role?: string; parts?: unknown[] }
 
@@ -72,7 +81,7 @@ const SDK: Record<string, Factory> = {
       authToken: o.apiKey,
       name: "anthropic",
       headers: OPENROUTER_HEADERS,
-      fetch: routing ? routingFetch(o.fetch, routing) : o.fetch,
+      fetch: messagesBodyFetch(o.fetch, routing, o.maxOutput),
     })
   },
   "@ai-sdk/google": (o) => createGoogleGenerativeAI({ ...o, fetch: geminiFetch(o.fetch) }),
@@ -200,8 +209,8 @@ const COMPATIBLE = "@ai-sdk/openai-compatible"
 const PRIORITY = ["groq", "google", "nvidia", "openai", "anthropic", "openrouter", "deepseek", "xai", "mistral"]
 
 /** Resolve which SDK and base URL a provider/model pair needs, or undefined if unsupported. */
-function route(provider: CatalogProvider, model?: CatalogModel): { factory: Factory; baseURL?: string } | undefined {
-  const { npm, api } = wireOf(provider, model, model?.id)
+function route(provider: CatalogProvider, model?: CatalogModel, modelId = model?.id): { factory: Factory; baseURL?: string } | undefined {
+  const { npm, api } = wireOf(provider, model, modelId)
   // `${ACCOUNT_ID}`-style URLs need extra settings this version does not collect.
   if (api?.includes("${")) return undefined
   if (npm && npm !== COMPATIBLE && SDK[npm]) return { factory: SDK[npm]!, baseURL: api }
@@ -237,7 +246,8 @@ const CLAUDE_ON_OPENROUTER = /^~?anthropic\//
 function wireOf(provider: CatalogProvider, model: CatalogModel | undefined, modelId: string | undefined): { npm?: string; api?: string } {
   const npm = model?.provider?.npm ?? provider.npm
   const api = model?.provider?.api ?? provider.api
-  if (openRouterMessages && npm === "@openrouter/ai-sdk-provider" && isOpenRouter(api) && modelId && CLAUDE_ON_OPENROUTER.test(modelId)) {
+  // Only where native deferral applies (Claude 4.5+ and 5.x): an older Claude gains nothing from the switch.
+  if (openRouterMessages && npm === "@openrouter/ai-sdk-provider" && isOpenRouter(api) && modelId && CLAUDE_ON_OPENROUTER.test(modelId) && supportsNativeDeferral(modelId)) {
     return { npm: "@ai-sdk/anthropic", api: OPENROUTER_MESSAGES_URL }
   }
   return { npm, api }
@@ -249,12 +259,25 @@ export const isOpenRouterHost = (baseURL: string | undefined) => !!baseURL && is
 /** OpenRouter's app attribution as headers, for an SDK that has no appName/appUrl settings. */
 const OPENROUTER_HEADERS = { "HTTP-Referer": OPENROUTER_APP_URL, "X-OpenRouter-Title": "OpenTrading", ...OPENROUTER_APP_HEADERS }
 
-/** Provider routing preferences in the body of an Anthropic-format request to OpenRouter (`provider`). */
-const routingFetch = (base: typeof globalThis.fetch, routing: OpenRouterRouting) =>
+/** max_tokens when neither the caller nor the catalog gives one (Anthropic's API requires the field). */
+const MESSAGES_DEFAULT_MAX_TOKENS = 32_000
+
+/**
+ * The body of an Anthropic-format request to OpenRouter: the provider routing preferences (`provider`), and
+ * `max_tokens` within the catalog's output limit. The Anthropic SDK knows a model's output limit by its id
+ * (claude-haiku-5-5); OpenRouter's dotted ids (anthropic/claude-haiku-5.5) match none of them, and it then
+ * sends its 128k default, above what the model may write. A smaller value the caller set (compaction) stays.
+ */
+const messagesBodyFetch = (base: typeof globalThis.fetch, routing: OpenRouterRouting | undefined, maxOutput: number | undefined) =>
   (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (typeof init?.body === "string") {
       try {
-        init = { ...init, body: JSON.stringify({ ...JSON.parse(init.body), provider: routing }) }
+        const body = JSON.parse(init.body) as Record<string, unknown>
+        // At most the model's own limit: for an id it does not know, the SDK sends its 128k default.
+        const sent = typeof body.max_tokens === "number" ? body.max_tokens : undefined
+        body.max_tokens = maxOutput !== undefined ? Math.min(sent ?? maxOutput, maxOutput) : (sent ?? MESSAGES_DEFAULT_MAX_TOKENS)
+        if (routing) body.provider = routing
+        init = { ...init, body: JSON.stringify(body) }
       } catch {
         // not JSON: send as is
       }
@@ -306,9 +329,10 @@ export interface ModelOptions {
 }
 
 export function languageModel(provider: CatalogProvider, modelId: string, apiKey: string, opts: ModelOptions = {}): Exclude<LanguageModel, string> {
-  const target = route(provider, provider.models[modelId])
+  const target = route(provider, provider.models[modelId], modelId)
   if (!target) throw new Error(`Provider ${provider.name} chưa được hỗ trợ trong bản này.`)
   const fetch = requestFetch(provider.id, modelId, target.baseURL, opts.conversation, sdkOf(provider, modelId).npm)
-  const options: Options = { apiKey, baseURL: target.baseURL, name: provider.id, fetch }
+  const maxOutput = provider.models[modelId]?.limit?.output
+  const options: Options = { apiKey, baseURL: target.baseURL, name: provider.id, fetch, ...(maxOutput ? { maxOutput } : {}) }
   return target.factory(opts.routing ? { ...options, routing: opts.routing } : options)(modelId)
 }
