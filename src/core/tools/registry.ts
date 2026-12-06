@@ -7,6 +7,7 @@ import type { PermissionGate } from "../permission"
 import type { PromptProfile } from "../prompt/assemble"
 import { sanitizeSchema, type SchemaFlavor } from "../mcp/schema"
 import type { AgentOrigin, ToolDef, ToolResult } from "./types"
+import { notLoadedYet, referencedTools } from "./native-deferral"
 import { RwLock, runTool } from "./wrap"
 import { LoopGuard } from "./loop-guard"
 
@@ -239,10 +240,18 @@ export class ToolRegistry {
       const toModelOutput = ({ output }: { output: unknown }) => modelOutput(output as ToolResult, opts.images ?? false)
       // Native deferral: out of the model's context until a tool_reference names it, so loading it is no change.
       const providerOptions = native && isDeferred(def) ? { anthropic: { deferLoading: true } } : undefined
+      // Called before anything loaded it (the model knew the name, not the schema): it does not run, and its error
+      // goes out as a tool_reference that loads it (native-deferral.ts notLoadedYet).
+      const run = providerOptions
+        ? async (input: unknown, options: { abortSignal?: AbortSignal; toolCallId: string; messages?: ModelMessage[] }) => {
+            if (!referencedTools(options.messages ?? []).has(def.name)) throw new Error(notLoadedYet(def.name))
+            return execute(input, options)
+          }
+        : execute
       set[def.name] =
         def.input instanceof z.ZodType
-          ? tool({ description, inputSchema: def.input, execute, toModelOutput, ...(providerOptions ? { providerOptions } : {}) })
-          : dynamicTool({ description, inputSchema: opts.groundedFinancial && def.source?.startsWith("mcp:") ? jsonSchema(inputContract, {validate:value=>validateAuthoritativeInput(inputContract,value)}) : opts.financeState ? jsonSchema(inputContract, {validate:value=>opts.financeState!.validate({...def,input:inputContract},value)}) : jsonSchema(inputContract), execute, toModelOutput, ...(providerOptions ? { providerOptions } : {}) })
+          ? tool({ description, inputSchema: def.input, execute: run, toModelOutput, ...(providerOptions ? { providerOptions } : {}) })
+          : dynamicTool({ description, inputSchema: opts.groundedFinancial && def.source?.startsWith("mcp:") ? jsonSchema(inputContract, {validate:value=>validateAuthoritativeInput(inputContract,value)}) : opts.financeState ? jsonSchema(inputContract, {validate:value=>opts.financeState!.validate({...def,input:inputContract},value)}) : jsonSchema(inputContract), execute: run, toModelOutput, ...(providerOptions ? { providerOptions } : {}) })
     }
     return {
       tools: set,
