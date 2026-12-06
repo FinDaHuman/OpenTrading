@@ -9,6 +9,7 @@ import { PROMPTS_DIR } from "../../core/prompt/assemble"
 import type { Runtime } from "../../core/runtime"
 import { groupDigits } from "../../core/subagents/result"
 import { currentSession } from "../session"
+import { toolChangeText } from "../cache-usage"
 import { closeDialog, contextLimits, state } from "../state"
 import { color } from "../theme"
 import { gauge, mini, percent, stacked } from "../ui/bar"
@@ -567,6 +568,8 @@ export function overviewRows(preview: ContextPreview, cols: number): Row[] {
       )
     }
   }
+  // Why the request cached its whole prompt again, when its tools differ from the previous request's.
+  if (r?.toolChange) rows.push(...textRows(toolChangeText(r.toolChange), color.tham, cols))
 
   if (Object.keys(state.agents).length > 0) rows.push([], ...textRows(subagentLine(), color.tx2, cols))
   for (const line of preview.unreadable) rows.push([], ...textRows(line, color.tham, cols))

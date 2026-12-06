@@ -49,7 +49,7 @@ import type { SchemaFlavor } from "./mcp/schema"
 import { isContextOverflow, pruneAttachments, pruneToolResults, tokensOf } from "./compact"
 import { isAttachmentText } from "./mentions"
 import { classifyFailure, retryMiddleware, type RetryNotice, type RetryOptions } from "./retry"
-import { loadedTools } from "./tools/loaded"
+import { activationOrder, loadedTools } from "./tools/loaded"
 import { RENAMED_TOOLS, renamedInput } from "./tools/renamed"
 import { operandNote, pythonComputation, untracedOperands } from "./loop/operands"
 import { mathOnlyCommand } from "./tools/shell/math"
@@ -628,6 +628,8 @@ async function* relay(
   stall?: { ms: number; onStall: () => void },
   /** Images in tool results reach the model (Prepared.images), as in the tool set. */
   images = false,
+  /** The tools the current step's request sent, in order (sendOrder), for step-usage. */
+  sentTools?: () => string[] | undefined,
 ): AsyncGenerator<AgentEvent> {
   const started = new Map<string, number>()
   // The turn's completed steps so far, kept so an abort or failure keeps work whose tools
@@ -715,7 +717,8 @@ async function* relay(
           if (input === undefined && output === undefined) break
           outcome.usage = { input: (outcome.usage?.input ?? 0) + (input ?? 0), output: (outcome.usage?.output ?? 0) + (output ?? 0) }
           // Input the provider served from its prompt cache, when it says (#278: 74% of B0's input).
-          yield { type: "step-usage", inputTokens: input ?? 0, outputTokens: output ?? 0, ...cacheDetails(part.usage) }
+          const tools = sentTools?.()
+          yield { type: "step-usage", inputTokens: input ?? 0, outputTokens: output ?? 0, ...cacheDetails(part.usage), ...(tools ? { tools } : {}) }
           break
         }
         case "text-delta":
@@ -791,6 +794,8 @@ interface Prepared {
   tier: Tier
   tools: ToolSet | undefined
   built: BuiltToolSet | undefined
+  /** What decides the tools each request sends and their order (sendOrder). */
+  plan: ToolPlan | undefined
   /** Images in tool results reach the model. */
   images: boolean
   /** Images in user messages reach the model. */
@@ -889,10 +894,6 @@ export function deferredByServer(registry: ToolRegistry, names: string[]) {
 }
 
 /**
- * Tools the model may call at a step: the visible set plus deferred tools the conversation
- * loaded (tool_search results, load_skill, direct calls). Undefined = no narrowing.
- */
-/**
  * Tools offered only once a message names them (issue #309 B2). `read_result` reads back a result the
  * conversation no longer holds, and every way to need it names it: a pruned result's line, the compaction
  * summary, a capped table's note. Declared from the start (so it never shifts the declared set), it costs
@@ -900,27 +901,53 @@ export function deferredByServer(registry: ToolRegistry, names: string[]) {
  */
 export const ON_MENTION_TOOLS = ["read_result"]
 
-const textOfMessage = (m: ModelMessage): string =>
-  typeof m.content === "string" ? m.content : JSON.stringify(m.content)
-
-/** The on-mention tools no message names yet. */
-function unmentioned(built: BuiltToolSet, messages: readonly ModelMessage[]): Set<string> {
-  const pending = ON_MENTION_TOOLS.filter((n) => n in built.tools)
-  if (pending.length === 0) return new Set()
-  const named = new Set<string>()
-  for (const m of messages) for (const n of pending) if (!named.has(n) && textOfMessage(m).includes(n)) named.add(n)
-  return new Set(pending.filter((n) => !named.has(n)))
+/**
+ * What decides the tools a request sends, fixed for a turn: the tools sent from the start, the permission
+ * mode's tools, and what this turn preloads (ultradesk's desk_run).
+ */
+export interface ToolPlan {
+  /** Always sent, in the registry's (priority, name) order: no deferred, on-demand or on-mention tool. */
+  base: string[]
+  /** The mode's own tools (▸ ask / ▸▸ auto declare write_file and edit_file in full), by name. */
+  mode: string[]
+  /** Tools this turn makes callable up front. */
+  preload: string[]
 }
 
-export function activeFor(built: BuiltToolSet | undefined, messages: readonly ModelMessage[]): string[] | undefined {
-  if (!built) return undefined
-  const hidden = unmentioned(built, messages)
-  // Nothing deferred, nothing cut, nothing waiting to be named: every declared tool is callable.
-  // (With search on, a history that loaded more than the cap declares them all; the cap must still apply.)
-  if (built.deferred.length === 0 && built.names.length === Object.keys(built.tools).length && hidden.size === 0) return undefined
-  const visible = new Set(built.names)
-  const extra = loadedTools(messages).filter((n) => !visible.has(n) && n in built.tools)
-  return [...built.names, ...extra].filter((n) => !hidden.has(n)).slice(0, MAX_TOOLS_PER_REQUEST)
+export function toolPlan(built: BuiltToolSet, opts: { mode?: readonly string[]; preload?: readonly string[]; onDemand?: (name: string) => boolean } = {}): ToolPlan {
+  const deferrable = new Set(built.deferrable)
+  const later = new Set([...ON_MENTION_TOOLS, ...(opts.preload ?? [])])
+  return {
+    base: built.names.filter((n) => !deferrable.has(n) && !later.has(n) && !opts.onDemand?.(n)),
+    mode: [...(opts.mode ?? [])].filter((n) => deferrable.has(n)).sort(),
+    preload: [...(opts.preload ?? [])],
+  }
+}
+
+/**
+ * The tools a request sends, in the order it sends them: the base tools, the mode's tools, then every tool
+ * the conversation has made callable since, in the order it first did (loaded by tool_search or load_skill,
+ * called, preloaded, an on-mention tool named). A function of the plan and the messages, so a later step or
+ * turn only appends to it.
+ *
+ * The order is the prompt cache's: Anthropic caches tools, then system, then messages, and a tool added,
+ * removed or moved invalidates all three. Sending a tool loaded in turn N in another place from turn N+1 on
+ * read 0 tokens from cache at every turn's first request (05/12, Claude Haiku 5.5 through OpenRouter).
+ * `preloadAt`: the index of the turn's user message in `messages`.
+ */
+export function sendOrder(built: BuiltToolSet, plan: ToolPlan, messages: readonly ModelMessage[], preloadAt?: number): string[] {
+  const order: string[] = []
+  const has = new Set<string>()
+  const add = (name: string) => {
+    if (has.has(name) || !(name in built.tools)) return
+    has.add(name)
+    order.push(name)
+  }
+  plan.base.forEach(add)
+  plan.mode.forEach(add)
+  activationOrder(messages, { onMention: ON_MENTION_TOOLS, preload: plan.preload, preloadAt: preloadAt ?? (plan.preload.length > 0 ? messages.length : undefined) }).forEach(add)
+  // The cap cuts the tail of a list that only grows at its end: what is sent keeps its place.
+  return order.slice(0, MAX_TOOLS_PER_REQUEST)
 }
 
 type TurnInput = Omit<RunOptions, "history" | "signal" | "maxSteps"> & {
@@ -1016,17 +1043,19 @@ async function assembleFor(opts: TurnInput, target: Target | undefined, bound: B
         (share > 0.25 ? ` · chiếm ${Math.round(share * 100)}% context, nên lọc bớt tool` : ""),
     })
   }
-  return { tier, supportsTools, toolNames, built, assembled }
+  const plan = built ? toolPlan(built, { mode: modeTools, preload: opts.preload, onDemand: (n) => !!opts.registry.get(n)?.onDemand }) : undefined
+  return { tier, supportsTools, toolNames, built, plan, assembled }
 }
 
 async function prepare(opts: TurnInput, bound: Bound, extras: TurnExtras): Promise<Prepared> {
   const target = opts.target ?? (await resolveTarget())
-  const { tier, supportsTools, toolNames, built, assembled } = await assembleFor(opts, target, bound, extras)
+  const { tier, supportsTools, toolNames, built, plan, assembled } = await assembleFor(opts, target, bound, extras)
   return {
     target,
     tier,
     supportsTools,
     built,
+    plan,
     images: toolSetOptions(target).images ?? false,
     userImages: acceptsImageInput(target),
     tools: toolNames.length > 0 ? built!.tools : undefined,
@@ -1135,7 +1164,7 @@ function requestFor(p: Prepared, messages: ModelMessage[], retry: RetryOptions =
     middleware: anthropic ? [retryMiddleware(retry), anthropicCacheMiddleware()] : retryMiddleware(retry),
   })
   const providerOptions = mergeProviderOptions(thoughtOptions(p.target), effortOptions(p.target, p.effort))
-  return { system, request, model, active: activeFor(p.built, request), providerOptions }
+  return { system, request, model, active: p.built && p.plan ? sendOrder(p.built, p.plan, request) : undefined, providerOptions }
 }
 
 /**
@@ -1215,6 +1244,7 @@ export async function summarizeConversation(
         messages: request,
         tools: prepared.tools,
         activeTools: active,
+        toolOrder: active,
         toolChoice: prepared.tools ? "none" : undefined,
         maxOutputTokens: compactOutputTokens(prepared.target),
         abortSignal: opts.signal,
@@ -1259,12 +1289,12 @@ export async function previewContext(opts: TurnInput) {
     if (!(error instanceof ChatSetupError)) throw error
   }
   const bound = await bindLenient({ role: opts.role ?? "main", constraints: opts.constraints })
-  const { assembled, tier, built, toolNames } = await assembleFor(opts, target, bound)
+  const { assembled, tier, built, plan, toolNames } = await assembleFor(opts, target, bound)
   const loaded = new Set(loadedTools(opts.history ?? []))
   const history = opts.history ?? []
   const flavor = toolSetOptions(target).flavor
   // The tools the next request offers, as requestFor picks them: on-mention tools wait to be named.
-  const offered = built ? (activeFor(built, history) ?? built.names) : []
+  const offered = built && plan ? sendOrder(built, plan, history) : []
   const toolGroups = groupTools(
     offered.flatMap((name) => {
       const def = opts.registry.get(name)
@@ -1390,7 +1420,7 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   const commonLocalRejections: Record<string,unknown>[] = []
   opts = {...opts, financeState: finance}
   const prepared = await prepare(opts, bound, extras)
-  const { target, tools, built, assembled, supportsTools } = prepared
+  const { target, tools, built, plan, assembled, supportsTools } = prepared
   const configured = config.maxSteps
   const maxSteps = opts.maxSteps ?? (Number.isInteger(configured) && configured! >= 2 ? configured! : DEFAULT_MAX_STEPS)
   if (!supportsTools && opts.registry.list().length > 0) {
@@ -1447,7 +1477,11 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   let midTurnSaved = 0
   const nudge = nudgeAfterTools(target)
   // Visible tools at the current step; deferred tools join once loaded (tool search).
-  let active = activeFor(built, request)
+  // The turn's user message: what this turn preloads takes its place in the tool order there.
+  const turnStart = request.length - 1
+  let active = built && plan ? sendOrder(built, plan, request, turnStart) : undefined
+  /** What the step being sent declares to the model (step-usage reports it). */
+  let sent: string[] | undefined
   let loaded = loadedTools(request)
   // Steps used by earlier runs of this turn: a recovery run counts from 0 again, but the step
   // cap (and its forced summary) is for the whole turn.
@@ -1470,8 +1504,11 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
       // the request plus what the model and tools produced: a nudge stays a one-step addition.
       prepareStep: ({ stepNumber, steps, initialMessages, responseMessages }) => {
         const rescueNow = stepNumber === 0 ? rescue : undefined
-        if (!tools) return rescueNow ? { messages: withNudge([...initialMessages, ...responseMessages], rescueNow.nudge) } : undefined
-        // Clean before activeFor reads them: the model never sees the SDK's raw error strings.
+        if (!tools) {
+          sent = []
+          return rescueNow ? { messages: withNudge([...initialMessages, ...responseMessages], rescueNow.nudge) } : undefined
+        }
+        // Clean before sendOrder reads them: the model never sees the SDK's raw error strings.
         let messages = cleanToolErrors([...initialMessages, ...responseMessages])
         // Near the threshold mid-turn: prune old tool results, and keep doing so for the rest of
         // the turn (switching back would grow past it again and break the provider's cache).
@@ -1483,7 +1520,8 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
           midTurnSaved = Math.max(0, tokensOf(messages) - tokensOf(files.messages))
           messages = files.messages
         }
-        active = activeFor(built, messages)
+        active = built && plan ? sendOrder(built, plan, messages, turnStart) : undefined
+        sent = active ?? Object.keys(tools)
         loaded = loadedTools(messages)
         const failures = turnFailures(messages)
         const stopped = failures.streak >= (opts.failureThresholds?.stop ?? FAILURE_STREAK_STOP)
@@ -1512,15 +1550,16 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
           if (stopped) opts.onFailurePolicy?.({ action: "stop", streak: failures.streak, step: stepsUsed + stepNumber })
           else if (added && failures.streak === (opts.failureThresholds?.nudge ?? FAILURE_STREAK_NUDGE)) opts.onFailurePolicy?.({ action: "nudge", streak: failures.streak, step: stepsUsed + stepNumber })
           const choice = stopped || rescueNow?.toolChoice === "none" || (rescueNow && !tail) ? { toolChoice: "none" as const } : {}
-          return { ...(active ? { activeTools: active } : {}), ...choice, messages: tail ? withNudge(messages, tail) : messages }
+          return { ...(active ? { activeTools: active, toolOrder: active } : {}), ...choice, messages: tail ? withNudge(messages, tail) : messages }
         }
         if (opts.finalTool && registryHas(built, opts.finalTool)) {
           const prompt = opts.finalPrompt ?? SUMMARY_PROMPT
+          sent = [opts.finalTool]
           return { toolChoice: { type: "tool", toolName: opts.finalTool }, activeTools: [opts.finalTool], messages: withNudge(messages, prompt) }
         }
         summarized = true
         if (budget?.closing) budgetClosed = true
-        return { toolChoice: "none", activeTools: active, messages: withNudge(messages, SUMMARY_PROMPT) }
+        return { toolChoice: "none", ...(active ? { activeTools: active, toolOrder: active } : {}), messages: withNudge(messages, SUMMARY_PROMPT) }
       },
       experimental_repairToolCall: async ({ toolCall, error }) => {
         if(!finance && opts.groundedFinancial && InvalidToolInputError.isInstance(error)) {
@@ -1564,7 +1603,7 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
     const base = [...request, ...kept]
     const result = run(base, rescue)
     const last: Outcome = { text: "", aborted: false, steps: 0, progress: [], bufferText: !!finance?.options.machineResponse, ...(markupTags ? { markup: markupTags } : {}) }
-    yield* relay(result, opts.registry, opts.signal, last, notices, { ms: stallMs, onStall }, prepared.images)
+    yield* relay(result, opts.registry, opts.signal, last, notices, { ms: stallMs, onStall }, prepared.images, () => sent)
     for(const rejection of commonLocalRejections.splice(0)) yield {type:"notice",text:JSON.stringify(rejection)}
     if(finance) {
       for(const [event,rows] of [["financial_call_audit",finance.callAudit],["financial_local_rejection",finance.localRejections]] as const) {

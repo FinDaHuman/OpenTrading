@@ -752,7 +752,7 @@ async function sendTurn(
           // Live during a long tool loop: each step's prompt plus its answer (opencode).
           if (event.inputTokens > 0) setState({ contextTokens: event.inputTokens + event.outputTokens, contextEstimated: false })
           // The provider's cache split of this request, and of the turn so far (/context).
-          const request = requestCache(event, Date.now())
+          const request = requestCache(event, Date.now(), state.lastRequest)
           turnCache = addToTurn(turnCache, request)
           setState({ lastRequest: request, lastTurnCache: turnCache })
           break

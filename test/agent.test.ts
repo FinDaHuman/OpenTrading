@@ -1998,3 +1998,94 @@ test("/context preview: the request in send order, tools grouped by source, hist
   expect(p.history).toMatchObject({ turns: 1, messages: 2 })
   expect(p.mcp).toEqual([{ server: "ot", chars: 11, tokens: expect.any(Number), cut: false }])
 })
+
+// --- Tool order across steps and turns (prompt cache): the tools sent only ever grow at the end ---
+
+/** Whether `next` sends every tool of `prev`, in the same order, before any new one. */
+const extendsTools = (prev: string[], next: string[]) => prev.every((name, i) => next[i] === name)
+
+test("prompt cache: a multi-tool load keeps its order into the next turn (read-only)", async () => {
+  const r = bigRegistry(60)
+  await saveConfig({ toolSearch: "on" })
+  // The model asks for t031 before t007: not name order.
+  script = [
+    { tool: "tool_search", args: { query: "select:t031,t007" } },
+    { tool: "mcp__big__t031", args: { symbol: "FPT" } },
+  ]
+  const first = done(await collect(runAgent({ history: [], input: "giá FPT", skills: [], registry: r })))
+  const lastOfTurn = toolNames(bodies.at(-1))
+  script = undefined
+  bodies.length = 0
+  await collect(runAgent({ history: first.messages, input: "còn HPG?", skills: [], registry: r, prevClock: first.clock }))
+  expect({ prev: lastOfTurn, next: toolNames(bodies[0]), ok: extendsTools(lastOfTurn, toolNames(bodies[0])) }).toMatchObject({ ok: true })
+})
+
+test("prompt cache: in ask mode a tool loaded this turn keeps its place after the write tools next turn", async () => {
+  const { Workspace } = await import("../src/core/fs/workspace")
+  const { FileState } = await import("../src/core/fs/file-state")
+  const { FileHistory } = await import("../src/core/fs/history")
+  const { writeFileTool, editFileTool } = await import("../src/core/tools/fs/write")
+  const { PermissionGate } = await import("../src/core/permission")
+  const { mkdir } = await import("node:fs/promises")
+  const project = path.join(home, "du-an-thu-tu")
+  await mkdir(project, { recursive: true })
+  const r = bigRegistry(60)
+  const workspace = new Workspace(project, { data: path.join(home, "data") })
+  const deps = { workspace, state: new FileState(), history: new FileHistory(path.join(home, "fh2")) }
+  r.workspace = workspace
+  r.gate = new PermissionGate({ load: async () => [], save: async () => {} })
+  r.register(writeFileTool(deps))
+  r.register(editFileTool(deps))
+  r.gate.setMode("ask")
+  await saveConfig({ toolSearch: "on" })
+  script = [
+    { tool: "tool_search", args: { query: "select:t007" } },
+    { tool: "mcp__big__t007", args: { symbol: "FPT" } },
+  ]
+  const first = done(await collect(runAgent({ history: [], input: "giá FPT", skills: [], registry: r })))
+  const lastOfTurn = toolNames(bodies.at(-1))
+  script = undefined
+  bodies.length = 0
+  await collect(runAgent({ history: first.messages, input: "còn HPG?", skills: [], registry: r, prevClock: first.clock }))
+  expect({ prev: lastOfTurn, next: toolNames(bodies[0]), ok: extendsTools(lastOfTurn, toolNames(bodies[0])) }).toMatchObject({ ok: true })
+})
+
+test("prompt cache: across turns and steps every request sends the previous request's tools in the same order, new ones last", async () => {
+  const { readResultTool } = await import("../src/core/tools/builtin/read-result")
+  const r = bigRegistry(60)
+  r.register(readResultTool())
+  await saveConfig({ toolSearch: "on" })
+  toolUsage = { prompt_tokens: 100, completion_tokens: 5 }
+  usage = { prompt_tokens: 120, completion_tokens: 5 }
+  const reported: string[][] = []
+  const turn = async (history: ModelMessage[], input: string, steps: { tool: string; args: object }[]) => {
+    script = steps
+    const events = await collect(runAgent({ history, input, skills: [], registry: r }))
+    for (const e of events) if (e.type === "step-usage" && e.tools) reported.push(e.tools)
+    return done(events)
+  }
+  // Turn 1: two loads (the second names tools out of name order) and calls. Turn 2: the user names
+  // read_result, then another load. Turn 3: a plain answer.
+  const first = await turn([], "giá FPT", [
+    { tool: "tool_search", args: { query: "select:t040" } },
+    { tool: "mcp__big__t040", args: { symbol: "FPT" } },
+    { tool: "tool_search", args: { query: "select:t031,t007" } },
+    { tool: "mcp__big__t007", args: { symbol: "FPT" } },
+  ])
+  const second = await turn(first.messages, "đọc lại bằng read_result rồi so với HPG", [
+    { tool: "tool_search", args: { query: "select:t002" } },
+    { tool: "mcp__big__t002", args: { symbol: "HPG" } },
+  ])
+  // The TUI keeps the history as every turn's messages appended (done carries the turn's own).
+  await turn([...first.messages, ...second.messages], "tóm tắt", [])
+  const sent = bodies.filter((b) => (b as { stream?: boolean }).stream).map(toolNames)
+  expect(sent.length).toBeGreaterThanOrEqual(9)
+  for (let i = 1; i < sent.length; i++) expect({ request: i, extends: extendsTools(sent[i - 1]!, sent[i]!), prev: sent[i - 1]!.slice(-6), next: sent[i]!.slice(-6) }).toMatchObject({ request: i, extends: true })
+  // read_result joined at the end once named, after every MCP tool loaded before it.
+  const last = sent.at(-1)!
+  expect(last.indexOf("read_result")).toBeGreaterThan(last.indexOf("mcp__big__t031"))
+  expect(last.indexOf("mcp__big__t002")).toBeGreaterThan(last.indexOf("read_result"))
+  // step-usage reports what each request declared.
+  expect(reported).toEqual(sent.slice(0, reported.length))
+  expect(reported.length).toBe(sent.length)
+})

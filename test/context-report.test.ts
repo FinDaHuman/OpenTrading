@@ -8,7 +8,7 @@ import { cacheDetails, groupTools, historyBreakdown, mcpDetail, toolText, wireSe
 import { INSTRUCTIONS_CUT_MARK, MAX_INSTRUCTIONS } from "../src/core/mcp/manager"
 import { assemble, REMINDER_ORDER, type AssembleInput } from "../src/core/prompt/assemble"
 import { loadCalendar } from "../src/core/prompt/market-clock"
-import { addToTurn, cacheSeen, requestCache } from "../src/tui/cache-usage"
+import { addToTurn, cacheSeen, requestCache, toolChange, toolChangeText } from "../src/tui/cache-usage"
 
 const calendar = loadCalendar()
 const now = new Date("2026-09-28T10:00:00+07:00")
@@ -239,4 +239,20 @@ test("OpenRouter counts cache writes inside noCache: the split is made disjoint 
   // Anthropic's own SDK reports the parts apart (total = input + write + read): unchanged.
   const direct = { inputTokens: 950, outputTokens: 5, inputTokenDetails: { noCacheTokens: 100, cacheReadTokens: 800, cacheWriteTokens: 50 } } as unknown as LanguageModelUsage
   expect(cacheDetails(direct)).toEqual({ cachedInputTokens: 800, cacheWriteTokens: 50, noCacheTokens: 100 })
+})
+
+test("tool changes between requests: appended, removed, moved; the same list is no change", () => {
+  expect(toolChange(["a", "b"], ["a", "b"])).toBeUndefined()
+  expect(toolChange(undefined, ["a"])).toBeUndefined()
+  expect(toolChange(["a", "b"], ["a", "b", "c"])).toEqual({ added: ["c"], removed: [], moved: false })
+  expect(toolChange(["a", "b", "c"], ["a", "c"])).toEqual({ added: [], removed: ["b"], moved: false })
+  expect(toolChange(["a", "t007", "t031"], ["a", "t031", "t007"])).toEqual({ added: [], removed: [], moved: true })
+  // The request records its change from the one before (state.lastRequest).
+  const prev = requestCache({ type: "step-usage", inputTokens: 10, outputTokens: 1, tools: ["a", "b"] }, 1)
+  const next = requestCache({ type: "step-usage", inputTokens: 12, outputTokens: 1, tools: ["a", "b", "mcp__ot__quote"] }, 2, prev)
+  expect(next.toolChange).toEqual({ added: ["mcp__ot__quote"], removed: [], moved: false })
+  expect(requestCache({ type: "step-usage", inputTokens: 12, outputTokens: 1, tools: ["a", "b"] }, 3, prev).toolChange).toBeUndefined()
+  expect(toolChangeText({ added: ["t1", "t2", "t3", "t4"], removed: [], moved: true })).toBe(
+    "Request này đổi danh sách tool so với request trước (thêm t1, t2, t3 +1; đổi thứ tự tool): tool đứng đầu prompt nên provider ghi cache lại từ đầu.",
+  )
 })
