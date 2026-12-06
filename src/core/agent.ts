@@ -962,8 +962,14 @@ export function sendOrder(built: BuiltToolSet, plan: ToolPlan, messages: readonl
   }
   plan.base.forEach(add)
   plan.mode.forEach(add)
-  // Native deferral: every deferred tool, from the first request on; a later load adds nothing.
-  if (built.native) built.deferred.forEach(add)
+  // Native deferral: every deferred tool, from the first request on; a later load adds nothing. The on-mention
+  // tools too, declared in full: named only inside another tool's text result, they cannot be loaded by a
+  // tool_reference (it may not sit beside text), and appending read_result at its first mention re-wrote the
+  // whole prompt to the cache (06/12: request 3 of each subagent read 0 or only the tools + system).
+  if (built.native) {
+    built.deferred.forEach(add)
+    ON_MENTION_TOOLS.forEach(add)
+  }
   activationOrder(messages, { onMention: ON_MENTION_TOOLS, preload: plan.preload, preloadAt: preloadAt ?? (plan.preload.length > 0 ? messages.length : undefined) }).forEach(add)
   // The cap cuts the tail of a list that only grows at its end: what is sent keeps its place. Tools declared
   // with defer_loading take no context, so the cap is only for the others (toToolSet already applied it).

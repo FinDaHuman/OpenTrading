@@ -62,6 +62,7 @@ const { runAgent } = await import("../src/core/agent")
 const { ToolRegistry } = await import("../src/core/tools/registry")
 const { toolSearchTool } = await import("../src/core/tools/builtin/tool-search")
 const { loadSkillTool } = await import("../src/core/tools/builtin/load-skill")
+const { readResultTool } = await import("../src/core/tools/builtin/read-result")
 const { saveConfig } = await import("../src/core/config")
 const { setKey } = await import("../src/core/auth")
 const { nativeToolResults, skillToolsNote, supportsNativeDeferral, anthropicId } = await import("../src/core/tools/native-deferral")
@@ -139,6 +140,27 @@ test("native deferral: every deferred tool is declared from the start with defer
   for (const body of bodies) expect(JSON.stringify(body).match(/"cache_control"/g)?.length ?? 0).toBeLessThanOrEqual(4)
 })
 
+test("native deferral: read_result is declared from the first request, so a result naming it changes nothing in the tool list", async () => {
+  const r = registry()
+  r.register(readResultTool())
+  r.register({ name: "big_table", description: "Bảng", input: z.object({}), readOnly: true, execute: async () => "[ref r3] 50 dòng; đủ ở ref r3: chart đọc thẳng, read_result đọc nguyên văn" })
+  script = [
+    { tool: "big_table", input: {} },
+    { tool: "tool_search", input: { query: "select:t007" } },
+    { tool: "mcp__big__t007", input: { symbol: "FPT" } },
+    { text: "Xong." },
+    { tool: "mcp__big__t007", input: { symbol: "HPG" } },
+    { text: "Xong." },
+  ]
+  const first = done(await collect(runAgent({ history: [], input: "Bảng và giá FPT?", skills: [], registry: r })))
+  await collect(runAgent({ history: first.messages, input: "Còn HPG?", skills: [], registry: r, prevClock: first.clock }))
+  expect(bodies).toHaveLength(6)
+  // Byte for byte the same on every request: before the mention, after it, after a load, across the turn.
+  expect(new Set(bodies.map((b) => JSON.stringify(b.tools))).size).toBe(1)
+  const readResult = bodies[0]!.tools!.find((t) => t.name === "read_result")
+  expect(readResult).toBeDefined()
+  expect(readResult!.defer_loading).toBeUndefined()
+})
 test("native deferral: load_skill's loaded line becomes a note to load the tools with tool_search; the list still never changes", async () => {
   const r = registry()
   const skill = { name: "gia", description: "giá", dir: "/s", source: "bundled" as const, body: "Làm theo các bước.", activation: "auto" as const, requires_tools: ["big/t00*"] }
