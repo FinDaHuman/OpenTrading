@@ -132,7 +132,7 @@ const MAX_OSC52_CHARS = 100_000
 /** Bumped by /clear so a stream that is still unwinding never touches the new transcript. */
 let epoch = 0
 
-/** /clear and /new: stop any running turn and start a fresh session. */
+/** /new (also typed /clear, /reset): stop any running turn and start a fresh session. */
 export async function clearTranscript(runtime: Runtime) {
   epoch++
   // A held turn's card belongs to the old session: answering it after epoch++ gives nothing back.
@@ -1798,7 +1798,6 @@ export function App(props: {
         return cmd.args ? void mcpCommand(cmd.args) : setState("dialog", "mcp")
       case "watchlist":
         return void watchlistCommand(cmd.args)
-      case "clear":
       case "new":
         return void clearTranscript(props.runtime)
       case "compact":
@@ -1816,7 +1815,6 @@ export function App(props: {
       case "scratch":
         return void scratchCommand(props.runtime, cmd.args).then((r) => (r.level === "error" ? say(r.text, "error") : pushLine({ kind: "info", text: r.text })))
       case "exit":
-      case "quit":
         return void exit()
       default:
         say(`Không có lệnh /${cmd.name}. Gõ /help để xem các lệnh.`, "error")

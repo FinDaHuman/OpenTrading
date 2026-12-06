@@ -268,7 +268,7 @@ Type `/` for the list (keep typing to filter, `tab` completes, enter runs).
 | `/context` | The next request in send order: window and cache bars, each block (enter shows its text), a history breakdown |
 | `/mcp` | MCP server status; enable/disable, allow project servers, reconnect, sign in |
 | `/tools` | Every tool the model can call right now |
-| `/sessions`, `/new` | Reopen a saved session; start a new one |
+| `/sessions`, `/new` | Reopen a saved session; start a new one and clear the screen (the old one stays saved) |
 | `/compact [instructions]` | Compact the conversation (clear old tool results, summarize the start) |
 | `/save` | Copy the whole conversation (Markdown, with tool input/output) to the clipboard |
 | `/export [path] [--force]` | Save the conversation as `.md`; default `~/.opentrading/exports/<session id>.md` |
@@ -277,11 +277,11 @@ Type `/` for the list (keep typing to filter, `tab` completes, enter runs).
 | `/permissions` | Permission mode, workspace, allow/deny rules, what auto mode blocked |
 | `/memory` | Three tabs: suggestions (pending cards), notebook (view, edit, delete, export), settings (memory and cards on/off); ←/→ switch |
 | `/config` | Settings, applied at once: memory, tool search, auto-compact, steps, subagents, side models, start-up permission mode, effort prompt, notifications, scrolling, new version notice |
-| `/clear`, `/help`, `/exit` | Clear the screen and start a new session, help, quit |
+| `/help`, `/exit` | Help, quit |
 
 An MCP server's prompts also become `/` commands.
 
-Commands also answer to the names other harnesses (Claude Code, Gemini CLI, Codex, opencode) use for the same feature: `/resume` → `/sessions`, `/login` `/auth` → `/connect`, `/models` → `/model`, `/reasoning` → `/effort`, `/stats` → `/context`, `/compress` `/summarize` → `/compact`, `/rewind` `/restore` → `/undo`, `/approvals` `/allowed-tools` → `/permissions`, `/remember` → `/nho`, `/settings` → `/config`, `/reset` → `/clear`, `/?` → `/help`, `/quit` → `/exit`. A mistyped command name gets the nearest command suggested.
+Commands also answer to the names other harnesses (Claude Code, Gemini CLI, Codex, opencode) use for the same feature: `/resume` → `/sessions`, `/login` `/auth` → `/connect`, `/models` → `/model`, `/reasoning` → `/effort`, `/stats` → `/context`, `/compress` `/summarize` → `/compact`, `/restore` → `/undo`, `/approvals` `/allowed-tools` → `/permissions`, `/remember` → `/nho`, `/settings` → `/config`, `/clear` `/reset` → `/new`, `/?` → `/help`, `/quit` → `/exit`. A mistyped command name gets the nearest command suggested.
 
 ## Keyboard shortcuts
 

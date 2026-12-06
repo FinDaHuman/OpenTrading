@@ -56,11 +56,12 @@ export function rank<T>(
     else if (n.startsWith(q)) score = 800 - n.length
     else if (n.includes(q)) score = 600 - n.indexOf(q)
     else if (subsequence(n, q)) score = 400 - n.length
-    // Another name ranks just under the same kind of match on a name (no in-order characters: too loose).
+    // Another name: typed in full it ranks just under an exact name; partly typed, under every match on a name
+    // (so "/q" still picks /quyetdinh, not /exit by "quit") and over the descriptions. No in-order characters.
     for (const alias of aliases(item).map(fold)) {
       if (alias === q) score = Math.max(score, 999)
-      else if (alias.startsWith(q)) score = Math.max(score, 799 - alias.length)
-      else if (alias.includes(q)) score = Math.max(score, 599 - alias.indexOf(q))
+      else if (alias.startsWith(q)) score = Math.max(score, 300 - alias.length)
+      else if (alias.includes(q)) score = Math.max(score, 250 - alias.indexOf(q))
     }
     if (score < 0 && d.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))) score = 200
     else if (score < 0 && d.includes(q)) score = 100
