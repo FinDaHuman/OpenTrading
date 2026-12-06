@@ -196,3 +196,38 @@ test("nativeToolResults: references only for declared deferred tools; text kept 
   const other = result("mcp__x__y", "Tools loaded: a")
   expect(nativeToolResults([other], deferred)[0]).toBe(other)
 })
+
+test("native deferral: a deferred tool called before anything loaded it does not run; its result loads it, the next call runs", async () => {
+  const r = registry()
+  let runs = 0
+  r.register({ name: "mcp__big__t099", source: "mcp:big", priority: 0, deferrable: true, description: "giá", input: { type: "object", properties: { symbol: { type: "string" } } }, readOnly: true, execute: async () => `run ${++runs}` })
+  script = [
+    { tool: "mcp__big__t099", input: { symbol: "FPT" } },
+    { tool: "mcp__big__t099", input: { symbol: "FPT" } },
+    { text: "FPT 120.000." },
+  ]
+  const events = await collect(runAgent({ history: [], input: "Giá FPT?", skills: [], registry: r }))
+  expect(runs).toBe(1)
+  expect(new Set(bodies.map((b) => JSON.stringify(b.tools))).size).toBe(1)
+  // The first call's result went out as a tool_reference, and only that.
+  const first = bodies[1]!.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).find((b) => b.type === "tool_result")
+  expect(first?.content).toEqual([{ type: "tool_reference", tool_name: "mcp__big__t099" }])
+  expect(first?.is_error).not.toBe(true)
+  // History keeps the error line (resume reads it back as loaded).
+  const stored = done(events).messages.flatMap((m) => (m.role === "tool" ? (m.content as { output: { type: string; value: unknown } }[]) : []))[0]!
+  expect(stored.output.type).toBe("error-text")
+  expect(String(stored.output.value)).toStartWith("Tools loaded: mcp__big__t099")
+})
+
+test("referencedTools: tool_search lines, references already converted, not-loaded errors; not load_skill or plain calls", async () => {
+  const { referencedTools, notLoadedYet } = await import("../src/core/tools/native-deferral")
+  const result = (toolName: string, output: object): ModelMessage => ({ role: "tool", content: [{ type: "tool-result", toolCallId: "c", toolName, output } as never] })
+  const names = referencedTools([
+    result("tool_search", { type: "text", value: "Tools loaded: a, b\n..." }),
+    result("tool_search", { type: "content", value: [{ type: "custom", providerOptions: { anthropic: { type: "tool-reference", toolName: "c" } } }] }),
+    result("x", { type: "error-text", value: `AI_ToolExecutionError: ${notLoadedYet("d")}` }),
+    result("load_skill", { type: "text", value: "Tools loaded: e\nbody" }),
+    { role: "assistant", content: [{ type: "tool-call", toolCallId: "z", toolName: "f", input: {} }] },
+  ])
+  expect([...names].sort()).toEqual(["a", "b", "c", "d"])
+})

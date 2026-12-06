@@ -1,5 +1,6 @@
 import type { ModelMessage } from "ai"
-import { loadedPrefixOf } from "./search"
+import { toolErrorText } from "./errors"
+import { LOADED_PREFIX, loadedPrefixOf } from "./search"
 
 /**
  * Native tool deferral (Anthropic `defer_loading` + `tool_reference`), where the model takes it.
@@ -42,9 +43,43 @@ function loadedNames(line: string): string[] {
   return prefix ? line.slice(prefix.length).split(",").map((n) => n.trim()).filter(Boolean) : []
 }
 
+/** A `tool_reference` block, as the Anthropic SDK takes it (a custom part). */
+const reference = (name: string) => ({ type: "custom", providerOptions: { anthropic: { type: "tool-reference", toolName: name } } })
+
 /** What the model reads in place of a skill's `Tools loaded:` line: under native deferral load_skill loads nothing. */
 export const skillToolsNote = (names: string[]) =>
   `Deferred tools this skill uses: ${names.join(", ")}. Load them with tool_search "select:${names.join(",")}" before calling them.`
+
+/**
+ * The error a deferred tool answers when the model calls it before anything loaded it (it saw the name in
+ * <tool_hoan>, not the schema): it does not run, and the request turns this result into a `tool_reference` to
+ * it, so the call itself loads the tool and the model calls again knowing its parameters.
+ */
+export const notLoadedYet = (name: string) => `${LOADED_PREFIX}${name}\nIt was not loaded, so it did not run; it is loaded now: make the same call again.`
+
+const referenceName = (item: unknown) => {
+  const anthropic = (item as { type?: string; providerOptions?: { anthropic?: { type?: string; toolName?: string } } }).providerOptions?.anthropic
+  return (item as { type?: string }).type === "custom" && anthropic?.type === "tool-reference" ? anthropic.toolName : undefined
+}
+
+/** Deferred tools some result in the conversation has loaded: a tool_search result, or a not-loaded-yet error. */
+export function referencedTools(messages: readonly ModelMessage[]): Set<string> {
+  const names = new Set<string>()
+  for (const message of messages) {
+    if (message.role !== "tool") continue
+    for (const part of message.content as Part[]) {
+      if (part.type !== "tool-result" || !part.output) continue
+      const { type, value } = part.output
+      if (type === "content" && Array.isArray(value)) for (const item of value) {
+        const name = referenceName(item)
+        if (name) names.add(name)
+      }
+      const line = type === "text" && part.toolName === SEARCH && typeof value === "string" ? firstLineOf(value) : type === "error-text" ? firstLineOf(toolErrorText(value)) : undefined
+      if (line) for (const name of loadedNames(line)) names.add(name)
+    }
+  }
+  return names
+}
 
 /**
  * The request's messages with tool_search results as `tool_reference` blocks, and load_skill's loaded line as a
@@ -59,6 +94,13 @@ export function nativeToolResults(messages: readonly ModelMessage[], deferred: R
     let changed = false
     const content = message.content.map((part) => {
       const p = part as Part
+      // A not-loaded-yet error (any tool, or an older session's repair error): the tools it names, referenced.
+      if (p.type === "tool-result" && p.output?.type === "error-text") {
+        const names = loadedNames(firstLineOf(toolErrorText(p.output.value))).filter((n) => deferred.has(n))
+        if (names.length === 0) return part
+        changed = true
+        return { ...part, output: { type: "content", value: names.map(reference) } } as typeof part
+      }
       if (p.type !== "tool-result" || (p.toolName !== SEARCH && p.toolName !== SKILL) || p.output?.type !== "text" || typeof p.output.value !== "string") return part
       const text = p.output.value
       const names = loadedNames(firstLineOf(text)).filter((n) => deferred.has(n))
@@ -67,7 +109,7 @@ export function nativeToolResults(messages: readonly ModelMessage[], deferred: R
         changed = true
         return {
           ...part,
-          output: { type: "content", value: names.map((name) => ({ type: "custom", providerOptions: { anthropic: { type: "tool-reference", toolName: name } } })) },
+          output: { type: "content", value: names.map(reference) },
         } as typeof part
       }
       if (!loadedPrefixOf(firstLineOf(text))) return part
