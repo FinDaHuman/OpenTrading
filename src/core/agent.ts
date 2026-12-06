@@ -38,9 +38,10 @@ import { typedText } from "./memory/notebook/topics"
 import { assemble, validatePromptDir, type Assembled } from "./prompt/assemble"
 import { estimateTokens, tierOf, type Tier } from "./prompt/budget"
 import type { ClockSnapshot } from "./prompt/market-clock"
-import { languageModel } from "./providers"
+import { isOpenRouterHost, languageModel, sdkOf, servedByOpenRouter } from "./providers"
 import { compactCarry, isCompactMarker } from "./compact-marker"
 import { nativeToolResults, supportsNativeDeferral } from "./tools/native-deferral"
+import { carryReasoningSignatures } from "./reasoning-carry"
 import type { Skill } from "./skills/schema"
 import type { HookBus } from "./hooks"
 import { MEMORY_INDEX_MAX_CHARS, MEMORY_RECALL_MAX_CHARS, MEMORY_RECALL_MAX_ITEMS, type MemoryProvider } from "./memory/types"
@@ -632,6 +633,8 @@ async function* relay(
   images = false,
   /** The tools the current step's request sent, in order (sendOrder), for step-usage. */
   sentTools?: () => string[] | undefined,
+  /** The provider an OpenRouter request was routed to, when the SDK's metadata does not say. */
+  servedBy?: () => string | undefined,
 ): AsyncGenerator<AgentEvent> {
   const started = new Map<string, number>()
   // The turn's completed steps so far, kept so an abort or failure keeps work whose tools
@@ -712,7 +715,8 @@ async function* relay(
           const note = (part.providerMetadata?.google as { finishMessage?: unknown } | undefined)?.finishMessage
           outcome.finishMessage = typeof note === "string" && note.trim() ? note.trim().slice(0, 300) : undefined
           // Every finished step is one model request, usage reported or not (quota counts requests).
-          const served = (part.providerMetadata?.openrouter as { provider?: unknown } | undefined)?.provider
+          // OpenRouter's Chat Completions SDK names the provider in its metadata; on its Messages API the response header does.
+          const served = (part.providerMetadata?.openrouter as { provider?: unknown } | undefined)?.provider ?? servedBy?.()
           yield typeof served === "string" && served ? { type: "step", servedBy: served } : { type: "step" }
           const input = part.usage?.inputTokens
           const output = part.usage?.outputTokens
@@ -908,7 +912,8 @@ export const ON_MENTION_TOOLS = ["read_result"]
  * format, on a model that takes `defer_loading` and `tool_reference`.
  */
 export function nativeDeferral(target: { model: string; provider: { npm?: string; models: Record<string, { provider?: { npm?: string } }> } }): boolean {
-  const npm = target.provider.models[target.model]?.provider?.npm ?? target.provider.npm
+  // The SDK the request is sent with: Claude on OpenRouter goes through its Messages API (providers.ts wireOf).
+  const { npm } = sdkOf(target.provider as never, target.model)
   return npm === "@ai-sdk/anthropic" && supportsNativeDeferral(target.model)
 }
 
@@ -1051,6 +1056,7 @@ async function assembleFor(opts: TurnInput, target: Target | undefined, bound: B
     prevClock: opts.prevClock,
     // Every tool the policy defers, loaded or not: loading one must not change the system prompt.
     deferredTools: built && built.deferrable.length > 0 ? deferredByServer(opts.registry, built.deferrable) : undefined,
+    nativeDeferral: built?.native,
     declaredTools: built ? Object.keys(built.tools) : undefined,
     mcpInstructions: opts.serverInstructions?.(),
     todos: currentTodos(opts.history ?? []),
@@ -1168,7 +1174,7 @@ export const anthropicCacheMiddleware = (count = CACHED_TAIL_MESSAGES): Language
  * OpenRouter provider reads the same `providerOptions.anthropic.cacheControl` and sends `cache_control`.
  */
 export function marksCache(target: { model: string; provider: { npm?: string; models: Record<string, { provider?: { npm?: string } }> } }): boolean {
-  const npm = target.provider.models[target.model]?.provider?.npm ?? target.provider.npm
+  const { npm } = sdkOf(target.provider as never, target.model)
   if (npm === "@ai-sdk/anthropic") return true
   return npm === "@openrouter/ai-sdk-provider" && target.model.toLowerCase().startsWith("anthropic/")
 }
@@ -1185,7 +1191,9 @@ function requestFor(p: Prepared, messages: ModelMessage[], retry: RetryOptions =
   // Anthropic caches only where asked: the static system prompt is marked here, the end of each
   // step's prompt by anthropicCacheMiddleware (#333). Others cache by prefix.
   // Native deferral: tool_search results go out as tool_reference blocks (tools/native-deferral.ts).
-  const shaped = p.built?.native ? nativeToolResults(visible, new Set(p.built.deferred)) : visible
+  // Claude thinking saved by the Chat Completions SDK (before 0.6.0) goes on through the Anthropic SDK.
+  const carried = sdkOf(p.target.provider, p.target.model).npm === "@ai-sdk/anthropic" ? carryReasoningSignatures(visible) : visible
+  const shaped = p.built?.native ? nativeToolResults(carried, new Set(p.built.deferred)) : carried
   const request = withContext(shaped, p.assembled.context)
   const system: string | SystemModelMessage = anthropic
     ? { role: "system", content: p.assembled.system, providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } }
@@ -1517,6 +1525,8 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   // Visible tools at the current step; deferred tools join once loaded (tool search).
   // The turn's user message: what this turn preloads takes its place in the tool order there.
   const turnStart = request.length - 1
+  /** Requests go to OpenRouter's Messages API: the step's served-by comes from the response header. */
+  const onOpenRouter = isOpenRouterHost(sdkOf(target.provider, target.model).baseURL) && sdkOf(target.provider, target.model).npm === "@ai-sdk/anthropic"
   /** Under native deferral, the tools declared with defer_loading (what a tool_reference may name). */
   const nativeSet = new Set(built?.native ? built.deferred : [])
   let active = built && plan ? sendOrder(built, plan, request, turnStart) : undefined
@@ -1534,6 +1544,8 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
       instructions: system,
       messages: base,
       tools,
+      // OpenRouter's dotted Claude ids are unknown to the Anthropic SDK: without a limit it warns and assumes 128k.
+      ...(onOpenRouter ? { maxOutputTokens: target.provider.models[target.model]?.limit?.output ?? 32_000 } : {}),
       // A step that answers and closes the todo list ends the turn: no request after it.
       stopWhen: [isStepCount(Math.max(1, maxSteps - stepsUsed)), answeredAndClosedTodos, () => budgetClosed, ...(opts.finalTool ? [hasToolCall(opts.finalTool)] : [])],
       // Every step exposes what the conversation has loaded so far, so a tool found by
@@ -1645,7 +1657,7 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
     const base = [...request, ...kept]
     const result = run(base, rescue)
     const last: Outcome = { text: "", aborted: false, steps: 0, progress: [], bufferText: !!finance?.options.machineResponse, ...(markupTags ? { markup: markupTags } : {}) }
-    yield* relay(result, opts.registry, opts.signal, last, notices, { ms: stallMs, onStall }, prepared.images, () => sent)
+    yield* relay(result, opts.registry, opts.signal, last, notices, { ms: stallMs, onStall }, prepared.images, () => sent, onOpenRouter ? () => servedByOpenRouter(prepared.conversation) : undefined)
     for(const rejection of commonLocalRejections.splice(0)) yield {type:"notice",text:JSON.stringify(rejection)}
     if(finance) {
       for(const [event,rows] of [["financial_call_audit",finance.callAudit],["financial_local_rejection",finance.localRejections]] as const) {

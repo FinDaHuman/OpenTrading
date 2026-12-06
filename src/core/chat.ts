@@ -1,4 +1,5 @@
 import { connectedProviders, getKey } from "./auth"
+import { setOpenRouterMessages } from "./providers"
 import { loadConfig } from "./config"
 import { loadCatalog, type CatalogProvider } from "./catalog"
 import { routingFor, type OpenRouterRouting } from "./openrouter-routing"
@@ -17,6 +18,8 @@ export type Target = { provider: CatalogProvider; model: string; apiKey: string;
  */
 export async function resolveTarget(override?: { provider?: string; model?: string }): Promise<Target> {
   const [config, catalog] = await Promise.all([loadConfig(), loadCatalog()])
+  // Which API Claude on OpenRouter is spoken to with (providers.ts wireOf), from the config just read.
+  setOpenRouterMessages(config.openrouter?.messagesApi !== false)
   const id = override?.provider ?? config.provider ?? (await connectedProviders())[0]
   if (!id) throw new ChatSetupError("Chưa kết nối provider. Gõ /connect để nhập API key.")
   const provider = catalog[id]

@@ -119,6 +119,8 @@ test("native deferral: every deferred tool is declared from the start with defer
   // One tool list for the whole conversation, byte for byte.
   const lists = bodies.map((b) => JSON.stringify(b.tools))
   expect(new Set(lists).size).toBe(1)
+  // <tool_hoan> says that calling a deferred tool before loading it only loads it.
+  expect(JSON.stringify(bodies[0])).toContain("only loads it")
   const t007 = bodies[0]!.tools!.find((t) => t.name === "mcp__big__t007")!
   expect(t007.defer_loading).toBe(true)
   expect(bodies[0]!.tools!.find((t) => t.name === "tool_search")?.defer_loading).toBeUndefined()
@@ -184,6 +186,7 @@ test("a model without tool search support keeps the old way: a load adds the too
   expect(bodies[0]!.tools!.some((t) => t.name === "mcp__big__t007")).toBe(false)
   expect(bodies[1]!.tools!.some((t) => t.name === "mcp__big__t007")).toBe(true)
   expect(JSON.stringify(bodies)).not.toContain("defer_loading")
+  expect(JSON.stringify(bodies[0])).not.toContain("only loads it")
 })
 
 test("which models: Claude 4.5+ and 5.x families, by Anthropic or OpenRouter id", () => {

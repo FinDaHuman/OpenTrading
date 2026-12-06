@@ -9,6 +9,9 @@ import { color } from "./theme"
 
 /** Boot the TUI. Kept out of src/index.tsx so `opentrading mcp …` never needs a JSX runtime. */
 export async function startTui(resume: string | undefined, opts: { yolo?: boolean; sandbox?: boolean } = {}) {
+  // The AI SDK prints its warnings with console.warn, over the TUI's screen (an unknown model id's
+  // "compatibility mode" note drew across the prompt, 06/12). They say nothing the user can act on there.
+  ;(globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false
   const config = await loadConfig()
   const runtime = initRuntime({ skills: () => state.skills, memory: createMemory(memoryChoiceOf(config)), workspaceDirs: config.workspace?.dirs, scratchpad: {}, resultFiles: config.results?.exportDir, sandbox: shellSandboxOn(config, opts.sandbox) })
   if (runtime.workspace.scratch) runtime.workspace.scratch.enabled = config.scratchpad?.enabled !== false

@@ -700,13 +700,13 @@ test("on OpenRouter the classifier asks for the least reasoning the model's cata
   await classify(input(), or("nvidia/nemotron-3.5-lightning:free", [{ type: "toggle" }]), signal(), { call })
   // x-ai/grok-4.7 must reason: its lowest level.
   await classify(input(), or("x-ai/grok-4.7", [{ type: "effort", values: ["xhigh", "high", "medium", "low"] }]), signal(), { call })
-  // Claude rejects "none" on OpenRouter: enabled:false instead.
+  // Claude goes through OpenRouter's Messages API: thinking off.
   await classify(input(), or("anthropic/claude-sonnet-4.6", [{ type: "effort", values: ["none", "low", "medium", "high", "max"] }]), signal(), { call })
   expect(sent.map((s) => s.providerOptions)).toEqual([
     { openrouter: { reasoning: { effort: "none" } } },
     { openrouter: { reasoning: { enabled: false } } },
     { openrouter: { reasoning: { effort: "low" } } },
-    { openrouter: { reasoning: { enabled: false } } },
+    { anthropic: { thinking: { type: "disabled" } } },
   ])
   expect(sent.every((s) => s.maxOutputTokens === 512 + THINKING_HEADROOM)).toBe(true)
 })

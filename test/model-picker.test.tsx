@@ -305,13 +305,14 @@ test("an OpenRouter model gets the effort step with the levels its catalog entry
     setup!.mockInput.pressEnter()
     const f = await frameWith("Effort cho anthropic/claude-sonnet-4.6")
     if (process.env.SHOW_FRAME) console.log(f)
-    expect(f).toMatch(/○ low\s+reasoning\.effort low/)
-    expect(f).toMatch(/◐ medium\s+reasoning\.effort medium/)
-    expect(f).toMatch(/● high\s+(đã lưu cho model này\s+)?reasoning\.effort high/)
-    expect(f).toMatch(/◉ max\s.*reasoning\.effort max/)
+    // Claude on OpenRouter goes through its Messages API: effort is output_config.effort, off turns thinking off.
+    expect(f).toMatch(/○ low\s+effort low/)
+    expect(f).toMatch(/◐ medium\s+effort medium/)
+    expect(f).toMatch(/● high\s+(đã lưu cho model này\s+)?effort high/)
+    expect(f).toMatch(/◉ max\s.*effort max/)
     expect(f).not.toContain("xhigh")
     expect(f).not.toContain("none")
-    expect(f).toMatch(/⊘ off\s+tắt suy luận\s+reasoning\.enabled false/)
+    expect(f).toMatch(/⊘ off\s+tắt suy luận\s+thinking disabled/)
     setup!.mockInput.pressArrow("down") // off
     setup!.mockInput.pressArrow("down") // low
     setup!.mockInput.pressArrow("down") // medium

@@ -34,6 +34,24 @@ Gateway khác có dùng lại SDK OpenRouter thì không nhận ghim.
 
 **Cẩn thận với `"*"`.** Đặt `order` hoặc `only` dưới `"*"` sẽ ghim cả model phụ (web, tiêu đề, auto mode) vào provider đó. Nếu model phụ là một model khác hãng (ví dụ Gemini qua OpenRouter) và fallback đã tắt, request của nó sẽ lỗi. Hãy ghim provider theo từng model, và chỉ đặt dưới `"*"` những khoá chung như `quantizations` hay `data_collection`.
 
+## Claude qua API Messages
+
+Từ 0.6.0, model Claude trên OpenRouter (`anthropic/…`) được gọi qua API Messages của OpenRouter (`/api/v1/messages`, định dạng Anthropic), không qua Chat Completions. Chỉ định dạng này chở được `defer_loading` và `tool_reference`. Nhờ đó nạp tool hoãn không làm đổi danh sách tool, nên không mất cache và không mất thinking của các lượt trước (xem mục "Tìm tool" trong [docs/mcp.md](mcp.md)).
+
+- **Effort:** vẫn là các mức mà catalog liệt kê cho model, gửi dạng `output_config.effort`. Mức `off` tắt thinking.
+- **Ghim provider:** `openrouter.routing` vẫn áp dụng, được gửi trong trường `provider` của body.
+- **Phiên cũ:** thinking đã lưu từ Chat Completions được chuyển chữ ký sang định dạng Anthropic, nên resume phiên cũ không mất thinking.
+- **Provider được dùng:** request có tool hoãn chỉ được OpenRouter gửi tới provider hỗ trợ: Anthropic, Google Vertex, Azure và Claude Platform on AWS. Ghim cứng Amazon Bedrock (`only`/`order` kèm `allow_fallbacks: false`) có thể bị từ chối.
+- **Quay về Chat Completions:**
+
+  ```jsonc
+  "openrouter": { "messagesApi": false }
+  ```
+
+  Khi đó tool được thêm vào danh sách lúc nạp, như các bản trước.
+
+Model không phải Claude, và gateway khác dùng lại SDK OpenRouter, vẫn dùng Chat Completions.
+
 ## Prompt cache
 
 Mỗi provider giữ prompt cache của riêng mình. Ví dụ Claude Haiku trên OpenRouter có Anthropic, Google Vertex, Amazon Bedrock, Azure và Claude Platform on AWS phục vụ. Request ghi cache ở Bedrock thì request sau chỉ đọc được cache nếu cũng đi Bedrock. OT làm hai việc để cache trúng:

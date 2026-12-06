@@ -18,11 +18,20 @@ import type { Catalog, CatalogModel, CatalogProvider } from "./catalog"
 import { appVersion } from "./build-info"
 import { conversationId } from "./conversation"
 import { countedFetch } from "./requests"
+import { supportsNativeDeferral } from "./tools/native-deferral"
 import type { OpenRouterRouting } from "./openrouter-routing"
 
 export type ProviderId = string
 
-type Options = { apiKey: string; baseURL?: string; name: string; fetch: typeof globalThis.fetch; routing?: OpenRouterRouting }
+type Options = {
+  apiKey: string
+  baseURL?: string
+  name: string
+  fetch: typeof globalThis.fetch
+  routing?: OpenRouterRouting
+  /** The model's output limit (catalog), for an API that needs max_tokens the SDK cannot know for the id. */
+  maxOutput?: number
+}
 
 type GeminiContent = { role?: string; parts?: unknown[] }
 
@@ -62,7 +71,19 @@ const SDK: Record<string, Factory> = {
     // Third parties that reuse the OpenAI SDK usually implement Chat Completions, not Responses.
     return o.baseURL ? (id) => sdk.chat(id) : (id) => sdk(id)
   },
-  "@ai-sdk/anthropic": (o) => createAnthropic(o),
+  "@ai-sdk/anthropic": (o) => {
+    const { routing, ...rest } = o
+    if (!isOpenRouterHost(o.baseURL)) return createAnthropic(rest)
+    // OpenRouter's Anthropic Messages API (openRouterMessages): a Bearer key, its app attribution, provider
+    // routing in the body, and the options namespace `anthropic` the cache marks and tool references use.
+    return createAnthropic({
+      baseURL: o.baseURL,
+      authToken: o.apiKey,
+      name: "anthropic",
+      headers: OPENROUTER_HEADERS,
+      fetch: messagesBodyFetch(o.fetch, routing, o.maxOutput),
+    })
+  },
   "@ai-sdk/google": (o) => createGoogleGenerativeAI({ ...o, fetch: geminiFetch(o.fetch) }),
   "@ai-sdk/groq": (o) => createGroq(o),
   "@ai-sdk/mistral": (o) => createMistral(o),
@@ -90,11 +111,9 @@ const SDK: Record<string, Factory> = {
  * it with the coding agents. Some free models only answer apps it can attribute
  * ("only available on agentic harnesses"); opencode and Cline send the same headers.
  */
-const OPENROUTER_APP = {
-  appName: "OpenTrading",
-  appUrl: "https://github.com/FinDaHuman/OpenTrading",
-  headers: { "X-Title": "OpenTrading", "X-OpenRouter-Categories": "cli-agent" },
-}
+const OPENROUTER_APP_URL = "https://github.com/FinDaHuman/OpenTrading"
+const OPENROUTER_APP_HEADERS = { "X-Title": "OpenTrading", "X-OpenRouter-Categories": "cli-agent" }
+const OPENROUTER_APP = { appName: "OpenTrading", appUrl: OPENROUTER_APP_URL, headers: OPENROUTER_APP_HEADERS }
 
 /** Other gateways reuse the OpenRouter SDK (models.dev: standardcompute); they get no OpenRouter headers. */
 export function isOpenRouter(baseURL: string | undefined) {
@@ -156,8 +175,20 @@ const gatewayFetch = (base: typeof globalThis.fetch, conversation: string | unde
       headers.set("user-agent", USER_AGENT)
       if (session) headers.set("x-opencode-session", session)
     } else if (session) headers.set(OPENROUTER_SESSION_HEADER, session.slice(0, OPENROUTER_SESSION_MAX))
-    return base(input, { ...init, headers })
+    if (gateway !== "openrouter") return base(input, { ...init, headers })
+    // Which provider OpenRouter routed to, for the step's served-by: the Chat Completions SDK reports it in its
+    // metadata, the Anthropic SDK (Messages API) does not, so the response header is read for both.
+    return base(input, { ...init, headers }).then((response) => {
+      const provider = response.headers.get("x-provider-name")
+      if (provider) lastServed.set(session ?? "", provider)
+      return response
+    })
   }) as typeof globalThis.fetch
+
+const lastServed = new Map<string, string>()
+
+/** The provider OpenRouter routed this conversation's last request to (x-provider-name), if it said. */
+export const servedByOpenRouter = (conversation: string | undefined) => lastServed.get(conversation ?? conversationId() ?? "")
 
 /**
  * The fetch every request to a model goes through: counted (quota, eval ledger) and, for a gateway
@@ -178,9 +209,8 @@ const COMPATIBLE = "@ai-sdk/openai-compatible"
 const PRIORITY = ["groq", "google", "nvidia", "openai", "anthropic", "openrouter", "deepseek", "xai", "mistral"]
 
 /** Resolve which SDK and base URL a provider/model pair needs, or undefined if unsupported. */
-function route(provider: CatalogProvider, model?: CatalogModel): { factory: Factory; baseURL?: string } | undefined {
-  const npm = model?.provider?.npm ?? provider.npm
-  const api = model?.provider?.api ?? provider.api
+function route(provider: CatalogProvider, model?: CatalogModel, modelId = model?.id): { factory: Factory; baseURL?: string } | undefined {
+  const { npm, api } = wireOf(provider, model, modelId)
   // `${ACCOUNT_ID}`-style URLs need extra settings this version does not collect.
   if (api?.includes("${")) return undefined
   if (npm && npm !== COMPATIBLE && SDK[npm]) return { factory: SDK[npm]!, baseURL: api }
@@ -193,9 +223,67 @@ export const isSupported = (provider: CatalogProvider) => route(provider) !== un
 
 /** Which SDK package and base URL a provider/model pair uses (for provider-specific tools). */
 export function sdkOf(provider: CatalogProvider, modelId: string): { npm?: string; baseURL?: string } {
-  const model = provider.models[modelId]
-  return { npm: model?.provider?.npm ?? provider.npm, baseURL: model?.provider?.api ?? provider.api }
+  const { npm, api } = wireOf(provider, provider.models[modelId], modelId)
+  return { npm, baseURL: api }
 }
+
+/**
+ * Claude on OpenRouter goes through OpenRouter's Anthropic Messages API (/api/v1/messages) instead of Chat
+ * Completions: only that format carries `defer_loading` and `tool_reference` (tools/native-deferral.ts), so
+ * loading a tool keeps the prompt cache and the thinking already in the conversation. Config
+ * `openrouter.messagesApi: false` goes back to Chat Completions (chat.ts resolveTarget sets it).
+ */
+let openRouterMessages = true
+export function setOpenRouterMessages(on: boolean) {
+  openRouterMessages = on
+}
+export const OPENROUTER_MESSAGES_URL = "https://openrouter.ai/api/v1"
+
+/** An Anthropic model on OpenRouter (`anthropic/…`, or a `~anthropic/…-latest` alias). */
+const CLAUDE_ON_OPENROUTER = /^~?anthropic\//
+
+/** The SDK and base URL a model is spoken to with: the catalog's, except Claude on OpenRouter itself. */
+function wireOf(provider: CatalogProvider, model: CatalogModel | undefined, modelId: string | undefined): { npm?: string; api?: string } {
+  const npm = model?.provider?.npm ?? provider.npm
+  const api = model?.provider?.api ?? provider.api
+  // Only where native deferral applies (Claude 4.5+ and 5.x): an older Claude gains nothing from the switch.
+  if (openRouterMessages && npm === "@openrouter/ai-sdk-provider" && isOpenRouter(api) && modelId && CLAUDE_ON_OPENROUTER.test(modelId) && supportsNativeDeferral(modelId)) {
+    return { npm: "@ai-sdk/anthropic", api: OPENROUTER_MESSAGES_URL }
+  }
+  return { npm, api }
+}
+
+/** A base URL on openrouter.ai itself (unlike isOpenRouter, no URL is not OpenRouter). */
+export const isOpenRouterHost = (baseURL: string | undefined) => !!baseURL && isOpenRouter(baseURL)
+
+/** OpenRouter's app attribution as headers, for an SDK that has no appName/appUrl settings. */
+const OPENROUTER_HEADERS = { "HTTP-Referer": OPENROUTER_APP_URL, "X-OpenRouter-Title": "OpenTrading", ...OPENROUTER_APP_HEADERS }
+
+/** max_tokens when neither the caller nor the catalog gives one (Anthropic's API requires the field). */
+const MESSAGES_DEFAULT_MAX_TOKENS = 32_000
+
+/**
+ * The body of an Anthropic-format request to OpenRouter: the provider routing preferences (`provider`), and
+ * `max_tokens` within the catalog's output limit. The Anthropic SDK knows a model's output limit by its id
+ * (claude-haiku-5-5); OpenRouter's dotted ids (anthropic/claude-haiku-5.5) match none of them, and it then
+ * sends its 128k default, above what the model may write. A smaller value the caller set (compaction) stays.
+ */
+const messagesBodyFetch = (base: typeof globalThis.fetch, routing: OpenRouterRouting | undefined, maxOutput: number | undefined) =>
+  (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (typeof init?.body === "string") {
+      try {
+        const body = JSON.parse(init.body) as Record<string, unknown>
+        // At most the model's own limit: for an id it does not know, the SDK sends its 128k default.
+        const sent = typeof body.max_tokens === "number" ? body.max_tokens : undefined
+        body.max_tokens = maxOutput !== undefined ? Math.min(sent ?? maxOutput, maxOutput) : (sent ?? MESSAGES_DEFAULT_MAX_TOKENS)
+        if (routing) body.provider = routing
+        init = { ...init, body: JSON.stringify(body) }
+      } catch {
+        // not JSON: send as is
+      }
+    }
+    return base(input, init)
+  }) as typeof globalThis.fetch
 
 export function sortedProviders(catalog: Catalog): CatalogProvider[] {
   const rank = (id: string) => (PRIORITY.includes(id) ? PRIORITY.indexOf(id) : PRIORITY.length)
@@ -241,9 +329,10 @@ export interface ModelOptions {
 }
 
 export function languageModel(provider: CatalogProvider, modelId: string, apiKey: string, opts: ModelOptions = {}): Exclude<LanguageModel, string> {
-  const target = route(provider, provider.models[modelId])
+  const target = route(provider, provider.models[modelId], modelId)
   if (!target) throw new Error(`Provider ${provider.name} chưa được hỗ trợ trong bản này.`)
   const fetch = requestFetch(provider.id, modelId, target.baseURL, opts.conversation, sdkOf(provider, modelId).npm)
-  const options: Options = { apiKey, baseURL: target.baseURL, name: provider.id, fetch }
+  const maxOutput = provider.models[modelId]?.limit?.output
+  const options: Options = { apiKey, baseURL: target.baseURL, name: provider.id, fetch, ...(maxOutput ? { maxOutput } : {}) }
   return target.factory(opts.routing ? { ...options, routing: opts.routing } : options)(modelId)
 }

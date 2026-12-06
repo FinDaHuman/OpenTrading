@@ -71,6 +71,8 @@ export interface AssembleInput {
   calendar?: Calendar
   /** Tools sent by name only (tool search), grouped by MCP server. */
   deferredTools?: { server: string; tools: string[] }[]
+  /** They are declared with defer_loading and loaded by tool_reference (tools/native-deferral.ts). */
+  nativeDeferral?: boolean
   /** Every declared tool, deferred ones included (for skills' requires_tools). */
   declaredTools?: string[]
   /** `instructions` of connected MCP servers. */
@@ -205,19 +207,27 @@ const DEFERRED_HEADER =
   "The tools below are deferred: names only. Call tool_search to load them — if you know the names, \"select:a,b,c\" loads several at once; if not, search by keyword. A tool whose schema you already have is called directly; never guess the parameters of a tool not yet loaded; conclude that data is unavailable only after searching."
 
 /**
+ * Under native deferral (tools/native-deferral.ts) a deferred tool called before loading answers only a
+ * tool_reference, with no text beside it to say so: in a real check (06/12) Haiku read the definition as an empty
+ * answer and gave up. Elsewhere the not-loaded error itself says to call again.
+ */
+const NATIVE_DEFERRED_NOTE = "Calling a deferred tool before loading it only loads it (its result is the tool's definition): call it again."
+
+/**
  * Deferred tool names per server, within a token budget; over budget each server shrinks
  * to its tool count (the model then searches by keyword or `mcp__<server>`). Local tools
  * have no `mcp__` prefix to search by and are few, so their names always stay.
  */
-export function renderDeferred(groups: { server: string; tools: string[] }[], budgetTokens: number) {
-  const full = [DEFERRED_HEADER, ...groups.map((g) => `${g.server} (${g.tools.length}): ${g.tools.join(", ")}`)].join("\n")
+export function renderDeferred(groups: { server: string; tools: string[] }[], budgetTokens: number, native = false) {
+  const header = native ? `${DEFERRED_HEADER} ${NATIVE_DEFERRED_NOTE}` : DEFERRED_HEADER
+  const full = [header, ...groups.map((g) => `${g.server} (${g.tools.length}): ${g.tools.join(", ")}`)].join("\n")
   if (estimateTokens(full) <= budgetTokens) return { text: full, truncated: false }
   const short = groups.map((g) =>
     g.server === LOCAL_SOURCE
       ? `${g.server} (${g.tools.length}): ${g.tools.join(", ")}`
       : `${g.server}: ${g.tools.length} tools — find them with tool_search (keywords or "mcp__${g.server}")`,
   )
-  return { text: [DEFERRED_HEADER, ...short].join("\n"), truncated: true }
+  return { text: [header, ...short].join("\n"), truncated: true }
 }
 
 /**
@@ -297,7 +307,7 @@ export function assemble(input: AssembleInput, promptsDir = PROMPTS_DIR): Assemb
 
   if (input.deferredTools && input.deferredTools.length > 0 && input.tools.includes("tool_search")) {
     const budget = BUDGETS.deferred_tools![input.tier] ?? 0
-    const listing = renderDeferred(input.deferredTools, budget)
+    const listing = renderDeferred(input.deferredTools, budget, input.nativeDeferral)
     report.push({ id: "tool_hoan", layer: 7, channel: "system", tokens: estimateTokens(listing.text), truncated: listing.truncated, dropped: false })
     system.push(tag("tool_hoan", listing.text))
     blocks.push({ id: "tool_hoan", channel: "system", text: listing.text })
