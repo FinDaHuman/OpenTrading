@@ -209,6 +209,34 @@ test("ctrl+o wraps a long error line instead of cutting it with …", async () =
   }
 })
 
+test("ctrl+o shows a tool row's whole label, wrapped under itself; collapsed it ends in …", async () => {
+  const label = `opentrading · financial_statements(${JSON.stringify({ symbol: "FPT", period: "quarter", statement: "all", periods: 8, extra: "a".repeat(60), tail: "ĐUÔI-NHÃN" })})`
+  const before = state.lines.length
+  setState("lines", (lines) => [...lines, { kind: "tool", callId: "c-label", name: "financial_statements", label, status: "ok", output: "kết quả", durationMs: 5900 }])
+  try {
+    let frame = await setup.waitForFrame((f) => f.includes("● opentrading · financial_statements(") && f.includes("kết quả"))
+    expect(frame).not.toContain("ĐUÔI-NHÃN")
+    expect(frame.split("\n").find((r) => r.includes("financial_statements("))).toContain("…")
+    setState("expandTools", true)
+    frame = await setup.waitForFrame((f) => f.includes("ĐUÔI-NHÃN"))
+    show(frame)
+    const rows = frame.split("\n")
+    const head = rows.findIndex((r) => r.includes("● opentrading · financial_statements("))
+    expect(head).toBeGreaterThanOrEqual(0)
+    // The rows after the first hang under the label, past the dot; the duration ends the label.
+    const col = rows[head]!.indexOf("opentrading")
+    const next = rows[head + 1]!
+    expect(next.slice(2, col).trim()).toBe("")
+    expect(next[col]).not.toBe(" ")
+    const tail = rows.findIndex((r) => r.includes("ĐUÔI-NHÃN"))
+    expect(rows[tail]).toContain("· 5.9s")
+    expect(rows[tail + 1]).toContain("⎿  kết quả")
+  } finally {
+    setState("expandTools", false)
+    setState("lines", (lines) => lines.slice(0, before))
+  }
+})
+
 test("a deferred tool loaded by its first call reads as a grey note, wrapped, not a red error", async () => {
   const output = `${LOADED_PREFIX}mcp__opentrading__market_movers\nTool mcp__opentrading__market_movers chưa có trong bước này nên chưa chạy; đã nạp xong — gọi lại đúng lệnh với tên mcp__opentrading__market_movers. CUỐI-CÂU`
   const before = state.lines.length

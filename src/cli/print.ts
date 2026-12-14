@@ -152,7 +152,7 @@ export async function runPrint(opts: PrintOptions, deps: { runtime?: Runtime; ta
       redaction: runtime.redaction,
       serverInstructions: () => runtime.mcp.instructions(),
     })) {
-      if (event.type === "tool-start") err(`⚙ ${event.label}`)
+      if (event.type === "tool-start") err(`⚙ ${event.label.length > 200 ? `${event.label.slice(0, 199)}…` : event.label}`)
       else if (event.type === "tool-end" && !event.ok) err(`✕ ${event.output.split("\n")[0]!.slice(0, 200)}`)
       else if (event.type === "notice") err(event.text)
       else if (event.type === "error") {
