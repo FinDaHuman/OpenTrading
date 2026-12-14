@@ -270,17 +270,26 @@ export interface RunOptions {
   disabled?: Ablations
 }
 
+/**
+ * Longest label kept. Labels hold the call's arguments uncut so ctrl+o can show them all; the
+ * collapsed row cuts to the terminal's width. The cap only keeps a heredoc or a huge argument
+ * array from filling the screen.
+ */
+export const LABEL_MAX = 2000
+
+const capLabel = (text: string) => (text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1)}…` : text)
+
 export function label(registry: ToolRegistry, name: string, input: unknown) {
   const def = registry.get(name)
   if (def?.summarize) {
     try {
-      return def.summarize(input)
+      return capLabel(def.summarize(input))
     } catch {
       // fall through to the generic label
     }
   }
   const args = JSON.stringify(input ?? {})
-  return `${name}(${args === "{}" ? "" : args.length > 60 ? args.slice(0, 57) + "…" : args})`
+  return capLabel(`${name}(${args === "{}" ? "" : args})`)
 }
 
 function stringify(value: unknown) {

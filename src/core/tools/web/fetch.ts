@@ -215,7 +215,7 @@ export function webFetchTool(deps: FetchDeps = {}): ToolDef<WebFetchInput> {
     },
     timeoutMs: FETCH_TOOL_TIMEOUT_MS,
     maxOutputChars: 60_000,
-    summarize: (input) => `web_fetch ${input.url.slice(0, 80)}${input.prompt ? ` · "${input.prompt.slice(0, 40)}"` : ""}`,
+    summarize: (input) => `web_fetch ${input.url}${input.prompt ? ` · "${input.prompt}"` : ""}`,
     execute: (input, ctx) => runFetch(input, ctx.signal, deps),
   }
 }

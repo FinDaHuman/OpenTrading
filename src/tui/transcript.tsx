@@ -108,10 +108,11 @@ function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
 
   return (
     <box flexDirection="column" marginTop={props.first ? 1 : 0} flexShrink={0}>
-      <box flexDirection="row" height={1}>
+      {/* ctrl+o shows the whole call: the label wraps under itself instead of ending in "…". */}
+      <box flexDirection="row" height={state.expandTools ? undefined : 1} flexShrink={0}>
         <Gutter glyph={dot()} fg={dotColor()} />
-        <text wrapMode="none">
-          <Linked text={truncate(props.line.label, props.width - 14)} fg={color.tx} bold />
+        <text wrapMode={state.expandTools ? "word" : "none"} flexGrow={state.expandTools ? 1 : 0} flexShrink={state.expandTools ? 1 : 0}>
+          <Linked text={state.expandTools ? props.line.label.replace(/\s+/g, " ") : truncate(props.line.label, props.width - 14)} fg={color.tx} bold />
           <span style={{ fg: color.tx3 }}>{duration(props.line.durationMs)}</span>
         </text>
       </box>
