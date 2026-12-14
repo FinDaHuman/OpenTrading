@@ -4,6 +4,7 @@ import { createEffect, createRoot } from "solid-js"
 import { until } from "./helpers/tui"
 import path from "node:path"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
+import { activityVerb } from "../src/tui/activity"
 
 // A turn on screen: tool rows, retries, the stop gate, harness markup, streaming; folder trust; the loop guard.
 // Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
@@ -124,8 +125,18 @@ test("a real retry wait counts down on the working row above the prompt, then is
   }
 })
 
-test("a tool call renders as a ● row with its result under ⎿, then the answer", async () => {
+test("a tool call renders as a ● row with its result under ⎿, then the answer; the working row names the tool while it runs", async () => {
   await setKey("nvidia", "nvapi-good-key")
+  // What the working row says, each change once (14/12 demo: it once read "Đang đọc BCTC" through a technical analysis).
+  const seen: string[] = []
+  const stop = createRoot((dispose) => {
+    createEffect(() => {
+      const a = state.activity
+      const verb = a && activityVerb(a)
+      if (verb && seen.at(-1) !== verb) seen.push(verb)
+    })
+    return dispose
+  })
   await setup.mockInput.typeText("MẤY-GIỜ rồi?")
   setup.mockInput.pressEnter()
   const frame = await setup.waitForFrame((f) => f.includes("HẾT-CÂU-TRẢ-LỜI") && f.includes("● current_time()"))
@@ -136,8 +147,14 @@ test("a tool call renders as a ● row with its result under ⎿, then the answe
   expect(frame).toContain("Vietnam time")
   show(frame)
   await setup.waitFor(() => !state.streaming)
+  stop()
   const roles = state.history.map((m) => m.role)
   expect(roles.slice(-4)).toEqual(["user", "assistant", "tool", "assistant"])
+  const called = seen.indexOf("Đang gọi current_time")
+  expect(called).toBeGreaterThanOrEqual(0)
+  // The tool's end takes its name off the row; the answer after it says it is being written.
+  expect(seen.slice(called + 1)).toContain("Đang viết câu trả lời")
+  expect(seen.at(-1)).not.toStartWith("Đang gọi")
 })
 
 test("a promise the stop gate sends back leaves the screen: the notice stays, the answer shows once (13/11 m3)", async () => {

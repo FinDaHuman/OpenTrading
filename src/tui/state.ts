@@ -75,8 +75,12 @@ export interface Activity {
   streamedOut: number
   /** Last sign of life: a delta, a tool event, streamed reasoning. */
   lastProgressAt: number
-  toolsRunning: number
-  verb: string
+  /** Tool calls started and not yet ended, by call id: their tool names (the row names the first). */
+  tools: Record<string, string>
+  /** What the model was last seen doing, cleared at each tool event or finished step: no stale claim. */
+  phase?: "reasoning" | "writing"
+  /** A compaction, not a turn. */
+  compacting?: boolean
   tip?: string
   /** A model request waiting to be retried; `until` is when it goes out again. */
   retry?: { attempt: number; max: number; until: number; label: string }
