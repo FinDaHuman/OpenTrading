@@ -517,13 +517,22 @@ function track(event: AgentEvent) {
       switch (event.type) {
         case "text-delta":
           a.streamedOut += event.text.length / 4
+          a.phase = "writing"
+          break
+        case "progress":
+          a.phase = "reasoning"
           break
         case "tool-start":
-          a.toolsRunning++
+          a.tools[event.callId] = event.name
+          a.phase = undefined
           a.streamedOut += (JSON.stringify(event.input ?? "")?.length ?? 0) / 4
           break
         case "tool-end":
-          a.toolsRunning = Math.max(0, a.toolsRunning - 1)
+          delete a.tools[event.callId]
+          a.phase = undefined
+          break
+        case "step":
+          a.phase = undefined
           break
         case "step-usage":
           a.billedOut += event.outputTokens

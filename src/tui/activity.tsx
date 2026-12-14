@@ -11,10 +11,12 @@ import { truncate } from "./ui/text"
 /**
  * The working row above the prompt, after Claude Code's spinner:
  *
- *   ✶ Đang phân tích… (1m 23s · ↓ 4,2k token)
+ *   ✶ Đang gọi signals_technical… (1m 23s · ↓ 4,2k token)
  *     ⎿ Tiếp: So sánh P/E với ngành
  *
- * The verb is the todo item in progress, else one picked per turn. With no output for 3 s
+ * The verb says only what the harness knows (activityVerb): the todo item in progress, the tool
+ * running, the model reasoning or writing, else "Đang làm việc". It never picks a verb at random:
+ * a random "Đang đọc BCTC" during a technical analysis was a false claim. With no output for 3 s
  * (and no tool running) the glyph turns red over 2 s. While a model request waits to be
  * retried the row says so with a live countdown; once anything arrives the row is back to
  * normal and nothing is left in the transcript (codex's status header, not a history cell).
@@ -33,34 +35,13 @@ const MIN_TOKENS_SHOWN = 100
 /** The tip line waits this long, so a quick answer never shows one. */
 export const TIP_AFTER_MS = 10_000
 
-export const VERBS = [
-  "Đang phân tích",
-  "Đang soi bảng giá",
-  "Đang đọc báo cáo",
-  "Đang đối chiếu số liệu",
-  "Đang tính toán",
-  "Đang cân nhắc",
-  "Đang dò dữ liệu",
-  "Đang tra cứu",
-  "Đang tổng hợp",
-  "Đang lọc tín hiệu",
-  "Đang xem biểu đồ",
-  "Đang đọc BCTC",
-  "Đang so sánh",
-  "Đang suy luận",
-  "Đang kiểm tra",
-  "Đang gom dữ liệu",
-  "Đang soạn câu trả lời",
-  "Đang lần theo dòng tiền",
-  "Đang định giá",
-  "Đang xâu chuỗi",
-  "Đang nghiền ngẫm",
-  "Đang rà soát",
-  "Đang ước lượng",
-  "Đang chắt lọc",
-]
+/** The row's words when the harness knows nothing more specific (no todo, tool or phase). */
+export const IDLE_VERB = "Đang làm việc"
+export const COMPACT_VERB = "Đang nén hội thoại"
+export const REASONING_VERB = "Đang suy luận"
+export const WRITING_VERB = "Đang viết câu trả lời"
 
-/** A fresh working state for a turn (or a compaction). */
+/** A fresh working state for a turn (or a compaction). `random` picks the tip. */
 export function startActivity(opts: { compacting?: boolean; random?: () => number } = {}): Activity {
   const random = opts.random ?? Math.random
   const t = now()
@@ -70,10 +51,34 @@ export function startActivity(opts: { compacting?: boolean; random?: () => numbe
     billedOut: 0,
     streamedOut: 0,
     lastProgressAt: t,
-    toolsRunning: 0,
-    verb: opts.compacting ? "Đang nén hội thoại" : VERBS[Math.floor(random() * VERBS.length)]!,
+    tools: {},
+    ...(opts.compacting ? { compacting: true } : {}),
     tip: pickTip(random),
   }
+}
+
+/** "valuation_run" for "mcp__opentrading__valuation_run": the server is not news on one line. */
+export function shortToolName(name: string): string {
+  const m = /^mcp__.+?__(.+)$/.exec(name)
+  return m ? m[1]! : name
+}
+
+/** How many tool calls are running. */
+export const toolsRunning = (a: Pick<Activity, "tools">) => Object.keys(a.tools).length
+
+/**
+ * What the row says, from what the harness knows for sure, never a guess: the compaction; the
+ * todo in progress; the tool running ("Đang gọi signals_technical +1" with two); the model
+ * reasoning or writing; else a neutral verb.
+ */
+export function activityVerb(a: Pick<Activity, "tools" | "phase" | "compacting">, doing?: string): string {
+  if (a.compacting) return COMPACT_VERB
+  if (doing) return doing
+  const names = Object.values(a.tools)
+  if (names.length > 0) return `Đang gọi ${shortToolName(names[0]!)}${names.length > 1 ? ` +${names.length - 1}` : ""}`
+  if (a.phase === "reasoning") return REASONING_VERB
+  if (a.phase === "writing") return WRITING_VERB
+  return IDLE_VERB
 }
 
 /** Time spent working, without the time the turn waited for the user. */
@@ -92,7 +97,7 @@ export function fmtElapsed(ms: number): string {
 
 /** 0 while output flows, rising to 1 once nothing has come for STALL_AFTER_MS + STALL_RAMP_MS. */
 export function stallShare(a: Activity, t: number): number {
-  if (a.toolsRunning > 0 || a.retry || a.pausedAt !== undefined) return 0
+  if (toolsRunning(a) > 0 || a.retry || a.pausedAt !== undefined) return 0
   return Math.min(1, Math.max(0, (t - a.lastProgressAt - STALL_AFTER_MS) / STALL_RAMP_MS))
 }
 
@@ -126,7 +131,7 @@ export function ActivityRow(props: { tips: boolean }) {
     const share = stallShare(a(), t())
     return share > 0 ? mix(color.tham, color.giam, share) : color.tham
   }
-  const verb = () => (a().verb === "Đang nén hội thoại" ? a().verb : (doing() ?? a().verb))
+  const verb = () => activityVerb(a(), doing())
   const stats = () => {
     const parts = [fmtElapsed(activeMs(a(), t()))]
     const out = outTokens(a())

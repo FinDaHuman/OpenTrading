@@ -1,6 +1,6 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
 import { testRender } from "@opentui/solid"
-import { ActivityRow, activeMs, fmtElapsed, startActivity, STALL_AFTER_MS, STALL_RAMP_MS, TIP_AFTER_MS } from "../src/tui/activity"
+import { ActivityRow, activeMs, activityVerb, fmtElapsed, startActivity, STALL_AFTER_MS, STALL_RAMP_MS, TIP_AFTER_MS } from "../src/tui/activity"
 import { setState, state } from "../src/tui/state"
 import { color } from "../src/tui/theme"
 import { Transcript } from "../src/tui/transcript"
@@ -50,7 +50,7 @@ test("the retry countdown runs down to the deadline, then says it is retrying", 
   expect(f).toContain("đang thử lại… (lần 3/4)")
   // Anything that arrives ends the wait: the row is back to the verb.
   setState("activity", "retry", undefined)
-  expect(await frame()).toContain("Đang phân tích…")
+  expect(await frame()).toContain("Đang làm việc…")
 })
 
 test("the row shows the verb, the time worked and output tokens; no output for a while turns the glyph red", async () => {
@@ -60,22 +60,22 @@ test("the row shows the verb, the time worked and output tokens; no output for a
   at(2_000_000 + 83_000)
   setState("activity", "lastProgressAt", t)
   let f = await frame()
-  expect(f).toContain("Đang phân tích… (1m 23s · ↓ 4,2k token)")
-  expect(glyphColor("Đang phân tích")).toEqual(hex(color.tham))
+  expect(f).toContain("Đang làm việc… (1m 23s · ↓ 4,2k token)")
+  expect(glyphColor("Đang")).toEqual(hex(color.tham))
 
   // Half way through the ramp: between yellow and red. Fully stalled: red.
   at(t + STALL_AFTER_MS + STALL_RAMP_MS / 2)
   await frame()
-  const half = glyphColor("Đang phân tích")
+  const half = glyphColor("Đang")
   expect(half).not.toEqual(hex(color.tham))
   expect(half).not.toEqual(hex(color.giam))
   at(t + STALL_RAMP_MS)
   await frame()
-  expect(glyphColor("Đang phân tích")).toEqual(hex(color.giam))
+  expect(glyphColor("Đang")).toEqual(hex(color.giam))
   // A tool running is not a stall.
-  setState("activity", "toolsRunning", 1)
+  setState("activity", "tools", { c1: "vn_quote_history" })
   await frame()
-  expect(glyphColor("Đang phân tích")).toEqual(hex(color.tham))
+  expect(glyphColor("Đang")).toEqual(hex(color.tham))
 })
 
 test("the todo in progress is the verb and the next one is under it; otherwise a tip after a while", async () => {
@@ -97,6 +97,42 @@ test("the todo in progress is the verb and the next one is under it; otherwise a
   at(t + TIP_AFTER_MS)
   f = await frame()
   expect(f).toContain("⎿ Mẹo: ")
+})
+
+test("the row says only what is known: tool running, reasoning, writing, else a neutral verb", async () => {
+  at(4_000_000)
+  setState("activity", startActivity({ random: () => 0 }))
+  setup = await testRender(() => <ActivityRow tips={false} />, { width: 100, height: 4 })
+  expect(await frame()).toContain("Đang làm việc… (0s)")
+  setState("activity", "phase", "reasoning")
+  expect(await frame()).toContain("Đang suy luận…")
+  // A tool running beats the phase; an MCP tool loses its server prefix.
+  setState("activity", "phase", undefined)
+  setState("activity", "tools", "c1", "mcp__opentrading__signals_technical")
+  let f = await frame()
+  expect(f).toContain("Đang gọi signals_technical…")
+  expect(f).not.toContain("mcp__")
+  // Calls running together: the first one and how many more.
+  setState("activity", "tools", "c2", "vn_quote_history")
+  expect(await frame()).toContain("Đang gọi signals_technical +1…")
+  setState("activity", "tools", "c1", undefined!)
+  expect(await frame()).toContain("Đang gọi vn_quote_history…")
+  setState("activity", "tools", "c2", undefined!)
+  setState("activity", "phase", "writing")
+  f = await frame()
+  expect(f).toContain("Đang viết câu trả lời…")
+  // None of the old verbs that claimed a specific job.
+  expect(f).not.toMatch(/BCTC|định giá|dòng tiền/)
+})
+
+test("a todo in progress beats a running tool; a compaction says so whatever else is known", () => {
+  const tools = { c1: "signals_technical" }
+  expect(activityVerb({ tools }, "Tính MA20")).toBe("Tính MA20")
+  expect(activityVerb({ tools })).toBe("Đang gọi signals_technical")
+  expect(activityVerb({ tools, compacting: true }, "Tính MA20")).toBe("Đang nén hội thoại")
+  expect(activityVerb(startActivity({ compacting: true }))).toBe("Đang nén hội thoại")
+  expect(activityVerb({ tools: {}, phase: "reasoning" })).toBe("Đang suy luận")
+  expect(activityVerb({ tools: {} })).toBe("Đang làm việc")
 })
 
 test("time waiting for the user does not count", () => {
