@@ -540,6 +540,13 @@ function track(event: AgentEvent) {
           break
         case "retry":
           a.retry = { attempt: event.attempt, max: event.max, until: event.until, label: event.label }
+          // A request cut mid-step may never send its calls' tool-end: no tool name left on the row.
+          a.tools = {}
+          a.phase = undefined
+          break
+        case "error":
+          a.tools = {}
+          a.phase = undefined
           break
       }
     }),
