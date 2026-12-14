@@ -1306,7 +1306,7 @@ function initialStatus(entry: ServerEntry): McpServerStatus {
 }
 
 /** The call's arguments, uncut: the transcript cuts the row to its width, ctrl+o shows them all. */
-function compactArgs(input: unknown) {
+export function compactArgs(input: unknown) {
   const text = JSON.stringify(input ?? {})
   return text === "{}" ? "" : text
 }

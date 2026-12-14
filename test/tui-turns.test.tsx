@@ -237,6 +237,22 @@ test("ctrl+o shows a tool row's whole label, wrapped under itself; collapsed it 
   }
 })
 
+test("ctrl+o wraps a label token wider than the row (a URL with no break) and shows its end", async () => {
+  const label = `web_fetch https://example.com/?q=${"abcdefghij".repeat(25)}CUỐI-URL`
+  const before = state.lines.length
+  setState("lines", (lines) => [...lines, { kind: "tool", callId: "c-url", name: "web_fetch", label, status: "ok", output: "trang", durationMs: 1200 }])
+  try {
+    await setup.waitForFrame((f) => f.includes("● web_fetch https://example.com/"))
+    setState("expandTools", true)
+    const frame = await setup.waitForFrame((f) => f.includes("CUỐI-URL"))
+    show(frame)
+    expect(frame).toContain("· 1.2s")
+  } finally {
+    setState("expandTools", false)
+    setState("lines", (lines) => lines.slice(0, before))
+  }
+})
+
 test("a deferred tool loaded by its first call reads as a grey note, wrapped, not a red error", async () => {
   const output = `${LOADED_PREFIX}mcp__opentrading__market_movers\nTool mcp__opentrading__market_movers chưa có trong bước này nên chưa chạy; đã nạp xong — gọi lại đúng lệnh với tên mcp__opentrading__market_movers. CUỐI-CÂU`
   const before = state.lines.length
