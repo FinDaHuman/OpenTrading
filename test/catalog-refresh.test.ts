@@ -105,6 +105,9 @@ test("a failed download waits five minutes before calls try again; force does no
   await loadCatalog()
   await new Promise((r) => setTimeout(r, 20))
   expect(calls.n).toBe(1)
+  // /model opening meanwhile does not try either: it shows the failure.
+  expect(await refreshCatalog()).toEqual({ ok: false, reason: "không kết nối được models.dev" })
+  expect(calls.n).toBe(1)
 
   up = true
   const forced = await refreshCatalog({ force: true })

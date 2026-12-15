@@ -352,7 +352,7 @@ From the command line: `ot mcp add <name> <url>` or `ot mcp add <name> -- <comma
 
 ## Providers, models and keys
 
-- Providers and models come from [models.dev](https://models.dev), the same source opencode uses, cached for an hour in `~/.opentrading/cache/models.json`. Models that cannot chat (embeddings, image, audio) are hidden from `/model`.
+- Providers and models come from [models.dev](https://models.dev), the same source opencode uses, cached for an hour in `~/.opentrading/cache/models.json`; an open session downloads it again once its copy is an hour old, and ctrl+r in `/model` reloads it at once. Models that cannot chat (embeddings, image, audio) are hidden from `/model`.
 - Providers that need their own SDK or extra setup (Azure, Bedrock, Vertex…) are hidden (`isSupported()` in `src/core/providers.ts`).
 - Keys live in `~/.opentrading/auth.json`, outside the repo. A provider without a key there reads its environment variable, e.g. `GROQ_API_KEY`, `GEMINI_API_KEY`, `NVIDIA_API_KEY`. The agent's shell commands never see key variables.
 - The context uses the model's whole window; the status bar shows e.g. `ctx 42% · 54k/128k`.

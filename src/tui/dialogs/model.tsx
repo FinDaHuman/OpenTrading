@@ -1,6 +1,6 @@
 import { useKeys } from "../ui/keys"
-import { createMemo, createSignal, Match, onMount, Show, Switch } from "solid-js"
-import { catalogStatus, refreshCatalog, type CatalogProvider, type CatalogStatus } from "../../core/catalog"
+import { createMemo, createSignal, Match, onCleanup, onMount, Show, Switch } from "solid-js"
+import { catalogStatus, onCatalogChange, refreshCatalog, type CatalogProvider, type CatalogStatus } from "../../core/catalog"
 import { saveConfig } from "../../core/config"
 import { EFFORT_SYMBOL, effortDetail, supportedEfforts, withEffort, type Effort } from "../../core/effort"
 import { rememberedEffort, syncEffort } from "./effort"
@@ -156,8 +156,10 @@ export function ModelDialog() {
    * this says what came of it.
    */
   async function reloadCatalog(force: boolean) {
-    setLoading(true)
+    // On open most refreshes download nothing: "Đang tải…" only once one takes a moment.
+    const shown = setTimeout(() => setLoading(true), force ? 0 : 150)
     const result = await refreshCatalog({ force })
+    clearTimeout(shown)
     setLoading(false)
     setStatus(catalogStatus())
     if (!result.ok) {
@@ -172,6 +174,8 @@ export function ModelDialog() {
     } else if (force) say(result.changed ? "Đã tải lại danh mục, không có model mới." : "Danh mục model đã mới nhất.", "success", 2500)
   }
   onMount(() => void reloadCatalog(false))
+  // A download a turn started may land while the list is open: the line says the new time.
+  onCleanup(onCatalogChange(() => setStatus(catalogStatus())))
 
   function star(ref: ModelRef) {
     const on = !state.modelPrefs.favorite.some((f) => sameModel(f, ref))
@@ -240,7 +244,7 @@ export function ModelDialog() {
         </DialogFrame>
       </Match>
       <Match when={true}>
-        <DialogFrame title={`Chọn model · ${state.connected.length} provider`} hint="ctrl+f yêu thích · ctrl+r tải lại danh mục · ←/→ nhảy nhóm · enter chọn · esc đóng">
+        <DialogFrame title={`Chọn model · ${state.connected.length} provider`} hint="ctrl+f yêu thích · ←/→ nhảy nhóm · enter chọn · esc đóng">
           <Picker<Choice>
             items={[...items(), { label: "+ Nhập model id thủ công", group: "Khác", value: "manual" as Choice }]}
             onPick={(c) => {

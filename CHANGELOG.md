@@ -5,6 +5,14 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ## [Unreleased]
 
+### Fixed
+
+- `/model` lists models that came out while `ot` was open. The catalog was read once at start, so a new model
+  (DeepSeek V4.1 Flash 1214 on OpenRouter, 14/12) stayed missing until a restart even after the background download
+  had cached it. A session now downloads the catalog again once its copy is an hour old, `/model` refreshes a stale
+  copy when it opens, and ctrl+r there reloads it at once. A line under the list says when the catalog was updated
+  or why a download failed, and new models of connected providers are announced.
+
 ## [0.6.0] — 2026-12-06
 
 Claude keeps its prompt cache and its earlier thinking when it loads tools. Deferred tools are now loaded the way

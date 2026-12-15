@@ -398,7 +398,7 @@ test("ctrl+r reloads the catalog: a new model shows up under its provider, the h
   try {
     await open()
     let f = await frameWith("Danh mục models.dev · cập nhật")
-    expect(f).toContain("ctrl+r tải lại danh mục")
+    expect(f).toContain("cập nhật")
     const before = selected(f)
     const google = catalog.google
     // A new Google model, and one of a provider that is not connected (not counted).
@@ -435,4 +435,14 @@ test("ctrl+r offline says so and keeps the list; the line under it shows why", a
   } finally {
     served = catalog
   }
+})
+
+// ctrl+r is named on the catalog line, not in the hint: there it cut "esc đóng" off at 80 columns.
+test("at 80 columns the hint still ends with esc đóng", async () => {
+  setState({ provider: "google", model: "gemini-3.5-flash-lite", dialog: "model" })
+  setup = await testRender(() => <ModelDialog />, { width: 80, height: 40 })
+  // Either catalog line (the offline test above leaves its failure shown for five minutes).
+  const f = await frameWith("ctrl+r")
+  if (process.env.SHOW_FRAME) console.log(f)
+  expect(f).toContain("esc đóng")
 })

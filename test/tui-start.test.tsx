@@ -264,3 +264,18 @@ test("a new copy of the catalog reaches the running TUI: dropped models go, a ne
   }
   await setup.waitFor(() => !state.connected.includes("deepinfra") && state.catalog.groq?.models["vision-model"] !== undefined)
 })
+
+test("ctrl+r in /model reloads the catalog and never opens the prompt's history search", async () => {
+  const { catalogStatus } = await import("../src/core/catalog")
+  const before = catalogStatus().fetchedAt
+  await setup.mockInput.typeText("/model")
+  setup.mockInput.pressEnter()
+  await setup.waitForFrame((f) => f.includes("Danh mục models.dev"))
+  setup.mockInput.pressKey("r", { ctrl: true })
+  await setup.waitFor(() => (catalogStatus().fetchedAt ?? 0) > (before ?? 0) && !catalogStatus().refreshing)
+  const frame = await setup.waitForFrame((f) => f.includes("Danh mục models.dev · cập nhật"))
+  expect(state.dialog).toBe("model")
+  expect(frame).not.toContain("ctrl+r cũ hơn")
+  setup.mockInput.pressEscape()
+  await setup.waitFor(() => state.dialog === undefined)
+})

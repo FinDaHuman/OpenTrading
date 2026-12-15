@@ -199,6 +199,9 @@ function refresh(file: string, entry: Entry, force: boolean, disk = true): Promi
     // Another `ot` may have downloaded since: its file is as good as a download, and free.
     let next = disk ? await newerOnDisk(file, entry.fetchedAt) : undefined
     if (!next) {
+      // Right after a failure only a forced refresh tries again (calls of loadCatalog wait too).
+      if (!force && before && entry.failedAt !== undefined && Date.now() - entry.failedAt < RETRY_MS)
+        return { ok: false, reason: entry.lastError ?? "không tải được danh mục" }
       if (!force && fresh && before) return { ok: true, catalog: before, fetchedAt: entry.fetchedAt!, added: [], changed: false }
       const got = await download(file)
       if ("error" in got) {
