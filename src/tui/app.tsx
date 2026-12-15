@@ -28,7 +28,7 @@ import { waiveLabel } from "../core/memory/binding/render"
 import type { AgentEvent } from "../core/events"
 import { cardsAutoSave, cardsSwitchOn, loadConfig, saveConfig } from "../core/config"
 import { idleCompactSettings, IdleTimer } from "../core/idle-compact"
-import { loadCatalog } from "../core/catalog"
+import { currentCatalog, loadCatalog, onCatalogChange } from "../core/catalog"
 import { closeMemory, type Runtime } from "../core/runtime"
 import { ensureProfile } from "../core/profile"
 import { loadSkills, skillRoots } from "../core/skills/loader"
@@ -1090,6 +1090,22 @@ export function App(props: {
     props.runtime.permissions.denyAll()
   })
 
+  // Subscribed before anything below awaits: a download that lands while the session starts is
+  // not lost. A new copy replaces the old one whole (models it dropped go too), and the providers
+  // with a key are counted again: a provider new to the catalog may have its env var set.
+  // Until onMount has set the first catalog it takes the newest one itself (currentCatalog), so a
+  // copy that lands earlier only marks the providers to be counted again then: setting the catalog
+  // first would let it pass for "startup done" while the provider and model are still unset.
+  let catalogSet = false
+  let catalogMissed = false
+  const recountConnected = () => void connectedProviders().then((connected) => setState({ connected }))
+  const offCatalog = onCatalogChange((catalog) => {
+    if (!catalogSet) return void (catalogMissed = true)
+    setState({ catalog })
+    recountConnected()
+  })
+  onCleanup(offCatalog)
+
   onMount(async () => {
     void props.runtime.mcp.start()
     // The folder's own skills/agents wait for the user to trust it (src/core/folder-trust.ts).
@@ -1110,7 +1126,8 @@ export function App(props: {
       model: config.model,
       skills: skillSet.skills,
       skillProblems: skillSet.problems,
-      catalog,
+      // A newer copy may have come in while the rest loaded.
+      catalog: currentCatalog() ?? catalog,
       connected,
       compactCap: config.compactWindow,
       compactPercent: clampPercent(config.autoCompactPercent),
@@ -1129,6 +1146,8 @@ export function App(props: {
       deskMode: deskSettings(config).alwaysOn,
       effortSettings: { effort: config.effort, efforts: config.efforts },
     })
+    catalogSet = true
+    if (catalogMissed) recountConnected()
     // The level saved for the model the session opens on (needs the catalog set just above).
     setState("effort", rememberedEffort(state.provider, state.model))
     void announceUpdate(config)

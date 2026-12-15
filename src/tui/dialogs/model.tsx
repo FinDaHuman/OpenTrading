@@ -1,6 +1,6 @@
 import { useKeys } from "../ui/keys"
-import { createMemo, createSignal, Match, Show, Switch } from "solid-js"
-import type { CatalogProvider } from "../../core/catalog"
+import { createMemo, createSignal, Match, onCleanup, onMount, Show, Switch } from "solid-js"
+import { catalogStatus, onCatalogChange, refreshCatalog, type CatalogProvider, type CatalogStatus } from "../../core/catalog"
 import { saveConfig } from "../../core/config"
 import { EFFORT_SYMBOL, effortDetail, supportedEfforts, withEffort, type Effort } from "../../core/effort"
 import { rememberedEffort, syncEffort } from "./effort"
@@ -10,7 +10,7 @@ import { say, saySaveFailure } from "../notify"
 import { blocked, closeDialog, NO_CACHE_USAGE, providerName, setState, state } from "../state"
 import { color } from "../theme"
 import { DialogFrame } from "./frame"
-import { choiceKey, modelChoices, type ModelChoice } from "./model-choices"
+import { choiceKey, modelChoices, pickableAdded, type ModelChoice } from "./model-choices"
 import { Picker } from "./picker"
 
 type Choice = ModelChoice | "manual"
@@ -42,6 +42,22 @@ function targetOf(ref: ModelRef): { provider: CatalogProvider; model: string } |
 }
 
 type Level = Effort | "auto"
+
+/** 12:45 today, 14/12 12:45 another day. */
+export function catalogTime(at: number, now = Date.now()) {
+  const d = new Date(at)
+  const two = (n: number) => String(n).padStart(2, "0")
+  const time = `${two(d.getHours())}:${two(d.getMinutes())}`
+  return new Date(now).toDateString() === d.toDateString() ? time : `${two(d.getDate())}/${two(d.getMonth() + 1)} ${time}`
+}
+
+/** The line under the model list: how old the catalog is, a download running, or why it failed. */
+export function catalogLine(status: CatalogStatus, loading: boolean) {
+  const when = status.fetchedAt !== undefined ? catalogTime(status.fetchedAt) : undefined
+  if (loading) return "Đang tải danh mục model từ models.dev…"
+  if (status.lastError) return `Không tải được danh mục (${status.lastError})${when ? ` · đang dùng bản ${when}` : ""} · ctrl+r thử lại`
+  return `Danh mục models.dev${when ? ` · cập nhật ${when}` : ""} · ctrl+r tải lại`
+}
 
 /**
  * The effort step of /model: auto and the levels this model takes. The level saved for this
@@ -87,6 +103,8 @@ function EffortStep(props: { model: ModelRef; onPick: (effort?: { level: Effort 
  */
 export function ModelDialog() {
   const [manual, setManual] = createSignal(false)
+  const [status, setStatus] = createSignal(catalogStatus())
+  const [loading, setLoading] = createSignal(false)
   const initialFilter = state.modelFilter
   setState("modelFilter", "")
 
@@ -104,7 +122,10 @@ export function ModelDialog() {
    */
   function choose(choice: Choice) {
     if (choice === "manual") return setManual(true)
-    if (choice.unavailable) return say(`Không dùng được ${choice.model}: ${choice.unavailable}. ctrl+f để bỏ khỏi yêu thích.`, "error")
+    if (choice.unavailable) {
+      const reload = choice.unavailable === "không còn trong danh mục" ? " ctrl+r để tải lại danh mục," : ""
+      return say(`Không dùng được ${choice.model}: ${choice.unavailable}.${reload} ctrl+f để bỏ khỏi yêu thích.`, "error")
+    }
     const ref: ModelRef = { provider: choice.provider, model: choice.model }
     const target = targetOf(ref)
     if (state.askEffort && target && supportedEfforts(target).length > 1) return setEffortFor(ref)
@@ -128,6 +149,33 @@ export function ModelDialog() {
     say(`Model: ${providerName(ref.provider)} · ${ref.model}${runs}`, "success")
     closeDialog()
   }
+
+  /**
+   * Bring the catalog up to date: on open only when the copy is an hour old (or another `ot`
+   * wrote a newer one), on ctrl+r always. The list follows through app.tsx's onCatalogChange;
+   * this says what came of it.
+   */
+  async function reloadCatalog(force: boolean) {
+    // On open most refreshes download nothing: "Đang tải…" only once one takes a moment.
+    const shown = setTimeout(() => setLoading(true), force ? 0 : 150)
+    const result = await refreshCatalog({ force })
+    clearTimeout(shown)
+    setLoading(false)
+    setStatus(catalogStatus())
+    if (!result.ok) {
+      if (force) say(`Không tải được danh mục model: ${result.reason}. Vẫn dùng bản đang có.`, "warning")
+      return
+    }
+    const added = pickableAdded(result.added)
+    if (added.length > 0) {
+      const names = added.slice(0, 3).map((a) => state.catalog[a.provider]?.models[a.model]?.name ?? a.model)
+      const more = added.length > 3 ? `, và ${added.length - 3} model khác` : ""
+      say(`Danh mục đã cập nhật: +${added.length} model mới (${names.join(", ")}${more})`, "success", 6000)
+    } else if (force) say(result.changed ? "Đã tải lại danh mục, không có model mới." : "Danh mục model đã mới nhất.", "success", 2500)
+  }
+  onMount(() => void reloadCatalog(false))
+  // A download a turn started may land while the list is open: the line says the new time.
+  onCleanup(onCatalogChange(() => setStatus(catalogStatus())))
 
   function star(ref: ModelRef) {
     const on = !state.modelPrefs.favorite.some((f) => sameModel(f, ref))
@@ -212,13 +260,22 @@ export function ModelDialog() {
             itemKey={(item) => (item.value === "manual" ? "manual" : choiceKey(item as never))}
             groupJump
             onKey={(evt, highlighted) => {
+              if (evt.eventType === "release" || !evt.ctrl) return false
+              if (evt.name === "r") {
+                evt.preventDefault()
+                if (!loading()) void reloadCatalog(true)
+                return true
+              }
               // ctrl+f would move the filter's cursor (emacs forward-char): it stars instead.
-              if (evt.eventType === "release" || !(evt.ctrl && evt.name === "f")) return false
+              if (evt.name !== "f") return false
               evt.preventDefault()
               if (highlighted && highlighted !== "manual") star({ provider: highlighted.provider, model: highlighted.model })
               return true
             }}
           />
+          <text fg={status().lastError && !loading() ? color.tham : color.tx3} marginTop={1} wrapMode="word">
+            {catalogLine(status(), loading())}
+          </text>
         </DialogFrame>
       </Match>
     </Switch>
