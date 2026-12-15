@@ -234,3 +234,33 @@ test("an invalid key surfaces as a Vietnamese error line", async () => {
   show(frame)
   await setup.waitFor(() => !state.streaming)
 })
+
+test("a new copy of the catalog reaches the running TUI: dropped models go, a new provider with its env var set counts as connected", async () => {
+  const { refreshCatalog } = await import("../src/core/catalog")
+  const base = JSON.parse(JSON.stringify(state.catalog)) as Record<string, { models: Record<string, unknown> }>
+  const { "vision-model": _dropped, ...groqModels } = base.groq!.models
+  const next = {
+    ...base,
+    groq: { ...base.groq, models: groqModels },
+    deepinfra: { id: "deepinfra", name: "DeepInfra", env: ["OT_TEST_DEEPINFRA_KEY"], npm: "@ai-sdk/deepinfra", models: {} },
+  }
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).endsWith("/api.json") ? Response.json(next) : realFetch(input, init)) as typeof fetch
+  process.env.OT_TEST_DEEPINFRA_KEY = "key"
+  try {
+    expect(state.catalog.groq?.models["vision-model"]).toBeDefined()
+    expect((await refreshCatalog({ force: true })).ok).toBe(true)
+    await setup.waitFor(() => state.connected.includes("deepinfra"))
+    // Replaced, not merged: the model the new copy dropped is gone.
+    expect(state.catalog.groq?.models["vision-model"]).toBeUndefined()
+    expect(state.catalog.deepinfra?.name).toBe("DeepInfra")
+  } finally {
+    delete process.env.OT_TEST_DEEPINFRA_KEY
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith("/api.json") ? Response.json(base) : realFetch(input, init)) as typeof fetch
+    await refreshCatalog({ force: true })
+    globalThis.fetch = realFetch
+  }
+  await setup.waitFor(() => !state.connected.includes("deepinfra") && state.catalog.groq?.models["vision-model"] !== undefined)
+})

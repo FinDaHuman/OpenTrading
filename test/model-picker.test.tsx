@@ -13,6 +13,7 @@ process.env.OPENTRADING_HOME = home
 const { loadModelPrefs, MAX_RECENT, modelPrefsFile, toggleFavorite, withRecent } = await import("../src/core/model-prefs")
 const { ModelDialog, modelPrefsSaved } = await import("../src/tui/dialogs/model")
 const { resetNotifications } = await import("../src/tui/notify")
+const { onCatalogChange } = await import("../src/core/catalog")
 const { setState, state } = await import("../src/tui/state")
 
 const model = (id: string, name: string, context = 1_000_000) => ({ id, name, limit: { context, output: 8000 } })
@@ -31,9 +32,19 @@ const catalog = {
   anthropic: { id: "anthropic", name: "Anthropic", env: [], npm: "@ai-sdk/anthropic", models: { "claude-sonnet-5-5": model("claude-sonnet-5-5", "Claude Sonnet 5.5") } },
 }
 
+// /model brings the catalog up to date when it opens and on ctrl+r: models.dev is faked here.
+const realFetch = globalThis.fetch
+let served: object | Error = catalog
+let catalogFetches = 0
+
 let setup: Awaited<ReturnType<typeof testRender>> | undefined
 beforeAll(() => {
   setState({ catalog: catalog as never, connected: ["google", "groq"] })
+  globalThis.fetch = (async () => {
+    catalogFetches++
+    if (served instanceof Error) throw served
+    return Response.json(served)
+  }) as unknown as typeof fetch
 })
 afterEach(async () => {
   setup?.renderer.destroy()
@@ -48,6 +59,7 @@ afterEach(async () => {
   setState({ dialog: undefined, modelPrefs: { favorite: [], recent: [] }, provider: undefined, model: undefined, effort: undefined, effortSettings: {}, askEffort: true })
 })
 afterAll(async () => {
+  globalThis.fetch = realFetch
   setState({ catalog: {}, connected: [] })
   if (savedHome === undefined) delete process.env.OPENTRADING_HOME
   else process.env.OPENTRADING_HOME = savedHome
@@ -377,4 +389,50 @@ test("model.json: recent is capped and de-duplicated; junk entries are dropped",
   expect(toggleFavorite(toggleFavorite(prefs, { provider: "p", model: "x" }), { provider: "p", model: "x" }).favorite).toEqual([])
   await writeFile(modelPrefsFile(), JSON.stringify({ favorite: [{ provider: "g", model: "a" }, { nope: 1 }, "x"], recent: "bad" }))
   expect(await loadModelPrefs()).toEqual({ favorite: [{ provider: "g", model: "a" }], recent: [] })
+})
+
+
+test("ctrl+r reloads the catalog: a new model shows up under its provider, the highlight stays, and it is announced", async () => {
+  // As app.tsx does: each new copy of the catalog replaces the one in the TUI.
+  const off = onCatalogChange((c) => setState({ catalog: c as never }))
+  try {
+    await open()
+    let f = await frameWith("Danh mục models.dev · cập nhật")
+    expect(f).toContain("ctrl+r tải lại danh mục")
+    const before = selected(f)
+    const google = catalog.google
+    // A new Google model, and one of a provider that is not connected (not counted).
+    served = {
+      ...catalog,
+      google: { ...google, models: { ...google.models, "gemini-4-flash": model("gemini-4-flash", "Gemini 4 Flash") } },
+      anthropic: { ...catalog.anthropic, models: { ...catalog.anthropic.models, "claude-x": model("claude-x", "Claude X") } },
+    }
+    const fetches = catalogFetches
+    setup!.mockInput.pressKey("r", { ctrl: true })
+    f = await frameWith("Gemini 4 Flash")
+    expect(catalogFetches).toBe(fetches + 1)
+    expect(selected(f)).toBe(before)
+    await until(async () => state.notification?.text.includes("model mới") === true, 2_000, "the announcement")
+    expect(state.notification?.text).toBe("Danh mục đã cập nhật: +1 model mới (Gemini 4 Flash)")
+    // Pressed again with nothing new.
+    setup!.mockInput.pressKey("r", { ctrl: true })
+    await until(async () => state.notification?.text === "Đã tải lại danh mục, không có model mới.", 2_000, "no new models")
+  } finally {
+    off()
+    served = catalog
+    setState({ catalog: catalog as never })
+  }
+})
+
+test("ctrl+r offline says so and keeps the list; the line under it shows why", async () => {
+  served = new Error("offline")
+  try {
+    await open()
+    setup!.mockInput.pressKey("r", { ctrl: true })
+    const f = await frameWith("Không tải được danh mục (không kết nối được models.dev)")
+    expect(f).toContain("Gemini 3.1 Pro")
+    expect(state.notification?.text).toBe("Không tải được danh mục model: không kết nối được models.dev. Vẫn dùng bản đang có.")
+  } finally {
+    served = catalog
+  }
 })

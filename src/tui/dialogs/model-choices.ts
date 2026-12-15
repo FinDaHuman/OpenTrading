@@ -1,3 +1,4 @@
+import type { AddedModel } from "../../core/catalog"
 import { sameModel, type ModelPrefs, type ModelRef } from "../../core/model-prefs"
 import { chatModels } from "../../core/providers"
 import { state } from "../state"
@@ -31,6 +32,24 @@ export function unavailable(ref: ModelRef): string | undefined {
 const name = (ref: ModelRef) => state.catalog[ref.provider]?.models[ref.model]?.name ?? ref.model
 const providerLabel = (id: string) => state.catalog[id]?.name ?? id
 const context = (ref: ModelRef) => contextLabel(state.catalog[ref.provider]?.models[ref.model]?.limit?.context)
+
+/**
+ * Of the models a new catalog added, those /model lists: a connected provider's chat models.
+ * A raw count over every provider on models.dev would mostly name models the user cannot pick.
+ */
+export function pickableAdded(added: AddedModel[]): AddedModel[] {
+  const lists = new Map<string, Set<string>>()
+  const listed = (provider: string) => {
+    let ids = lists.get(provider)
+    if (!ids) {
+      const p = state.connected.includes(provider) ? state.catalog[provider] : undefined
+      ids = new Set(p ? chatModels(p, []).map((m) => m.id) : [])
+      lists.set(provider, ids)
+    }
+    return ids
+  }
+  return added.filter((a) => listed(a.provider).has(a.model))
+}
 
 /** Stable row identity (the same model sits in a shortcut group and in its provider's). */
 export const choiceKey = (item: PickerItem<ModelChoice>) => `${item.group ?? ""}|${item.value.provider}/${item.value.model}`
