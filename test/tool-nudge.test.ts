@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
-import { generateText, type LanguageModel, type ModelMessage } from "ai"
-import { TOOL_NUDGE, nudgeAfterTools } from "../src/core/agent"
+import { generateText, wrapLanguageModel, type LanguageModel, type ModelMessage } from "ai"
+import { TOOL_NUDGE, anthropicCacheMiddleware, nudgeAfterTools } from "../src/core/agent"
 import type { CatalogProvider } from "../src/core/catalog"
 import { languageModel, mergeGeminiTurns } from "../src/core/providers"
 
@@ -55,7 +55,7 @@ test("google: the nudge is merged into the function-response turn, so turns alte
 })
 
 /** The body a catalog route sends for `messages`, captured at fetch (no network). */
-async function routeBody(npm: string, modelId: string, api?: string) {
+async function routeBody(npm: string, modelId: string, api?: string, cacheMarks = false) {
   const realFetch = globalThis.fetch
   let sent: { messages: { role: string; content: unknown }[] } | undefined
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
@@ -64,7 +64,8 @@ async function routeBody(npm: string, modelId: string, api?: string) {
   }) as unknown as typeof fetch
   try {
     const provider = { id: "openrouter", name: "OpenRouter", env: [], npm, ...(api ? { api } : {}), models: { [modelId]: { id: modelId, name: "m", tool_call: true } } }
-    const model = languageModel(provider as unknown as CatalogProvider, modelId, "x")
+    const raw = languageModel(provider as unknown as CatalogProvider, modelId, "x")
+    const model = cacheMarks ? wrapLanguageModel({ model: raw, middleware: anthropicCacheMiddleware() }) : raw
     await generateText({ model, messages, maxRetries: 0 }).catch(() => {})
   } finally {
     globalThis.fetch = realFetch
@@ -82,6 +83,15 @@ test("claude on openrouter (Messages API): the nudge joins the tool results in o
   const sent = await routeBody("@openrouter/ai-sdk-provider", "anthropic/claude-sonnet-4.6")
   expect(sent.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"])
   expect((sent.messages.at(-1)!.content as { type: string }[]).map((p) => p.type)).toEqual(["tool_result", "text"])
+})
+
+test("claude on openrouter: with the nudge the tool result keeps its cache mark, so the next step reads through it", async () => {
+  const sent = await routeBody("@openrouter/ai-sdk-provider", "anthropic/claude-sonnet-4.6", undefined, true)
+  const last = sent.messages.at(-1)!.content as { type: string; cache_control?: unknown }[]
+  expect(last.map((p) => [p.type, !!p.cache_control])).toEqual([
+    ["tool_result", true],
+    ["text", true],
+  ])
 })
 
 test("mergeGeminiTurns only joins neighbours with the same role", () => {
