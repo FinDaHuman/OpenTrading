@@ -7,6 +7,14 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ### Fixed
 
+- More PowerShell calculations run at once instead of coming back to be rewritten (24 of 106 shell commands in the
+  sessions of 12/2026 did, each costing a request):
+  - a label may hold `<` and `>` (`"30/10 -> nay % = " + …`): inside a string they are plain text;
+  - a `-f` format may have 10 or more places (`{10:N2}`), as a line of many figures did;
+  - `^`, which PowerShell does not have, gets the rewrite with `[math]::Pow` at once. It used to reach the approval
+    prompt, run and fail.
+  Replayed, 9 of the 26 refused or failed commands of 12/2026 now run unasked; the ones that would have printed a wrong
+  figure (digits joined after a label, a variable never assigned, `"{0}" -f (a)*1000`) are still refused.
 - `/model` lists models that came out while `ot` was open. The catalog was read once at start, so a new model
   (DeepSeek V4.1 Flash 1214 on OpenRouter, 14/12) stayed missing until a restart even after the background download
   had cached it. A session now downloads the catalog again once its copy is an hour old, `/model` refreshes a stale
