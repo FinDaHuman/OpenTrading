@@ -5,6 +5,15 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ## [Unreleased]
 
+### Changed
+
+- The shell tool's description gives the arithmetic form as one pattern per task models got wrong on their first shell
+  command (12/2026, a weak model's session left out: 10 of 37 first commands were refused, against 4 of 36 later
+  ones): steps in variables, one result a line, a series written out (no arrays or `Measure-Object`), powers with
+  `[math]::Pow`. It also says that one statement out of form stops the whole command. The description is no longer
+  than before. On five calculation prompts run twice each, DeepSeek V4.1 Flash got its first shell command right
+  10 of 10 times, against 7 of 10 with the old description.
+
 ### Fixed
 
 - More PowerShell calculations run at once instead of coming back to be rewritten (24 of 106 shell commands in the

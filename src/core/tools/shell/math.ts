@@ -699,9 +699,24 @@ export function rewriteAdvice(miss: ComputeMiss, shell: Pick<ShellInfo, "kind">)
   return ""
 }
 
-/** The arithmetic form for this machine's shell, for the tool description. */
+/**
+ * The arithmetic form for this machine's shell, for the tool description. Written as one pattern
+ * per task models get wrong on the first call (12/2026, a solar-mini session left out: 10 of 37
+ * first shell commands were refused, against 4 of 36 later ones): a series averaged with an array,
+ * many figures in one -f line or in `$(…)`, a power with `^`, Python. The rule that one statement
+ * out of form stops the whole command is said, since a model writes 15 to 20 statements at a time.
+ */
 export function mathHint(shell: Pick<ShellInfo, "kind">): string {
   return shell.kind === "pwsh" || shell.kind === "powershell"
-    ? "Numbers: a command made only of arithmetic, e.g. `$g = 128.4/112 - 1; \"g = $g\"; \"g % = \" + ($g*100); [math]::Pow(1 + $g, 3)` (statements separated by ; or newlines; a $name must be assigned before use; a bare expression prints its value, with a label as shown or as \"g={0:N2}\" -f $g, no $(…) in it; functions only [math]::Round/Abs/Sqrt/Pow/Log/Log10/Exp/Max/Min/Floor/Ceiling/Truncate; no arrays, no loops: write a series out, (a+b+c)/3) runs at once, with no approval from the user. Keep all digits in intermediate steps; round only the final result."
-    : "Numbers: a command of the form `awk 'BEGIN{ g = 128.4/112 - 1; printf \"%.15g %.15g\\n\", g*100, (1+g)^3 }'` (statements separated by ; or newlines; variables must be assigned before use; print with print or printf; functions only sqrt/log/exp/int; put comparisons and ?: in parentheses; no arrays, split or loops: write a series out, (a+b+c)/3) runs at once, with no approval from the user. Keep all digits in intermediate steps; round only the final result."
+    ? "Numbers: a command made only of arithmetic runs at once, with no approval. One statement out of this form stops the whole command:\n" +
+        "- steps in variables, each assigned before it is read: `$g = 128.4/112 - 1; $cagr = [math]::Pow(1 + $g, 1/3) - 1`;\n" +
+        '- one result a line: `"g = $g"`, `"g % = " + ($g*100)`, `"pe={0:N2} pb={1:N2}" -f $pe, $pb`;\n' +
+        "- a series written out: `$avg = (12.4 + 12.45 + 9.05)/3` (no @(), arrays, Measure-Object or loops);\n" +
+        "- powers as [math]::Pow(a, b) (no ^); functions only [math]::Round/Abs/Sqrt/Pow/Log/Log10/Exp/Max/Min/Floor/Ceiling/Truncate; no $(…) in a string, no Python.\n" +
+        "Keep all digits in intermediate steps; round only the final result."
+    : "Numbers: a command made only of arithmetic runs at once, with no approval. One statement out of this form stops the whole command:\n" +
+        "- `awk 'BEGIN{ g = 128.4/112 - 1; printf \"%.15g %.15g\\n\", g*100, (1+g)^3 }'`: statements separated by ; or newlines, each variable assigned before it is read, results printed with print or printf;\n" +
+        "- a series written out: `avg = (12.4 + 12.45 + 9.05)/3` (no arrays, split or loops);\n" +
+        "- functions only sqrt/log/exp/int; comparisons and ?: in parentheses; no Python.\n" +
+        "Keep all digits in intermediate steps; round only the final result."
 }

@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { Workspace } from "../src/core/fs/workspace"
 import { PermissionGate } from "../src/core/permission"
-import { awkWithPrecision, mathNearMiss, mathOnlyCommand, spacedOperators } from "../src/core/tools/shell/math"
+import { awkWithPrecision, mathHint, mathNearMiss, mathOnlyCommand, spacedOperators } from "../src/core/tools/shell/math"
 import { shellArgs } from "../src/core/tools/shell/run"
 import { shellTool } from "../src/core/tools/shell/shell"
 import { RwLock, runTool } from "../src/core/tools/wrap"
@@ -269,6 +269,21 @@ test("arithmetic gets the math: scope (in the workspace only); anything else kee
   // The example's format keeps an amount in dong out of exponent form (%.10g prints 2.5e12/3 as 8.333333333e+11).
   expect(sh.description).toContain("%.15g")
   expect(sh.description).not.toContain("%.10g")
+})
+
+test("every example in the arithmetic hint is in the grammar, and the hint says one wrong statement stops the command", () => {
+  // Models copy the example they are given (12/2026: 10 of 37 first shell commands were refused).
+  for (const kind of ["powershell", "pwsh", "bash"] as const) {
+    const hint = mathHint({ kind })
+    expect(hint).toContain("stops the whole command")
+    expect(hint).toContain("a series written out")
+    const examples = [...hint.matchAll(/`([^`]+)`/g)].map((m) => m[1]!)
+    expect(examples.length).toBeGreaterThan(1)
+    for (const example of examples) {
+      const command = kind === "bash" ? (example.startsWith("awk") ? example : `awk 'BEGIN{ ${example}; print avg }'`) : `$g = 1.1; $pe = 8; $pb = 2; ${example}`
+      expect([kind, example, mathOnlyCommand(command, { kind })]).toEqual([kind, example, true])
+    }
+  }
 })
 
 test("arithmetic runs in every mode without a prompt, also headless; deny and ask rules still apply", async () => {
