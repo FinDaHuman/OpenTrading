@@ -38,7 +38,7 @@ import { typedText } from "./memory/notebook/topics"
 import { assemble, validatePromptDir, type Assembled } from "./prompt/assemble"
 import { estimateTokens, tierOf, type Tier } from "./prompt/budget"
 import type { ClockSnapshot } from "./prompt/market-clock"
-import { isOpenRouterHost, languageModel, sdkOf, servedByOpenRouter } from "./providers"
+import { isOpenRouter, isOpenRouterHost, languageModel, sdkOf, servedByOpenRouter } from "./providers"
 import { compactCarry, isCompactMarker } from "./compact-marker"
 import { nativeToolResults, supportsNativeDeferral } from "./tools/native-deferral"
 import { carryReasoningSignatures } from "./reasoning-carry"
@@ -155,7 +155,9 @@ function stepsSinceTodoWrite(messages: readonly ModelMessage[]): number {
 /**
  * Routes whose request body was checked to keep a user message right after tool results in
  * the same user turn (test/tool-nudge.test.ts). Others (Mistral rejects user-after-tool,
- * OpenAI-compatible gateways vary) get no nudge.
+ * OpenAI-compatible gateways vary) get no nudge. OpenRouter itself takes the Chat Completions
+ * shape @ai-sdk/openai sends (user after tool); the upstream it routes to may still differ.
+ * Gateways that reuse the OpenRouter SDK on their own host are not OpenRouter: no nudge.
  */
 const NUDGE_NPM = new Set(["@ai-sdk/anthropic", "@ai-sdk/google", "@ai-sdk/groq", "@ai-sdk/openai"])
 
@@ -165,6 +167,7 @@ export function nudgeAfterTools(target: TargetLike | undefined): boolean {
   const npm = info?.provider?.npm ?? target.provider.npm ?? ""
   const api = info?.provider?.api ?? target.provider.api
   // @ai-sdk/openai with its own base URL is some third party speaking Chat Completions.
+  if (npm === "@openrouter/ai-sdk-provider") return isOpenRouter(api)
   return NUDGE_NPM.has(npm) && !(npm === "@ai-sdk/openai" && api)
 }
 
@@ -1608,6 +1611,7 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
               : undefined
           // Numbers typed into an arithmetic command that nothing read holds (loop/operands.ts): a
           // one-step note, on the same routes as the other nudges. The command already ran.
+          // `messages` holds no nudge of an earlier step (rebuilt above), so the note's own numbers never count as read.
           const operands = nudge && afterTool && !opts.disabled?.has("operand-note") ? untracedOperands(messages, isArithmetic, [bound.profile, bound.constraints, assembled.context].filter(Boolean).join("\n")) : []
           const tail = [base, added, operands.length > 0 ? operandNote(operands) : undefined].filter(Boolean).join("\n") || undefined
           if (stopped) opts.onFailurePolicy?.({ action: "stop", streak: failures.streak, step: stepsUsed + stepNumber })
