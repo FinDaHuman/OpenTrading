@@ -29,6 +29,14 @@ adopt Semantic Versioning when it exposes a stable public API.
     prompt, run and fail.
   Replayed, 9 of the 26 refused or failed commands of 12/2026 now run unasked; the ones that would have printed a wrong
   figure (digits joined after a label, a variable never assigned, `"{0}" -f (a)*1000`) are still refused.
+- A turn whose connection to the model drops mid-stream goes on instead of failing with "Lỗi 200: Failed to
+  process successful response". The provider had accepted the request, so this is now a network failure: the steps
+  that completed stay (a tool that ran is not run again), a call cut before its result is closed as interrupted, and
+  the request is sent again from there, at most twice, with the usual retry countdown. An answer cut mid-way leaves
+  the screen (and from a failed subagent's report) before it is written again; resends stay within the turn's step
+  and request caps. A 200 whose body does not parse is still not retried: it would fail alike. Once the resends run
+  out, the error says the connection dropped instead of "Lỗi 200". Seen 18/12 on gpt-6-luna after ten tool calls,
+  and 03/12 in a subagent.
 - `/model` lists models that came out while `ot` was open. The catalog was read once at start, so a new model
   (DeepSeek V4.1 Flash 1214 on OpenRouter, 14/12) stayed missing until a restart even after the background download
   had cached it. A session now downloads the catalog again once its copy is an hour old, `/model` refreshes a stale

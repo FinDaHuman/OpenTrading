@@ -1085,6 +1085,75 @@ test("a request waiting on a 429 retry is not cut by the stall timer", async () 
   }
 })
 
+/** A streamed answer that sends `chunks` and then loses its connection (the SDK: "Failed to process successful response", status 200). */
+const dropped = (chunks: object[]) => {
+  const enc = new TextEncoder()
+  const body = new ReadableStream({
+    start(c) {
+      for (const one of chunks) c.enqueue(enc.encode(`data: ${JSON.stringify(one)}\n\n`))
+      setTimeout(() => c.error(new TypeError("terminated")), 5)
+    },
+  })
+  return new Response(body, { headers: { "content-type": "text/event-stream" } })
+}
+
+test("a stream that drops mid-answer after a tool ran goes on from there: the tool runs once, the cut text leaves", async () => {
+  let runs = 0
+  const r = registry()
+  r.register({ name: "count", description: "counts its runs", input: z.object({}), readOnly: true, execute: async () => `chạy lần ${++runs}` })
+  plan = { tool: "count", args: {} }
+  respond = (_body, n) => (n === 1 ? dropped([chunk({ role: "assistant", content: "Kết quả: đang viết" })]) : undefined)
+  const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: r }))
+  const end = done(events)
+  expect(end.outcome).toBe("completed")
+  expect(runs).toBe(1)
+  expect(events.some((e) => e.type === "retract" && e.steps === 0)).toBe(true)
+  const retry = events.find((e) => e.type === "retry") as Extract<AgentEvent, { type: "retry" }> | undefined
+  expect([retry?.attempt, retry?.max, retry?.label]).toEqual([1, 2, "kết nối bị ngắt giữa chừng"])
+  const saved = JSON.stringify(end.messages)
+  expect(saved).toContain("Kết quả: xong.")
+  expect(saved).not.toContain("đang viết")
+  expect(saved.split("chạy lần 1").length - 1).toBe(1)
+  // The resent request carries the tool's result, so the model answers instead of calling again.
+  expect(bodies.filter((b) => (b as { stream?: boolean }).stream).length).toBe(3)
+  expect(JSON.stringify(bodies.at(-1)!.messages)).toContain("chạy lần 1")
+})
+
+test("a stream that drops on the turn's first request is sent again: no step had finished", async () => {
+  respond = (_body, n) => (n === 0 ? dropped([chunk({ role: "assistant", content: "Câu trả lời dở" })]) : undefined)
+  const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry() }))
+  const end = done(events)
+  expect(end.outcome).toBe("completed")
+  expect(events.some((e) => e.type === "retract" && e.steps === 0)).toBe(true)
+  expect(JSON.stringify(end.messages)).not.toContain("Câu trả lời dở")
+  expect(end.messages.at(-1)).toEqual({ role: "assistant", content: [{ type: "text", text: "Kết quả: xong." }] })
+})
+
+test("a dropped stream is not sent again past the turn's request cap", async () => {
+  plan = { tool: "current_time", args: {} }
+  respond = (_body, n) => (n >= 1 ? dropped([chunk({ role: "assistant", content: "Kết" })]) : undefined)
+  // 3 requests: the tool call, a dropped answer, one resend (the last request); none after it.
+  const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry(), maxRequests: 3 }))
+  expect(events.filter((e) => e.type === "retry").length).toBe(1)
+  expect(done(events).outcome).toBe("failed")
+  expect(bodies.filter((b) => (b as { stream?: boolean }).stream).length).toBe(3)
+})
+
+test("a stream that keeps dropping fails the turn after two resends, and keeps the tool that ran", async () => {
+  plan = { tool: "current_time", args: {} }
+  respond = (_body, n) => (n >= 1 ? dropped([chunk({ role: "assistant", content: "Kết" })]) : undefined)
+  const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry() }))
+  expect(events.filter((e) => e.type === "retry").length).toBe(2)
+  const error = events.find((e) => e.type === "error") as Extract<AgentEvent, { type: "error" }> | undefined
+  expect(error?.kind).toBe("network")
+  expect(error?.message).toStartWith("Kết nối tới model bị ngắt giữa chừng")
+  const end = done(events)
+  expect(end.outcome).toBe("failed")
+  expect(end.messages.some((m) => m.role === "tool")).toBe(true)
+  expect(closeDanglingToolCalls(end.messages).patched).toBe(0)
+  expect(bodies.filter((b) => (b as { stream?: boolean }).stream).length).toBe(4)
+})
+
 test("an aborted turn keeps each step's text once", async () => {
   plan = { tool: "hang", args: {}, text: "Đang kiểm tra. " }
   const controller = new AbortController()

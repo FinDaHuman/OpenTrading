@@ -224,3 +224,14 @@ test("a request larger than the per-minute input-token quota fails at once; a sm
   await expect(withRetries(fail, undefined, { ...noSleep, requestTokens: () => 40_000 })).rejects.toMatchObject({ statusCode: 429 })
   expect(calls).toBe(RATE_RETRIES + 1)
 })
+
+test("a 2xx whose stream then broke is a network failure (retried), not a refusal", () => {
+  const broken = Object.assign(apiError(200, "", {}, "Failed to process successful response"), { cause: new TypeError("terminated") })
+  expect(classifyFailure(broken)).toEqual({ kind: "network", label: "kết nối bị ngắt giữa chừng" })
+  expect(classifyFailure(apiError(400)).kind).toBe("fatal")
+  // A 200 whose body does not parse fails the same way every time: not retried.
+  const garbled = Object.assign(apiError(200, "", {}, "Failed to process successful response"), { cause: Object.assign(new Error("JSON parsing failed: Text: {\"x"), { name: "AI_JSONParseError" }) })
+  expect(classifyFailure(garbled).kind).toBe("fatal")
+  const invalid = Object.assign(apiError(200, "", {}, "Failed to process successful response"), { cause: Object.assign(new Error("Type validation failed"), { name: "AI_TypeValidationError" }) })
+  expect(classifyFailure(invalid).kind).toBe("fatal")
+})

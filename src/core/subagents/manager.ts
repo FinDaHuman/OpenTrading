@@ -444,6 +444,8 @@ export class SubagentManager {
     let watchdog: ReturnType<typeof setInterval> | undefined
     let idleStop = false
     let streamed = ""
+    /** Where the request still streaming began in `streamed` (a connection drop takes its text back). */
+    let stepStart = 0
     let effort: Effort | undefined
     let failure: RunFailure | undefined
     let attempts = 0
@@ -533,6 +535,7 @@ export class SubagentManager {
       for (let next: string | undefined = input; next !== undefined; next = following()) {
         const history = run.messages
         streamed = ""
+        stepStart = 0
         run.status = "running"
         attempts++
         for await (const event of runAgent({
@@ -585,7 +588,12 @@ export class SubagentManager {
               if (event.ok && event.chart) for (const listener of this.chartListeners) listener(event.chart, viewOf(run), event.callId)
               break
             }
+            case "retract":
+              // A request cut by a dropped connection is sent again: its half answer is not the report.
+              if (event.steps === 0) streamed = streamed.slice(0, stepStart)
+              break
             case "step":
+              stepStart = streamed.length
               run.requests = (run.requests ?? 0) + 1
               if (event.servedBy) run.servedBy = { ...run.servedBy, [event.servedBy]: (run.servedBy?.[event.servedBy] ?? 0) + 1 }
               this.emit(run)
