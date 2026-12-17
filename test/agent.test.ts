@@ -27,6 +27,20 @@ const CATALOG = {
       "openai/gpt-oss-20b": { id: "openai/gpt-oss-20b", name: "GPT OSS 20B", tool_call: true, reasoning: true, modalities: text },
     },
   },
+  openrouter: {
+    id: "openrouter",
+    name: "OpenRouter",
+    env: ["OPENROUTER_API_KEY"],
+    npm: "@openrouter/ai-sdk-provider",
+    models: { "deepseek/deepseek-v4.1-flash": { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", tool_call: true, modalities: text } },
+  },
+  mistral: {
+    id: "mistral",
+    name: "Mistral",
+    env: ["MISTRAL_API_KEY"],
+    npm: "@ai-sdk/mistral",
+    models: { "mistral-medium": { id: "mistral-medium", name: "Mistral Medium", tool_call: true, modalities: text } },
+  },
 }
 
 type Body = { messages: { role: string; content?: unknown }[]; tools?: unknown[]; tool_choice?: unknown }
@@ -136,6 +150,8 @@ type AgentEvent = import("../src/core/events").AgentEvent
 
 beforeAll(async () => {
   await setKey("groq", "gsk_test")
+  await setKey("openrouter", "sk-or-test")
+  await setKey("mistral", "mistral-test")
   await saveConfig({ provider: "groq", model: "tooly" })
 })
 
@@ -1264,6 +1280,77 @@ test("after an arithmetic command with a number nothing read holds, the next req
     const second = lastSent(1)
     expect([command, disabled?.size ?? 0, second.includes("in the last calculation")]).toEqual([command, disabled?.size ?? 0, expected])
     if (expected) expect(second).toContain("21500000")
+  }
+})
+
+test("openrouter gets the operand note after an arithmetic command; mistral still gets no user words after tool results", async () => {
+  const win = process.platform === "win32"
+  const typo = win ? "$e = 1315800000000; $s = 21500000; $e / $s" : "awk 'BEGIN{ e = 1315800000000; s = 21500000; print e / s }'"
+  const NOTE = "in the last calculation"
+  try {
+    for (const [provider, model, nudged] of [
+      ["openrouter", "deepseek/deepseek-v4.1-flash", true],
+      ["mistral", "mistral-medium", false],
+    ] as const) {
+      await saveConfig({ provider, model })
+      bodies.length = 0
+      const r = registry()
+      r.register({ name: "shell", description: "shell", input: z.object({ command: z.string() }), readOnly: true, execute: async () => "[mã thoát 0 · 0.2s · /w]\n61200" })
+      // The model runs the same mistyped command twice, then answers.
+      respond = (_body, n) => (n === 0 ? toolCall("shell", { command: typo }, "call_1") : n === 1 ? toolCall("shell", { command: typo }, "call_2") : answer("EPS 61.200 đồng."))
+      const events = await collect(runAgent({ history: [], input: "Lợi nhuận sau thuế 1.315.800.000.000 đồng, 215.000.000 cổ phiếu. EPS?", skills: [], registry: r }))
+      const streamed = bodies.filter((b) => (b as { stream?: boolean }).stream)
+      expect([provider, streamed.length]).toEqual([provider, 3])
+      if (nudged) {
+        // A user message right after the tool message, carrying the note.
+        expect(streamed[1]!.messages.slice(-2).map((m) => m.role)).toEqual(["tool", "user"])
+        expect(lastSent(1)).toContain(NOTE)
+        expect(lastSent(1)).toContain("21500000")
+        // Rerun: the first note's numbers are not "read data", and the first note is not carried.
+        expect(lastSent(2)).toContain("21500000")
+        expect(JSON.stringify(streamed[2]!.messages).split(NOTE).length - 1).toBe(1)
+      } else {
+        for (const b of streamed) expect(b.messages.at(-1)!.role === "user" && JSON.stringify(b.messages).includes(NOTE)).toBe(false)
+        expect(streamed[1]!.messages.at(-1)!.role).toBe("tool")
+      }
+      // Never stored: the session file is written from these messages.
+      const stored = JSON.stringify(done(events).messages)
+      expect(stored).not.toContain(NOTE)
+      expect(stored).not.toContain(TOOL_NUDGE_START)
+    }
+  } finally {
+    await saveConfig({ provider: "groq", model: "tooly" })
+  }
+})
+
+test("openrouter: the nudges stay at the tail of one request, so each step's prefix matches a run without them", async () => {
+  const win = process.platform === "win32"
+  const typo = win ? "$e = 1315800000000; $s = 21500000; $e / $s" : "awk 'BEGIN{ e = 1315800000000; s = 21500000; print e / s }'"
+  const now = new Date("2026-09-28T10:00:00+07:00")
+  const run = async (disabled?: Set<"tool-nudge" | "failure-nudge" | "operand-note" | "todo-nudge">) => {
+    bodies.length = 0
+    const r = registry()
+    r.register({ name: "shell", description: "shell", input: z.object({ command: z.string() }), readOnly: true, execute: async () => "[mã thoát 0 · 0.2s · /w]\n61200" })
+    respond = (_body, n) => (n === 0 ? toolCall("shell", { command: typo }, "call_1") : n === 1 ? toolCall("current_time", {}, "call_2") : answer("EPS 61.200 đồng."))
+    const events = await collect(runAgent({ history: [], input: "EPS?", skills: [], registry: r, now, ...(disabled ? { disabled } : {}) }))
+    return { streamed: bodies.filter((b) => (b as { stream?: boolean }).stream).map((b) => b.messages), stored: done(events).messages }
+  }
+  try {
+    await saveConfig({ provider: "openrouter", model: "deepseek/deepseek-v4.1-flash" })
+    const nudged = await run()
+    const plain = await run(new Set(["tool-nudge", "failure-nudge", "operand-note", "todo-nudge"]))
+    expect(nudged.streamed.length).toBe(3)
+    expect(plain.streamed.length).toBe(3)
+    for (let i = 1; i < 3; i++) {
+      // With nudges the request ends in one extra user message; without, in the tool results.
+      expect(nudged.streamed[i]!.at(-1)!.role).toBe("user")
+      expect(plain.streamed[i]!.at(-1)!.role).toBe("tool")
+      expect(JSON.stringify(nudged.streamed[i]!.slice(0, -1))).toBe(JSON.stringify(plain.streamed[i]))
+    }
+    expect(JSON.stringify(nudged.streamed[0])).toBe(JSON.stringify(plain.streamed[0]))
+    expect(JSON.stringify(nudged.stored)).toBe(JSON.stringify(plain.stored))
+  } finally {
+    await saveConfig({ provider: "groq", model: "tooly" })
   }
 })
 

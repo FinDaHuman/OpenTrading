@@ -34,7 +34,7 @@ Xem kết quả ghép thực tế và số token từng tầng bằng lệnh `/c
   - Ngắn: `/context` hiện số token, tổng system nên dưới khoảng 2.000 token.
   - **Mỗi luật nói lý do** ("vì…") và chỉ nằm ở một chỗ: không lặp giữa `prompts/*.md` và mô tả tool.
   - Ví dụ trong prompt chỉ dùng chỗ trống (`XYZ`, `x.xxx`, `dd/mm/yyyy`), không dùng số trông như thật, để model không chép vào câu trả lời.
-  - Sau mỗi vòng kết quả tool, harness gửi thêm một `<nhac_nho>` ngắn (không lưu vào history) nhắc gom tool và định dạng số; chỉ bật cho provider đã kiểm (`TOOL_NUDGE` trong `src/core/agent.ts`).
+  - Sau mỗi vòng kết quả tool, harness gửi thêm một `<nhac_nho>` ngắn (không lưu vào history) nhắc gom tool và định dạng số; chỉ bật cho provider đã kiểm (`TOOL_NUDGE`, `nudgeAfterTools` trong `src/core/agent.ts`: Anthropic, Google, Groq, OpenAI, OpenRouter).
 - Tầng 3 (mode) và tầng 5 (danh mục đầu tư) chưa có. Khi có dữ liệu sẽ thêm thành section mới trong `src/core/prompt/assemble.ts`.
 
 **Ngân sách theo hạng model** (ước lượng bằng ký tự / 4; tiếng Việt tốn token hơn nên số liệu có dư sẵn):

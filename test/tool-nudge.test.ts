@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
-import { generateText, type LanguageModel, type ModelMessage } from "ai"
-import { TOOL_NUDGE, nudgeAfterTools } from "../src/core/agent"
+import { generateText, wrapLanguageModel, type LanguageModel, type ModelMessage } from "ai"
+import { TOOL_NUDGE, anthropicCacheMiddleware, nudgeAfterTools } from "../src/core/agent"
 import type { CatalogProvider } from "../src/core/catalog"
 import { languageModel, mergeGeminiTurns } from "../src/core/providers"
 
@@ -54,6 +54,46 @@ test("google: the nudge is merged into the function-response turn, so turns alte
   ])
 })
 
+/** The body a catalog route sends for `messages`, captured at fetch (no network). */
+async function routeBody(npm: string, modelId: string, api?: string, cacheMarks = false) {
+  const realFetch = globalThis.fetch
+  let sent: { messages: { role: string; content: unknown }[] } | undefined
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    sent = JSON.parse(String(init?.body))
+    throw new Error("captured")
+  }) as unknown as typeof fetch
+  try {
+    const provider = { id: "openrouter", name: "OpenRouter", env: [], npm, ...(api ? { api } : {}), models: { [modelId]: { id: modelId, name: "m", tool_call: true } } }
+    const raw = languageModel(provider as unknown as CatalogProvider, modelId, "x")
+    const model = cacheMarks ? wrapLanguageModel({ model: raw, middleware: anthropicCacheMiddleware() }) : raw
+    await generateText({ model, messages, maxRetries: 0 }).catch(() => {})
+  } finally {
+    globalThis.fetch = realFetch
+  }
+  return sent!
+}
+
+test("openrouter: the nudge is a user message right after the tool message (Chat Completions)", async () => {
+  const sent = await routeBody("@openrouter/ai-sdk-provider", "deepseek/deepseek-v4.1-flash")
+  expect(sent.messages.map((m) => m.role)).toEqual(["user", "assistant", "tool", "user"])
+  expect(sent.messages.at(-1)!.content).toBe(TOOL_NUDGE)
+})
+
+test("claude on openrouter (Messages API): the nudge joins the tool results in one user turn", async () => {
+  const sent = await routeBody("@openrouter/ai-sdk-provider", "anthropic/claude-sonnet-4.6")
+  expect(sent.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"])
+  expect((sent.messages.at(-1)!.content as { type: string }[]).map((p) => p.type)).toEqual(["tool_result", "text"])
+})
+
+test("claude on openrouter: with the nudge the tool result keeps its cache mark, so the next step reads through it", async () => {
+  const sent = await routeBody("@openrouter/ai-sdk-provider", "anthropic/claude-sonnet-4.6", undefined, true)
+  const last = sent.messages.at(-1)!.content as { type: string; cache_control?: unknown }[]
+  expect(last.map((p) => [p.type, !!p.cache_control])).toEqual([
+    ["tool_result", true],
+    ["text", true],
+  ])
+})
+
 test("mergeGeminiTurns only joins neighbours with the same role", () => {
   const merged = mergeGeminiTurns([
     { role: "user", parts: [{ text: "a" }] },
@@ -76,6 +116,13 @@ test("the nudge is sent only on routes whose request shape was checked", () => {
   expect(nudgeAfterTools(target("@ai-sdk/mistral"))).toBe(false)
   expect(nudgeAfterTools(target("@ai-sdk/openai", "https://x.test/v1"))).toBe(false)
   expect(nudgeAfterTools(target("@ai-sdk/openai-compatible", "https://x.test/v1"))).toBe(false)
+  expect(nudgeAfterTools(target("@ai-sdk/groq"))).toBe(true)
+  // OpenRouter itself (no base URL, or its own host); a gateway reusing its SDK is not.
+  expect(nudgeAfterTools(target("@openrouter/ai-sdk-provider"))).toBe(true)
+  expect(nudgeAfterTools(target("@openrouter/ai-sdk-provider", "https://openrouter.ai/api/v1"))).toBe(true)
+  expect(nudgeAfterTools(target("@openrouter/ai-sdk-provider", "https://gateway.example/v1"))).toBe(false)
+  // DeepSeek direct speaks through the OpenAI-compatible SDK: not opened.
+  expect(nudgeAfterTools(target("@ai-sdk/openai-compatible", "https://api.deepseek.com/v1"))).toBe(false)
   expect(nudgeAfterTools(undefined)).toBe(false)
 })
 
