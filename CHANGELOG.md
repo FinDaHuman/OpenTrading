@@ -16,6 +16,11 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ### Fixed
 
+- A PowerShell calculation whose label holds `$(…)` with arithmetic in it runs at once (`"P/E = $($pe*100) %"`,
+  `"r = $([math]::Round($r, 2))"`): it was the label models wrote most often that did not run (3 of 6 refused shell
+  commands on 18/12 with DeepSeek, Haiku and GPT-6 Luna). Inside `$(…)` only one expression over numbers, variables
+  already assigned and the listed `[math]` functions is taken, read by the same grammar; a command, a string, `;`, a
+  member, an array or a nested `$(…)` there still does not run. All 5 such commands seen in 12/2026 now run.
 - More PowerShell calculations run at once instead of coming back to be rewritten (24 of 106 shell commands in the
   sessions of 12/2026 did, each costing a request):
   - a label may hold `<` and `>` (`"30/10 -> nay % = " + …`): inside a string they are plain text;

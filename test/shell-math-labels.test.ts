@@ -50,6 +50,10 @@ const OK: [string, string][] = [
   ['$last = 45.3; "1 thang (30/10 51.51 -> 45.3) % = " + (($last/51.51 - 1) * 100)', "1 thang (30/10 51.51 -> 45.3) % = -12.05"],
   ['$a = 1; $b = 2; "a < b: $a<$b, $b>$a"', "a < b: 1<2, 2>1"],
   ['"(1+g)^3 = " + [math]::Pow(1.1, 3)', "(1+g)^3 = 1.331"], // ^ in a label stays text; only ^ in code is refused
+  // 12/2026: arithmetic in $(…), the label models wrote most often that did not run (3 of 6 refusals in the paid probe).
+  ['$a = 2.5; "x % = $($a*100) %, r=$([math]::Round($a/3, 4))"', "x % = 250 %, r=0.8333"],
+  ['$x = 1.5; "$($x)"', "1.5"],
+  ['$x = 1; "a $( $x + 2 )b$($x)"', "a 3b1"],
   ['"{0} {1} {2} {3} {4} {5} {6} {7} {8} {9} q={10:N1}" -f 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10', "0 1 2 3 4 5 6 7 8 9 q=10.0"],
 ]
 OK.splice(OK.findIndex(([c]) => c.includes("-f$x")), 1, ['$x=2;"k={0}"-f$x', "k=2"])
@@ -62,8 +66,22 @@ const CR = "\r"
 const HOSTILE = [
   // ── what PowerShell expands or runs in a string ──
   '"$(Get-Date) 1"; 1',
-  '$x = 1; "$($x)"',
-  '$x = 1; "a $( $x )"',
+  // $(…) holds one arithmetic expression and nothing else.
+  '$x = 1; "$(Get-Date)"',
+  '$x = 1; "$(1; Get-Date)"',
+  '$x = 1; "$($x.Length)"',
+  '$x = 1; "$(@(1))"',
+  '$x = 1; "$($(1))"',
+  '$x = 1; "$($y)"',
+  '$x = 1; "$(1,2)"',
+  '$x = 1; "$($x = 2)"',
+  '$x = 1; "$()"',
+  '$x = 1; "$(1"',
+  '$x = 1; "$(1 -gt 0)"',
+  '$x = 1; "$([math]::Round(\'5\'))"',
+  '$x = 1; "$(iex 1)"',
+  '$x = 1; "$($env:PATH)"',
+  '$x = 1; "$(${x})"',
   '$x = 1; "${x}"',
   '$x = 1; "${env:PATH}"',
   '"$env:PATH"; 1',
@@ -418,7 +436,7 @@ test("a long hostile label is judged at once: no pattern backtracks", () => {
 const CHECKER = String.raw`
 param($File)
 $lines = [IO.File]::ReadAllLines($File)
-$allowed = 'ScriptBlockAst NamedBlockAst PipelineAst CommandExpressionAst AssignmentStatementAst BinaryExpressionAst UnaryExpressionAst ParenExpressionAst ConstantExpressionAst StringConstantExpressionAst ExpandableStringExpressionAst VariableExpressionAst InvokeMemberExpressionAst TypeExpressionAst ArrayLiteralAst'.Split(' ')
+$allowed = 'ScriptBlockAst NamedBlockAst PipelineAst CommandExpressionAst AssignmentStatementAst BinaryExpressionAst UnaryExpressionAst ParenExpressionAst ConstantExpressionAst StringConstantExpressionAst ExpandableStringExpressionAst VariableExpressionAst InvokeMemberExpressionAst TypeExpressionAst ArrayLiteralAst SubExpressionAst StatementBlockAst'.Split(' ')
 # Not a member's name (Round in [math]::Round): that one is a bare word.
 function IsText($n) { ($n -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $n.StringConstantType -ne 'BareWord') -or ($n -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) }
 for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -441,6 +459,13 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
       if ($n.Splatted -or -not $n.VariablePath.IsUnqualified -or $n.VariablePath.UserPath -cnotmatch '^[A-Za-z_][A-Za-z0-9_]*$') { $bad += 'variable ' + $n.VariablePath.UserPath }
     }
     if ($type -eq 'TypeExpressionAst' -and $n.TypeName.FullName -ne 'math') { $bad += 'type' }
+    # $(…) only inside a label, holding one statement with no text and no assignment.
+    if ($type -eq 'SubExpressionAst') {
+      if (-not ($n.Parent -is [System.Management.Automation.Language.ExpandableStringExpressionAst])) { $bad += 'subexpression outside a label' }
+      if ($n.SubExpression.Statements.Count -ne 1 -or $n.SubExpression.Traps) { $bad += 'subexpression of statements' }
+      if ($n.FindAll({ (IsText $args[0]) -or $args[0] -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true).Count) { $bad += 'text or assignment in a subexpression' }
+    }
+    if ($type -eq 'StatementBlockAst' -and -not ($n.Parent -is [System.Management.Automation.Language.SubExpressionAst])) { $bad += 'block' }
     if ($type -eq 'InvokeMemberExpressionAst') {
       if (-not $n.Static -or $n.Expression.GetType().Name -ne 'TypeExpressionAst') { $bad += 'member' }
       if ($n.FindAll({ IsText $args[0] }, $true).Count) { $bad += 'text in a call' }
@@ -489,7 +514,7 @@ function random(seed: number) {
   }
 }
 const SCRAPS = [
-  '"', '"', '"a"', '"a = $x"', '" + "', "$x", "$y", "$", "$(", "${", "$env:", "`", "'", "@", "\u201c", "\u201d", "\u201e", "\u2018", "\u2013", "\u2014", "-f", " -f ", "{0}", "{0:N2}", "{1}", "{", "}", "(", ")", "[", "]", "[math]::Round(", "[math]::", "::", ":", ".", ",", ";", "\n", "\r", "\r\n", "\u0000", "\u0085", "\u2028", "\u00a0", " ", "  ", "\t", "+", "-", "*", "/", "%", "=", "+=", "#", "# c", "?", "|", "&", ">", "1", "2.5", "1e3", "x", "é", "\u0300", "$x = 1;", "$x=2\n", "$y = $x;", "1; ", "Get-Date", "iex",
+  '"', '"', '"a"', '"a = $x"', '" + "', "$x", "$y", "$", "$(", "$($x)", "$(1+2)", "$( $x * 2 )", "${", "$env:", "`", "'", "@", "\u201c", "\u201d", "\u201e", "\u2018", "\u2013", "\u2014", "-f", " -f ", "{0}", "{0:N2}", "{1}", "{", "}", "(", ")", "[", "]", "[math]::Round(", "[math]::", "::", ":", ".", ",", ";", "\n", "\r", "\r\n", "\u0000", "\u0085", "\u2028", "\u00a0", " ", "  ", "\t", "+", "-", "*", "/", "%", "=", "+=", "#", "# c", "?", "|", "&", ">", "1", "2.5", "1e3", "x", "é", "\u0300", "$x = 1;", "$x=2\n", "$y = $x;", "1; ", "Get-Date", "iex",
 ]
 
 /** Accepted commands mutated (a scrap inserted, replaced or removed), and scraps strung together. */
@@ -512,7 +537,7 @@ function fuzz(seed: number, count: number): string[] {
 
 test.each([...ENGINES])("the parser of %s sees only arithmetic and labels in what the grammar accepts", async (_, engine) => {
   // The checker itself: it must see through what the grammar refuses.
-  const caught = ['"$(1)"', '"a\u201d; Get-Date; "b"', '5"a"', '"$env:PATH"', '"a".Length', '"a" * 3', '"{0}" -f 5 * 3', '$s = "a"', '1 > x', '"a" | iex', '1 + "a"', "[math]::Round('5')", '$x = 1; "$x: b"', "1 }; { 2", '"$ròng"']
+  const caught = ['"$(Get-Date)"', '"$(1; 2)"', '"a\u201d; Get-Date; "b"', '5"a"', '"$env:PATH"', '"a".Length', '"a" * 3', '"{0}" -f 5 * 3', '$s = "a"', '1 > x', '"a" | iex', '1 + "a"', "[math]::Round('5')", '$x = 1; "$x: b"', "1 }; { 2", '"$ròng"']
   expect((await violations(engine, caught)).length).toBe(caught.length)
   const accepted = [...OK.map(([c]) => c), ...fuzz(Number(process.env.OT_FUZZ_SEED ?? 268), Number(process.env.OT_FUZZ ?? 6_000))]
   if (process.env.OT_FUZZ) console.log("accepted", accepted.length)
@@ -553,7 +578,7 @@ const REFUSED: [string, string, string][] = [
   // 12/2026: CAGR with ^ after a Python rewrite; it went to the approval gate and failed twice.
   ["power", "[math]::Pow", '$after = 1.5e9; $tot = 1e9; $r = ($after/$tot)^(1/17)-1; "cagr={0:N4}" -f ($r*100)'],
   ["power", "[math]::Pow", "$a = 2; $a^2"],
-  ["subexpression", "$(…)", '$E=12400; $V=$E+7850; "V=$V"; "E/V=$([math]::Round($E/$V,6))"'],
+  ["subexpression", "$(…)", '$E=12400; $V=$E+7850; "V=$V"; "E/V=$($E.ToString())"'],
   ["joined", "in brackets", '$a = 3; $b = 5; "Tong = " + $a + $b'],
   ["unassigned", "before any statement assigned it", '$a = 3*2; "Tong = $tong"'],
   ["unassigned", "before any statement assigned it", "$x = 5; $y*2"],
