@@ -93,7 +93,7 @@ function describe(shell: ShellInfo, present?: ReadonlySet<string>, mode?: Permis
     (mode === "bypass"
       ? `Commands run immediately as written; nobody approves them. ${bypassMath(ps, python())} Keep all digits in intermediate steps; round only the final result. Write a short description of what the command does. Default timeout`
       : `${mathHint(shell)} ` +
-        `A calculation written in Python, or with arrays or loops, does not run; the reply gives the form to rewrite it in. Listing workspace directories (ls, dir, pwd) also runs at once. Any other command needs the user's approval; write a short description so the user knows what it does. Default timeout`) +
+        `Listing workspace directories (ls, dir, pwd) also runs at once. Any other command needs the user's approval; write a short description so the user knows what it does. Default timeout`) +
     ` ${DEFAULT_TIMEOUT_MS / 1000}s, max ${MAX_TIMEOUT_MS / 1000}s; long output is saved to a file${has("read_file") ? " to read on with read_file" : ""}.`
   )
 }
