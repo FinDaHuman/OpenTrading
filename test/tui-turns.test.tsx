@@ -172,6 +172,33 @@ test("a promise the stop gate sends back leaves the screen: the notice stays, th
   expect(shown).toHaveLength(1)
 })
 
+test("an answer cut by a dropped connection leaves the screen; the turn goes on and the answer shows once", async () => {
+  const prompt = "ĐỨT-GIỮA mấy giờ?"
+  await setup.mockInput.typeText(prompt)
+  setup.mockInput.pressEnter()
+  const frame = await turnEnded(prompt)
+  show(frame)
+  expect(frame).not.toContain("CÂU-BỊ-CẮT")
+  expect(frame).toContain("CÂU-ĐẦY-ĐỦ")
+  expect(frame).not.toContain("Lỗi 200")
+  const { shown, stored } = lastTurnAnswers(prompt)
+  expect(shown).toEqual(stored)
+  expect(shown).toHaveLength(1)
+})
+
+test("an answer cut on the turn's first request leaves the screen; the prompt above it stays", async () => {
+  const prompt = "ĐỨT-ĐẦU chào"
+  await setup.mockInput.typeText(prompt)
+  setup.mockInput.pressEnter()
+  const frame = await turnEnded(prompt)
+  show(frame)
+  expect(frame).not.toContain("ĐẦU-BỊ-CẮT")
+  expect(frame).toContain(`❯ ${prompt}`)
+  const { shown, stored } = lastTurnAnswers(prompt)
+  expect(shown).toEqual(stored)
+  expect(shown).toHaveLength(1)
+})
+
 test("a preamble beside a tool call, then an empty step: the preamble leaves the screen as it leaves history", async () => {
   const prompt = "DẠO-ĐẦU mấy giờ?"
   await setup.mockInput.typeText(prompt)

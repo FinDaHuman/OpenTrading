@@ -115,6 +115,10 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
     overflowing: 0,
     /** Requests of the "DẠO-ĐẦU" turn after its tool result (the first one writes nothing). */
     preambleAfterTool: 0,
+    /** Requests of the "ĐỨT-GIỮA" turn after its tool result (the first one loses its connection mid-answer). */
+    droppedAfterTool: 0,
+    /** Requests of the "ĐỨT-ĐẦU" turn (the first one loses its connection mid-answer). */
+    droppedFirst: 0,
     /** Subagent requests wait for this before answering (their rows stay "running"). */
     childGate: undefined as Promise<void> | undefined,
     /** A "CON-DOC" subagent waits for this after its first tool (between two model steps). */
@@ -259,6 +263,41 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
         if (!last.includes("without any tool call")) return sseOf(chunk({ role: "assistant", content: "Mình sẽ lấy giờ hiện tại:" }) + chunk({}, "stop") + "data: [DONE]\n\n")
         const call = { index: 0, id: "call_promised", type: "function", function: { name: "current_time", arguments: "{}" } }
         return sseOf(chunk({ role: "assistant", tool_calls: [call] }) + chunk({}, "tool_calls") + "data: [DONE]\n\n")
+      }
+      // "ĐỨT-ĐẦU": the turn's first request loses its connection mid-answer, then the answer.
+      const firstDropAt = request.messages.findLastIndex((m) => m.role === "user" && JSON.stringify(m.content ?? "").includes("ĐỨT-ĐẦU"))
+      if (firstDropAt >= 0 && request.messages.slice(firstDropAt + 1).every((m) => m.role !== "user" || JSON.stringify(m.content ?? "").includes("<nhac_nho>"))) {
+        if (mock.droppedFirst++ === 0) {
+          const enc = new TextEncoder()
+          const body = new ReadableStream({
+            start(c) {
+              c.enqueue(enc.encode(chunk({ role: "assistant", content: "ĐẦU-BỊ-CẮT đang " })))
+              setTimeout(() => c.error(new TypeError("terminated")), 5)
+            },
+          })
+          return new Response(body, { headers: { "content-type": "text/event-stream" } })
+        }
+        return sseOf(chunk({ role: "assistant", content: "Trả lời lại. HẾT-CÂU-TRẢ-LỜI" }) + chunk({}, "stop") + "data: [DONE]\n\n")
+      }
+      // "ĐỨT-GIỮA": the clock, then an answer whose connection drops mid-way (status 200), then the answer.
+      const dropAt = request.messages.findLastIndex((m) => m.role === "user" && JSON.stringify(m.content ?? "").includes("ĐỨT-GIỮA"))
+      if (dropAt >= 0 && request.messages.slice(dropAt + 1).every((m) => m.role !== "user" || JSON.stringify(m.content ?? "").includes("<nhac_nho>"))) {
+        if (!request.messages.slice(dropAt).some((m) => m.role === "tool")) {
+          mock.droppedAfterTool = 0
+          const call = { index: 0, id: "call_dropped", type: "function", function: { name: "current_time", arguments: "{}" } }
+          return sseOf(chunk({ role: "assistant", tool_calls: [call] }) + chunk({}, "tool_calls") + "data: [DONE]\n\n")
+        }
+        if (mock.droppedAfterTool++ === 0) {
+          const enc = new TextEncoder()
+          const body = new ReadableStream({
+            start(c) {
+              c.enqueue(enc.encode(chunk({ role: "assistant", content: "CÂU-BỊ-CẮT đang " })))
+              setTimeout(() => c.error(new TypeError("terminated")), 5)
+            },
+          })
+          return new Response(body, { headers: { "content-type": "text/event-stream" } })
+        }
+        return sseOf(chunk({ role: "assistant", content: "Bây giờ là 10:00. CÂU-ĐẦY-ĐỦ HẾT-CÂU-TRẢ-LỜI" }) + chunk({}, "stop") + "data: [DONE]\n\n")
       }
       // "DẠO-ĐẦU": a preamble beside the clock call, then a step that writes nothing; reminded, the answer.
       const preambleAt = request.messages.findLastIndex((m) => m.role === "user" && JSON.stringify(m.content ?? "").includes("DẠO-ĐẦU"))

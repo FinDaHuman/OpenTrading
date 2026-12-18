@@ -634,12 +634,13 @@ async function sendTurn(
     return { lines: state.lines.length, current, length: open?.kind === "assistant" ? open.text.length : 0 }
   }
   let stepMarks: [StepMark, StepMark, StepMark] = [mark(), mark(), mark()]
-  const retract = (steps: 1 | 2) => {
+  const retract = (steps: 0 | 1 | 2) => {
     pending = ""
     if (flushTimer) clearTimeout(flushTimer)
     flushTimer = undefined
     cards = cardStreamFilter()
-    const from = steps === 2 ? stepMarks[0] : stepMarks[1]
+    // stepMarks[2] is where the request still streaming began (0: a stream cut mid-step).
+    const from = stepMarks[2 - steps]!
     if (live()) {
       setState(
         produce((s) => {

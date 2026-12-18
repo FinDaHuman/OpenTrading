@@ -21,9 +21,10 @@ export type AgentEvent =
    * history (dropFinalText): a UI takes what it showed of that request off the screen, so the
    * user does not read two answers in a row. Text output (`ot -p`) and eval traces keep it.
    * `steps`: how many of the last model requests that is: 2 when the last one wrote nothing and the
-   * text dropped is the preamble written beside the previous request's tool calls.
+   * text dropped is the preamble written beside the previous request's tool calls; 0 when the
+   * connection dropped mid-request and that unfinished request's text is written again.
    */
-  | { type: "retract"; steps: 1 | 2 }
+  | { type: "retract"; steps: 0 | 1 | 2 }
   /** A suggestion card the final answer ended with, checked, before "done" (spec 007); the TUI gives it an id. */
   | { type: "card"; card: CardDraft }
   /**

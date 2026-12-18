@@ -51,7 +51,7 @@ import { sanitize, serverPrefix } from "./mcp/naming"
 import type { SchemaFlavor } from "./mcp/schema"
 import { isContextOverflow, pruneAttachments, pruneToolResults, tokensOf } from "./compact"
 import { isAttachmentText } from "./mentions"
-import { classifyFailure, retryMiddleware, type RetryNotice, type RetryOptions } from "./retry"
+import { abortableSleep, backoff, classifyFailure, retryMiddleware, sleptMs, type RetryNotice, type RetryOptions } from "./retry"
 import { activationOrder, loadedTools } from "./tools/loaded"
 import { RENAMED_TOOLS, renamedInput } from "./tools/renamed"
 import { operandNote, pythonComputation, untracedOperands } from "./loop/operands"
@@ -390,6 +390,15 @@ export function dropFinalText(messages: ModelMessage[]): ModelMessage[] {
  * the screen: 2 when the last request wrote no message at all (`requests` counts it, the messages do
  * not), so the text dropped is the one written beside the tool calls of the request before it.
  */
+/** Runs sent again after the stream broke mid-way, per turn (a provider that keeps dropping fails the turn). */
+export const STREAM_RESUMES = 2
+/** The result of a call cut by a dropped connection: the model may call it again. */
+const STREAM_CUT = "Tool interrupted: the connection to the model dropped before its result came back. Call it again if you still need it."
+
+const callsTools = (m: ModelMessage) => Array.isArray(m.content) && m.content.some((p) => p.type === "tool-call")
+const assistantText = (m: ModelMessage) =>
+  typeof m.content === "string" ? m.content : Array.isArray(m.content) ? m.content.map((p) => (p.type === "text" ? p.text : "")).join("") : ""
+
 export function droppedRequests(response: ModelMessage[], requests: number): 1 | 2 {
   const index = response.findLastIndex((m) => m.role === "assistant")
   const assistants = response.filter((m) => m.role === "assistant").length
@@ -596,6 +605,8 @@ interface Outcome {
   /** Completed steps of this turn (assistant calls + their tool results), for aborted turns. */
   bufferText?: boolean
   progress: ModelMessage[]
+  /** Where in `progress` the step cut before its finish starts (a run that failed mid-step). */
+  openStepAt?: number
   /** Harness markup taken out of the streamed text (loop/markup.ts); undefined = shown as written. */
   markup?: Set<string>
 }
@@ -655,6 +666,8 @@ async function* relay(
   // conversion as the tool set (text, images only for a model that sees them, never the
   // chart payload), errors cleaned, provider metadata (Gemini thought signatures) kept.
   let stepText = ""
+  /** A step started and not finished: what a failure flushes is that step's part. */
+  let stepOpen = false
   // Markup never reaches the screen: one filter per step, emptied when the step ends.
   let shown: MarkupFilter | undefined
   const stepCalls: Omit<ToolCallPart, "type">[] = []
@@ -706,6 +719,7 @@ async function* relay(
       rearm()
       switch (part.type) {
         case "start-step":
+          stepOpen = true
           shown = outcome.markup ? markupStreamFilter() : undefined
           outcome.steps++
           outcome.stepText = ""
@@ -722,6 +736,7 @@ async function* relay(
             for (const tag of shown?.tags ?? []) outcome.markup?.add(tag)
           }
           flushProgress()
+          stepOpen = false
           outcome.rawFinish = part.rawFinishReason
           outcome.finish = part.finishReason
           const note = (part.providerMetadata?.google as { finishMessage?: unknown } | undefined)?.finishMessage
@@ -801,6 +816,7 @@ async function* relay(
     else outcome.failure = error
   } finally {
     // A turn cut mid-step still keeps what completed: the abort path reads outcome.progress.
+    if (stepOpen) outcome.openStepAt = outcome.progress.length
     flushProgress()
     clearTimeout(stallTimer)
   }
@@ -1653,6 +1669,8 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   /** Response messages kept so far (a recovered run's broken final step is dropped). */
   let kept: ModelMessage[] = []
   const recoveries: RecoveryKind[] = []
+  /** Runs sent again after the connection dropped mid-stream. */
+  let resumes = 0
   let rescue: Rescue | undefined
   // The request whose usage measures the context (the last run).
   let measured: { steps: PromiseLike<{ usage: LanguageModelUsage }[]> } | undefined
@@ -1698,6 +1716,37 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
       outcome.failure = new Error(stallMessage(stallMs))
     }
     outcome.progress = [...kept, ...last.progress]
+    // The connection dropped mid-stream (retry.ts: network; the request itself is retried by
+    // retryMiddleware, but a stream that broke after it began is not): what completed stays, so a
+    // tool that ran is not run again, and the run goes on from there. Before, the turn failed
+    // with "Lỗi 200" after ten tool calls (18/12, gpt-6-luna; 03/12, a subagent).
+    // Not past the turn's caps: run() always sends at least one request.
+    const room = stepsUsed < maxSteps && !(budget && budget.remaining() <= 0)
+    if (outcome.failure && !outcome.aborted && !stalled && room && resumes < STREAM_RESUMES && classifyFailure(outcome.failure).kind === "network") {
+      resumes++
+      const open = last.openStepAt === undefined ? [] : last.progress.slice(last.openStepAt)
+      // A step cut while it wrote its answer is dropped, on screen too, and written again; a step
+      // that called tools keeps its calls (one left without a result is closed as interrupted).
+      const answerOnly = open.length > 0 && open.every((m) => m.role === "assistant" && !callsTools(m))
+      const done = answerOnly ? last.progress.slice(0, last.openStepAt) : last.progress
+      kept = closeDanglingToolCalls([...kept, ...done], STREAM_CUT).messages
+      if (answerOnly) {
+        yield { type: "retract", steps: 0 }
+        const cut = open.map(assistantText).join("")
+        if (outcome.text.endsWith(cut)) outcome.text = outcome.text.slice(0, outcome.text.length - cut.length)
+      }
+      const delayMs = backoff(resumes)
+      yield { type: "retry", attempt: resumes, max: STREAM_RESUMES, delayMs, until: Date.now() + sleptMs(delayMs), label: classifyFailure(outcome.failure).label }
+      try {
+        await abortableSleep(delayMs, opts.signal)
+      } catch {
+        outcome.aborted = true
+        outcome.progress = kept
+        break
+      }
+      outcome.failure = undefined
+      continue
+    }
     if (outcome.aborted || outcome.failure) break
     let response: ModelMessage[]
     try {

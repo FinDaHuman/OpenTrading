@@ -4,7 +4,7 @@ import { loadConfig } from "./config"
 import { loadCatalog, type CatalogProvider } from "./catalog"
 import { routingFor, type OpenRouterRouting } from "./openrouter-routing"
 import { gapsLine } from "./loop/failures"
-import { describeFailure } from "./retry"
+import { classifyFailure, describeFailure } from "./retry"
 import { shortLabel } from "./tools/label"
 import { SOURCE_FAILED_PREFIX } from "./tools/outcome"
 
@@ -65,6 +65,9 @@ export function describeError(error: unknown): string {
   if (status === 429) return describeFailure(error) ?? "Hết quota hoặc bị giới hạn tốc độ (429). Thử lại sau hoặc đổi model."
   if (status === 400 && /tool/i.test(e?.message ?? "") && /support/i.test(e?.message ?? ""))
     return "Model này không hỗ trợ gọi tool (400). Gõ /model để chọn model khác."
+  // A stream that broke after a 200, still broken after the resends (agent.ts STREAM_RESUMES).
+  if (status !== undefined && status >= 200 && status < 300 && classifyFailure(error).kind === "network")
+    return "Kết nối tới model bị ngắt giữa chừng, gửi lại vẫn không được. Thử lại sau hoặc đổi model (/model)."
   const message = e?.message ?? String(error)
   return status ? `Lỗi ${status}: ${message}` : message
 }

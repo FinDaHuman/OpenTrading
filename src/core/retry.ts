@@ -84,6 +84,14 @@ export function classifyFailure(error: unknown): Failure {
     if (DAILY.test(text)) return { kind: "daily-quota", label: "hết quota ngày" }
     return { kind: "rate-limit", delayMs: requestedDelay(e), label: "bị giới hạn tốc độ (429)" }
   }
+  // A 2xx whose stream then broke (the SDK's "Failed to process successful response" with a
+  // cause like "terminated"): the connection dropped mid-way after the provider had accepted the
+  // request (18/12: a gpt-6-luna turn and, on 03/12, a nemotron subagent died of it after 10 tool
+  // calls). Only a network cause: a 200 whose JSON or schema does not parse fails alike every time.
+  if (status !== undefined && status >= 200 && status < 300) {
+    const cause = (e.cause ?? {}) as ErrorShape
+    if (NETWORK.test(`${cause.name ?? ""} ${cause.message ?? ""}`)) return { kind: "network", label: "kết nối bị ngắt giữa chừng" }
+  }
   if (status !== undefined) {
     if (RETRY_STATUS.has(status) || (status >= 500 && status < 600)) return { kind: "overloaded", label: `provider lỗi tạm thời (${status})` }
     if (e.isRetryable === true) return { kind: "overloaded", label: `provider lỗi tạm thời (${status})` }
