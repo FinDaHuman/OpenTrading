@@ -33,6 +33,7 @@ test("#268: a PowerShell label is no format: the figures typed in it and between
   expect(texts('"a"; $x = 21500000; "lai % = $x"')).toEqual(["21500000"])
   // A value's place and its format are not figures, nor is a name with a digit in it.
   expect(texts('"MA20 {0:N3} {5:F2}%" -f 48.5')).toEqual(["48.5"])
+  expect(texts('"pe={10:N2} {11}" -f 48.5')).toEqual(["48.5"])
   // awk and Python as before: a printf format, a path.
   expect(texts(String.raw`awk 'BEGIN{printf "lai 3 nam %.2f%%\n", 48.5*2}'`)).toEqual(["48.5", "2"])
 })

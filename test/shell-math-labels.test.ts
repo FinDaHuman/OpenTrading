@@ -46,6 +46,11 @@ const OK: [string, string][] = [
   ['"k={0:f1}" -F 2', "k=2.0"],
   ['"k={0}"-f$x;1', ""], // replaced below: $x must be assigned
   ['"" + 5', "5"],
+  // 12/2026: an arrow or a comparison in the text (6 of 24 refused commands), a line of 11 figures.
+  ['$last = 45.3; "1 thang (30/10 51.51 -> 45.3) % = " + (($last/51.51 - 1) * 100)', "1 thang (30/10 51.51 -> 45.3) % = -12.05"],
+  ['$a = 1; $b = 2; "a < b: $a<$b, $b>$a"', "a < b: 1<2, 2>1"],
+  ['"(1+g)^3 = " + [math]::Pow(1.1, 3)', "(1+g)^3 = 1.331"], // ^ in a label stays text; only ^ in code is refused
+  ['"{0} {1} {2} {3} {4} {5} {6} {7} {8} {9} q={10:N1}" -f 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10', "0 1 2 3 4 5 6 7 8 9 q=10.0"],
 ]
 OK.splice(OK.findIndex(([c]) => c.includes("-f$x")), 1, ['$x=2;"k={0}"-f$x', "k=2"])
 
@@ -175,8 +180,6 @@ const HOSTILE = [
   '"a\ud800b"; 1',
   '"a\u{1f4a9}b"; 1',
   '"a\uff21b"; 1',
-  '"a > b"; 1',
-  '"a < b"; 1',
   '"a | b"; 1',
   '"a & b"; 1',
   // ── what may stand next to a string ──
@@ -203,6 +206,10 @@ const HOSTILE = [
   '"a"|Out-File x; 1',
   '"a" | iex; 1',
   '"a" > x; 1',
+  '"a" < x; 1',
+  '"{0} {10}" -f 1, 2', // a place with no value
+  '"{100}" -f 1',
+  '"{0,99}" -f 1',
   '"a" >> x; 1',
   '"a" 2>&1; 1',
   '& "calc"; 1',
@@ -367,7 +374,7 @@ test("PowerShell labels: everything else stays refused", () => {
 
 test("every Unicode code point that is not plain label text is refused in a label, as any quote or dash is outside one", () => {
   // Letters with Vietnamese marks and a few signs; everything else PowerShell might give a meaning to is out.
-  const allowed = /^[ %()*+,\-./0-9:;=?A-Z^_a-zÀ-ɏ\u0300-\u036fḀ-ỿ\u20ab\u00b0\u00b1\u00d7\u00f7\u2248]$/
+  const allowed = /^[ %()*+,\-./0-9:;<=>?A-Z^_a-zÀ-ɏ\u0300-\u036fḀ-ỿ\u20ab\u00b0\u00b1\u00d7\u00f7\u2248]$/
   for (let cp = 0; cp < 0x10000; cp++) {
     const ch = String.fromCharCode(cp)
     if (ch === '"') continue // ends the string: covered above
@@ -375,7 +382,7 @@ test("every Unicode code point that is not plain label text is refused in a labe
     if (inside !== allowed.test(ch)) throw new Error(`U+${cp.toString(16)} in a label: ${inside}`)
     // Glued after a variable's name: only characters PowerShell ends a name at, and never a scope or an index.
     const after = mathOnlyCommand(`$x = 1; "$x${ch} b"`, PS)
-    if (after !== /^[ %),\-./;=*+^]$/.test(ch)) throw new Error(`U+${cp.toString(16)} after $x: ${after}`)
+    if (after !== /^[ %),\-./;<=>*+^]$/.test(ch)) throw new Error(`U+${cp.toString(16)} after $x: ${after}`)
     // Outside strings nothing beyond ASCII (and whitespace as before) was ever a token.
     if (cp > 0x7f && mathOnlyCommand(`"a"${ch}+ 1`, PS)) throw new Error(`U+${cp.toString(16)} outside a string`)
   }
@@ -543,6 +550,9 @@ const REFUSED: [string, string, string][] = [
   ["write", "Write-Output", '$steel=(2015.3-1842.6)/1842.6*100; Write-Output ("steel pct change={0:F6}" -f $steel)'],
   ["brackets", "brackets do not match", "$f=(51.8-45.2)/51.8*100; $g=(51.8-44.7)/51.8*100; [math]::Max($f,[math]::Max($g,$f)]; [math]::Round($g,3)"],
   ["brackets", "brackets do not match", "$f=(51.8-45.2/51.8*100; $f"],
+  // 12/2026: CAGR with ^ after a Python rewrite; it went to the approval gate and failed twice.
+  ["power", "[math]::Pow", '$after = 1.5e9; $tot = 1e9; $r = ($after/$tot)^(1/17)-1; "cagr={0:N4}" -f ($r*100)'],
+  ["power", "[math]::Pow", "$a = 2; $a^2"],
   ["subexpression", "$(…)", '$E=12400; $V=$E+7850; "V=$V"; "E/V=$([math]::Round($E/$V,6))"'],
   ["joined", "in brackets", '$a = 3; $b = 5; "Tong = " + $a + $b'],
   ["unassigned", "before any statement assigned it", '$a = 3*2; "Tong = $tong"'],

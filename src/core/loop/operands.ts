@@ -56,8 +56,8 @@ export const pythonComputation = (command: string) => PYTHON_RUN.test(command)
  * comes back as the command's output, so it is checked like an operand.
  */
 const FORMATS_AND_PATHS = /^\s*(?:awk|python3?|py|cat)\b/
-/** A value's place in a -f format (`{5:N2}`): a position, not a figure. */
-const FORMAT_ITEM = /\{\d(?::[A-Za-z]\d{0,2})?\}/g
+/** A value's place in a -f format (`{5:N2}`, `{12:N0}`): a position, not a figure. */
+const FORMAT_ITEM = /\{\d{1,2}(?::[A-Za-z]\d{0,2})?\}/g
 
 /** The numbers typed into an arithmetic command, with the decimals they were written with. */
 export function operandsOf(command: string): { text: string; value: number; decimals: number }[] {

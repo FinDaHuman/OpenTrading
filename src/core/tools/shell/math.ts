@@ -215,17 +215,22 @@ const LABEL = /^(?:\\[nt]|[^\\"'\x00-\x1f\x7f])*$/
  * signs. Not here: quotes of any kind (PowerShell ends a string at U+201C–U+201E too), `$`, a
  * backtick, a line end, control, invisible and direction-changing characters, and brackets and
  * braces (`"[math]::Round($x,3)"` and `"{0:N2}"` without -f would print themselves).
+ * `<` and `>` are plain text inside a string (`"30/10 -> nay"`, seen 12/2026 in 6 of 24 commands
+ * that did not run): the command reaches PowerShell as -EncodedCommand, so no outer shell sees them.
  */
-const LABEL_TEXT = "[ %()*+,\\-./0-9:;=?A-Z^_a-z\\u00c0-\\u024f\\u0300-\\u036f\\u1e00-\\u1eff\\u20ab\\u00b0\\u00b1\\u00d7\\u00f7\\u2248]"
+const LABEL_TEXT = "[ %()*+,\\-./0-9:;<=>?A-Z^_a-z\\u00c0-\\u024f\\u0300-\\u036f\\u1e00-\\u1eff\\u20ab\\u00b0\\u00b1\\u00d7\\u00f7\\u2248]"
 /**
  * `$name` in a label, up to a character PowerShell ends a name at: `$x:` is a drive, `$x?` and
  * `$ròng` are other variables. `.` only at the end of a sentence (`$x.Length` meant a member).
  */
-const LABEL_VARIABLE = "\\$([A-Za-z_][A-Za-z0-9_]*)(?=$|[ %),\\-/;=*+^]|\\.(?:$| ))"
+const LABEL_VARIABLE = "\\$([A-Za-z_][A-Za-z0-9_]*)(?=$|[ %),\\-/;<=>*+^]|\\.(?:$| ))"
 const PS_LABEL = new RegExp(`^(?:${LABEL_TEXT}|${LABEL_VARIABLE})*$`)
 const PS_LABEL_NAMES = new RegExp(LABEL_VARIABLE, "g")
-/** A -f format: plain text (no `$`) and `{0}`…`{9}` with a standard format; no alignment (`{0,999999999}` pads that far). */
-const PS_FORMAT = new RegExp(`^(?:${LABEL_TEXT}|\\{\\d(?::[FNPEGfnpeg]\\d{0,2})?\\})*$`)
+/**
+ * A -f format: plain text (no `$`) and `{0}`…`{99}` with a standard format; no alignment (`{0,999999999}` pads that far).
+ * Two digits: a line of 10 or more figures (`{10:N2}`) was refused (12/2026: 3 commands of one turn).
+ */
+const PS_FORMAT = new RegExp(`^(?:${LABEL_TEXT}|\\{\\d{1,2}(?::[FNPEGfnpeg]\\d{0,2})?\\})*$`)
 
 /**
  * program := stmt ((; | newline)+ stmt)*
@@ -380,7 +385,7 @@ function parses(tokens: Token[], form: Form, why: (miss: ComputeMiss) => void = 
     if (peek()?.kind === "format") {
       at++
       if (!PS_FORMAT.test(first.text)) return false
-      const used = new Set([...first.text.matchAll(/\{(\d)/g)].map((m) => Number(m[1])))
+      const used = new Set([...first.text.matchAll(/\{(\d{1,2})/g)].map((m) => Number(m[1])))
       // -f binds tighter than every other operator here, so its values are primaries:
       // `"{0}" -f 5 * 3` repeats the text three times. Each value is printed, and no other is asked for.
       const values = items(primary, ends)
@@ -512,12 +517,14 @@ const numeric = (text: string | undefined) => {
  * - "form": arithmetic the shell would run, written another way (`1,2*3`, `echo $((1+2))`).
  * PowerShell only, in the order they are looked for:
  * - "brackets": an opening bracket without its closing one (`[math]::Max($a,$b]`).
+ * - "power": `^`, which PowerShell does not have (`($a/$b)^(1/17)` is a parse error). Without this it
+ *   went to the approval gate, ran and failed (12/2026: twice in a row after a Python rewrite).
  * - "write": Write-Output or Write-Host around the value.
  * - "subexpression": `$(…)` in a string.
  * - "joined": two numbers in a row after a label. "unassigned": a variable read before it has a value.
  * - "label": a string the grammar does not take in another way (its text, its format, its place).
  */
-export type ComputeMiss = "series" | "interpreter" | "form" | "brackets" | "write" | "subexpression" | "joined" | "unassigned" | "label"
+export type ComputeMiss = "series" | "interpreter" | "form" | "brackets" | "power" | "write" | "subexpression" | "joined" | "unassigned" | "label"
 
 /** A python or node one-liner or heredoc script; the code is group 1 of whichever matched. */
 const PYTHON_FORMS = [
@@ -566,7 +573,7 @@ const POWERSHELL_PIECES = [
   /-(?:Sum|Average|Maximum|Minimum|lt|le|gt|ge|eq|ne|and|or|not|f)(?![a-z_])/gi,
   /\b(?:foreach|for|in|if|else|elseif|while)\b/gi,
   /\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi,
-  /[\s+\-*/%=<>!()[\]{}@,;|.]/g,
+  /[\s+\-*/%^=<>!()[\]{}@,;|.]/g,
 ]
 
 /** A string that is only a label or a format: text and `$name`, no drive (`$env:X`), no `${…}`, no backtick. A name is read whole, so there is nothing to backtrack into. */
@@ -626,8 +633,9 @@ function powershellMiss(text: string): ComputeMiss | undefined {
   const { code, strings, subexpressions } = script
   let left = code.replace(/""/g, " ")
   for (const piece of POWERSHELL_PIECES) left = left.replace(piece, " ")
-  if (left.trim() !== "" || !/\d/.test(code) || !/[+\-*/%]|\[math\]/i.test(code)) return undefined
+  if (left.trim() !== "" || !/\d/.test(code) || !/[+\-*/%^]|\[math\]/i.test(code)) return undefined
   if (!bracketsMatch(code)) return "brackets"
+  if (code.includes("^")) return "power"
   if (PS_SERIES.test(code)) return "series"
   if (/\bWrite-(?:Output|Host)\b/i.test(code)) return "write"
   if (subexpressions) return "subexpression"
@@ -681,6 +689,7 @@ export function rewriteAdvice(miss: ComputeMiss, shell: Pick<ShellInfo, "kind">)
   const ps = shell.kind === "pwsh" || shell.kind === "powershell"
   if (miss === "series") return "The command uses arrays or loops. Write each number of the series into the expression (an average is (a+b+c)/3) and assign each intermediate step to a variable."
   if (miss === "interpreter") return `The command uses Python or Node. Rewrite that calculation as ${ps ? "a PowerShell expression" : "awk"} in the form below.`
+  if (miss === "power") return "PowerShell has no ^ operator: write a power as [math]::Pow(a, b), e.g. [math]::Pow($x / $y, 1/17)."
   if (miss === "brackets") return "The brackets do not match: a ( or [ is closed by another bracket or not at all."
   if (miss === "write") return "The command uses Write-Output or Write-Host. Drop it: an expression on its own prints its value."
   if (miss === "subexpression") return 'The command has $(…) in a string. Assign the value to a variable first, or write "label " + (expression).'
