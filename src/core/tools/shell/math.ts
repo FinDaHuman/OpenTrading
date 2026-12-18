@@ -75,6 +75,9 @@ type Token =
   | { kind: "comma" }
   | { kind: "sep" }
 
+/** What a label's `$(…)` may hold: an expression, nothing that assigns, prints, quotes or ends a statement. */
+const SUBEXPRESSION_TOKENS = new Set<Token["kind"]>(["num", "op", "id", "fn", "open", "close", "comma"])
+
 /** Numbers with a decimal point and an exponent of at most 308; nothing else (no hex, no 1kb, no 1d). */
 const NUMBER = /^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?(\d{1,3}))?/
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*/
@@ -242,9 +245,11 @@ const PS_FORMAT = new RegExp(`^(?:${LABEL_TEXT}|\\{\\d{1,2}(?::[FNPEGfnpeg]\\d{0
  * power   := primary [^ unary]                    (awk only)
  * primary := number | name | ( expr ) | fn ( expr (, expr)* )
  */
-function parses(tokens: Token[], form: Form, why: (miss: ComputeMiss) => void = () => {}): boolean {
+function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = () => {}): boolean {
   // A text alone computes nothing, and would put any figure in the output unchecked.
-  if (form === "powershell" && !tokens.some((t) => t.kind === "num")) return false
+  if (form === "powershell" && !input.some((t) => t.kind === "num")) return false
+  /** The tokens being read: the command's, or for a moment those inside a label's `$(…)`. */
+  let tokens = input
   let at = 0
   let depth = 0
   const assigned = new Set<string>()
@@ -371,8 +376,46 @@ function parses(tokens: Token[], form: Form, why: (miss: ComputeMiss) => void = 
     return values === conversions && ends()
   }
   /** A label's text, with the variables in it assigned. */
-  const label = (text: string): boolean => {
-    if (!PS_LABEL.test(text)) return false
+  /**
+   * `$(…)` in a label is code PowerShell runs: only one arithmetic expression over numbers and
+   * variables already assigned, read by this same grammar (12/2026: the most common label models
+   * wrote that did not run). Each becomes a space for the text check (a name ends there, as at `$(`).
+   * Undefined when one holds anything else: a string, `;`, a member, an array, a nested `$(`.
+   */
+  const withoutSubexpressions = (text: string): string | undefined => {
+    let out = ""
+    let from = 0
+    for (let start = text.indexOf("$(", from); start >= 0; start = text.indexOf("$(", from)) {
+      let open = 1
+      let end = start + 2
+      while (end < text.length && open > 0) {
+        if (text[end] === "(") open++
+        else if (text[end] === ")") open--
+        end++
+      }
+      if (open > 0) return undefined
+      const inner = tokenize(text.slice(start + 2, end - 1), "powershell")
+      if (!inner || inner.length === 0 || inner.some((t) => !SUBEXPRESSION_TOKENS.has(t.kind))) {
+        why("subexpression")
+        return undefined
+      }
+      const saved = { tokens, at, depth }
+      tokens = inner
+      at = 0
+      const ok = expr() && at === inner.length
+      ;({ tokens, at, depth } = saved)
+      if (!ok) {
+        why("subexpression")
+        return undefined
+      }
+      out += `${text.slice(from, start)} `
+      from = end
+    }
+    return out + text.slice(from)
+  }
+  const label = (raw: string): boolean => {
+    const text = withoutSubexpressions(raw)
+    if (text === undefined || !PS_LABEL.test(text)) return false
     const names = [...text.matchAll(PS_LABEL_NAMES)].map((m) => m[1]!.toLowerCase())
     if (names.every((name) => assigned.has(name))) return true
     why("unassigned")
@@ -692,7 +735,7 @@ export function rewriteAdvice(miss: ComputeMiss, shell: Pick<ShellInfo, "kind">)
   if (miss === "power") return "PowerShell has no ^ operator: write a power as [math]::Pow(a, b), e.g. [math]::Pow($x / $y, 1/17)."
   if (miss === "brackets") return "The brackets do not match: a ( or [ is closed by another bracket or not at all."
   if (miss === "write") return "The command uses Write-Output or Write-Host. Drop it: an expression on its own prints its value."
-  if (miss === "subexpression") return 'The command has $(…) in a string. Assign the value to a variable first, or write "label " + (expression).'
+  if (miss === "subexpression") return 'The command has $(…) in a string holding more than arithmetic. Inside $(…) put only numbers, assigned $names and [math] functions, or write "label " + (expression).'
   if (miss === "joined") return 'After a label, + $a + $b joins the digits of both numbers instead of adding them. Put the sum in brackets: "label " + ($a + $b).'
   if (miss === "unassigned") return "The command reads a variable before any statement assigned it."
   if (miss === "label") return 'A string is taken only as a label, first in a statement that prints: "g = $g", "g % = " + ($g*100), "g={0:N2}" -f $g (formats N, F, P, E, G). Double quotes; no string in a variable, in brackets or in a call; in the text no quotes, backticks, [ ] or other symbols, and no : right after a $name.'
@@ -709,10 +752,10 @@ export function rewriteAdvice(miss: ComputeMiss, shell: Pick<ShellInfo, "kind">)
 export function mathHint(shell: Pick<ShellInfo, "kind">): string {
   return shell.kind === "pwsh" || shell.kind === "powershell"
     ? "Numbers: a command made only of arithmetic runs at once, with no approval. One statement out of this form stops the whole command:\n" +
-        "- steps in variables, each assigned before it is read: `$g = 128.4/112 - 1; $cagr = [math]::Pow(1 + $g, 1/3) - 1`;\n" +
+        "- steps in variables, each assigned before use: `$g = 128.4/112 - 1; $cagr = [math]::Pow(1 + $g, 1/3) - 1`;\n" +
         '- one result a line: `"g = $g"`, `"g % = " + ($g*100)`, `"pe={0:N2} pb={1:N2}" -f $pe, $pb`;\n' +
-        "- a series written out: `$avg = (12.4 + 12.45 + 9.05)/3` (no @(), arrays, Measure-Object or loops);\n" +
-        "- powers as [math]::Pow(a, b) (no ^); functions only [math]::Round/Abs/Sqrt/Pow/Log/Log10/Exp/Max/Min/Floor/Ceiling/Truncate; no $(…) in a string, no Python.\n" +
+        "- a series written out: `$avg = (12.4 + 12.45 + 9.05)/3` (no @(), Measure-Object or loops);\n" +
+        "- powers as [math]::Pow(a, b) (no ^); functions only [math]::Round/Abs/Sqrt/Pow/Log/Log10/Exp/Max/Min/Floor/Ceiling/Truncate; $(…) in a string holds arithmetic only; no Python.\n" +
         "Keep all digits in intermediate steps; round only the final result."
     : "Numbers: a command made only of arithmetic runs at once, with no approval. One statement out of this form stops the whole command:\n" +
         "- `awk 'BEGIN{ g = 128.4/112 - 1; printf \"%.15g %.15g\\n\", g*100, (1+g)^3 }'`: statements separated by ; or newlines, each variable assigned before it is read, results printed with print or printf;\n" +
