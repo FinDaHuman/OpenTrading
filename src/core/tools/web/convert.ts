@@ -1,10 +1,10 @@
 import { Readability } from "@mozilla/readability"
 import { parseHTML } from "linkedom"
 import TurndownService from "turndown"
-// @ts-expect-error turndown-plugin-gfm ships no types
+// @ts-expect-error turndown-plugin-gfm không đi kèm định nghĩa kiểu (types)
 import { gfm } from "turndown-plugin-gfm"
 
-/** Charset from the Content-Type header, else a <meta charset>, else UTF-8. Some VN sites still use windows-1258. */
+/** Charset lấy từ header Content-Type, nếu không có thì từ <meta charset>, nếu không nữa thì UTF-8. Một số trang VN vẫn dùng windows-1258. */
 export function decodeText(bytes: Uint8Array, contentType: string): string {
   const fromHeader = contentType.match(/charset=["']?([\w-]+)/i)?.[1]
   const head = new TextDecoder("latin1").decode(bytes.slice(0, 2048))
@@ -22,7 +22,7 @@ export const isPdf = (contentType: string, bytes: Uint8Array) =>
 
 export const isHtml = (contentType: string, text: string) => /html|xml/i.test(contentType) || /^\s*<(!doctype html|html)/i.test(text)
 
-/** Text-like types read as they are; anything else is binary. */
+/** Các kiểu dạng văn bản được đọc nguyên như vậy; mọi kiểu khác là nhị phân. */
 export const isTextual = (contentType: string) => !contentType || /^(text\/|application\/(json|xml|javascript|x-ndjson|ld\+json|rss|atom))/i.test(contentType)
 
 let turndown: TurndownService | undefined
@@ -32,16 +32,16 @@ function markdowner() {
     turndown.use(gfm)
     turndown.remove(["script", "style", "noscript", "iframe", "form", "button"])
     turndown.remove((node) => node.nodeName.toLowerCase() === "svg")
-    // Images cost tokens and the model cannot see them here.
+    // Ảnh tốn token và model không thể nhìn thấy chúng ở đây.
     turndown.addRule("no-images", { filter: "img", replacement: () => "" })
   }
   return turndown
 }
 
 /**
- * Main content as markdown: Readability picks the article (cafef/vietstock pages are mostly
- * menus and ads), turndown keeps links, tables and headings. Pages Readability cannot read
- * (data tables, listings) fall back to the whole body minus nav/header/footer.
+ * Nội dung chính dưới dạng markdown: Readability chọn ra bài viết (các trang cafef/vietstock phần lớn là
+ * menu và quảng cáo), turndown giữ lại link, bảng và tiêu đề. Các trang Readability không đọc được
+ * (bảng dữ liệu, trang danh sách) sẽ fallback về toàn bộ body trừ nav/header/footer.
  */
 export function htmlToMarkdown(html: string, baseUrl: string): { title?: string; markdown: string; extracted: boolean } {
   const { document } = parseHTML(html)
@@ -50,7 +50,7 @@ export function htmlToMarkdown(html: string, baseUrl: string): { title?: string;
     base.setAttribute("href", baseUrl)
     document.head?.prepend(base)
   } catch {
-    // no <head>: relative links stay relative
+    // không có <head>: link tương đối vẫn là tương đối
   }
   const title = document.querySelector("title")?.textContent?.trim() || undefined
   let article: { title?: string | null; content?: string | null; textContent?: string | null } | null = null
@@ -63,7 +63,7 @@ export function htmlToMarkdown(html: string, baseUrl: string): { title?: string;
     return { title: article.title?.trim() || title, markdown: tidy(markdowner().turndown(article.content)), extracted: true }
   }
   for (const el of document.querySelectorAll("nav, header, footer, aside, script, style, noscript, svg, form")) el.remove()
-  // Menus, sidebars and ad slots that are plain divs on many VN news sites.
+  // Menu, thanh bên và ô quảng cáo là các div thường trên nhiều trang tin tức VN.
   for (const el of document.querySelectorAll("[class], [id]")) {
     const tag = `${el.getAttribute("class") ?? ""} ${el.getAttribute("id") ?? ""}`.toLowerCase()
     if (/(^|[\s_-])(menu|nav|navbar|breadcrumb|sidebar|footer|header|banner|ads?|advert|social|share|popup|modal|cookie)([\s_-]|$)/.test(tag)) el.remove()
@@ -73,12 +73,12 @@ export function htmlToMarkdown(html: string, baseUrl: string): { title?: string;
 
 const tidy = (md: string) =>
   md
-    .replace(/\[\s*\]\([^)]*\)/g, "") // links left empty once images are gone
+    .replace(/\[\s*\]\([^)]*\)/g, "") // link bị rỗng sau khi ảnh đã bị bỏ
     .replace(/^\s*[-*]\s*$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
 
-/** Text of a PDF (disclosures, broker reports). Scanned PDFs have no text layer: says so. */
+/** Văn bản của một file PDF (công bố thông tin, báo cáo của công ty chứng khoán). PDF scan không có lớp văn bản: sẽ báo như vậy. */
 export async function pdfToText(bytes: Uint8Array): Promise<{ text: string; pages: number }> {
   const { extractText, getDocumentProxy } = await import("unpdf")
   const doc = await getDocumentProxy(bytes)

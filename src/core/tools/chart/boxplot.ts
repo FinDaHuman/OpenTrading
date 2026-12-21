@@ -1,6 +1,6 @@
 import type { ChartRenderInput } from "./render"
 
-/** Type-7 quantiles (linear interpolation), same default as numpy. */
+/** Phân vị loại 7 (nội suy tuyến tính), cùng mặc định với numpy. */
 export function quantile(sorted: number[], q: number): number {
   const pos = (sorted.length - 1) * q
   const base = Math.floor(pos)
@@ -12,9 +12,9 @@ export function quantile(sorted: number[], q: number): number {
 const fmt = (v: number) => `${Number(v.toFixed(2))}`
 
 /**
- * Boxplots of several groups on one shared value axis: whiskers ─, box █ with a
- * ◆ median, then min ─ Q1 ─ median ─ Q3 ─ max. Input convention: matrix rows =
- * groups, labels = group names.
+ * Boxplot của nhiều nhóm trên một trục giá trị chung: râu ─, hộp █ với
+ * trung vị ◆, rồi min ─ Q1 ─ trung vị ─ Q3 ─ max. Quy ước input: các hàng của matrix =
+ * các nhóm, labels = tên nhóm.
  */
 export function renderBoxplot(input: ChartRenderInput): { subtitle: string; body: string } {
   const matrix = input.matrix ?? []

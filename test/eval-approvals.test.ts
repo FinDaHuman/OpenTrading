@@ -19,7 +19,7 @@ async function setUp() {
 
 test("with no responder, a page on a new domain is refused before anyone can answer", async () => {
   const { gate, def, clean } = await setUp()
-  // What desk-eval did: a listener, but the gate never leaves its headless default.
+  // Điều desk-eval đã làm: có một listener, nhưng cổng duyệt không bao giờ rời giá trị mặc định headless của nó.
   let heard = 0
   gate.onChange((head) => {
     if (head) heard++
@@ -33,7 +33,7 @@ test("unattended, web_fetch passes and everything that asks otherwise is refused
   const { gate, def, clean } = await setUp()
   const stop = answerUnattended(gate, "eval")
   expect(await gate.check(def("web_fetch"), page, signal)).toMatchObject({ allow: true })
-  // Read-only, and asks because the path is outside the workspace.
+  // Chỉ đọc, và hỏi vì đường dẫn nằm ngoài workspace.
   expect(await gate.check(def("read_file"), { path: path.join(os.homedir(), ".ssh", "id_rsa") }, signal)).toMatchObject({ allow: false })
   expect(await gate.check(def("shell"), { command: "curl https://example.com" }, signal)).toMatchObject({ allow: false })
   expect(await gate.check(def("write_file"), { path: "a.txt", content: "x" }, signal)).toMatchObject({ allow: false })

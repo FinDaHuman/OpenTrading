@@ -2,7 +2,7 @@ import { z } from "zod"
 import { findResult, REF_PREFIX } from "../refs"
 import type { ToolDef } from "../types"
 
-/** Leaves room under the default output cap, so a page is never cut in the middle. */
+/** Chừa chỗ dưới giới hạn output mặc định, để một trang không bao giờ bị cắt ở giữa. */
 const PAGE_CHARS = 25_000
 
 const Input = z.object({
@@ -10,7 +10,7 @@ const Input = z.object({
   offset: z.number().int().min(0).optional().describe("Start character, when the result is longer than one page."),
 })
 
-/** A saved result as it was fetched: the way back to figures an answer already cited. */
+/** Một kết quả đã lưu đúng như khi được lấy về: đường quay lại các số liệu mà một câu trả lời đã trích dẫn. */
 export function readResultTool(): ToolDef<z.infer<typeof Input>> {
   return {
     name: "read_result",

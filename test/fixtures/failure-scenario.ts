@@ -1,6 +1,6 @@
 import { startHttpServer } from "./remote-mcp"
 
-/** Synthetic figures: VCB is available; BID's upstream source reports an MCP tool error. */
+/** Số liệu giả lập: VCB có sẵn; nguồn upstream của BID báo một lỗi tool MCP. */
 export function startFailureScenario(options: { vcbFailures?: number } = {}) {
   const calls: string[] = []
   const remote = startHttpServer({ onRequest: async (request, method) => {

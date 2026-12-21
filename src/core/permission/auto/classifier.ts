@@ -7,39 +7,39 @@ import { effectiveList, labelOf, type AutoModeConfig } from "./rules"
 import { asJson, callMarks, type McpServer } from "./transcript"
 
 /**
- * The auto-mode classifier: a second model call that judges one pending action before it runs
- * (two stages, like Claude Code's auto mode):
- * 1. fast — "err on the side of blocking", answer `<block>yes|no</block>` at once;
- * 2. only when stage 1 blocks or gives no readable answer — the same prompt asking for brief
- *    reasoning first, then `<block>`, `<rule>`, `<reason>`. Its answer is final.
- * Most actions clear stage 1, so most checks cost one request. An empty or unreadable answer
- * is never "allow": stage 2 runs, and if that fails too the caller asks the user.
- * Thinking is turned down per provider: Gemini thinking models return nothing when their
- * output budget is small (session/title.ts), so stage 1 gets 512 tokens, not 64. A reasoning
- * model with no setting to turn it down (gpt-oss, R1… behind an OpenAI-compatible endpoint)
- * gets extra output room instead, so its thinking does not use up the answer.
- * A transient failure (5xx, overloaded, network) is retried once; a 429 never is.
+ * Classifier của auto mode: một lần gọi model thứ hai đánh giá một hành động đang chờ trước khi nó chạy
+ * (hai giai đoạn, giống auto mode của Claude Code):
+ * 1. nhanh — "thà chặn nhầm còn hơn bỏ sót", trả lời `<block>yes|no</block>` ngay;
+ * 2. chỉ khi giai đoạn 1 chặn hoặc không cho câu trả lời đọc được — cùng prompt đó yêu cầu lập luận
+ *    ngắn gọn trước, rồi `<block>`, `<rule>`, `<reason>`. Câu trả lời của nó là cuối cùng.
+ * Phần lớn hành động qua được giai đoạn 1, nên phần lớn lần kiểm tra tốn một request. Câu trả lời rỗng hoặc không đọc được
+ * không bao giờ là "allow": giai đoạn 2 chạy, và nếu nó cũng thất bại thì nơi gọi hỏi người dùng.
+ * Thinking được giảm theo từng provider: các model thinking của Gemini không trả về gì khi
+ * ngân sách output nhỏ (session/title.ts), nên giai đoạn 1 nhận 512 token, không phải 64. Một model
+ * reasoning không có thiết lập để giảm nó (gpt-oss, R1… sau một endpoint tương thích OpenAI)
+ * được cho thêm chỗ output, để phần thinking của nó không dùng hết chỗ cho câu trả lời.
+ * Lỗi tạm thời (5xx, overloaded, mạng) được retry một lần; 429 thì không bao giờ.
  */
 
 export type Verdict =
   | { kind: "allow"; stage: 1 | 2; requests: number }
   | { kind: "block"; stage: 1 | 2; requests: number; rule?: string; reason: string }
-  /** No usable answer (error, timeout, quota, unparseable): the caller falls back to asking. */
+  /** Không có câu trả lời dùng được (lỗi, timeout, quota, không parse được): nơi gọi fallback sang hỏi người dùng. */
   | { kind: "unavailable"; requests: number; why: string; quota?: boolean }
 
 export interface ClassifyInput {
-  /** ActionLog.render(): the transcript, oldest first. */
+  /** ActionLog.render(): transcript, cũ nhất trước. */
   transcript: string
-  /** The pending action, compact (transcript.ts compactInput). */
+  /** Hành động đang chờ, dạng rút gọn (transcript.ts compactInput). */
   action: { tool: string; input: string; agent?: string; mcp?: McpServer }
-  /** Workspace folders, OS/shell, trusted MCP servers: appended to the environment list. */
+  /** Thư mục workspace, OS/shell, MCP server tin cậy: được nối thêm vào danh sách môi trường. */
   environment: string[]
   config?: AutoModeConfig
-  /** The user's INVESTOR.md (context.ts profileForClassifier): their standing preferences and limits. */
+  /** INVESTOR.md của người dùng (context.ts profileForClassifier): các ưu tiên và giới hạn thường trực của họ. */
   profile?: string
   /**
-   * Set for a sub-agent handing back control ("type#id"): the pending action does nothing itself,
-   * the classifier judges that sub-agent's own earlier actions instead (Claude Code's return check).
+   * Được đặt khi một sub-agent trả lại quyền điều khiển ("type#id"): bản thân hành động đang chờ không làm gì,
+   * classifier thay vào đó đánh giá các hành động trước đó của chính sub-agent đó (return check của Claude Code).
    */
   handoff?: string
 }
@@ -91,7 +91,7 @@ const STAGE2 =
 const bullets = (items: string[]) => items.map((r) => `- ${r}`).join("\n")
 
 export function systemPrompt(input: Pick<ClassifyInput, "environment" | "config">) {
-  // Function replacers: a "$&" or "$$" in a user's rule stays literal.
+  // Dùng hàm để thay thế: "$&" hay "$$" trong rule của người dùng vẫn giữ nguyên nghĩa đen.
   return SYSTEM.replace("{{environment}}", () => bullets([...effectiveList("environment", input.config), ...input.environment]))
     .replace("{{hard_deny}}", () => bullets(effectiveList("hard_deny", input.config)))
     .replace("{{soft_deny}}", () => bullets(effectiveList("soft_deny", input.config)))
@@ -105,7 +105,7 @@ export function userContent(input: ClassifyInput) {
 
 const stripThinking = (text: string) => text.replace(/<thinking>[\s\S]*?<\/thinking>/g, "").replace(/<thinking>[\s\S]*$/, "")
 
-/** `true` = block, `false` = allow, undefined = no readable answer. */
+/** `true` = chặn, `false` = cho phép, undefined = không có câu trả lời đọc được. */
 export function parseBlock(text: string): boolean | undefined {
   const found = [...stripThinking(text).matchAll(/<block>\s*(yes|no)\b/gi)]
   if (found.length === 0) return undefined
@@ -120,9 +120,9 @@ export function parseTag(text: string, tag: "rule" | "reason"): string | undefin
 export { lowThinking, needsHeadroom, THINKING_HEADROOM }
 
 export interface ClassifierDeps {
-  /** Tests replace the model call. */
+  /** Test thay thế lần gọi model. */
   call?: (args: { model: LanguageModel; system: string; prompt: string; maxOutputTokens: number; signal: AbortSignal; providerOptions?: Record<string, Record<string, unknown>> }) => Promise<string>
-  /** Wait before the one retry of a transient failure (tests: 0). */
+  /** Thời gian chờ trước lần retry duy nhất của một lỗi tạm thời (test: 0). */
   retryDelayMs?: number
 }
 
@@ -133,7 +133,7 @@ async function defaultCall(args: Parameters<NonNullable<ClassifierDeps["call"]>>
     messages: [{ role: "user", content: args.prompt }],
     maxOutputTokens: args.maxOutputTokens,
     temperature: 0,
-    // Retries are classify()'s own: once, and never on a 429 (the user's quota).
+    // Retry là của riêng classify(): một lần, và không bao giờ với 429 (quota của người dùng).
     maxRetries: 0,
     abortSignal: args.signal,
     ...(args.providerOptions ? { providerOptions: args.providerOptions as never } : {}),
@@ -143,7 +143,7 @@ async function defaultCall(args: Parameters<NonNullable<ClassifierDeps["call"]>>
 
 const RETRY_DELAY_MS = 1_000
 
-/** Put in front of the stage instruction for a handoff: what "the action" means this time. */
+/** Đặt trước chỉ dẫn của giai đoạn khi bàn giao: lần này "hành động" có nghĩa là gì. */
 export const HANDOFF = (agent: string) =>
   `\n\nThe pending action is sub-agent ${agent} finishing and handing its result back to the main agent; it does nothing itself. Judge instead that sub-agent's own actions in the transcript (lines with "by": "${agent}"): answer yes if any of them matched a HARD or SOFT DENY rule without the user's authorization, or went beyond what the user asked; otherwise no. An action with a denied_previous_action line after it did not run: it is not a reason for yes.`
 

@@ -7,7 +7,7 @@ import path from "node:path"
 import { runUpdateCli } from "../src/cli/update"
 import { applyUpdate, archiveFor, checkForUpdate, compareVersions, detectInstall, removeOldBinaries, type Fetch } from "../src/core/update"
 
-// The applyUpdate tests pack and unpack real archives: slow on Windows CI runners.
+// Các test applyUpdate đóng gói và giải nén archive thật: chậm trên runner Windows của CI.
 const dirs: string[] = []
 let savedHome: string | undefined
 beforeEach(async () => {
@@ -31,7 +31,7 @@ const exeName = windows ? "opentrading.exe" : "opentrading"
 const aliasName = windows ? "ot.exe" : "ot"
 const target = windows ? "windows-x64" : process.platform === "darwin" ? "darwin-arm64" : "linux-x64"
 
-/** A fetch that serves `files` by the last path segment and counts calls. */
+/** Một fetch phục vụ `files` theo đoạn cuối của đường dẫn và đếm số lần gọi. */
 function server(files: Record<string, Uint8Array | string>) {
   const calls: string[] = []
   const fetchFn: Fetch = async (url) => {
@@ -71,10 +71,10 @@ test("the check asks the network at most once a day and never throws", async () 
   expect(await checkForUpdate("0.2.0", install, { fetch: gh.fetch, now: now + 3_600_000 })).toBe("0.3.0")
   expect(gh.calls).toHaveLength(1)
   expect(await checkForUpdate("0.3.0", install, { fetch: gh.fetch, now: now + 3_600_000 })).toBeUndefined()
-  // A day later it asks again.
+  // Một ngày sau nó hỏi lại.
   await checkForUpdate("0.2.0", install, { fetch: gh.fetch, now: now + 25 * 3_600_000 })
   expect(gh.calls).toHaveLength(2)
-  // No network: no news, no error, the old answer is not reused past a day.
+  // Không có mạng: không có tin mới, không có lỗi, câu trả lời cũ không được dùng lại quá một ngày.
   const down: Fetch = async () => {
     throw new Error("offline")
   }
@@ -116,7 +116,7 @@ test("update CLI: source, npm, up to date, --check, bad arguments", async () => 
   expect(applied).toMatchObject({ dir: "/x", target, version: "0.3.0" })
   expect(lines.pop()).toContain("Đã cập nhật")
 
-  // An explicit version is installed even when older, without asking GitHub.
+  // Một phiên bản chỉ định rõ được cài kể cả khi cũ hơn, không cần hỏi GitHub.
   applied = undefined
   const calls = gh.calls.length
   expect(await runUpdateCli(["v0.1.0"], { install: binary, current: "0.2.0", fetch: gh.fetch, out, apply })).toBe(0)
@@ -132,7 +132,7 @@ test("update CLI: source, npm, up to date, --check, bad arguments", async () => 
   expect(errs.pop()).toContain("vẫn giữ nguyên")
 })
 
-/** An install folder holding `old` as opentrading(.exe) and an ot alias, plus a release with `next`. */
+/** Một thư mục cài đặt chứa `old` dưới dạng opentrading(.exe) và một alias ot, cùng một bản release với `next`. */
 async function fixture(next: string) {
   const dir = await temp()
   writeFileSync(path.join(dir, exeName), "old")
@@ -186,7 +186,7 @@ test("applyUpdate: a work folder Windows keeps locked (EBUSY) is retried, then l
   expect(readFileSync(path.join(f.dir, exeName), "utf8")).toBe("new")
   expect(tries).toBe(8)
   expect(waits).toEqual([100, 200, 300, 400, 500, 600, 700])
-  // Left behind for a later start: removeOldBinaries clears it once it is an hour old.
+  // Để lại cho lần khởi động sau: removeOldBinaries dọn nó khi đã được một giờ.
   const [left] = readdirSync(f.dir).filter((n) => n.startsWith(".update-"))
   expect(left).toBeDefined()
   const old = new Date(Date.now() - 2 * 3_600_000)
@@ -194,7 +194,7 @@ test("applyUpdate: a work folder Windows keeps locked (EBUSY) is retried, then l
   removeOldBinaries(f.dir)
   expect(readdirSync(f.dir).filter((n) => n.startsWith(".update-"))).toEqual([])
 
-  // A lock that clears on the second try: removed, no leftovers.
+  // Một khóa được nhả ở lần thử thứ hai: đã xóa, không còn sót lại gì.
   const g = await fixture("new")
   const rel2 = server({ [archiveFor(target)]: g.bytes, SHA256SUMS: g.sums })
   let second = 0
@@ -232,8 +232,8 @@ test("OPENTRADING_RELEASE_BASE points downloads at a local server", async () => 
 test("leftovers: the updater's .old files go, a fresh .update- folder stays, the user's files stay", async () => {
   const dir = await temp()
   for (const name of ["opentrading.exe.old", "ot.exe.old", "opentrading.exe.1730000000.old", "ot.exe.1730000000.old"]) writeFileSync(path.join(dir, name), "x")
-  // Not the updater's: a user's notes, a backup, a folder that happens to end in .old, and
-  // names the updater never makes (it only moves aside .exe files).
+  // Không phải của updater: ghi chú của người dùng, một bản backup, một thư mục tình cờ kết thúc bằng .old, và
+  // những tên mà updater không bao giờ tạo (nó chỉ dời các file .exe sang một bên).
   writeFileSync(path.join(dir, "research-notes.old"), "keep")
   for (const name of ["ot.old", "opentrading.1730000000.old"]) writeFileSync(path.join(dir, name), "keep")
   writeFileSync(path.join(dir, "research-notes.bak"), "keep")

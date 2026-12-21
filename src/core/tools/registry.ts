@@ -14,70 +14,70 @@ import { LoopGuard } from "./loop-guard"
 type Listener = () => void
 
 /**
- * OpenAI, Gemini and Anthropic all reject requests with more than 128 tool definitions
- * (OpenAI answers 400). Tool choice degrades long before that, so this is a hard ceiling,
- * not a target.
+ * OpenAI, Gemini và Anthropic đều từ chối request có hơn 128 định nghĩa tool
+ * (OpenAI trả 400). Việc chọn tool đã kém đi từ lâu trước ngưỡng đó, nên đây là trần cứng,
+ * không phải mục tiêu.
  */
 export const MAX_TOOLS_PER_REQUEST = 128
 
-/** Images bigger than this, or beyond this many per result, are replaced by a placeholder. */
+/** Ảnh lớn hơn mức này, hoặc vượt quá số lượng này trong một kết quả, được thay bằng placeholder. */
 const MAX_IMAGE_BASE64 = 5 * 1024 * 1024 * (4 / 3)
 const MAX_IMAGES_PER_RESULT = 4
 
 export interface ToolSetOptions {
   financeState?: FinancePolicyState
   groundedFinancial?: boolean
-  /** Schema dialect of the target provider. */
+  /** Phương ngữ schema của provider đích. */
   flavor?: SchemaFlavor
-  /** Whether the target model can see images in tool results. */
+  /** Model đích có xem được ảnh trong tool result hay không. */
   images?: boolean
   maxTools?: number
   /**
-   * Tool search: leave `deferrable` tools out of the model-visible set (unless in `loaded`)
-   * but still declare them, so they run when called and can be activated per step.
+   * Tool search: để các tool `deferrable` ra ngoài tập model nhìn thấy (trừ khi nằm trong `loaded`)
+   * nhưng vẫn khai báo chúng, để chúng chạy được khi được gọi và có thể bật theo từng bước.
    */
   defer?: boolean | "default"
   /**
-   * Deferred tools the model already loaded (tool_search, load_skill, or a direct call), in the
-   * order they were loaded: they follow the visible tools in that order, so loading one appends
-   * to the request's tool list instead of shifting it (prompt cache).
+   * Các tool bị hoãn mà model đã nạp (tool_search, load_skill, hoặc gọi trực tiếp), theo
+   * thứ tự đã nạp: chúng đứng sau các tool hiển thị theo đúng thứ tự đó, nên nạp thêm một tool là nối
+   * vào cuối danh sách tool của request thay vì làm xê dịch nó (prompt cache).
    */
   loaded?: ReadonlySet<string>
   /**
-   * Native deferral (Anthropic `defer_loading`, with `defer`): the deferred tools are declared with
-   * `defer_loading: true` and sent on every request, loaded or not, so loading one never changes the
-   * request's tool list. A `tool_reference` in the tool_search result loads it (tools/native-deferral.ts).
-   * `loaded` then holds only what is declared in full: the mode's tools, preloads, tools carried
-   * through a compaction.
+   * Hoãn kiểu native (Anthropic `defer_loading`, đi cùng `defer`): các tool bị hoãn được khai báo với
+   * `defer_loading: true` và gửi ở mọi request, dù đã nạp hay chưa, nên nạp một tool không bao giờ làm đổi
+   * danh sách tool của request. Một `tool_reference` trong kết quả tool_search sẽ nạp nó (tools/native-deferral.ts).
+   * Khi đó `loaded` chỉ giữ những gì được khai báo đầy đủ: các tool của chế độ, các tool nạp sẵn, các tool được mang
+   * qua một lần compaction.
    */
   native?: boolean
 }
 
 export interface BuiltToolSet {
-  /** Declared tools. With `defer`, every tool; otherwise only the visible ones. */
+  /** Các tool được khai báo. Với `defer` là mọi tool; nếu không thì chỉ các tool hiển thị. */
   tools: ToolSet
-  /** Model-visible names, in priority order. */
+  /** Các tên model nhìn thấy, theo thứ tự ưu tiên. */
   names: string[]
-  /** Deferred tools not loaded yet: declared, not shown to the model. */
+  /** Các tool bị hoãn chưa được nạp: đã khai báo, nhưng không hiển thị cho model. */
   deferred: string[]
   /**
-   * Every tool this request's policy defers, loaded or not: what <tool_hoan> lists, so the
-   * system prompt does not change when the model loads one.
+   * Mọi tool mà chính sách của request này hoãn, dù đã nạp hay chưa: những gì <tool_hoan> liệt kê, để
+   * system prompt không đổi khi model nạp một tool.
    */
   deferrable: string[]
-  /** Whether tool search is on for this request (`defer`); "default": only `deferByDefault` tools. */
+  /** Tool search có bật cho request này không (`defer`); "default": chỉ các tool `deferByDefault`. */
   deferring: boolean | "default"
-  /** Tools left out because of `maxTools`, per source. */
+  /** Các tool bị bỏ ra vì `maxTools`, theo từng nguồn. */
   hidden: { source: string; count: number }[]
-  /** Rough token cost of the visible definitions (name + description + schema, chars / 4). */
+  /** Ước lượng số token của các định nghĩa hiển thị (tên + mô tả + schema, số ký tự / 4). */
   tokens: number
-  /** `deferred` is declared with `defer_loading` and sent on every request (ToolSetOptions.native). */
+  /** `deferred` được khai báo với `defer_loading` và gửi ở mọi request (ToolSetOptions.native). */
   native: boolean
 }
 
 const imageNote = (mediaType: string, why: string) => `[image ${mediaType} — ${why}]`
 
-/** What the model receives for a tool result: text, plus images only when it can see them. */
+/** Những gì model nhận cho một tool result: văn bản, cộng thêm ảnh chỉ khi model xem được ảnh. */
 export function modelOutput(result: ToolResult, images: boolean) {
   const list = result.images ?? []
   const sendable = images ? list.filter((i) => i.data.length <= MAX_IMAGE_BASE64).slice(0, MAX_IMAGES_PER_RESULT) : []
@@ -95,26 +95,26 @@ export function modelOutput(result: ToolResult, images: boolean) {
   }
 }
 
-/** Every tool the model can call: native ones plus whatever MCP servers expose. */
+/** Mọi tool model có thể gọi: các tool native cộng với những gì các server MCP cung cấp. */
 export class ToolRegistry {
   private tools = new Map<string, ToolDef>()
   private listeners = new Set<Listener>()
-  /** Sanitized schemas per tool definition and flavor; a re-registered tool is a new key. */
+  /** Schema đã làm sạch theo từng định nghĩa tool và từng biến thể; tool đăng ký lại là một khóa mới. */
   private schemas = new WeakMap<ToolDef, Map<SchemaFlavor, JSONSchema7>>()
   readonly lock: RwLock
-  /** The subagent this registry belongs to; its tool calls carry it (approval prompts). */
+  /** Subagent sở hữu registry này; các tool call của nó mang theo thông tin này (hộp hỏi phê duyệt). */
   readonly origin?: AgentOrigin
-  /** Last "tools hidden by the limit" state the user was told about. */
+  /** State "tool bị ẩn do giới hạn" gần nhất đã báo cho người dùng. */
   lastHiddenNotice = ""
-  /** Asks the user before tools with side effects run; unset = run everything (tests). */
+  /** Hỏi người dùng trước khi chạy các tool có tác dụng phụ; không đặt = chạy tất cả (test). */
   gate?: PermissionGate
-  /** Folders the file tools work in; its description reaches the model as `<quyen_tep>`. */
+  /** Các thư mục mà tool file làm việc trong đó; mô tả của nó đến model dưới dạng `<quyen_tep>`. */
   workspace?: Workspace
-  /** The prompt profile of the main turn now running (agent.ts); subagents it starts run with it (#328). */
+  /** Hồ sơ prompt của lượt chính đang chạy (agent.ts); các subagent nó khởi chạy dùng cùng hồ sơ này (#328). */
   turnProfile?: PromptProfile
 
   constructor(opts: { lock?: RwLock; origin?: AgentOrigin } = {}) {
-    // A subagent shares its parent's lock, so its writes exclude the parent's and siblings'.
+    // Subagent dùng chung khóa với cha, nên thao tác ghi của nó loại trừ thao tác ghi của cha và các anh em.
     this.lock = opts.lock ?? new RwLock()
     this.origin = opts.origin
   }
@@ -124,7 +124,7 @@ export class ToolRegistry {
     this.emit()
   }
 
-  /** Remove every tool whose name starts with `prefix` (e.g. all tools of one MCP server). */
+  /** Gỡ mọi tool có tên bắt đầu bằng `prefix` (ví dụ mọi tool của một server MCP). */
   unregister(prefix: string) {
     let changed = false
     for (const name of [...this.tools.keys()]) {
@@ -133,7 +133,7 @@ export class ToolRegistry {
     if (changed) this.emit()
   }
 
-  /** Remove every tool registered with this `source` (e.g. "memory:notebook" when memory is switched). */
+  /** Gỡ mọi tool đăng ký với `source` này (ví dụ "memory:notebook" khi chuyển đổi bộ nhớ). */
   unregisterSource(source: string) {
     let changed = false
     for (const [name, def] of [...this.tools]) {
@@ -146,7 +146,7 @@ export class ToolRegistry {
     return this.tools.get(name)
   }
 
-  /** Sorted by name so the tool list — and the provider's prompt cache — stays stable. */
+  /** Sắp xếp theo tên để danh sách tool — và prompt cache của provider — luôn ổn định. */
   list(): ToolDef[] {
     return [...this.tools.values()].sort((a, b) => a.name.localeCompare(b.name))
   }
@@ -168,13 +168,13 @@ export class ToolRegistry {
     return schema
   }
 
-  /** JSON Schema the provider receives for this tool. */
+  /** JSON Schema mà provider nhận cho tool này. */
   jsonSchemaFor(def: ToolDef, flavor: SchemaFlavor = "default"): JSONSchema7 {
-    // The model writes the tool's input: describe the input side (a transform's output has no JSON Schema).
+    // Model viết input của tool: mô tả phía input (output của một transform không có JSON Schema).
     return def.input instanceof z.ZodType ? (z.toJSONSchema(def.input, { io: "input" }) as JSONSchema7) : this.schemaFor(def, flavor)
   }
 
-  /** Rough token cost of sending these definitions (name + description + schema, chars / 4). */
+  /** Ước lượng số token khi gửi các định nghĩa này (tên + mô tả + schema, số ký tự / 4). */
   estimateTokens(defs: ToolDef[], flavor: SchemaFlavor = "default") {
     let chars = 0
     for (const def of defs) chars += def.name.length + def.description.length + JSON.stringify(this.jsonSchemaFor(def, flavor)).length
@@ -182,10 +182,10 @@ export class ToolRegistry {
   }
 
   /**
-   * The tools for one request: schemas sanitized for the provider, the visible set capped at
-   * `maxTools` (native first, then MCP servers in config order), with results converted to
-   * text or text + images for the model. With `defer`, deferred tools are declared too but
-   * kept out of `names`; the agent loop exposes them per step via `activeTools`.
+   * Các tool cho một request: schema đã làm sạch cho provider, tập hiển thị bị giới hạn ở
+   * `maxTools` (native trước, rồi đến các server MCP theo thứ tự config), với kết quả được chuyển thành
+   * văn bản hoặc văn bản + ảnh cho model. Với `defer`, các tool bị hoãn cũng được khai báo nhưng
+   * nằm ngoài `names`; vòng lặp agent mở chúng ra theo từng bước qua `activeTools`.
    */
   toToolSet(opts: ToolSetOptions = {}): BuiltToolSet {
     const flavor = opts.flavor ?? "default"
@@ -196,7 +196,7 @@ export class ToolRegistry {
     const byPolicy = (def: ToolDef) => !!opts.defer && !!def.deferrable && (opts.defer !== "default" || !!def.deferByDefault)
     const native = !!opts.native && !!opts.defer
     const isDeferred = (def: ToolDef) => byPolicy(def) && !opts.loaded?.has(def.name)
-    // Always-visible tools by name, then loaded deferred ones in load order (appended, never inserted).
+    // Các tool luôn hiển thị theo tên, rồi đến các tool bị hoãn đã nạp theo thứ tự nạp (nối vào cuối, không bao giờ chèn giữa).
     const loadOrder = [...(opts.loaded ?? [])]
     const rank = (def: ToolDef) => (byPolicy(def) ? loadOrder.indexOf(def.name) : -1)
     const visible = [
@@ -209,13 +209,13 @@ export class ToolRegistry {
     const deferred = ordered.filter(isDeferred)
 
     const set: ToolSet = {}
-    // Keep the request's tool order stable for prompt caching: the SDK sends declared tools in
-    // this object's order, filtered by the step's active names. Visible tools come first, then
-    // the deferred ones, so a tool loaded mid-turn lands after everything already sent.
+    // Giữ thứ tự tool của request ổn định cho prompt caching: SDK gửi các tool đã khai báo theo
+    // thứ tự của object này, lọc theo các tên đang bật của bước. Tool hiển thị đứng trước, rồi
+    // đến các tool bị hoãn, nên tool được nạp giữa lượt sẽ nằm sau mọi thứ đã gửi.
     const declared = opts.defer ? [...visible, ...deferred] : [...kept].sort((a, b) => a.name.localeCompare(b.name))
-    // One guard per tool set: a turn (or a subagent run) counts its own repeats.
+    // Mỗi tập tool một bộ chặn lặp: mỗi lượt (hoặc mỗi lần chạy subagent) tự đếm các lần lặp của mình.
     const loop = new LoopGuard()
-    // Every registered tool, deferred ones included: a description names only tools the turn can reach.
+    // Mọi tool đã đăng ký, kể cả tool bị hoãn: mô tả chỉ nêu tên các tool mà lượt này có thể dùng tới.
     const present = new Set(this.list().map((d) => d.name))
     for (const def of declared) {
       const description = def.descriptionFor?.(present, this.gate?.mode) ?? def.description
@@ -231,17 +231,17 @@ export class ToolRegistry {
           return result
         }catch(error){opts.financeState?.failed(def,input,error,options.toolCallId,reservedOrigin);throw error}
       }
-      // Financial source contracts are authoritative JSON Schema, including finite
-      // variants, required-only combinator clauses, not and closed objects. Generic
-      // provider sanitization broadens these constraints and is unsafe in this mode.
+      // Hợp đồng nguồn tài chính là JSON Schema chuẩn mực, gồm cả các biến thể
+      // hữu hạn, mệnh đề tổ hợp chỉ có required, not và object đóng. Việc làm sạch chung
+      // cho provider sẽ nới rộng các ràng buộc này và không an toàn ở chế độ này.
       const inputContract = def.input instanceof z.ZodType ? {} : opts.groundedFinancial && def.source?.startsWith("mcp:")
         ? structuredClone(def.input as JSONSchema7)
         : this.schemaFor(def, flavor)
       const toModelOutput = ({ output }: { output: unknown }) => modelOutput(output as ToolResult, opts.images ?? false)
-      // Native deferral: out of the model's context until a tool_reference names it, so loading it is no change.
+      // Hoãn kiểu native: nằm ngoài context của model cho tới khi một tool_reference nêu tên nó, nên nạp nó không làm thay đổi gì.
       const providerOptions = native && isDeferred(def) ? { anthropic: { deferLoading: true } } : undefined
-      // Called before anything loaded it (the model knew the name, not the schema): it does not run, and its error
-      // goes out as a tool_reference that loads it (native-deferral.ts notLoadedYet).
+      // Được gọi trước khi có gì nạp nó (model biết tên, chưa biết schema): nó không chạy, và lỗi của nó
+      // được gửi đi dưới dạng một tool_reference để nạp nó (native-deferral.ts notLoadedYet).
       const run = providerOptions
         ? async (input: unknown, options: { abortSignal?: AbortSignal; toolCallId: string; messages?: ModelMessage[] }) => {
             if (!referencedTools(options.messages ?? []).has(def.name)) throw new Error(notLoadedYet(def.name))
@@ -271,9 +271,9 @@ type ToolMessage = Extract<ModelMessage, { role: "tool" }>
 type UserMessage = Extract<ModelMessage, { role: "user" }>
 
 /**
- * History for a model that cannot see images (or for the session file): tool results and
- * user messages that carried images become plain text with a placeholder. Needed per
- * request, because the user may switch from a vision model to one that would choke on base64.
+ * Lịch sử cho model không xem được ảnh (hoặc cho file session): các tool result và
+ * message người dùng có mang ảnh trở thành văn bản thuần kèm placeholder. Cần làm ở mỗi
+ * request, vì người dùng có thể chuyển từ model xem được ảnh sang model sẽ bị nghẹn với base64.
  */
 export function stripImages<M extends ModelMessage>(messages: M[], which: { tool?: boolean; user?: boolean } = {}): M[] {
   const { tool = true, user = true } = which

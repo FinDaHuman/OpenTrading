@@ -1,11 +1,11 @@
 /**
- * Stops calling a server that keeps failing at the connection level. During an outage the model
- * repeats its calls and moves on to the same server's other tools, and each call waits out its
- * retries and costs quota. After {@link BREAKER_THRESHOLD} failures in a row calls are refused
- * without being sent; once {@link BREAKER_OPEN_MS} has passed, one call goes through to test it.
+ * Ngừng gọi một server cứ liên tục lỗi ở tầng kết nối. Trong lúc sự cố, model
+ * lặp lại các lời gọi và chuyển sang các tool khác của cùng server, và mỗi lời gọi đều chờ hết
+ * các lần retry và tốn quota. Sau {@link BREAKER_THRESHOLD} lần lỗi liên tiếp, các lời gọi bị từ chối
+ * mà không được gửi đi; khi {@link BREAKER_OPEN_MS} đã trôi qua, một lời gọi được cho qua để thử server.
  *
- * Only the connection counts. A data source that failed, a tool error, a timeout or a rate limit
- * come from a server that is up: one bad source must not cut off its healthy tools.
+ * Chỉ tính lỗi kết nối. Một nguồn dữ liệu bị lỗi, một tool error, một timeout hay giới hạn tần suất
+ * đều đến từ một server đang hoạt động: một nguồn hỏng không được phép cắt mất các tool còn tốt của nó.
  */
 
 export const BREAKER_THRESHOLD = 3
@@ -18,7 +18,7 @@ export class ServerBreaker {
   private probing = false
   private probeSequence = 0
 
-  /** The admitted probe's identity, captured by the call before it awaits. */
+  /** Định danh của lời gọi thăm dò được cho qua, được lời gọi ghi lại trước khi nó await. */
   get probeToken(): number | undefined {
     return this.probing ? this.probeSequence : undefined
   }
@@ -35,9 +35,9 @@ export class ServerBreaker {
   }
 
   /**
-   * Undefined when the call may go; otherwise the ms left before one will. A call let through
-   * while open is the test: others wait a full period more, so a test that ends without a
-   * verdict (cancelled, rate limited) just delays the next one.
+   * Undefined khi lời gọi được đi; nếu không thì là số ms còn lại trước khi một lời gọi được đi. Một lời gọi được cho qua
+   * trong lúc mạch mở chính là lần thử: các lời gọi khác chờ thêm trọn một chu kỳ nữa, nên một lần thử kết thúc mà không có
+   * kết luận (bị hủy, bị giới hạn tần suất) chỉ làm lần thử tiếp theo bị trễ lại.
    */
   admit(): number | undefined {
     if (!this.open) return undefined
@@ -50,7 +50,7 @@ export class ServerBreaker {
     return undefined
   }
 
-  /** The server answered, whatever the answer. */
+  /** Server đã phản hồi, bất kể phản hồi là gì. */
   success() {
     if (this.open) this.observe?.("closed")
     this.failures = 0
@@ -65,12 +65,12 @@ export class ServerBreaker {
     if (this.open) this.openUntil = this.now() + this.openMs
   }
 
-  /** A probe ended without a verdict (cancelled, timed out): a reconnect may test the server again. */
+  /** Một lần thăm dò kết thúc mà không có kết luận (bị hủy, hết thời gian): một lần kết nối lại có thể thử server lần nữa. */
   abandon(probeToken: number) {
     if (probeToken === this.probeSequence) this.probing = false
   }
 
-  /** The connection came back: the next call tests it without waiting out the period. */
+  /** Kết nối đã trở lại: lời gọi tiếp theo thử nó mà không phải chờ hết chu kỳ. */
   reconnected() {
     if (this.open) this.observe?.("reconnected")
     if (this.probing && this.now() < this.openUntil) return

@@ -20,12 +20,12 @@ test("Windows gets .cmd shims for cmd/PowerShell and bare sh shims for Git Bash"
   expect(files.map((f) => path.basename(f.file)).sort()).toEqual(["opentrading", "opentrading.cmd", "ot", "ot.cmd"])
   const cmd = files.find((f) => f.file.endsWith("opentrading.cmd"))!.content
   expect(cmd).toContain("@echo off")
-  // The bun.exe that ran the install (npm's bun.cmd would add a batch layer); bun on PATH if it moved.
+  // bun.exe đã chạy bản cài đặt (bun.cmd của npm sẽ thêm một lớp batch); bun trên PATH nếu nó đã bị di chuyển.
   expect(cmd).toContain(`set "OT_BUN=${bun}"`)
   expect(cmd).toContain('if not exist "%OT_BUN%" set "OT_BUN=bun"')
   expect(cmd).toContain('"%OT_BUN%" --config="D:\\Code\\OpenTrading\\src\\cli\\launcher.bunfig.toml"')
   expect(cmd).toContain("--no-env-file --no-install")
-  // The launcher (src/cli/dev-launch.ts), or the source on an older commit that has none.
+  // Launcher (src/cli/dev-launch.ts), hoặc mã nguồn trên một commit cũ hơn chưa có launcher.
   expect(cmd).toContain('set "OT_ENTRY=D:\\Code\\OpenTrading\\src\\cli\\dev-launch.ts"')
   expect(cmd).toContain('if not exist "%OT_ENTRY%" set "OT_ENTRY=D:\\Code\\OpenTrading\\src\\index.tsx"')
   expect(cmd).toContain('--no-env-file --no-install "%OT_ENTRY%" %*')

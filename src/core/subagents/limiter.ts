@@ -1,7 +1,7 @@
 /**
- * How many subagents run at once (config subagents.maxConcurrent). Over the limit a new one
- * waits in FIFO order instead of failing (Codex and Claude Code reject; the user chose to
- * queue). Foreground and background subagents share one limiter.
+ * Số subagent chạy cùng lúc (config subagents.maxConcurrent). Khi vượt giới hạn, subagent mới
+ * chờ theo thứ tự FIFO thay vì thất bại (Codex và Claude Code từ chối; người dùng đã chọn xếp
+ * hàng). Subagent foreground và background dùng chung một limiter.
  */
 export class Limiter {
   private running = 0
@@ -19,7 +19,7 @@ export class Limiter {
     return () => this.listeners.delete(listener)
   }
 
-  /** Resolves with a release function once a slot is free; rejects if `signal` aborts first. */
+  /** Resolve với một hàm giải phóng khi có slot trống; reject nếu `signal` bị abort trước. */
   acquire(signal?: AbortSignal): Promise<() => void> {
     if (signal?.aborted) return Promise.reject(new Error("Cancelled."))
     if (this.waiters.length === 0 && this.running < this.limit()) return Promise.resolve(this.take())
@@ -36,7 +36,7 @@ export class Limiter {
     })
   }
 
-  /** Start waiters while slots are free. Call after the limit changes; lowering it never stops running agents. */
+  /** Khởi động các waiter khi còn slot trống. Gọi sau khi giới hạn thay đổi; hạ giới hạn không bao giờ dừng các agent đang chạy. */
   drain() {
     while (this.waiters.length > 0 && this.running < this.limit()) {
       const waiter = this.waiters.shift()!

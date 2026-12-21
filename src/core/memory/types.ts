@@ -5,13 +5,13 @@ import type { Tier } from "../prompt/budget"
 import type { CardOutcome } from "./cards/types"
 
 /**
- * Memory contract for teammates. The harness decides WHERE memory goes in the prompt and
- * enforces the size caps; a provider decides WHAT is remembered and how it is stored.
+ * Hợp đồng memory cho đồng đội. Harness quyết định memory đặt Ở ĐÂU trong prompt và
+ * áp đặt các giới hạn kích thước; provider quyết định nhớ CÁI GÌ và lưu nó như thế nào.
  *
- * Rules every provider must follow (docs/contracts.md §6):
- * - Only the user makes memory take effect: a provider gives the model no tool that writes memory.
- * - Never store market data (prices, signals, ratios): it goes stale; tools fetch it.
- * - Memory never overrides INVESTOR.md or the built-in safety rules (lowest precedence).
+ * Các quy tắc mọi provider phải tuân theo (docs/contracts.md §6):
+ * - Chỉ người dùng làm cho memory có hiệu lực: provider không đưa cho model tool nào ghi memory.
+ * - Không bao giờ lưu dữ liệu thị trường (giá, tín hiệu, tỷ số): chúng nhanh cũ; tool sẽ lấy chúng.
+ * - Memory không bao giờ ghi đè INVESTOR.md hay các quy tắc an toàn có sẵn (độ ưu tiên thấp nhất).
  */
 
 export type MemoryScope = "user" | "workspace"
@@ -19,7 +19,7 @@ export type MemoryScope = "user" | "workspace"
 export interface MemoryItem {
   id: string
   text: string
-  /** A few words naming the item in the user's notice (what was used this turn); absent: its text's start. */
+  /** Vài từ gọi tên item trong thông báo cho người dùng (những gì đã dùng ở lượt này); nếu không có: phần đầu văn bản của nó. */
   title?: string
   scope: MemoryScope
   createdAt: string
@@ -29,47 +29,47 @@ export interface MemoryItem {
 export interface MemoryContext {
   sessionId: string
   /**
-   * The history this turn sends, before the user's message, with masks applied. A provider decides from it
-   * what the model already has in view, instead of keeping its own record. Absent: none.
+   * Lịch sử mà lượt này gửi đi, trước message của người dùng, đã áp dụng mask. Provider dựa vào nó để quyết định
+   * model đã có những gì trong tầm nhìn, thay vì tự giữ bản ghi riêng. Nếu không có: không có gì.
    */
   history?: readonly ModelMessage[]
   /**
-   * The tier of the model this turn is sent to, so a provider can size what it returns to the core's
-   * memory budget for that tier. Absent: the provider assumes the smallest tier.
+   * Hạng (tier) của model mà lượt này được gửi tới, để provider có thể định cỡ những gì nó trả về theo
+   * ngân sách memory của core cho tier đó. Nếu không có: provider giả định tier nhỏ nhất.
    */
   tier?: Tier
   /**
-   * The suggestion cards of this session and where each stands (spec 007), so a provider can tell the model
-   * once what the user did with one, and that a pending one should not be suggested again. Absent: none.
+   * Các thẻ gợi ý của session này và tình trạng của từng thẻ (spec 007), để provider có thể báo cho model
+   * một lần người dùng đã làm gì với một thẻ, và rằng thẻ đang chờ không nên được gợi ý lại. Nếu không có: không có gì.
    */
   cards?: readonly CardOutcome[]
 }
 
 export interface MemoryProvider {
   readonly id: string
-  /** Static system-prompt section: how the model should use memory. Keep it short. */
+  /** Phần system prompt tĩnh: model nên dùng memory như thế nào. Giữ nó ngắn. */
   instructions?(): string | undefined
-  /** Always-on summary for the context channel. The harness caps it (~4 KB). */
+  /** Bản tóm tắt luôn bật cho kênh ngữ cảnh. Harness giới hạn nó (~4 KB). */
   index?(ctx: MemoryContext): Promise<string | undefined>
-  /** Items relevant to this user message, sent as a reminder. The harness keeps ≤ 5 / ~4 KB. */
+  /** Các item liên quan tới message này của người dùng, gửi dưới dạng lời nhắc. Harness giữ ≤ 5 / ~4 KB. */
   recall?(query: string, ctx: MemoryContext): Promise<MemoryItem[]>
-  /** Tools the model may call, read-only (e.g. memory_read). Registered once at startup. */
+  /** Các tool mà model có thể gọi, chỉ đọc (ví dụ memory_read). Đăng ký một lần khi khởi động. */
   tools?(): ToolDef[]
   /**
-   * Subscribe to lifecycle events (session-start, user-prompt, turn-end, session-end).
-   * Return a cleanup function so the provider can be switched off at runtime (/config).
+   * Đăng ký nhận các sự kiện vòng đời (session-start, user-prompt, turn-end, session-end).
+   * Trả về một hàm dọn dẹp để provider có thể bị tắt lúc đang chạy (/config).
    */
   register?(hooks: HookBus): void | (() => void)
-  /** What keeps the provider from working (a store that did not open), for the TUI to say; empty when fine. */
+  /** Điều khiến provider không hoạt động được (store không mở được), để TUI thông báo; rỗng khi ổn. */
   problems?(): string[]
 }
 
-/** Harness-side caps on what a provider may inject. */
+/** Các giới hạn phía harness đối với những gì provider được chèn vào. */
 export const MEMORY_INDEX_MAX_CHARS = 4_000
 export const MEMORY_RECALL_MAX_ITEMS = 5
 export const MEMORY_RECALL_MAX_CHARS = 4_000
 
-/** Default: memory off. Everything optional is simply absent. */
+/** Mặc định: memory tắt. Mọi thứ tuỳ chọn đơn giản là không có. */
 export class NoopMemory implements MemoryProvider {
   readonly id = "none"
 }

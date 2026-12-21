@@ -1,13 +1,13 @@
 /**
- * Permission modes (Shift+Tab cycles them, as in Claude Code):
- * - `read-only` (‖ chỉ đọc, the default): reads run; a local file write or shell command asks
- *   each time, with "switch to ▸" as one of the answers.
- * - `ask` (▸ sửa có hỏi): every write or command asks; "this session" covers a folder.
- * - `auto` (▸▸ tự động): a classifier decides instead of the user (permission/auto).
- * - `bypass` (▸▸▸ bỏ qua quyền, Claude Code's bypass permissions mode): nothing asks, no classifier
- *   request either. Only a session started with `--yolo` has it; config and resume never turn
- *   it on. Deny rules, ask rules, blocked calls and the user-only scopes (key files, tool
- *   config folders, outside the workspace, the loop guard) still stop or ask.
+ * Các permission mode (Shift+Tab xoay vòng giữa chúng, như trong Claude Code):
+ * - `read-only` (‖ chỉ đọc, mặc định): thao tác đọc được chạy; một thao tác ghi file cục bộ hoặc lệnh shell sẽ hỏi
+ *   mỗi lần, với "switch to ▸" là một trong các câu trả lời.
+ * - `ask` (▸ sửa có hỏi): mọi thao tác ghi hoặc lệnh đều hỏi; "this session" bao phủ một thư mục.
+ * - `auto` (▸▸ tự động): một bộ phân loại quyết định thay người dùng (permission/auto).
+ * - `bypass` (▸▸▸ bỏ qua quyền, tương đương bypass permissions mode của Claude Code): không gì hỏi, cũng không có
+ *   request tới bộ phân loại. Chỉ session khởi động với `--yolo` mới có; config và resume không bao giờ bật
+ *   nó. Luật deny, luật ask, các lời gọi bị chặn và các scope chỉ người dùng quyết (file key, thư mục config
+ *   của tool, ngoài workspace, loop guard) vẫn chặn hoặc hỏi.
  */
 
 export type PermissionMode = "read-only" | "ask" | "auto" | "bypass"
@@ -19,10 +19,10 @@ export const MODE_LABEL: Record<PermissionMode, string> = {
   bypass: "▸▸▸ bỏ qua quyền",
 }
 
-/** The flags that start a session in ▸▸▸ bypass (Codex `--yolo`, Claude Code's long name). */
+/** Các flag khởi động session ở ▸▸▸ bypass (`--yolo` của Codex, tên dài của Claude Code). */
 export const YOLO_FLAGS = ["--yolo", "--dangerously-skip-permissions"]
 
-/** The next mode for Shift+Tab: ‖ → ▸ → ▸▸ (→ ▸▸▸ when started with --yolo) → ‖. */
+/** Mode kế tiếp cho Shift+Tab: ‖ → ▸ → ▸▸ (→ ▸▸▸ khi khởi động với --yolo) → ‖. */
 export function cycleMode(mode: PermissionMode, opts: { auto?: boolean; bypass?: boolean } = {}): PermissionMode {
   const order: PermissionMode[] = ["read-only", "ask"]
   if (opts.auto !== false) order.push("auto")
@@ -31,8 +31,8 @@ export function cycleMode(mode: PermissionMode, opts: { auto?: boolean; bypass?:
 }
 
 /**
- * The mode a session opens in (config `permissions.defaultMode`). ▸▸ auto that the user never
- * said yes to (set by hand, or picked in /config) opens as ▸ instead; the TUI then asks.
+ * Mode mà session mở ra (config `permissions.defaultMode`). ▸▸ auto mà người dùng chưa bao giờ
+ * đồng ý (đặt bằng tay, hoặc chọn trong /config) sẽ mở thành ▸ thay thế; sau đó TUI sẽ hỏi.
  */
 export function startMode(permissions: { defaultMode?: string; autoAcknowledged?: boolean } | undefined): PermissionMode {
   const mode = permissions?.defaultMode
@@ -40,15 +40,15 @@ export function startMode(permissions: { defaultMode?: string; autoAcknowledged?
   return mode === "ask" ? "ask" : "read-only"
 }
 
-/** The mode line of the `<quyen_tep>` reminder: what the model may expect when it writes. */
+/** Dòng mode của reminder `<quyen_tep>`: những gì model có thể chờ đợi khi nó ghi. */
 /**
- * `present`: the registered tools (the ‖ line names only write tools it holds). `profile`: a program
- * caller (`--profile machine`) gets the short ▸▸▸ line: the long one speaks to a person who chose
- * --yolo, and it rides in every request of the turn (issue #309).
+ * `present`: các tool đã đăng ký (dòng ‖ chỉ nêu các tool ghi mà nó có). `profile`: một chương trình
+ * gọi (`--profile machine`) nhận dòng ▸▸▸ ngắn: dòng dài nói với một người đã chọn
+ * --yolo, và nó đi kèm mọi request của lượt (issue #309).
  */
 export function modeNote(mode: PermissionMode, present?: ReadonlySet<string>, profile?: "terminal" | "machine"): string {
   if (mode === "read-only") {
-    // Name only the write tools the registry holds (`present`; without it, all of them).
+    // Chỉ nêu các tool ghi mà registry có (`present`; không có nó thì nêu tất cả).
     const writers = ["write_file", "edit_file"].filter((name) => !present || present.has(name))
     if (writers.length === 0)
       return "Permission mode: ‖ read-only. Running commands (shell) needs the user's approval each time in a dialog, except commands that only compute numbers or only list workspace directories."

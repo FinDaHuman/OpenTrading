@@ -1,40 +1,40 @@
 import type { ShellInfo } from "./run"
 
 /**
- * A shell command that only does arithmetic, by an exact grammar (not a character filter):
- * such a command runs without a prompt in every permission mode, headless and in evals, so
- * the model computes figures with the shell instead of doing mental arithmetic.
+ * Một lệnh shell chỉ làm phép tính số học, theo một ngữ pháp chính xác (không phải bộ lọc ký tự):
+ * lệnh như vậy chạy không cần hỏi ở mọi permission mode, cả headless lẫn trong eval, nhờ đó
+ * model tính các con số bằng shell thay vì tính nhẩm.
  *
- * Two forms, each tied to the shell `run.ts` really starts. Both are a list of statements
- * (`;` or a line break between them) over numbers, variables assigned earlier in the same
- * command, brackets and a short list of math functions:
- * - PowerShell (Windows): `$x = expr` and bare expressions (each prints its value), functions
- *   only as `[math]::Name(…)`. A comma outside a call builds an array in PowerShell (`1,2*3`
- *   prints 1 2 1 2 1 2) and `1..3` is a range, so neither is in the grammar. A bare expression may
- *   start with a label (issue #268: 12 of 21 commands that did not run were only that):
+ * Hai dạng, mỗi dạng gắn với shell mà `run.ts` thực sự khởi chạy. Cả hai đều là một danh sách câu lệnh
+ * (`;` hoặc xuống dòng giữa chúng) trên các số, các biến đã gán trước đó trong cùng
+ * lệnh, dấu ngoặc và một danh sách ngắn các hàm toán học:
+ * - PowerShell (Windows): `$x = expr` và biểu thức trần (mỗi cái in ra giá trị của nó), hàm
+ *   chỉ ở dạng `[math]::Name(…)`. Dấu phẩy bên ngoài lời gọi hàm tạo một mảng trong PowerShell (`1,2*3`
+ *   in ra 1 2 1 2 1 2) và `1..3` là một khoảng, nên cả hai đều không có trong ngữ pháp. Một biểu thức trần có thể
+ *   bắt đầu bằng một nhãn (issue #268: 12 trong 21 lệnh không chạy được chỉ vì điều đó):
  *   `"g = $g"`, `"g = " + ($g*100) + " %"`, `"g={0:N2}" -f $g`.
- * - POSIX shells: `awk 'BEGIN{ x = expr; printf "%.4f\n", x }'`, with `print` and `printf`.
- *   A bare `1/2` would run a file under bash, `(…)` a subshell.
- * python -c and node -e are left out: `^` is XOR there and Python integers have no bound
- * (`9**9**9**9` never finishes).
+ * - Shell POSIX: `awk 'BEGIN{ x = expr; printf "%.4f\n", x }'`, với `print` và `printf`.
+ *   Một `1/2` trần sẽ chạy một file trong bash, còn `(…)` là một subshell.
+ * python -c và node -e bị loại: ở đó `^` là XOR và số nguyên Python không có giới hạn
+ * (`9**9**9**9` không bao giờ kết thúc).
  *
- * What keeps it arithmetic (each has a test in test/shell-math.test.ts):
- * - No loop and no function definition, so a command ends; no pipe, redirect or file.
- * - awk: the only strings are a printf format and a label in `print`; `<` and `>` compare only
- *   inside brackets (`print a > b` would write a file named by b); a name followed by `(` must
- *   be a listed function; awk's own names (`getline`, `system`, `ENVIRON`…) are not variables.
- * - PowerShell: a variable is `$name` and nothing more (no member, index, scope or call), and
- *   never one of PowerShell's own.
- * - PowerShell strings: only a label, only first in a bare expression. Its text is a short list of
- *   characters, so no backtick, no `$(`, `${` or `$env:`, and none of the Unicode quotes PowerShell
- *   also ends a string at. A label is an operand of `+` and `-f` alone, never of `*` (`"a" * 1e9`
- *   repeats it), and never a value: not in a variable, in brackets or in a call.
- * - A variable is read only after this command assigned it: a mistyped name would otherwise
- *   compute silently with 0 (awk) or $null (PowerShell).
+ * Những gì giữ cho nó chỉ là số học (mỗi điều có một test trong test/shell-math.test.ts):
+ * - Không có vòng lặp và không định nghĩa hàm, nên lệnh luôn kết thúc; không pipe, redirect hay file.
+ * - awk: chuỗi duy nhất là format của printf và một nhãn trong `print`; `<` và `>` chỉ so sánh
+ *   bên trong dấu ngoặc (`print a > b` sẽ ghi một file tên là b); một tên theo sau bởi `(` phải
+ *   là một hàm trong danh sách; các tên riêng của awk (`getline`, `system`, `ENVIRON`…) không phải là biến.
+ * - PowerShell: một biến là `$name` và không gì thêm (không member, index, scope hay lời gọi), và
+ *   không bao giờ là một biến có sẵn của PowerShell.
+ * - Chuỗi PowerShell: chỉ là một nhãn, chỉ đứng đầu trong một biểu thức trần. Nội dung của nó là một danh sách ngắn
+ *   ký tự, nên không có backtick, không có `$(`, `${` hay `$env:`, và không có dấu nháy Unicode nào mà PowerShell
+ *   cũng coi là kết thúc chuỗi. Nhãn chỉ là toán hạng của `+` và `-f`, không bao giờ của `*` (`"a" * 1e9`
+ *   lặp lại nó), và không bao giờ là một giá trị: không nằm trong biến, trong ngoặc hay trong lời gọi hàm.
+ * - Một biến chỉ được đọc sau khi lệnh này đã gán nó: nếu không, một tên gõ sai sẽ
+ *   lặng lẽ tính với 0 (awk) hoặc $null (PowerShell).
  */
 
 export const MATH_MAX_CHARS = 8000
-/** Statements in a command, and values in one print. */
+/** Các câu lệnh trong một lệnh, và các giá trị trong một lần print. */
 export const MATH_MAX_STATEMENTS = 60
 
 type Form = "powershell" | "awk"
@@ -44,14 +44,14 @@ const FUNCTIONS: Record<Form, Set<string>> = {
   awk: new Set(["sqrt", "log", "exp", "int"]),
 }
 
-/** awk's keywords, builtin functions and variables: never a variable of an arithmetic command. */
+/** Từ khóa, hàm dựng sẵn và biến của awk: không bao giờ là biến của một lệnh số học. */
 const AWK_RESERVED = new Set(
   "BEGIN END BEGINFILE ENDFILE function func if else while for do break continue next nextfile exit return delete in getline print printf system close fflush length substr index split sub gsub gensub match sprintf tolower toupper rand srand strftime systime mktime and or xor compl lshift rshift sin cos atan2 ENVIRON ARGV ARGC ARGIND FS OFS RS ORS NR NF FNR FILENAME SUBSEP RSTART RLENGTH RT CONVFMT OFMT PROCINFO IGNORECASE FIELDWIDTHS FPAT BINMODE ERRNO LINT TEXTDOMAIN SYMTAB FUNCTAB"
     .split(" ")
     .concat([...FUNCTIONS.awk]),
 )
 
-/** PowerShell's automatic and preference variables (lower case): reading one leaks state, writing one changes the session. */
+/** Các biến tự động và biến preference của PowerShell (chữ thường): đọc một biến làm lộ state, ghi một biến làm thay đổi session. */
 const POWERSHELL_RESERVED = new Set(
   "_ args input this true false null host home pwd pid pshome psversiontable psculture psuiculture executioncontext error matches lastexitcode myinvocation psscriptroot pscommandpath psitem psboundparameters pscmdlet foreach switch sender event eventargs eventsubscriber profile shellid stacktrace nestedpromptlevel ofs env iswindows islinux ismacos iscoreclr psedition enabledexperimentalfeatures erroractionpreference progresspreference verbosepreference debugpreference warningpreference informationpreference confirmpreference whatifpreference errorview outputencoding formatenumerationlimit maximumhistorycount psdefaultparametervalues psmoduleautoloadingpreference psnativecommandargumentpassing psnativecommanduseerroractionpreference maximumaliascount maximumdrivecount maximumerrorcount maximumfunctioncount maximumvariablecount psemailserver pssessionoption pssessionapplicationname pssessionconfigurationname psstyle logcommandhealthevent logcommandlifecycleevent logengineevent logenginehealthevent logproviderhealthevent logproviderlifecycleevent transcript"
     .split(" "),
@@ -75,10 +75,10 @@ type Token =
   | { kind: "comma" }
   | { kind: "sep" }
 
-/** What a label's `$(…)` may hold: an expression, nothing that assigns, prints, quotes or ends a statement. */
+/** Những gì `$(…)` của một nhãn được chứa: một biểu thức, không có gì gán, in, đặt trong nháy hay kết thúc câu lệnh. */
 const SUBEXPRESSION_TOKENS = new Set<Token["kind"]>(["num", "op", "id", "fn", "open", "close", "comma"])
 
-/** Numbers with a decimal point and an exponent of at most 308; nothing else (no hex, no 1kb, no 1d). */
+/** Số có dấu thập phân và số mũ tối đa 308; không gì khác (không hex, không 1kb, không 1d). */
 const NUMBER = /^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?(\d{1,3}))?/
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*/
 const OPERATORS: Record<Form, string> = { powershell: "+-*/%", awk: "+-*/%^" }
@@ -98,8 +98,8 @@ function tokenize(text: string, form: Form): Token[] | undefined {
       i++
       continue
     }
-    // A comment runs to the end of its line in both languages. Only where a token may start:
-    // glued to one (`1#x`), PowerShell reads a single word, which it would run as a command.
+    // Một comment kéo dài đến cuối dòng trong cả hai ngôn ngữ. Chỉ ở nơi một token có thể bắt đầu:
+    // khi dính vào một token (`1#x`), PowerShell đọc thành một từ duy nhất, và sẽ chạy nó như một lệnh.
     if (c === "#") {
       if (i > 0 && !/[\s;]/.test(text[i - 1]!)) return undefined
       const end = text.indexOf("\n", i)
@@ -109,10 +109,10 @@ function tokenize(text: string, form: Form): Token[] | undefined {
     const num = NUMBER.exec(rest)
     if (num) {
       if (num[1] !== undefined && Number(num[1]) > 308) return undefined
-      // Past a double, a literal is a parse error in PowerShell.
+      // Vượt quá phạm vi double, một literal là lỗi parse trong PowerShell.
       if (form === "powershell" && !Number.isFinite(Number(num[0]))) return undefined
       i += num[0].length
-      // `1.2.3`, `1..3`, `2e5x`: a number must end at an operator, a bracket, a comma or a space.
+      // `1.2.3`, `1..3`, `2e5x`: một số phải kết thúc ở một toán tử, dấu ngoặc, dấu phẩy hoặc khoảng trắng.
       if (i < text.length && /[\w.]/.test(text[i]!)) return undefined
       out.push({ kind: "num" })
       continue
@@ -122,7 +122,7 @@ function tokenize(text: string, form: Form): Token[] | undefined {
       if (fn) {
         if (!FUNCTIONS.powershell.has(fn[1]!.toLowerCase())) return undefined
         i += fn[0].length
-        // `[math]::Round (1)` is a parse error.
+        // `[math]::Round (1)` là lỗi parse.
         if (text[i] !== "(") return undefined
         out.push({ kind: "fn" })
         continue
@@ -131,14 +131,14 @@ function tokenize(text: string, form: Form): Token[] | undefined {
         const name = NAME.exec(rest.slice(1))
         if (!name || POWERSHELL_RESERVED.has(name[0].toLowerCase())) return undefined
         i += 1 + name[0].length
-        // `$x.Member`, `$x[0]`, `$env:PATH`, `$x::Static`, `$f(…)`: a variable and nothing more.
+        // `$x.Member`, `$x[0]`, `$env:PATH`, `$x::Static`, `$f(…)`: một biến và không gì thêm.
         if (i < text.length && /[.[:(]/.test(text[i]!)) return undefined
-        // Names differ only by case in PowerShell.
+        // Trong PowerShell, các tên chỉ khác nhau về hoa thường là như nhau.
         out.push({ kind: "id", name: name[0].toLowerCase() })
         continue
       }
-      // A label. A quote glued to a number or a word is one word to PowerShell, which runs it as a
-      // command (`5"a"` runs `5a`); after one, `.x`, `[0]` or another quote carries the string on.
+      // Một nhãn. Dấu nháy dính vào một số hoặc một từ thành một từ duy nhất với PowerShell, và nó chạy đó như một
+      // lệnh (`5"a"` chạy `5a`); sau một chuỗi, `.x`, `[0]` hoặc một dấu nháy khác sẽ nối tiếp chuỗi đó.
       if (c === '"') {
         const end = text.indexOf('"', i + 1)
         if (end < 0 || (i > 0 && !/[\s;+]/.test(text[i - 1]!))) return undefined
@@ -160,7 +160,7 @@ function tokenize(text: string, form: Form): Token[] | undefined {
           out.push({ kind: name[0] })
           continue
         }
-        // A name before `(` is a call: only the listed functions.
+        // Một tên đứng trước `(` là lời gọi hàm: chỉ các hàm trong danh sách.
         if (/^[ \t]*\(/.test(text.slice(i))) {
           if (!FUNCTIONS.awk.has(name[0])) return undefined
           out.push({ kind: "fn" })
@@ -189,7 +189,7 @@ function tokenize(text: string, form: Form): Token[] | undefined {
         continue
       }
     }
-    // `++` and `--` are increment/decrement in both shells (a parse error on a number): `1 - -2` is fine.
+    // `++` và `--` là tăng/giảm trong cả hai shell (lỗi parse khi đứng với một số): `1 - -2` thì không sao.
     if ((c === "+" || c === "-") && text[i + 1] === c) return undefined
     if (c === "=" || (OPERATORS[form].includes(c) && text[i + 1] === "=")) {
       out.push({ kind: "assign", plain: c === "=" })
@@ -206,49 +206,49 @@ function tokenize(text: string, form: Form): Token[] | undefined {
   return out
 }
 
-/** A number conversion of printf: flags, a width and a precision of at most two digits, no `*`, no `%s`. */
+/** Một phép chuyển số của printf: flag, độ rộng và độ chính xác tối đa hai chữ số, không `*`, không `%s`. */
 const CONVERSION = /%[-+ 0]*\d{0,2}(?:\.\d{1,2})?[fgdeEG]/g
-/** A printf format: conversions, `%%`, `\n`, `\t` and plain text (no control character: the output reaches a terminal). */
+/** Một format printf: các phép chuyển, `%%`, `\n`, `\t` và văn bản thường (không ký tự điều khiển: output đi tới terminal). */
 const FORMAT = /^(?:%[-+ 0]*\d{0,2}(?:\.\d{1,2})?[fgdeEG]|%%|\\[nt]|[^%\\"'\x00-\x1f\x7f])*$/
-/** A label in `print`: plain text. */
+/** Một nhãn trong `print`: văn bản thường. */
 const LABEL = /^(?:\\[nt]|[^\\"'\x00-\x1f\x7f])*$/
 
 /**
- * What a PowerShell label may hold as it is: part of ASCII, Latin letters with their marks, a few
- * signs. Not here: quotes of any kind (PowerShell ends a string at U+201C–U+201E too), `$`, a
- * backtick, a line end, control, invisible and direction-changing characters, and brackets and
- * braces (`"[math]::Round($x,3)"` and `"{0:N2}"` without -f would print themselves).
- * `<` and `>` are plain text inside a string (`"30/10 -> nay"`, seen 12/2026 in 6 of 24 commands
- * that did not run): the command reaches PowerShell as -EncodedCommand, so no outer shell sees them.
+ * Những gì một nhãn PowerShell được chứa nguyên dạng: một phần ASCII, chữ Latin cùng dấu của chúng, một vài
+ * ký hiệu. Không có ở đây: mọi loại dấu nháy (PowerShell cũng kết thúc chuỗi ở U+201C–U+201E), `$`, một
+ * backtick, ký tự xuống dòng, ký tự điều khiển, ký tự vô hình và ký tự đổi chiều văn bản, cùng ngoặc vuông và
+ * ngoặc nhọn (`"[math]::Round($x,3)"` và `"{0:N2}"` khi không có -f sẽ in ra chính chúng).
+ * `<` và `>` là văn bản thường bên trong chuỗi (`"30/10 -> nay"`, gặp 12/2026 ở 6 trong 24 lệnh
+ * không chạy được): lệnh tới PowerShell dưới dạng -EncodedCommand, nên không shell bên ngoài nào thấy chúng.
  */
 const LABEL_TEXT = "[ %()*+,\\-./0-9:;<=>?A-Z^_a-z\\u00c0-\\u024f\\u0300-\\u036f\\u1e00-\\u1eff\\u20ab\\u00b0\\u00b1\\u00d7\\u00f7\\u2248]"
 /**
- * `$name` in a label, up to a character PowerShell ends a name at: `$x:` is a drive, `$x?` and
- * `$ròng` are other variables. `.` only at the end of a sentence (`$x.Length` meant a member).
+ * `$name` trong một nhãn, kéo dài tới một ký tự mà PowerShell kết thúc tên: `$x:` là một ổ đĩa, `$x?` và
+ * `$ròng` là các biến khác. `.` chỉ ở cuối câu (`$x.Length` nghĩa là một member).
  */
 const LABEL_VARIABLE = "\\$([A-Za-z_][A-Za-z0-9_]*)(?=$|[ %),\\-/;<=>*+^]|\\.(?:$| ))"
 const PS_LABEL = new RegExp(`^(?:${LABEL_TEXT}|${LABEL_VARIABLE})*$`)
 const PS_LABEL_NAMES = new RegExp(LABEL_VARIABLE, "g")
 /**
- * A -f format: plain text (no `$`) and `{0}`…`{99}` with a standard format; no alignment (`{0,999999999}` pads that far).
- * Two digits: a line of 10 or more figures (`{10:N2}`) was refused (12/2026: 3 commands of one turn).
+ * Một format -f: văn bản thường (không `$`) và `{0}`…`{99}` với một format chuẩn; không căn lề (`{0,999999999}` sẽ đệm xa đến vậy).
+ * Hai chữ số: một dòng có 10 con số trở lên (`{10:N2}`) từng bị từ chối (12/2026: 3 lệnh trong một lượt).
  */
 const PS_FORMAT = new RegExp(`^(?:${LABEL_TEXT}|\\{\\d{1,2}(?::[FNPEGfnpeg]\\d{0,2})?\\})*$`)
 
 /**
  * program := stmt ((; | newline)+ stmt)*
  * stmt    := name (= | += …) expr | print item (, item)* | printf format (, expr)*
- *          | expr | label ((+ label) | (+ term))* | label -f primary (, primary)*            (PowerShell only)
- *            (no two terms in a row: after a label `+ $a + $b` joins digits, it does not add)
- * expr    := sum [cmp sum] [? expr : expr]        (the two optional parts only inside brackets, awk only)
+ *          | expr | label ((+ label) | (+ term))* | label -f primary (, primary)*            (chỉ PowerShell)
+ *            (không có hai term liền nhau: sau một nhãn, `+ $a + $b` nối các chữ số, không cộng)
+ * expr    := sum [cmp sum] [? expr : expr]        (hai phần tùy chọn chỉ trong ngoặc, chỉ awk)
  * sum     := term ((+|-) term)*;  term := unary ((*|/|%) unary)*;  unary := (+|-) unary | power
- * power   := primary [^ unary]                    (awk only)
+ * power   := primary [^ unary]                    (chỉ awk)
  * primary := number | name | ( expr ) | fn ( expr (, expr)* )
  */
 function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = () => {}): boolean {
-  // A text alone computes nothing, and would put any figure in the output unchecked.
+  // Một đoạn văn bản đứng một mình không tính gì cả, và sẽ đưa bất kỳ con số nào vào output mà không được kiểm tra.
   if (form === "powershell" && !input.some((t) => t.kind === "num")) return false
-  /** The tokens being read: the command's, or for a moment those inside a label's `$(…)`. */
+  /** Các token đang được đọc: của lệnh, hoặc trong chốc lát là các token bên trong `$(…)` của một nhãn. */
   let tokens = input
   let at = 0
   let depth = 0
@@ -316,7 +316,7 @@ function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = (
   }
   const expr = (): boolean => {
     if (!sum()) return false
-    // Outside brackets `>` after print is a redirect to a file: a comparison needs brackets.
+    // Bên ngoài ngoặc, `>` sau print là redirect tới một file: phép so sánh cần ngoặc.
     if (depth === 0) return true
     if (peek()?.kind === "cmp") {
       at++
@@ -330,7 +330,7 @@ function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = (
     return true
   }
   const ends = () => peek() === undefined || peek()!.kind === "sep"
-  /** `item (, item)*` up to `stop`; returns how many, or -1. */
+  /** `item (, item)*` cho tới `stop`; trả về số lượng, hoặc -1. */
   const items = (item: () => boolean, stop: () => boolean): number => {
     let n = 0
     for (;;) {
@@ -347,7 +347,7 @@ function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = (
     }
     return expr()
   }
-  /** `print a, b` or `print(a, b)`: the bracketed list is tried when the plain one does not parse. */
+  /** `print a, b` hoặc `print(a, b)`: danh sách trong ngoặc được thử khi danh sách thường không parse được. */
   const print = (): boolean => {
     const start = at
     if (items(printItem, ends) > 0) return true
@@ -358,7 +358,7 @@ function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = (
     at++
     return ends()
   }
-  /** `printf "fmt", a, b` or `printf("fmt", a, b)`: as many values as the format has conversions. */
+  /** `printf "fmt", a, b` hoặc `printf("fmt", a, b)`: số giá trị bằng số phép chuyển trong format. */
   const printf = (): boolean => {
     const bracket = peek()?.kind === "open"
     if (bracket) at++
@@ -375,12 +375,12 @@ function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = (
     if (bracket) at++
     return values === conversions && ends()
   }
-  /** A label's text, with the variables in it assigned. */
+  /** Nội dung của một nhãn, với các biến trong đó đã được gán. */
   /**
-   * `$(…)` in a label is code PowerShell runs: only one arithmetic expression over numbers and
-   * variables already assigned, read by this same grammar (12/2026: the most common label models
-   * wrote that did not run). Each becomes a space for the text check (a name ends there, as at `$(`).
-   * Undefined when one holds anything else: a string, `;`, a member, an array, a nested `$(`.
+   * `$(…)` trong một nhãn là code mà PowerShell chạy: chỉ một biểu thức số học trên các số và
+   * biến đã gán, được đọc bằng chính ngữ pháp này (12/2026: dạng nhãn phổ biến nhất mà các model
+   * viết ra nhưng không chạy được). Mỗi cái trở thành một khoảng trắng khi kiểm tra văn bản (tên kết thúc ở đó, như tại `$(`).
+   * Undefined khi một cái chứa bất cứ gì khác: một chuỗi, `;`, một member, một mảng, một `$(` lồng nhau.
    */
   const withoutSubexpressions = (text: string): string | undefined => {
     let out = ""
@@ -421,7 +421,7 @@ function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = (
     why("unassigned")
     return false
   }
-  /** PowerShell `"text $x"`, `"text " + 1 + " text"`, `"{0:N2}" -f $x`: the statement's end included. */
+  /** PowerShell `"text $x"`, `"text " + 1 + " text"`, `"{0:N2}" -f $x`: bao gồm cả phần kết thúc câu lệnh. */
   const labelled = (): boolean => {
     const first = tokens[at++]
     if (first?.kind !== "str") return false
@@ -429,8 +429,8 @@ function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = (
       at++
       if (!PS_FORMAT.test(first.text)) return false
       const used = new Set([...first.text.matchAll(/\{(\d{1,2})/g)].map((m) => Number(m[1])))
-      // -f binds tighter than every other operator here, so its values are primaries:
-      // `"{0}" -f 5 * 3` repeats the text three times. Each value is printed, and no other is asked for.
+      // -f liên kết chặt hơn mọi toán tử khác ở đây, nên các giá trị của nó là primary:
+      // `"{0}" -f 5 * 3` lặp văn bản ba lần. Mỗi giá trị được in ra, và không cần giá trị nào khác.
       const values = items(primary, ends)
       return values > 0 && used.size === values && Math.max(...used) === values - 1
     }
@@ -444,7 +444,7 @@ function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = (
         if (!label(t.text)) return false
         number = false
       } else {
-        // `"Tong = " + $a + $b` prints the digits of both, one after the other.
+        // `"Tong = " + $a + $b` in các chữ số của cả hai, cái này nối sau cái kia.
         if (number) why("joined")
         if (number || !term()) return false
         number = true
@@ -460,14 +460,14 @@ function parses(input: Token[], form: Form, why: (miss: ComputeMiss) => void = (
     }
     const next = tokens[at + 1]
     if (t?.kind === "id" && next?.kind === "assign") {
-      // `x += 1` reads x first.
+      // `x += 1` đọc x trước.
       if (!next.plain && !assigned.has(t.name)) return false
       at += 2
       if (!expr()) return false
       assigned.add(t.name)
       return true
     }
-    // A bare expression prints its value in PowerShell; in awk it does nothing.
+    // Một biểu thức trần in giá trị của nó trong PowerShell; trong awk nó không làm gì.
     if (form !== "powershell") return false
     return t?.kind === "str" ? labelled() : expr()
   }
@@ -485,25 +485,25 @@ function program(text: string, form: Form): boolean {
 }
 
 /**
- * A line may end in LF or CRLF only. PowerShell also ends a statement, and a comment, at a lone
- * CR (tried on 5.1: `1<CR>2` prints 1 and 2), where this grammar would read on to the next LF:
- * `1 # note<CR>Remove-Item x` would hide a command in what we take for a comment. The same goes
- * for any other character a shell might read as a line end, and for control characters.
+ * Một dòng chỉ được kết thúc bằng LF hoặc CRLF. PowerShell cũng kết thúc một câu lệnh, và một comment, ở một
+ * CR đứng riêng (đã thử trên 5.1: `1<CR>2` in ra 1 và 2), trong khi ngữ pháp này sẽ đọc tiếp tới LF kế tiếp:
+ * `1 # note<CR>Remove-Item x` sẽ giấu một lệnh trong thứ mà ta tưởng là comment. Điều tương tự áp dụng
+ * cho mọi ký tự khác mà một shell có thể đọc là xuống dòng, và cho các ký tự điều khiển.
  */
 const ODD_LINE_END = /\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u0085\u2028\u2029]/
 
-/** One program in single quotes and nothing else: no option, no input file, no second block. */
+/** Một chương trình trong nháy đơn và không gì khác: không option, không file input, không block thứ hai. */
 const AWK = /^awk[ \t]+'BEGIN\s*\{([^'{}]*)\}'$/
 
 /**
- * The command only computes numbers, in the form the shell that will run it understands.
- * Anything else (a pipe, a file, another function, a loop, a variable never assigned) is not one.
+ * Lệnh chỉ tính các con số, ở dạng mà shell sẽ chạy nó hiểu được.
+ * Bất cứ thứ gì khác (một pipe, một file, một hàm khác, một vòng lặp, một biến chưa từng được gán) đều không phải.
  */
 export function mathOnlyCommand(command: string, shell: Pick<ShellInfo, "kind">): boolean {
   const text = command.trim()
   if (text === "" || text.length > MATH_MAX_CHARS || ODD_LINE_END.test(command)) return false
-  // trim() also drops a byte order mark and Unicode spaces, but the command runs as it was written:
-  // PowerShell reads `<BOM>3/2` as one word and runs the file of that path.
+  // trim() cũng bỏ byte order mark và các khoảng trắng Unicode, nhưng lệnh chạy đúng như khi được viết:
+  // PowerShell đọc `<BOM>3/2` thành một từ và chạy file có đường dẫn đó.
   const at = command.indexOf(text)
   if (/[^ \t\r\n]/.test(command.slice(0, at) + command.slice(at + text.length))) return false
   if (shell.kind === "pwsh" || shell.kind === "powershell") return program(text, "powershell")
@@ -511,23 +511,23 @@ export function mathOnlyCommand(command: string, shell: Pick<ShellInfo, "kind">)
   return !!awk && program(awk[1]!, "awk")
 }
 
-/** How awk prints a number that is not an integer under `print`: the default keeps six digits. */
+/** Cách awk in một số không nguyên dưới `print`: mặc định giữ sáu chữ số. */
 export const AWK_NUMBER_FORMAT = "%.15g"
 
 /**
- * The awk command as it is run: `print` keeps a value's digits (awk's default OFMT is `%.6g`,
- * so `print 2.5e12/3` showed 8.33333e+11). Only for a command mathOnlyCommand accepted.
+ * Lệnh awk như khi được chạy: `print` giữ đủ chữ số của một giá trị (OFMT mặc định của awk là `%.6g`,
+ * nên `print 2.5e12/3` hiện 8.33333e+11). Chỉ dùng cho lệnh mà mathOnlyCommand đã chấp nhận.
  */
 export function awkWithPrecision(command: string): string {
   return spacedOperators(command.trim()).replace(/^awk[ \t]+/, `awk -v OFMT=${AWK_NUMBER_FORMAT} -v CONVFMT=${AWK_NUMBER_FORMAT} `)
 }
 
 /**
- * The awk program with a space around each binary + and - that follows a number or `)`. The awk
- * of macOS (onetrue awk) reads a run like `12000000+12000001+…` as one number token and dies past
- * about 108 characters ("pushed back too much"), while the same sum with spaces runs (measured
- * with original-awk, #372). The spaces change nothing for awk. Strings (the printf format, a label)
- * are left as they are, and so is an exponent's sign (`1e+5`: the sign follows a letter).
+ * Chương trình awk với một khoảng trắng quanh mỗi dấu + và - nhị phân đứng sau một số hoặc `)`. awk
+ * của macOS (onetrue awk) đọc một chuỗi như `12000000+12000001+…` thành một token số và chết khi vượt
+ * khoảng 108 ký tự ("pushed back too much"), trong khi cùng tổng đó có khoảng trắng thì chạy được (đo
+ * bằng original-awk, #372). Các khoảng trắng không thay đổi gì với awk. Chuỗi (format printf, nhãn)
+ * được giữ nguyên, và dấu của số mũ cũng vậy (`1e+5`: dấu đứng sau một chữ cái).
  */
 export function spacedOperators(command: string): string {
   const open = command.indexOf("'")
@@ -541,7 +541,7 @@ export function spacedOperators(command: string): string {
   return command.slice(0, open + 1) + program + command.slice(close)
 }
 
-/** Only numbers, operators, brackets, commas and a few function names: an expression, whatever its form. */
+/** Chỉ có số, toán tử, ngoặc, dấu phẩy và vài tên hàm: một biểu thức, dù ở dạng nào. */
 const LOOKS_NUMERIC = /^[\d\s.,+\-*/%^()]+$/
 const ECHO_ARITH = /^(?:echo\s+\$\(\((.*)\)\)|expr\s+(.*)|echo\s+["']?(.*?)["']?\s*\|\s*bc(?:\s+-l)?)$/i
 
@@ -553,23 +553,23 @@ const numeric = (text: string | undefined) => {
 }
 
 /**
- * Why a command that computes numbers is not in the grammar:
- * - "series": it walks a list of numbers with an array or a loop (`split` + `for`, `@(…)` +
- *   `foreach`, `Measure-Object`). Seen 14/11 with gemini-3.1-flash-lite: 6 of 24 commands.
- * - "interpreter": python or node (issue #268: 17 of 51 denied commands).
- * - "form": arithmetic the shell would run, written another way (`1,2*3`, `echo $((1+2))`).
- * PowerShell only, in the order they are looked for:
- * - "brackets": an opening bracket without its closing one (`[math]::Max($a,$b]`).
- * - "power": `^`, which PowerShell does not have (`($a/$b)^(1/17)` is a parse error). Without this it
- *   went to the approval gate, ran and failed (12/2026: twice in a row after a Python rewrite).
- * - "write": Write-Output or Write-Host around the value.
- * - "subexpression": `$(…)` in a string.
- * - "joined": two numbers in a row after a label. "unassigned": a variable read before it has a value.
- * - "label": a string the grammar does not take in another way (its text, its format, its place).
+ * Lý do một lệnh tính số không nằm trong ngữ pháp:
+ * - "series": nó duyệt một danh sách số bằng mảng hoặc vòng lặp (`split` + `for`, `@(…)` +
+ *   `foreach`, `Measure-Object`). Gặp 14/11 với gemini-3.1-flash-lite: 6 trong 24 lệnh.
+ * - "interpreter": python hoặc node (issue #268: 17 trong 51 lệnh bị từ chối).
+ * - "form": phép tính số học mà shell sẽ chạy, nhưng viết theo cách khác (`1,2*3`, `echo $((1+2))`).
+ * Chỉ PowerShell, theo thứ tự được tìm:
+ * - "brackets": một ngoặc mở không có ngoặc đóng tương ứng (`[math]::Max($a,$b]`).
+ * - "power": `^`, thứ PowerShell không có (`($a/$b)^(1/17)` là lỗi parse). Nếu không có mục này lệnh
+ *   sẽ đi tới cổng phê duyệt, chạy và thất bại (12/2026: hai lần liên tiếp sau khi viết lại từ Python).
+ * - "write": Write-Output hoặc Write-Host bao quanh giá trị.
+ * - "subexpression": `$(…)` trong một chuỗi.
+ * - "joined": hai số liền nhau sau một nhãn. "unassigned": một biến được đọc trước khi có giá trị.
+ * - "label": một chuỗi mà ngữ pháp không chấp nhận theo cách khác (nội dung, format, vị trí của nó).
  */
 export type ComputeMiss = "series" | "interpreter" | "form" | "brackets" | "power" | "write" | "subexpression" | "joined" | "unassigned" | "label"
 
-/** A python or node one-liner or heredoc script; the code is group 1 of whichever matched. */
+/** Một one-liner hoặc script heredoc python hay node; code là group 1 của nhánh nào khớp. */
 const PYTHON_FORMS = [
   /^(?:python3?|py)\s+-c\s+"([^"]*)"$/i,
   /^(?:python3?|py)\s+-c\s+'([^']*)'$/i,
@@ -577,16 +577,16 @@ const PYTHON_FORMS = [
   /^cat\s*>\s*(\S+\.py)\s*<<-?\s*['"]?(\w+)['"]?\r?\n([\s\S]*?)\r?\n\2\s*(?:\r?\n|;|&&)\s*(?:python3?|py)\s+\1$/i,
 ]
 const NODE_FORMS = [/^node\s+-e\s+"([^"]*)"$/i, /^node\s+-e\s+'([^']*)'$/i]
-/** Anything but printing numbers: another module, files, the system, code built at run time. */
+/** Bất cứ thứ gì ngoài việc in số: một module khác, file, hệ thống, code dựng lúc chạy. */
 const PYTHON_OTHER = /\b(?:import|from)\s+(?!math\b|statistics\b)|\bopen\s*\(|__|\b(?:os|sys|subprocess|socket|shutil|pathlib|requests|urllib|exec|eval|compile|input|globals|locals|getattr|setattr|with)\b/
 const NODE_OTHER = /\b(?:require|import|process|child_process|fetch|eval|Function|globalThis|Bun|Deno)\b|\bfs\b/
-/** awk beyond printing numbers: a program, a file, a pipe. */
+/** awk vượt quá việc in số: một chương trình, một file, một pipe. */
 const AWK_OTHER = /\b(?:system|getline|close|fflush|ENVIRON|ARGV|PROCINFO)\b|(?:^|[^|])\|(?:[^|]|$)|>>/
 const AWK_PROGRAM = /^awk[ \t]+(?:-v[ \t]+\w+=[\w.+-]+[ \t]+)*'\s*BEGIN\s*\{([^']*)\}\s*'$/
-/** An array or a loop in awk. */
+/** Một mảng hoặc vòng lặp trong awk. */
 const SERIES = /\bfor(?:each)?\s*\(|\bwhile\s*\(|\bsplit\s*\(|\[\s*[\w$-]/i
 
-/** `>` outside brackets on a print line is a redirect to a file, not a comparison. */
+/** `>` bên ngoài ngoặc trên một dòng print là redirect tới file, không phải phép so sánh. */
 function awkRedirects(body: string): boolean {
   return body.split(/[;\n{}]/).some((statement) => {
     if (!/^\s*printf?\b/.test(statement)) return false
@@ -600,12 +600,12 @@ function awkRedirects(body: string): boolean {
 }
 
 /**
- * What a PowerShell script may hold and still be nothing but arithmetic on numbers: when every
- * piece below is taken out, nothing is left. Only ever used to answer with the accepted form.
+ * Những gì một script PowerShell được chứa mà vẫn chỉ là số học trên các số: khi bỏ hết mọi
+ * phần bên dưới ra thì không còn gì. Chỉ dùng để trả lời bằng dạng được chấp nhận.
  */
 const POWERSHELL_PIECES = [
-  // A list of numbers built with .NET (seen 15/11: `New-Object System.Collections.Generic.List[double]`,
-  // then `.Add($r)`). Only these two types: New-Object of anything else may do anything.
+  // Một danh sách số dựng bằng .NET (gặp 15/11: `New-Object System.Collections.Generic.List[double]`,
+  // rồi `.Add($r)`). Chỉ hai type này: New-Object của bất cứ type nào khác có thể làm bất cứ điều gì.
   /\bNew-Object\s+(?:System\.Collections\.Generic\.List(?=\[)|System\.Collections\.ArrayList\b)/gi,
   /\[math\]::[a-z0-9]+/gi,
   /\[array\]::IndexOf\b/gi,
@@ -619,12 +619,12 @@ const POWERSHELL_PIECES = [
   /[\s+\-*/%^=<>!()[\]{}@,;|.]/g,
 ]
 
-/** A string that is only a label or a format: text and `$name`, no drive (`$env:X`), no `${…}`, no backtick. A name is read whole, so there is nothing to backtrack into. */
+/** Một chuỗi chỉ là một nhãn hoặc một format: văn bản và `$name`, không ổ đĩa (`$env:X`), không `${…}`, không backtick. Một tên được đọc trọn vẹn, nên không có gì để backtrack. */
 const PS_TEXT = /^(?:[\p{L}\p{M}\p{N}\s{}[\]:.,;%#=()\-+/*^?!|<>_~×÷±≈₫°]|\$[A-Za-z_]\w*(?!\w|:[\w\\]))*$/u
 
 /**
- * A PowerShell script with its comments and strings taken out (`""` is left of a string, or the code of
- * its `$(…)`); undefined when a string holds anything but a label, a format or such code.
+ * Một script PowerShell đã bỏ comment và chuỗi (với một chuỗi thì còn lại `""`, hoặc code trong
+ * `$(…)` của nó); undefined khi một chuỗi chứa bất cứ gì ngoài nhãn, format hoặc code như vậy.
  */
 function powershellCode(text: string): { code: string; strings: boolean; subexpressions: boolean } | undefined {
   let ok = true
@@ -666,10 +666,10 @@ function bracketsMatch(code: string): boolean {
   return open.length === 0
 }
 
-/** An array or a loop in PowerShell code (strings taken out). A `[` starts an index only after a variable or a bracket: `[math]` is no array. */
+/** Một mảng hoặc vòng lặp trong code PowerShell (đã bỏ chuỗi). `[` chỉ bắt đầu một index khi đứng sau một biến hoặc ngoặc: `[math]` không phải mảng. */
 const PS_SERIES = /\bfor(?:each)?\s*\(|\bwhile\s*\(|@\(|(?:\$\w+|[)\]])\[|\[\w+\[\]\]|=\s*-?[\d.]+\s*,|Measure-Object|ForEach-Object|New-Object/i
 
-/** Why a PowerShell command that computes numbers misses the grammar; undefined when it may do anything else. */
+/** Lý do một lệnh PowerShell tính số lại không khớp ngữ pháp; undefined khi nó có thể làm bất cứ điều gì khác. */
 function powershellMiss(text: string): ComputeMiss | undefined {
   const script = powershellCode(text)
   if (!script) return undefined
@@ -689,15 +689,15 @@ function powershellMiss(text: string): ComputeMiss | undefined {
 }
 
 /**
- * A command that is clearly an attempt at arithmetic in a form the grammar does not take
- * (`python -c "print(1.2*3)"`, `1,2*3`, awk with `split` and a loop, a PowerShell array). It
- * gets a tool error with the accepted form instead of the approval path: a headless denial
- * tells the model to stop and never rewrite the command, and it then computes in its head
- * (issue #268; 14/11 run R0: 5 of 7 such answers were wrong).
+ * Một lệnh rõ ràng là cố gắng tính số học ở dạng ngữ pháp không chấp nhận
+ * (`python -c "print(1.2*3)"`, `1,2*3`, awk với `split` và vòng lặp, một mảng PowerShell). Nó
+ * nhận một tool error kèm dạng được chấp nhận thay vì đi qua đường phê duyệt: một lần từ chối headless
+ * bảo model dừng lại và không bao giờ viết lại lệnh, và khi đó nó tính nhẩm
+ * (issue #268; lần chạy R0 ngày 14/11: 5 trong 7 câu trả lời như vậy sai).
  *
- * This never lets a command run. A wrong "yes" only costs the user one approval prompt they
- * might have wanted, so the checks err towards saying no when a command does more than print
- * numbers (another module, a file, a pipe, the environment).
+ * Điều này không bao giờ cho phép một lệnh chạy. Một câu "có" sai chỉ khiến người dùng tốn một lần hỏi phê duyệt
+ * mà có thể họ đã muốn có, nên các kiểm tra nghiêng về phía nói không khi một lệnh làm nhiều hơn việc in
+ * số (một module khác, một file, một pipe, biến môi trường).
  */
 export function computeIntent(command: string, shell: Pick<ShellInfo, "kind">): ComputeMiss | undefined {
   const text = command.trim()
@@ -724,10 +724,10 @@ export function computeIntent(command: string, shell: Pick<ShellInfo, "kind">): 
   return shell.kind === "pwsh" || shell.kind === "powershell" ? powershellMiss(text) : undefined
 }
 
-/** The command is arithmetic in a form the grammar does not take (see computeIntent). */
+/** Lệnh là phép tính số học ở dạng ngữ pháp không chấp nhận (xem computeIntent). */
 export const mathNearMiss = (command: string, shell: Pick<ShellInfo, "kind">): boolean => computeIntent(command, shell) !== undefined
 
-/** What to tell the model about its command, before the accepted form (mathHint). */
+/** Những gì cần nói với model về lệnh của nó, trước dạng được chấp nhận (mathHint). */
 export function rewriteAdvice(miss: ComputeMiss, shell: Pick<ShellInfo, "kind">): string {
   const ps = shell.kind === "pwsh" || shell.kind === "powershell"
   if (miss === "series") return "The command uses arrays or loops. Write each number of the series into the expression (an average is (a+b+c)/3) and assign each intermediate step to a variable."
@@ -743,11 +743,11 @@ export function rewriteAdvice(miss: ComputeMiss, shell: Pick<ShellInfo, "kind">)
 }
 
 /**
- * The arithmetic form for this machine's shell, for the tool description. Written as one pattern
- * per task models get wrong on the first call (12/2026, a solar-mini session left out: 10 of 37
- * first shell commands were refused, against 4 of 36 later ones): a series averaged with an array,
- * many figures in one -f line or in `$(…)`, a power with `^`, Python. The rule that one statement
- * out of form stops the whole command is said, since a model writes 15 to 20 statements at a time.
+ * Dạng số học cho shell của máy này, dùng trong mô tả tool. Viết thành một mẫu
+ * cho mỗi tác vụ mà model hay làm sai ở lần gọi đầu (12/2026, không tính một session solar-mini: 10 trong 37
+ * lệnh shell đầu tiên bị từ chối, so với 4 trong 36 lệnh về sau): một chuỗi số lấy trung bình bằng mảng,
+ * nhiều con số trong một dòng -f hoặc trong `$(…)`, phép lũy thừa bằng `^`, Python. Quy tắc rằng một câu lệnh
+ * sai dạng sẽ chặn cả lệnh được nói rõ, vì model viết 15 đến 20 câu lệnh mỗi lần.
  */
 export function mathHint(shell: Pick<ShellInfo, "kind">): string {
   return shell.kind === "pwsh" || shell.kind === "powershell"

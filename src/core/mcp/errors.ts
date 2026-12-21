@@ -1,29 +1,29 @@
 /**
- * MCP errors as the model reads them (#326). A server's error can be a whole HTML page (a
- * proxy in front of it), a stack trace, or paragraphs of prose; the model needs one short
- * line plus the codes it acts on (HTTP status, `error_code` / `reason`, retry hints) to
- * decide whether to try again or state what is missing.
+ * Lỗi MCP theo cách model đọc chúng (#326). Lỗi của một server có thể là cả một trang HTML (một
+ * proxy đứng trước nó), một stack trace, hoặc nhiều đoạn văn xuôi; model cần một dòng
+ * ngắn cùng các mã mà nó hành động theo (HTTP status, `error_code` / `reason`, gợi ý retry) để
+ * quyết định có thử lại hay nói rõ những gì còn thiếu.
  */
 
-/** Longest MCP error text the model reads; the codes are kept even when the text is cut. */
+/** Độ dài tối đa của văn bản lỗi MCP mà model đọc; các mã vẫn được giữ kể cả khi văn bản bị cắt. */
 export const MAX_MODEL_ERROR = 300
 
 /**
- * An error the harness worded for the model itself (retry advice, quota, sign-in): it is
- * already short and English, so the sanitiser passes it through.
+ * Một lỗi mà harness tự viết cho model (lời khuyên retry, quota, đăng nhập): nó
+ * vốn đã ngắn và bằng tiếng Anh, nên bộ làm sạch cho nó đi qua nguyên vẹn.
  */
 export class McpModelError extends Error {}
 
-/** Envelope fields worth keeping, in the order they are shown. */
+/** Các trường envelope đáng giữ lại, theo thứ tự chúng được hiển thị. */
 const FIELDS = ["error_code", "error", "reason", "status", "retryable", "retry_after", "retry_after_s"] as const
 
-/** `"key": "short value"` or `"key": 12` / `true`, as JSON or JSON-like text writes it. */
+/** `"key": "short value"` hoặc `"key": 12` / `true`, như JSON hoặc văn bản kiểu JSON viết nó. */
 function field(text: string, key: string) {
   const m = new RegExp(`"${key}"\\s*:\\s*(?:"([^"\\\\\\n]{1,60})"|(-?\\d+(?:\\.\\d+)?|true|false)\\b)`).exec(text)
   return m ? (m[1] ?? m[2]) : undefined
 }
 
-/** The codes a raw error carries, found before any cutting so none is lost. */
+/** Các mã mà một lỗi thô mang theo, được tìm trước khi cắt để không mất mã nào. */
 function codesOf(raw: string, status?: number) {
   const codes: string[] = []
   const http = status ?? Number(/\bHTTP (\d{3})\b/.exec(raw)?.[1] ?? NaN)
@@ -39,7 +39,7 @@ function codesOf(raw: string, status?: number) {
   return codes
 }
 
-/** Drop JS (`    at f (file:1:2)`) and Python (`Traceback …`, `  File "…"`) stack frames. */
+/** Bỏ các stack frame của JS (`    at f (file:1:2)`) và Python (`Traceback …`, `  File "…"`). */
 function dropStacks(text: string) {
   const out: string[] = []
   let frame = false
@@ -49,7 +49,7 @@ function dropStacks(text: string) {
       frame = true
       continue
     }
-    // The source line Python prints under each `File` line.
+    // Dòng mã nguồn mà Python in ra dưới mỗi dòng `File`.
     if (frame && /^\s{4,}\S/.test(line)) continue
     frame = false
     out.push(line)
@@ -57,7 +57,7 @@ function dropStacks(text: string) {
   return out.join("\n")
 }
 
-/** A JSON error body reads better as its message than as JSON. */
+/** Thân lỗi JSON đọc dễ hơn khi là message của nó thay vì JSON. */
 function messageOf(text: string) {
   const trimmed = text.trim()
   if (!trimmed.startsWith("{")) return text
@@ -73,9 +73,9 @@ function messageOf(text: string) {
 }
 
 /**
- * One short English line for the model: HTML pages reduced to their title, stack frames
- * dropped, whitespace collapsed, cut to `max` characters with the codes appended after the
- * cut (`… [HTTP 502, reason=upstream_down]`).
+ * Một dòng tiếng Anh ngắn cho model: trang HTML rút gọn còn tiêu đề, bỏ các stack
+ * frame, gộp khoảng trắng, cắt còn `max` ký tự với các mã nối thêm sau
+ * chỗ cắt (`… [HTTP 502, reason=upstream_down]`).
  */
 export function modelErrorText(raw: string, opts: { status?: number; max?: number } = {}): string {
   const max = opts.max ?? MAX_MODEL_ERROR
@@ -92,7 +92,7 @@ export function modelErrorText(raw: string, opts: { status?: number; max?: numbe
     .replace(/\s+/g, " ")
     .trim()
   if (!body) body = "the server reported an error without a message"
-  // Codes take at most half the room, so a server listing many fields still leaves a reason.
+  // Các mã chiếm tối đa một nửa chỗ, để một server liệt kê nhiều trường vẫn còn chỗ cho lý do.
   let tag = codes.length > 0 ? ` [${codes.join(", ")}]` : ""
   if (tag.length > max / 2) tag = tag.slice(0, Math.floor(max / 2) - 2) + "…]"
   const room = max - tag.length

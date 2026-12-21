@@ -2,9 +2,9 @@ import { z } from "zod"
 import { TRACE_VERSION, type TraceEvent } from "./trace"
 
 /**
- * Reading a trace is where the format is enforced: the runner and the adapters for other
- * harnesses only have to produce it. New optional fields pass through; a missing field or
- * another version stops the scorer instead of giving a wrong number.
+ * Định dạng được kiểm tra chặt ở khâu đọc trace: runner và các adapter cho các harness khác
+ * chỉ cần tạo ra nó. Các trường optional mới được cho qua; thiếu một trường hoặc
+ * khác phiên bản thì scorer dừng lại thay vì cho ra một con số sai.
  */
 const RUN = z.looseObject({
   type: z.literal("run"),
@@ -37,12 +37,12 @@ const EVENT = z.discriminatedUnion("type", [
 
 type Of<T extends TraceEvent["type"]> = Extract<TraceEvent, { type: T }>
 
-/** One run of one question. `answer` is missing when the run was cut off before it. */
+/** Một lần chạy của một câu hỏi. `answer` bị thiếu khi lần chạy bị cắt trước khi có câu trả lời. */
 export interface Attempt {
   q: string
   rep: number
   question: Of<"question">
-  /** Tool calls and their results in the order they happened. */
+  /** Các tool call và result của chúng theo đúng thứ tự xảy ra. */
   timeline: (Of<"tool_call"> | Of<"tool_result">)[]
   results: Of<"tool_result">[]
   raws: Of<"tool_raw">[]

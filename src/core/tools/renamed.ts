@@ -1,23 +1,23 @@
 /**
- * Tools issue #278 folded into others: the old name, the tool that took it over, and the
- * `action` / `kind` value the old tool became. Config written for the old names keeps working:
- * a deny/ask rule matches the same calls (permission/index.ts), an agent's `tools` /
- * `disallowedTools` never grant more than they did (agents/resolve.ts), and a call by the old
- * name in a resumed conversation runs as the new tool (agent.ts repairCall).
+ * Các tool mà issue #278 đã gộp vào tool khác: tên cũ, tool tiếp quản nó, và
+ * giá trị `action` / `kind` mà tool cũ trở thành. Config viết cho tên cũ vẫn hoạt động:
+ * quy tắc deny/ask khớp đúng các lời gọi như trước (permission/index.ts), `tools` /
+ * `disallowedTools` của agent không bao giờ cấp nhiều hơn trước (agents/resolve.ts), và lời gọi bằng tên
+ * cũ trong một hội thoại được mở lại sẽ chạy như tool mới (agent.ts repairCall).
  */
 export interface Renamed {
   tool: string
   field: string
   value: string
-  /** The old tool wrote (watchlist create/add/…): an agent listing it may not get only the read-only variant. */
+  /** Tool cũ có ghi dữ liệu (watchlist create/add/…): agent liệt kê nó không được chỉ nhận biến thể chỉ đọc. */
   writes?: boolean
-  /** The old tool's input in the new tool's fields (renamed or reshaped arguments). */
+  /** Input của tool cũ đặt vào các trường của tool mới (đối số đổi tên hoặc đổi cấu trúc). */
   adapt?: (input: Record<string, unknown>) => Record<string, unknown>
 }
 
 const watchlist = (action: string, writes = true): Renamed => ({ tool: "watchlist_local", field: "action", value: action, writes })
 
-/** chart_compare took `title`, `series: [{label, values}]` and a narrower `width`; chart_render takes symbol, labels + matrix. */
+/** chart_compare nhận `title`, `series: [{label, values}]` và `width` hẹp hơn; chart_render nhận symbol, labels + matrix. */
 function adaptCompare(input: Record<string, unknown>) {
   const { title, series, width, ymin: _ymin, ymax: _ymax, ...rest } = input
   const out: Record<string, unknown> = { ...rest }
@@ -30,7 +30,7 @@ function adaptCompare(input: Record<string, unknown>) {
   return out
 }
 
-/** chart_depth's `depth` (levels per side) is chart_render's `levels`. */
+/** `depth` của chart_depth (số mức mỗi bên) là `levels` của chart_render. */
 function adaptDepth(input: Record<string, unknown>) {
   const { depth, ...rest } = input
   return depth !== undefined && rest.levels === undefined ? { ...rest, levels: depth } : rest
@@ -48,12 +48,12 @@ export const RENAMED_TOOLS: Readonly<Record<string, Renamed>> = {
   chart_depth: { tool: "chart_render", field: "kind", value: "depth", adapt: adaptDepth },
 }
 
-/** An old-name call's input as the new tool takes it: reshaped, then the action/kind set. */
+/** Input của lời gọi bằng tên cũ theo dạng tool mới nhận: đổi cấu trúc, rồi đặt action/kind. */
 export function renamedInput(to: Renamed, input: Record<string, unknown>): Record<string, unknown> {
   return { ...(to.adapt ? to.adapt(input) : input), [to.field]: to.value }
 }
 
-/** Old names `matches` accepts whose calls now go to `tool` with this input. */
+/** Các tên cũ mà `matches` chấp nhận, có lời gọi giờ chuyển tới `tool` với input này. */
 export function renamedCallMatches(matches: (oldName: string) => boolean, tool: string, input: unknown): boolean {
   for (const [old, to] of Object.entries(RENAMED_TOOLS)) {
     if (to.tool !== tool || !matches(old)) continue
@@ -63,8 +63,8 @@ export function renamedCallMatches(matches: (oldName: string) => boolean, tool: 
 }
 
 /**
- * The old names of `tool` a tool-level pattern list (an agent's tools / disallowedTools) names:
- * `matched`, and `all` = every old name of that tool (a wildcard like `watchlist_local_*`).
+ * Các tên cũ của `tool` mà một danh sách mẫu cấp tool (tools / disallowedTools của agent) nêu ra:
+ * `matched`, và `all` = mọi tên cũ của tool đó (một wildcard như `watchlist_local_*`).
  */
 export function renamedToolNames(matches: (oldName: string) => boolean, tool: string): { matched: Renamed[]; all: boolean } {
   const olds = Object.entries(RENAMED_TOOLS).filter(([, to]) => to.tool === tool)

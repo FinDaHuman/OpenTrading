@@ -3,9 +3,9 @@ import { groupDigits } from "./result"
 import type { AgentStatus, SubagentView } from "./types"
 
 /**
- * A background subagent's result reaches the main agent as a user-role message (Claude
- * Code's <task-notification>): queued while an answer runs, sent on its own when idle, or
- * put in front of the user's next message.
+ * Kết quả của một subagent background đến agent chính dưới dạng một message vai trò user (<task-notification>
+ * của Claude Code): được xếp hàng khi một câu trả lời đang chạy, gửi riêng khi rảnh, hoặc
+ * đặt trước message tiếp theo của người dùng.
  */
 export const NOTICE_TAG = "thong_bao_subagent"
 
@@ -20,7 +20,7 @@ const STATUS: Record<AgentStatus, string> = {
 export const NOTE =
   "This is the harness's automatic notice that a background subagent finished, not the user's words. The user has not seen this result: if it relates to what they are asking, summarise it for them (keeping sources and times)."
 
-/** Kept for sessions saved before the English runtime text migration. */
+/** Giữ lại cho các session được lưu trước đợt chuyển văn bản runtime sang tiếng Anh. */
 const LEGACY_NOTE =
   "Đây là thông báo tự động của harness khi một subagent chạy nền kết thúc, không phải lời người dùng. Người dùng chưa thấy kết quả này: nếu liên quan tới việc họ đang hỏi thì tóm tắt cho họ (giữ nguồn và thời điểm)."
 
@@ -37,7 +37,7 @@ export function notificationText(view: SubagentView): string {
   ].join("\n")
 }
 
-/** Several notifications (and the note once) as one message. */
+/** Nhiều notification (và ghi chú một lần) gộp thành một message. */
 export const noticesMessage = (texts: string[]) => `${texts.join("\n\n")}\n${NOTE}`
 
 export interface ParsedNotice {
@@ -49,8 +49,8 @@ export interface ParsedNotice {
 }
 
 /**
- * A stored user message split into its notifications and what the user typed (resume
- * shows notifications as their own lines, never as "❯" text).
+ * Một message người dùng đã lưu, tách thành các notification và phần người dùng gõ (resume
+ * hiển thị notification thành dòng riêng, không bao giờ thành văn bản "❯").
  */
 export function splitNotices(text: string): { notices: ParsedNotice[]; rest: string } {
   const notices: ParsedNotice[] = []
@@ -59,7 +59,7 @@ export function splitNotices(text: string): { notices: ParsedNotice[]; rest: str
     notices.push({ agentId, type, description, status, stats })
     return ""
   })
-  // Desk runs notify the same way, one block per run (desk/notification.ts).
+  // Các lần chạy desk thông báo theo cùng cách, mỗi lần chạy một khối (desk/notification.ts).
   rest = rest.replace(new RegExp(DESK_NOTICE_PATTERN.source, "g"), (_m, runId, playbook, status, stats) => {
     notices.push({ agentId: runId, type: "ultradesk", description: playbook, status, stats })
     return ""

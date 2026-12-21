@@ -30,37 +30,37 @@ import { MAX_TOOL_VIEWS, type RunFailure, type SubagentResult, type SubagentRun,
 export const DEFAULT_MAX_CONCURRENT = 10
 export const DEFAULT_SUBAGENT_STEPS = 8
 export const DEFAULT_SUBAGENT_TYPE = "nghien-cuu"
-/** A subagent that reports nothing for this long (not queued, not waiting on the user) is stopped. */
+/** Một subagent không báo gì trong khoảng thời gian này (không đang xếp hàng, không chờ người dùng) sẽ bị dừng. */
 export const SUBAGENT_IDLE_MS = 5 * 60_000
-/** "5 phút" for the default, "0.4 giây" for a test-sized idleMs. */
+/** "5 phút" cho giá trị mặc định, "0.4 giây" cho một idleMs cỡ test. */
 const idleText = (ms: number) => (ms >= 60_000 ? `${Math.round(ms / 60_000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`)
-/** How often the idle watchdog checks a run. */
+/** Tần suất watchdog idle kiểm tra một lần chạy. */
 const watchdogTick = (idleMs: number) => Math.min(10_000, idleMs)
-/** Finished runs kept in memory (the sidechain files keep the rest). */
+/** Số lần chạy đã xong được giữ trong bộ nhớ (các file sidechain giữ phần còn lại). */
 const MAX_FINISHED = 20
 
 /**
- * Tools a subagent never gets (Claude Code strips the Agent tool from subagents): no
- * nesting, nothing that talks to the user or the parent's pinned panel. tool_search and
- * load_skill are re-created bound to the child's own registry.
+ * Các tool mà subagent không bao giờ được nhận (Claude Code bỏ Agent tool khỏi subagent): không
+ * lồng nhau, không có gì nói chuyện với người dùng hoặc panel ghim của agent cha. tool_search và
+ * load_skill được tạo lại, gắn với registry riêng của agent con.
  */
-// desk_run (literal: importing desk/tool would cycle back here): a child must never start a
-// desk run, and it would read the main turn's opt-in.
+// desk_run (viết literal: import desk/tool sẽ tạo vòng phụ thuộc về đây): agent con không bao giờ được
+// khởi động một lần chạy desk, và nó sẽ đọc lựa chọn opt-in của lượt chính.
 export const EXCLUDED_TOOLS = new Set(["spawn_subagent", "send_message", "stop_agent", "ask_user", "todo_write", "tool_search", "load_skill", "desk_run"])
 
 /**
- * The child's registry: the parent's tools minus EXCLUDED_TOOLS, memory tools (a child
- * must not propose memories about the user) and main-agent-only tools (session history: the
- * main agent quotes what a task needs), narrowed by `filter`. No filter brings any of them
- * back. Every way a subagent starts (start, continue, the ultradesk) goes through here.
- * It shares the parent's lock (writes exclude each other across agents) and gate (approvals reach the main UI).
+ * Registry của agent con: các tool của agent cha trừ EXCLUDED_TOOLS, các tool bộ nhớ (agent con
+ * không được đề xuất ghi nhớ về người dùng) và các tool chỉ dành cho agent chính (lịch sử session:
+ * agent chính trích dẫn những gì task cần), được thu hẹp bởi `filter`. Không filter nào mang chúng
+ * trở lại. Mọi cách khởi động subagent (start, continue, ultradesk) đều đi qua đây.
+ * Nó dùng chung lock (các thao tác ghi loại trừ nhau giữa các agent) và gate (phê duyệt đến UI chính) với agent cha.
  */
-/** Whether a subagent may ever get this tool, before its type's own list; /agents shows the same. */
+/** Liệu một subagent có bao giờ được nhận tool này hay không, trước danh sách riêng của loại agent; /agents hiển thị giống vậy. */
 export const childMayUse = (t: ToolDef) => !EXCLUDED_TOOLS.has(t.name) && !t.source?.startsWith("memory:") && !t.mainAgentOnly
 
 /**
- * The tools an agent gets from `tools`: each one its filter keeps, else that tool's read-only
- * version when the filter keeps that (a read-only agent gets shell for arithmetic only).
+ * Các tool mà một agent nhận được từ `tools`: từng tool mà filter của nó giữ lại, nếu không thì phiên bản
+ * chỉ-đọc của tool đó khi filter giữ phiên bản ấy (agent chỉ-đọc nhận shell chỉ để tính toán).
  */
 export function childTools(tools: ToolDef[], filter?: (def: ToolDef) => boolean): ToolDef[] {
   return tools.filter(childMayUse).flatMap((t) => {
@@ -91,8 +91,8 @@ export function childRegistry(parent: ToolRegistry, origin: AgentOrigin, filter?
 }
 
 /**
- * A run's effort: the call's or the type's, else config subagents.effort, else the level saved
- * for the run's own model (effort.ts savedEffort; never another model's level stepped down).
+ * Effort của một lần chạy: của lời gọi hoặc của loại agent, nếu không thì config subagents.effort, nếu không thì mức đã lưu
+ * cho chính model của lần chạy (effort.ts savedEffort; không bao giờ lấy mức của model khác rồi hạ xuống).
  */
 export function subagentEffort(
   spec: { effort?: unknown },
@@ -102,16 +102,16 @@ export function subagentEffort(
   return [spec.effort, config.subagents?.effort].find(isEffort) ?? (target ? savedEffort(config, target) : undefined)
 }
 
-/** What an agent type contributes to a run (spawn_subagent and send_message resolve it). */
+/** Những gì một loại agent đóng góp cho một lần chạy (spawn_subagent và send_message resolve nó). */
 export interface TypeSpec {
   maxSteps?: number
-  /** Extra instructions of the agent type. */
+  /** Chỉ dẫn bổ sung của loại agent. */
   agentPrompt?: string
-  /** Narrow the tools beyond EXCLUDED_TOOLS. */
+  /** Thu hẹp các tool thêm ngoài EXCLUDED_TOOLS. */
   toolFilter?: (def: ToolDef) => boolean
-  /** Model of the agent type; else config subagents, else the session's. */
+  /** Model của loại agent; nếu không thì config subagents, nếu không thì của session. */
   model?: { provider?: string; model?: string }
-  /** Reasoning effort; else config subagents.effort, else config effort. */
+  /** Reasoning effort; nếu không thì config subagents.effort, nếu không thì config effort. */
   effort?: Effort
 }
 
@@ -119,21 +119,21 @@ export interface StartSpec extends TypeSpec {
   type?: string
   description: string
   prompt: string
-  /** The spawn_subagent call in the parent transcript. */
+  /** Lời gọi spawn_subagent trong transcript của agent cha. */
   parentCallId?: string
-  /** Aborts the subagent with the parent turn (foreground); background runs have none. */
+  /** Abort subagent cùng với lượt của agent cha (foreground); các lần chạy background không có. */
   parentSignal?: AbortSignal
   background?: boolean
   /**
-   * Structured output: the agent must call tra_ket_qua with input matching this schema (its
-   * last step is forced to); the result's `data` holds it. Up to MAX_RESULT_ATTEMPTS turns.
+   * Structured output: agent phải gọi tra_ket_qua với input khớp schema này (bước
+   * cuối của nó bị ép làm vậy); `data` của kết quả chứa nó. Tối đa MAX_RESULT_ATTEMPTS lượt.
    */
   schema?: z.ZodObject
-  /** The ultradesk run this agent belongs to. */
+  /** Lần chạy ultradesk mà agent này thuộc về. */
   deskRunId?: string
   /**
-   * The waiver of the turn that started this agent's desk run (DeskEngine reads it once at start), so
-   * agents a run starts after that turn ended keep the user's choice. Takes precedence over deps.waiver.
+   * Waiver của lượt đã khởi động lần chạy desk của agent này (DeskEngine đọc nó một lần lúc bắt đầu), để
+   * các agent mà lần chạy khởi động sau khi lượt đó kết thúc vẫn giữ lựa chọn của người dùng. Được ưu tiên hơn deps.waiver.
    */
   waiver?: Waiver
 }
@@ -142,36 +142,36 @@ export interface ManagerDeps {
   parent: ToolRegistry
   skills?: () => Skill[]
   serverInstructions?: () => { server: string; text: string }[]
-  /** The user's constraints: every turn of every sub-agent reads them (runtime.constraints). */
+  /** Các ràng buộc của người dùng: mọi lượt của mọi sub-agent đều đọc chúng (runtime.constraints). */
   constraints?: ConstraintReader
-  /** The waiver of the main turn now running (runtime.turnWaiver); undefined outside such a turn. */
+  /** Waiver của lượt chính đang chạy (runtime.turnWaiver); undefined khi ở ngoài một lượt như vậy. */
   waiver?: () => Waiver | undefined
 }
 
 type Listener = (view: SubagentView) => void
 
-/** Per-run state the views never carry. */
+/** State theo từng lần chạy mà các view không bao giờ mang. */
 interface RunContext {
   child: ToolRegistry
   spec: StartSpec
-  /** The structured result, once tra_ket_qua accepted one. */
+  /** Structured result, khi tra_ket_qua đã chấp nhận một kết quả. */
   data?: unknown
-  /** Messages from send_message, taken after the current turn. */
+  /** Các message từ send_message, được lấy sau lượt hiện tại. */
   inbox: string[]
-  /** The parent turn's signal, for foreground runs. */
+  /** Signal của lượt agent cha, cho các lần chạy foreground. */
   parentSignal?: AbortSignal
   /**
-   * The waiver of the main turn that started or continued this run, kept for its first turn even if
-   * it waits for a slot. Later turns (messages sent meanwhile) read the waiver in force then.
+   * Waiver của lượt chính đã khởi động hoặc tiếp tục lần chạy này, được giữ cho lượt đầu tiên của nó kể cả khi
+   * nó phải chờ slot. Các lượt sau (message gửi trong lúc đó) đọc waiver có hiệu lực lúc ấy.
    */
   waiver?: Waiver
-  /** The prompt profile of the main turn that started it (#328): a child of a `machine` run is `machine` too. */
+  /** Prompt profile của lượt chính đã khởi động nó (#328): con của một lần chạy `machine` cũng là `machine`. */
   profile?: PromptProfile
 }
 
 const newId = () => `ag-${Math.random().toString(36).slice(2, 8).padEnd(6, "0")}`
 
-/** A copy without the live parts (controller, messages, promise): what UIs store. */
+/** Một bản sao không có các phần sống (controller, messages, promise): thứ mà UI lưu. */
 export function viewOf(run: SubagentRun): SubagentView {
   const { controller: _c, messages: _m, done: _d, ...view } = run
   return { ...view, tools: run.tools.map((t) => ({ ...t })), usage: { ...run.usage }, retry: run.retry ? { ...run.retry } : undefined, ...(run.servedBy ? { servedBy: { ...run.servedBy } } : {}) }
@@ -180,10 +180,10 @@ export function viewOf(run: SubagentRun): SubagentView {
 const isActive = (run: { status: string }) => run.status === "queued" || run.status === "running"
 
 /**
- * Starts, tracks, continues and stops subagents for one runtime. UIs follow progress
- * through `onChange` (the parent's tool call is still pending while a child works, so
- * nothing reaches the agent event stream until it returns), and background results
- * through `onFinished`.
+ * Khởi động, theo dõi, tiếp tục và dừng các subagent cho một runtime. UI theo dõi tiến độ
+ * qua `onChange` (tool call của agent cha vẫn đang chờ trong khi agent con làm việc, nên
+ * không có gì đến stream sự kiện của agent cho tới khi nó trả về), và các kết quả background
+ * qua `onFinished`.
  */
 export class SubagentManager {
   readonly limiter: Limiter
@@ -193,36 +193,36 @@ export class SubagentManager {
   private finished = new Set<Listener>()
   private session?: { id: string; dir: string }
   private max = DEFAULT_MAX_CONCURRENT
-  /** No-event stop threshold; config `subagents.idleMs`, default 5 minutes. */
+  /** Ngưỡng dừng khi không có sự kiện; config `subagents.idleMs`, mặc định 5 phút. */
   private idleMs = SUBAGENT_IDLE_MS
   /**
-   * `subagents.idleMs` when set: the run's stall window follows it (runAgent `stallMs`), placed
-   * past the watchdog's next check so the watchdog, not the stall, stops a silent run.
+   * `subagents.idleMs` khi được đặt: cửa sổ stall của lần chạy đi theo nó (runAgent `stallMs`), đặt
+   * sau lần kiểm tra kế tiếp của watchdog để watchdog, chứ không phải stall, dừng một lần chạy im lặng.
    */
   private idleConfigured?: number
-  /** Sidechain writes not finished yet (exit waits for them). */
+  /** Các thao tác ghi sidechain chưa xong (khi thoát sẽ chờ chúng). */
   private writes = new Set<Promise<unknown>>()
   /**
-   * Setup (config, model) runs one spawn after another, so slots are taken in the order
-   * the model asked for them, not in whichever order the async setup happened to finish.
+   * Phần thiết lập (config, model) chạy lần spawn này sau lần spawn khác, để các slot được lấy theo thứ tự
+   * model yêu cầu chúng, không theo thứ tự mà phần thiết lập async tình cờ hoàn thành.
    */
   private setup: Promise<unknown> = Promise.resolve()
-  /** Disk errors, reported once per run to whoever listens (the TUI shows them). */
+  /** Lỗi đĩa, báo một lần mỗi lần chạy cho bất kỳ ai đang lắng nghe (TUI hiển thị chúng). */
   onPersistError?: (error: unknown) => void
 
   constructor(private deps: ManagerDeps) {
     this.limiter = new Limiter(() => this.max)
   }
 
-  /** The moment runs believe it is; undefined = the real clock. An eval replays a past date. */
+  /** Thời điểm mà các lần chạy tin là hiện tại; undefined = đồng hồ thật. Một eval phát lại một ngày trong quá khứ. */
   clock?: () => Date
-  /** What an eval switched off (ablation.ts). */
+  /** Những gì một eval đã tắt (ablation.ts). */
   disabled?: Ablations
 
-  /** Session each run belongs to: only runs of the attached session notify (/clear, /new, resume). */
+  /** Session mà mỗi lần chạy thuộc về: chỉ các lần chạy của session đang gắn mới thông báo (/clear, /new, resume). */
   private owners = new Map<string, string | undefined>()
 
-  /** Where sidechains go; undefined (headless runs) = not persisted. */
+  /** Nơi lưu sidechain; undefined (lần chạy headless) = không lưu lại. */
   attachSession(session: { id: string; dir: string } | undefined) {
     this.session = session
   }
@@ -239,13 +239,13 @@ export class SubagentManager {
 
   private chartListeners = new Set<(chart: ChartData, view: SubagentView, callId: string) => void>()
 
-  /** A subagent's tool drew a chart: the parent UI shows it (the child has no transcript of its own). */
+  /** Tool của một subagent đã vẽ biểu đồ: UI của agent cha hiển thị nó (agent con không có transcript riêng). */
   onChart(listener: (chart: ChartData, view: SubagentView, callId: string) => void) {
     this.chartListeners.add(listener)
     return () => this.chartListeners.delete(listener)
   }
 
-  /** A background run finished a turn (completed, failed or stopped): its result is ready. */
+  /** Một lần chạy background đã xong một lượt (completed, failed hoặc stopped): kết quả của nó đã sẵn sàng. */
   onFinished(listener: Listener) {
     this.finished.add(listener)
     return () => this.finished.delete(listener)
@@ -260,7 +260,7 @@ export class SubagentManager {
     return [...this.runs.values()].map(viewOf)
   }
 
-  /** Stop one subagent (queued or running). */
+  /** Dừng một subagent (đang xếp hàng hoặc đang chạy). */
   stop(id: string) {
     const run = this.runs.get(id)
     if (!run || !isActive(run)) return false
@@ -268,19 +268,19 @@ export class SubagentManager {
     return true
   }
 
-  /** Stop everything still queued or running (exit, /clear). Returns how many. */
+  /** Dừng mọi thứ vẫn đang xếp hàng hoặc đang chạy (thoát, /clear). Trả về số lượng. */
   stopAll() {
     let n = 0
     for (const run of this.runs.values()) if (this.stop(run.id)) n++
     return n
   }
 
-  /** Wait for pending sidechain writes (before the process exits). */
+  /** Chờ các thao tác ghi sidechain đang dở (trước khi process thoát). */
   async flush() {
     await Promise.all([...this.writes])
   }
 
-  /** The user's answer to a subagent's approval prompt, shown under that child call. */
+  /** Câu trả lời của người dùng cho prompt phê duyệt của một subagent, hiển thị dưới lời gọi con đó. */
   recordDecision(agentId: string, callId: string | undefined, text: string) {
     const run = this.runs.get(agentId)
     const call = run?.tools.find((t) => t.callId === callId)
@@ -290,14 +290,14 @@ export class SubagentManager {
   }
 
   /**
-   * Start a subagent. Throws at once when it would have no tools; everything later
-   * (model setup, provider errors, aborts) ends up in the result.
+   * Khởi động một subagent. Throw ngay khi nó sẽ không có tool nào; mọi thứ về sau
+   * (thiết lập model, lỗi provider, abort) đều kết thúc trong kết quả.
    */
   start(spec: StartSpec): SubagentRun {
-    // A child shares the turn's request budget but not the reserve for the parent's answer (#328):
-    // with too little left it would end before doing anything, so the main agent answers itself.
-    // Children still running or waiting share that room: each keeps SUBAGENT_MIN_REQUESTS of it, so a
-    // batch of parallel spawns cannot all pass and then starve each other.
+    // Agent con dùng chung ngân sách request của lượt nhưng không dùng phần dự trữ cho câu trả lời của agent cha (#328):
+    // khi còn quá ít, nó sẽ kết thúc trước khi làm được gì, nên agent chính tự trả lời.
+    // Các agent con vẫn đang chạy hoặc đang chờ chia nhau phần còn lại đó: mỗi agent giữ SUBAGENT_MIN_REQUESTS trong đó, để
+    // một loạt spawn song song không thể cùng vượt qua rồi làm nhau cạn kiệt.
     const room = activeBudget()?.childRoom()
     const others = [...this.runs.values()].filter((r) => r.status === "running" || r.status === "queued").length
     const left = room === undefined ? undefined : room - others * SUBAGENT_MIN_REQUESTS
@@ -342,13 +342,13 @@ export class SubagentManager {
   }
 
   /**
-   * send_message: a running agent gets the message after its current turn; a finished one
-   * resumes in the background with its conversation (from memory, else its sidechain).
-   * `resolve` gives the agent type's settings when it has to be rebuilt from disk.
+   * send_message: một agent đang chạy nhận message sau lượt hiện tại của nó; một agent đã xong
+   * tiếp tục ở background với cuộc hội thoại của nó (từ bộ nhớ, nếu không thì từ sidechain).
+   * `resolve` cung cấp cài đặt của loại agent khi nó phải được dựng lại từ đĩa.
    */
   async continue(id: string, message: string, resolve: (type: string) => TypeSpec | undefined): Promise<"queued" | "resumed"> {
     let run = this.runs.get(id)
-    // Another session's agent (after /clear or a resume) is not this conversation's to continue.
+    // Agent của session khác (sau /clear hoặc resume) không thuộc cuộc hội thoại này để tiếp tục.
     if (run && this.owners.get(id) !== this.session?.id) run = undefined
     if (!run) run = await this.restore(id, resolve)
     const context = this.contexts.get(id)!
@@ -357,9 +357,9 @@ export class SubagentManager {
       return "queued"
     }
     context.parentSignal = undefined
-    // Continued outside a waived turn (a background agent later on), a failed read holds it again.
+    // Khi được tiếp tục ngoài một lượt có waiver (một agent background về sau), một lần đọc thất bại lại giữ nó lần nữa.
     context.waiver = this.deps.waiver?.()
-    // A continuation must produce its own structured result, never return the previous one.
+    // Một lần tiếp tục phải tạo ra structured result của riêng nó, không bao giờ trả về kết quả trước đó.
     context.data = undefined
     Object.assign(run, { status: "queued", background: true, controller: new AbortController(), text: "", error: undefined, endedAt: undefined })
     run.done = this.loop(run, message, false)
@@ -367,7 +367,7 @@ export class SubagentManager {
     return "resumed"
   }
 
-  /** Rebuild a finished agent from its sidechain (a resumed session, or evicted from memory). */
+  /** Dựng lại một agent đã xong từ sidechain của nó (session được resume, hoặc đã bị đẩy khỏi bộ nhớ). */
   private async restore(id: string, resolve: (type: string) => TypeSpec | undefined): Promise<SubagentRun> {
     const known = this.list()
       .filter((v) => this.owners.get(v.id) === this.session?.id)
@@ -427,7 +427,7 @@ export class SubagentManager {
     return run
   }
 
-  /** One run: setup, a slot, then turns until the inbox is empty. */
+  /** Một lần chạy: thiết lập, một slot, rồi các lượt cho tới khi hộp thư trống. */
   private async loop(run: SubagentRun, input: string, first: boolean): Promise<SubagentResult> {
     const context = this.contexts.get(run.id)!
     const { child, spec } = context
@@ -444,14 +444,14 @@ export class SubagentManager {
     let watchdog: ReturnType<typeof setInterval> | undefined
     let idleStop = false
     let streamed = ""
-    /** Where the request still streaming began in `streamed` (a connection drop takes its text back). */
+    /** Vị trí trong `streamed` nơi request vẫn đang streaming bắt đầu (mất kết nối sẽ lấy lại văn bản của nó). */
     let stepStart = 0
     let effort: Effort | undefined
     let failure: RunFailure | undefined
     let attempts = 0
-    /** This turn ended because the model ignored the forced tra_ket_qua call. */
+    /** Lượt này kết thúc vì model đã bỏ qua lời gọi tra_ket_qua bị ép. */
     let missedTool = false
-    /** Failed sources over every turn of this run (SubagentResult.dataGaps). */
+    /** Các nguồn thất bại trên mọi lượt của lần chạy này (SubagentResult.dataGaps). */
     const gaps = new Set<string>()
     try {
       const fallback: SidechainEntry[] = []
@@ -470,8 +470,8 @@ export class SubagentManager {
       run.model = `${target.provider.name} · ${target.model}`
       const fell = fallback.find((e) => e.type === "notice")
       if (fell?.type === "notice") run.notice = fell.text
-      // A level written into the agent type, a playbook or subagents.effort that this model lacks
-      // still steps down (effort.ts); said on the run's row, never silent.
+      // Một mức được ghi trong loại agent, một playbook hoặc subagents.effort mà model này không có
+      // vẫn bị hạ xuống (effort.ts); được nói trên dòng của lần chạy, không bao giờ im lặng.
       const sent = effectiveEffort(target, effort)
       if (effort && sent && sent !== effort) run.notice = [run.notice, `effort ${effort} chạy như ${sent}: ${target.model} không có ${effort}`].filter(Boolean).join(" · ")
       if (target.provider.models[target.model]?.tool_call === false) {
@@ -502,12 +502,12 @@ export class SubagentManager {
       run.startedAt ??= Date.now()
       this.emit(run)
 
-      // Idle watchdog instead of a wall-clock limit: waiting for a slot or for the user's
-      // approval never counts.
+      // Watchdog idle thay cho giới hạn theo thời gian thực: thời gian chờ slot hoặc chờ phê duyệt
+      // của người dùng không bao giờ được tính.
       let last = Date.now()
       watchdog = setInterval(() => {
-        // Waiting on the user, or on a tool still running (a long shell command, an auto-mode
-        // review), is not being idle.
+        // Đang chờ người dùng, hoặc chờ một tool vẫn đang chạy (một lệnh shell dài, một lần review
+        // của auto mode), không phải là idle.
         const asking = child.gate?.pending().some((r) => r.agent?.id === run.id)
         if (asking || run.tools.some((t) => t.status === "running")) last = Date.now()
         else if (Date.now() - last > this.idleMs) {
@@ -517,11 +517,11 @@ export class SubagentManager {
       }, watchdogTick(this.idleMs))
       watchdog.unref?.()
 
-      // A turn per message: the task, then whatever send_message queued meanwhile. With a
-      // schema, a turn that ended without a valid result is followed by a reminder turn.
-      // Reminder turns get a single step, which is then the forced one: the findings are
-      // already in the conversation, only the call is missing. A schema run therefore makes
-      // at most maxSteps + MAX_RESULT_ATTEMPTS - 1 requests (ultradesk estimates count on it).
+      // Mỗi message một lượt: task, rồi bất cứ thứ gì send_message đã xếp hàng trong lúc đó. Khi có
+      // schema, một lượt kết thúc mà không có kết quả hợp lệ sẽ được theo sau bởi một lượt nhắc.
+      // Các lượt nhắc chỉ có một bước, và bước đó là bước bị ép: các phát hiện đã
+      // nằm trong cuộc hội thoại, chỉ thiếu lời gọi. Vì vậy một lần chạy có schema gửi
+      // tối đa maxSteps + MAX_RESULT_ATTEMPTS - 1 request (ước tính của ultradesk dựa vào điều này).
       let reminding = false
       const following = () => {
         reminding = false
@@ -548,25 +548,25 @@ export class SubagentManager {
           stallMs: this.idleConfigured === undefined ? undefined : this.idleConfigured + 2 * watchdogTick(this.idleConfigured),
           role: "subagent",
           target,
-          // Its own conversation for gateways that cache by it, stable over the agent's resumes.
-          // Without an attached session (ot -p, eval) it groups under the process's conversation.
+          // Cuộc hội thoại riêng của nó cho các gateway cache theo cuộc hội thoại, ổn định qua các lần resume của agent.
+          // Khi không có session đang gắn (ot -p, eval), nó được nhóm vào cuộc hội thoại của process.
           conversationId: childConversation(run.sessionId ?? conversationId(), run.id),
           now: this.clock?.(),
           disabled: this.disabled,
           agentPrompt: spec.agentPrompt,
           serverInstructions: this.deps.serverInstructions,
-          // The host reads the constraints itself for every turn, whatever the main agent's brief says.
+          // Host tự đọc các ràng buộc cho mọi lượt, bất kể brief của agent chính nói gì.
           constraints: this.deps.constraints,
-          // The first turn and the result reminders are the same task: the waiver kept at start/continue.
-          // A message sent meanwhile is new work: the waiver in force now (a desk run's own, if any).
+          // Lượt đầu tiên và các lượt nhắc kết quả là cùng một task: waiver được giữ lúc start/continue.
+          // Một message gửi trong lúc đó là việc mới: waiver đang có hiệu lực bây giờ (của chính lần chạy desk, nếu có).
           waive: attempts === 1 || reminding ? context.waiver : (spec.waiver ?? this.deps.waiver?.()),
-          // Rebuilt from its sidechain (send_message after a restart): the profile of the turn now running.
+          // Được dựng lại từ sidechain (send_message sau khi khởi động lại): profile của lượt đang chạy.
           profile: context.profile ?? this.deps.parent.turnProfile,
           effort,
           ...(spec.schema ? { finalTool: RESULT_TOOL, finalPrompt: RESULT_LAST_STEP } : {}),
         })) {
           last = Date.now()
-          // Anything after a retry notice means the wait is over (the request went out again).
+          // Bất cứ thứ gì sau một thông báo retry nghĩa là việc chờ đã kết thúc (request đã được gửi lại).
           if (run.retry && event.type !== "retry") {
             run.retry = undefined
             this.emit(run)
@@ -589,7 +589,7 @@ export class SubagentManager {
               break
             }
             case "retract":
-              // A request cut by a dropped connection is sent again: its half answer is not the report.
+              // Một request bị cắt do mất kết nối sẽ được gửi lại: nửa câu trả lời của nó không phải là báo cáo.
               if (event.steps === 0) streamed = streamed.slice(0, stepStart)
               break
             case "step":
@@ -612,8 +612,8 @@ export class SubagentManager {
               this.emit(run)
               break
             case "error":
-              // Prose where tra_ket_qua was required is a missing result, not a failure:
-              // the reminder turns below ask again.
+              // Văn xuôi ở chỗ bắt buộc phải có tra_ket_qua là một kết quả bị thiếu, không phải thất bại:
+              // các lượt nhắc bên dưới sẽ hỏi lại.
               if (event.kind === "tool-choice" && spec.schema) {
                 missedTool = true
                 break
@@ -629,7 +629,7 @@ export class SubagentManager {
               if (event.outcome === "completed") {
                 const text = lastAssistantText(event.messages)
                 run.text = text === "(không có câu trả lời)" ? "" : text
-                // The parent only reads the report: what the child did not get must be in it.
+                // Agent cha chỉ đọc báo cáo: những gì agent con không lấy được phải có trong đó.
                 if (event.dataGaps && !spec.schema) run.text = `${run.text}\n\n${gapsNote(event.dataGaps)}`.trim()
                 run.status = "completed"
               } else if (missedTool && event.outcome === "failed") {
@@ -647,7 +647,7 @@ export class SubagentManager {
         if (run.status !== "completed") break
       }
       if (run.status === "running") run.status = signal.aborted ? "stopped" : "failed"
-      // Messages that arrived for a turn that never came: say so rather than drop them.
+      // Các message đến cho một lượt không bao giờ diễn ra: nói rõ điều đó thay vì bỏ chúng đi.
       if (context.inbox.length > 0) {
         const lost = context.inbox.splice(0)
         run.error = `${run.error ? `${run.error}. ` : ""}${lost.length} follow-up messages were not handled: ${lost.join(" / ").slice(0, 300)}`
@@ -677,14 +677,14 @@ export class SubagentManager {
       this.emit(run)
     }
 
-    // ▸▸: look back over what the sub-agent did before its result reaches the main agent.
+    // ▸▸: xem lại những gì sub-agent đã làm trước khi kết quả của nó đến agent chính.
     const gate = this.deps.parent.gate
     const warning =
       run.status === "completed" && gate?.mode === "auto" && gate.auto
         ? await gate.auto.handoff({ id: run.id, type: run.type, description: run.description }, signal).catch(() => undefined)
         : undefined
     if (warning) run.text = `${warning}\n\n${run.text}`
-    // Its refusals and approvals no longer count against later calls.
+    // Các lần từ chối và phê duyệt của nó không còn bị tính cho các lời gọi sau.
     gate?.auto?.log.agentDone({ id: run.id, type: run.type, description: run.description })
     const result: SubagentResult = {
       status: run.status,
@@ -727,9 +727,9 @@ export class SubagentManager {
   }
 
   /**
-   * The agent type's model, else config `subagents`, else the session's model. A chosen
-   * model that cannot be used (key removed, provider gone) falls back to the session's,
-   * with a note: the session model still works, so the child should too.
+   * Model của loại agent, nếu không thì config `subagents`, nếu không thì model của session. Một
+   * model được chọn nhưng không dùng được (đã xóa key, provider không còn) sẽ fallback về model của session,
+   * kèm một ghi chú: model của session vẫn hoạt động, nên agent con cũng nên hoạt động.
    */
   private async targetFor(spec: StartSpec, config: { provider?: string; model?: string } | undefined, notes: SidechainEntry[]): Promise<Target> {
     const own = spec.model?.model || spec.model?.provider ? spec.model : undefined

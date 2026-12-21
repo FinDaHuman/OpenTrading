@@ -97,10 +97,10 @@ test("spawn_subagent lists the types in its description and rejects an unknown t
   const { agents } = await loadAgents(agentRoots(tmp).filter((r) => r.source === "bundled"))
   const spawn = spawnSubagentTool(new SubagentManager({ parent }), agents)
   expect(spawn.description).toContain("Subagent types (subagent_type, default nghien-cuu):")
-  // Types marked listed: false are named only, still callable by name.
+  // Các loại được đánh dấu listed: false chỉ được nêu tên, vẫn gọi được theo tên.
   expect(spawn.description).toMatch(/Other types \(call by name when a skill asks\): .*\bbear\b.*\bvi-mo\b/)
   expect(spawn.description).not.toMatch(/- bear: /)
-  // One line per listed type (#334); the tools and the full description come back at spawn.
+  // Mỗi loại được liệt kê một dòng (#334); các tool và mô tả đầy đủ được trả lại khi spawn.
   expect(spawn.description).toMatch(/- tra-cuu: a quick lookup of a few specific figures .*without deep analysis\n/)
   expect(spawn.description).not.toContain("(Tools:")
   expect(spawn.description).not.toMatch(/: Use (to|for) /)

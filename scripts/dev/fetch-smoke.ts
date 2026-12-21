@@ -1,8 +1,8 @@
-// Dev check that the fetch pipeline libraries run under Bun: bun scripts/dev/fetch-smoke.ts
+// Kiểm tra dev rằng các thư viện của pipeline fetch chạy được dưới Bun: bun scripts/dev/fetch-smoke.ts
 import { Readability } from "@mozilla/readability"
 import { parseHTML } from "linkedom"
 import TurndownService from "turndown"
-// @ts-expect-error no types
+// @ts-expect-error không có types
 import { gfm } from "turndown-plugin-gfm"
 import { extractText, getDocumentProxy } from "unpdf"
 
@@ -17,7 +17,7 @@ td.use(gfm)
 console.log("title:", article?.title)
 console.log(td.turndown(article?.content ?? ""))
 
-// A one-page PDF with the text "Hello PDF" (smallest valid file).
+// Một file PDF một trang với text "Hello PDF" (file hợp lệ nhỏ nhất).
 const pdf = `%PDF-1.4
 1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj

@@ -7,50 +7,50 @@ import { isInside } from "./path-safety"
 import { realish } from "./workspace"
 
 /**
- * The session's scratchpad: a folder in the system temp dir where the agent keeps scripts,
- * intermediate results and exports that do not belong in the user's project, and writes
- * without asking (except in ‖ read-only). Claude Code's layout:
+ * Scratchpad của session: một thư mục trong thư mục temp của hệ thống, nơi agent giữ script,
+ * kết quả trung gian và file xuất không thuộc về project của người dùng, và ghi vào đó
+ * mà không cần hỏi (trừ khi ở ‖ read-only). Bố cục giống Claude Code:
  * `<tmp>/opentrading/<cwd>/<session id>/scratchpad`.
  *
- * The folder that skips approval is the project folder (`<tmp>/opentrading/<cwd>`), fixed for
- * the process, while the session id changes on /new, /clear and resume: a background subagent
- * started before /new keeps writing where it was told to.
+ * Thư mục được bỏ qua phê duyệt là thư mục project (`<tmp>/opentrading/<cwd>`), cố định trong suốt
+ * tiến trình, còn session id thay đổi khi /new, /clear và resume: một subagent chạy nền
+ * đã bắt đầu trước /new vẫn tiếp tục ghi vào nơi nó được chỉ định.
  */
 
-/** Longest cwd part of the path: Windows still trips over 260-character paths (Python). */
+/** Phần cwd dài nhất trong đường dẫn: Windows vẫn vấp phải đường dẫn 260 ký tự (Python). */
 const CWD_MAX = 60
 
-/** The cwd as one folder name, as Claude Code names it, but shorter and with a hash when cut. */
+/** cwd dưới dạng một tên thư mục, đặt tên giống Claude Code, nhưng ngắn hơn và có hash khi bị cắt. */
 export function scratchFolderName(cwd: string): string {
   const name = cwd.replace(/[^a-zA-Z0-9]/g, "-")
   if (name.length <= CWD_MAX) return name
   return `${name.slice(0, CWD_MAX)}-${createHash("sha256").update(cwd).digest("hex").slice(0, 8)}`
 }
 
-/** `<tmp>/opentrading` (Windows: the temp dir is already per user) or `<tmp>/opentrading-<uid>`. */
+/** `<tmp>/opentrading` (Windows: thư mục temp vốn đã riêng cho từng người dùng) hoặc `<tmp>/opentrading-<uid>`. */
 export function scratchBase(tmp = process.env.OPENTRADING_TMPDIR || os.tmpdir(), platform: NodeJS.Platform = process.platform): string {
   const uid = platform === "win32" ? undefined : process.getuid?.()
   return path.join(tmp, uid === undefined ? "opentrading" : `opentrading-${uid}`)
 }
 
 export interface ScratchOptions {
-  /** Temp dir to build under (tests); default OPENTRADING_TMPDIR or os.tmpdir(). */
+  /** Thư mục temp để dựng bên dưới (cho test); mặc định là OPENTRADING_TMPDIR hoặc os.tmpdir(). */
   tmp?: string
   platform?: NodeJS.Platform
 }
 
 export class Scratchpad {
-  /** `<tmp>/opentrading/<cwd>`, symlinks and 8.3 short names resolved once. */
+  /** `<tmp>/opentrading/<cwd>`, symlink và tên ngắn 8.3 được phân giải một lần. */
   readonly project: string
-  /** Off in /config: no folder, no prompt line, no approval shortcut. */
+  /** Tắt trong /config: không thư mục, không dòng trong prompt, không lối tắt phê duyệt. */
   enabled = true
   private session?: string
-  /** As built, before resolving: the ownership check looks at this one, not at a link's target. */
+  /** Như khi dựng, trước khi phân giải: bước kiểm tra quyền sở hữu nhìn vào đường dẫn này, không phải đích của link. */
   private readonly rawBase: string
-  /** `<tmp>/opentrading`, resolved: the folder old sessions are pruned from. */
+  /** `<tmp>/opentrading`, đã phân giải: thư mục mà các session cũ được dọn khỏi đó. */
   readonly base: string
   private readonly platform: NodeJS.Platform
-  /** The base folder failed the ownership check (POSIX shared /tmp): stay off for the process. */
+  /** Thư mục gốc không qua được kiểm tra quyền sở hữu (/tmp dùng chung trên POSIX): tắt trong suốt tiến trình. */
   private unsafe = false
 
   constructor(cwd: string, opts: ScratchOptions = {}) {
@@ -59,19 +59,19 @@ export class Scratchpad {
     try {
       this.unsafe = !this.owned(lstatSync(this.rawBase))
     } catch {
-      // not there yet: ensure() makes it
+      // chưa có: ensure() sẽ tạo nó
     }
     this.base = realish(this.rawBase)
     this.project = path.join(this.base, scratchFolderName(path.resolve(cwd)))
   }
 
-  /** POSIX: a real folder of ours (a shared /tmp lets anyone plant a link there first). */
+  /** POSIX: một thư mục thật của chúng ta (/tmp dùng chung cho phép bất kỳ ai cài sẵn một link ở đó trước). */
   private owned(info: { isSymbolicLink(): boolean; isDirectory(): boolean; uid: number }) {
     if (this.platform === "win32") return true
     return !info.isSymbolicLink() && info.isDirectory() && (!process.getuid || info.uid === process.getuid())
   }
 
-  /** The conversation now writing (startup, /new, /clear, resume). */
+  /** Cuộc hội thoại hiện đang ghi (khởi động, /new, /clear, resume). */
   attach(sessionId: string) {
     this.session = sessionId
   }
@@ -80,24 +80,24 @@ export class Scratchpad {
     return this.usable && this.session !== undefined
   }
 
-  /** On, and the base folder passed the ownership check. */
+  /** Đang bật, và thư mục gốc đã qua kiểm tra quyền sở hữu. */
   get usable() {
     return this.enabled && !this.unsafe
   }
 
-  /** This session's folder, or undefined when off. */
+  /** Thư mục của session này, hoặc undefined khi tắt. */
   dir(): string | undefined {
     return this.active ? path.join(this.project, this.session!, "scratchpad") : undefined
   }
 
-  /** `abs` is in the project's scratch folders (the caller checks the resolved path as well). */
+  /** `abs` nằm trong các thư mục scratch của project (nơi gọi cũng kiểm tra cả đường dẫn đã phân giải). */
   contains(abs: string): boolean {
     return this.enabled && !this.unsafe && isInside(abs, this.project, this.platform) && isInside(realish(abs), this.project, this.platform)
   }
 
   /**
-   * Create the session's folder (each turn: cheap, and puts it back after the OS cleaned the
-   * temp dir). On POSIX the base must be a real folder owned by us, or the scratchpad stays off.
+   * Tạo thư mục của session (mỗi lượt: rẻ, và tạo lại nó sau khi hệ điều hành đã dọn
+   * thư mục temp). Trên POSIX, thư mục gốc phải là thư mục thật do chúng ta sở hữu, nếu không scratchpad vẫn tắt.
    */
   async ensure(): Promise<string | undefined> {
     const dir = this.dir()

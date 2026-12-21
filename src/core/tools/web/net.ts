@@ -2,9 +2,9 @@ import { lookup } from "node:dns/promises"
 import { isIP } from "node:net"
 
 /**
- * Network rules for web_fetch, after Claude Code's WebFetch: http upgraded to https, no
- * credentials in URLs, no private addresses (checked on the resolved IPs, not just the
- * name), same-host redirects followed, cross-host redirects reported back to the model.
+ * Quy tắc mạng cho web_fetch, theo WebFetch của Claude Code: http được nâng lên https, không có
+ * thông tin đăng nhập trong URL, không có địa chỉ private (kiểm tra trên các IP đã phân giải, không chỉ trên
+ * tên), theo các redirect cùng host, các redirect khác host được báo lại cho model.
  */
 
 export const MAX_URL_LENGTH = 2000
@@ -13,7 +13,7 @@ const MAX_SAME_HOST_REDIRECTS = 10
 
 const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36"
 
-/** Loopback, private, link-local, CGNAT, multicast and reserved ranges (v4 and v6). */
+/** Các dải loopback, private, link-local, CGNAT, multicast và dành riêng (v4 và v6). */
 export function isPrivateAddress(address: string): boolean {
   const ip = address.toLowerCase().replace(/^\[|\]$/g, "")
   const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
@@ -37,7 +37,7 @@ export function isPrivateAddress(address: string): boolean {
   return ip === "::1" || ip === "::" || /^(fc|fd|fe8|fe9|fea|feb|ff)/.test(ip)
 }
 
-/** Names that are local by definition, before any DNS. */
+/** Các tên theo định nghĩa là local, trước cả khi tra DNS. */
 export function isPrivateHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "")
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return true
@@ -48,9 +48,9 @@ export type Resolver = (host: string) => Promise<string[]>
 const systemResolver: Resolver = async (host) => (await lookup(host, { all: true, verbatim: true })).map((a) => a.address)
 
 /**
- * Refuse a host whose name or any resolved address is private. A mitigation, not a full
- * fix: the HTTP client resolves again, so a DNS-rebinding server could still answer
- * differently in between.
+ * Từ chối một host có tên hoặc bất kỳ địa chỉ phân giải nào là private. Đây là biện pháp giảm thiểu, không phải
+ * cách khắc phục triệt để: HTTP client lại phân giải thêm lần nữa, nên một server DNS-rebinding vẫn có thể trả lời
+ * khác đi ở khoảng giữa.
  */
 export async function assertPublicHost(host: string, resolve: Resolver = systemResolver) {
   if (isPrivateHost(host)) throw new Error("Local addresses (localhost, LAN) are not fetched.")
@@ -64,7 +64,7 @@ export async function assertPublicHost(host: string, resolve: Resolver = systemR
   if (addresses.some(isPrivateAddress)) throw new Error(`The domain ${host} points to a local address; not fetched.`)
 }
 
-/** Validate and normalise a URL the model gave: https, no credentials, a real host. */
+/** Kiểm tra và chuẩn hóa URL mà model đưa: https, không có thông tin đăng nhập, là một host thật. */
 export function checkUrl(raw: string): URL {
   if (raw.length > MAX_URL_LENGTH) throw new Error(`The URL is longer than ${MAX_URL_LENGTH} characters.`)
   let url: URL
@@ -81,14 +81,14 @@ export function checkUrl(raw: string): URL {
 }
 
 const bareHost = (h: string) => h.toLowerCase().replace(/^www\./, "")
-/** Claude Code's rule: follow a redirect only within the same site (ignoring www.). */
+/** Quy tắc của Claude Code: chỉ theo redirect trong cùng một site (bỏ qua www.). */
 export const sameSite = (a: URL, b: URL) => bareHost(a.hostname) === bareHost(b.hostname) && a.protocol === b.protocol && a.port === b.port
 
 export type Fetched =
   | { kind: "ok"; url: URL; status: number; statusText: string; contentType: string; bytes: Uint8Array }
   | { kind: "redirect"; from: URL; to: URL; status: number }
 
-/** Read at most MAX_BYTES; a larger body is an error rather than a silent cut. */
+/** Đọc tối đa MAX_BYTES; body lớn hơn là lỗi chứ không bị cắt âm thầm. */
 async function readCapped(res: Response): Promise<Uint8Array> {
   const declared = Number(res.headers.get("content-length") ?? 0)
   if (declared > MAX_BYTES) throw new Error(`The page is too large (${Math.round(declared / 1024 / 1024)}MB > ${MAX_BYTES / 1024 / 1024}MB).`)
@@ -110,9 +110,9 @@ async function readCapped(res: Response): Promise<Uint8Array> {
 }
 
 /**
- * GET a public URL. Same-site redirects are followed (each hop re-checked); a redirect to
- * another host is returned to the caller so the model decides, as in Claude Code.
- * A Cloudflare challenge on the browser User-Agent is retried once with a plain one (opencode).
+ * GET một URL public. Các redirect cùng site được theo (mỗi bước nhảy được kiểm tra lại); redirect sang
+ * host khác được trả về cho nơi gọi để model quyết định, như trong Claude Code.
+ * Một thử thách Cloudflare với User-Agent trình duyệt được retry một lần với User-Agent đơn giản (giống opencode).
  */
 export async function fetchPublic(start: URL, signal: AbortSignal, deps: { fetch?: typeof fetch; resolve?: Resolver } = {}): Promise<Fetched> {
   const doFetch = deps.fetch ?? fetch

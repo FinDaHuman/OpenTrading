@@ -8,39 +8,39 @@ import { currentTodos } from "./tools/todos"
 import { attachmentAttrs, attachmentKey, attachmentsOf, clearedAttachment, withoutOrphanStubs } from "./mentions"
 
 /**
- * Conversation compaction (Claude Code /compact, opencode compaction, Codex compact):
+ * Nén cuộc hội thoại (Claude Code /compact, opencode compaction, Codex compact):
  *
- * 1. Prune: old tool results (outside the last turns) become a one-line placeholder. Free —
- *    no request — and usually the bulk of the history (price tables, statements).
- * 2. Summarize: if still too large (or the user asked), the model condenses everything but
- *    the last turns into a structured summary that keeps every sourced figure verbatim.
+ * 1. Cắt tỉa: các tool result cũ (ngoài những lượt cuối) thành một dòng giữ chỗ. Miễn phí —
+ *    không tốn request — và thường là phần lớn lịch sử (bảng giá, báo cáo tài chính).
+ * 2. Tóm tắt: nếu vẫn quá lớn (hoặc người dùng yêu cầu), model cô đọng mọi thứ trừ
+ *    những lượt cuối thành một bản tóm tắt có cấu trúc, giữ nguyên văn mọi số liệu có nguồn.
  *
- * The result replaces history: [compact marker (user), summary (assistant), …last turns].
- * The marker carries what the harness derives from history (loaded tools, loaded skills, the
- * open todo list), so those survive the head being dropped.
+ * Kết quả thay thế lịch sử: [compact marker (user), bản tóm tắt (assistant), …các lượt cuối].
+ * Marker mang theo những gì harness suy ra từ lịch sử (tool đã nạp, skill đã nạp, danh sách
+ * todo đang mở), để chúng còn tồn tại khi phần đầu bị bỏ.
  */
 
 /**
- * Room kept free under the window for the answer and the summary request (opencode
- * reserves min(output, 20k) too).
+ * Khoảng trống giữ lại dưới cửa sổ context cho câu trả lời và request tóm tắt (opencode
+ * cũng dự trữ min(output, 20k)).
  */
 export const SUMMARY_RESERVE = 20_000
-/** Default `autoCompactPercent`: compact at this share of (window − reserve). */
+/** `autoCompactPercent` mặc định: nén khi đạt tỉ lệ này của (window − reserve). */
 export const DEFAULT_COMPACT_PERCENT = 95
 export const MIN_COMPACT_PERCENT = 50
-/** Above this there is no room left for one more turn of tool results before the hard limit. */
+/** Vượt mức này thì không còn chỗ cho thêm một lượt tool result nữa trước giới hạn cứng. */
 export const MAX_COMPACT_PERCENT = 95
-/** Smallest `compactWindow` cap accepted: the system prompt and tools alone take ~15k. */
+/** Mức trần `compactWindow` nhỏ nhất được chấp nhận: riêng system prompt và tool đã chiếm ~15k. */
 export const MIN_COMPACT_WINDOW = 20_000
 
 export interface ContextLimits {
-  /** Tokens a request may hold: models.dev `limit.input` (else `limit.context`), capped by `compactWindow`. */
+  /** Số token một request có thể chứa: models.dev `limit.input` (nếu không thì `limit.context`), bị giới hạn bởi `compactWindow`. */
   window: number
-  /** Kept free for the answer / summary. */
+  /** Giữ trống cho câu trả lời / bản tóm tắt. */
   reserve: number
-  /** Context size at which the next turn compacts first. */
+  /** Kích thước context mà tại đó lượt kế tiếp sẽ nén trước. */
   threshold: number
-  /** `compactWindow` lowered the model's window. */
+  /** `compactWindow` đã hạ cửa sổ context của model. */
   capped: boolean
 }
 
@@ -50,11 +50,11 @@ export const clampPercent = (percent: number | undefined) =>
     : Math.min(MAX_COMPACT_PERCENT, Math.max(MIN_COMPACT_PERCENT, Math.round(percent)))
 
 /**
- * The whole window of the model by default, as Claude Code, opencode and Codex do. Some
- * models accept less input than their context (GPT-5: 400k context, 272k input): the input
- * limit is what a request must fit. Config `compactWindow` caps it (Gemini's free tier
- * allows 250k input tokens a minute, so a larger request can never pass), and
- * `autoCompactPercent` moves the threshold. Undefined when the model's window is unknown.
+ * Mặc định là toàn bộ cửa sổ context của model, như Claude Code, opencode và Codex làm. Một số
+ * model nhận đầu vào ít hơn context của chúng (GPT-5: context 400k, đầu vào 272k): giới hạn
+ * đầu vào là thứ một request phải vừa. Config `compactWindow` giới hạn nó (gói miễn phí của Gemini
+ * cho phép 250k token đầu vào mỗi phút, nên request lớn hơn không bao giờ qua được), và
+ * `autoCompactPercent` dịch chuyển ngưỡng. Undefined khi không biết cửa sổ context của model.
  */
 export function contextLimits(
   limit: { context?: number; input?: number; output?: number } | undefined,
@@ -70,9 +70,9 @@ export function contextLimits(
 }
 
 /**
- * Provider wording for "the request does not fit the context window": ours, plus opencode's
- * list (packages/llm/src/provider-error.ts) — Gemini says "The input token count (…) exceeds
- * the maximum number of tokens allowed (…)", which none of ours matched.
+ * Cách các provider diễn đạt "request không vừa cửa sổ context": của ta, cộng danh sách của opencode
+ * (packages/llm/src/provider-error.ts) — Gemini nói "The input token count (…) exceeds
+ * the maximum number of tokens allowed (…)", câu mà không mẫu nào của ta khớp.
  */
 const CONTEXT_OVERFLOW = [
   /context (length|window)|too long|maximum context|token limit|too many tokens|prompt is too long/i,
@@ -89,68 +89,68 @@ const CONTEXT_OVERFLOW = [
   /exceeded model token limit/i,
   /prompt has [\d,]+ tokens?, but the configured context size is/i,
 ]
-/** Quota and auth errors may mention tokens too; they are never a reason to retry. */
+/** Lỗi quota và xác thực cũng có thể nhắc tới token; chúng không bao giờ là lý do để retry. */
 const NOT_OVERFLOW = /\b(429|401|403)\b|quota|rate.?limit|resource.?exhausted|too many requests/i
 
 export const isContextOverflow = (message: string) => CONTEXT_OVERFLOW.some((p) => p.test(message)) && !NOT_OVERFLOW.test(message)
-/** After a compaction that stays above the threshold, wait for this much growth. */
+/** Sau một lần nén mà vẫn ở trên ngưỡng, chờ tăng thêm chừng này. */
 export const RECOMPACT_GROWTH_SHARE = 0.1
-/** Turns kept verbatim after the summary. */
+/** Số lượt được giữ nguyên văn sau bản tóm tắt. */
 export const KEEP_TURNS = 2
-/** If the kept turns alone exceed this share of the window, keep one turn. */
+/** Nếu riêng các lượt được giữ đã vượt tỉ lệ này của cửa sổ context, chỉ giữ một lượt. */
 const TAIL_MAX_SHARE = 0.25
-/** Tool results shorter than this are not worth pruning. */
+/** Tool result ngắn hơn mức này thì không đáng cắt tỉa. */
 const PRUNE_MIN_CHARS = 500
-/** Old @-attachments are cleared before a request once this many tokens would be saved. */
+/** Các file đính kèm @ cũ được xóa trước một request khi việc đó tiết kiệm được chừng này token. */
 export const ATTACHMENT_PRUNE_TOKENS = 20_000
-/** Consecutive automatic failures before auto-compaction stops for the session. */
+/** Số lần thất bại tự động liên tiếp trước khi tự động nén dừng hẳn cho session. */
 export const MAX_AUTO_FAILURES = 3
 
 export const PRUNED_TEXT = "(old result pruned to save context; call the tool again if you need these figures)"
 /**
- * For a data result, whose full text is in the session's evidence. A fresh fetch of market data
- * differs from the figures already cited, so the way back must not be calling the tool again.
+ * Dành cho kết quả dữ liệu, có toàn văn nằm trong evidence của session. Một lần tải mới dữ liệu thị trường
+ * sẽ khác các số liệu đã trích dẫn, nên cách lấy lại không được là gọi lại tool.
  */
 export const prunedEvidence = (id: string) =>
   `(old result pruned to save context; the exact copy as fetched: read_result id="${id}". Call the tool again only for newer figures.)`
 const PRUNED_PREFIX = "(old result pruned"
-/** The marker before 16/11/2026 (Vietnamese), still in saved sessions. */
+/** Marker dùng trước 16/11/2026 (tiếng Việt), vẫn còn trong các session đã lưu. */
 const VI_PRUNED_PREFIX = "(đã dọn kết quả cũ"
-/** After the first line of a failed call: there was no data to fetch again. */
+/** Sau dòng đầu của một lời gọi thất bại: không có dữ liệu nào để lấy lại. */
 export const PRUNED_ERROR_TEXT = "(this old call failed and its details were pruned; it returned no figures)"
 const PRUNED_ERROR_HEAD_CHARS = 200
-/** A kept turn's tool result longer than this is cut to its start and end when the kept turn alone is too large (#335). */
+/** Tool result của một lượt được giữ mà dài hơn mức này thì bị cắt còn phần đầu và phần cuối khi riêng lượt được giữ đã quá lớn (#335). */
 export const TAIL_RESULT_MAX_CHARS = 8_000
-/** Of what a cut result keeps, the share from its end: a table's totals or a report's conclusion are often there. */
+/** Trong phần mà một kết quả bị cắt giữ lại, tỉ lệ lấy từ cuối: tổng của bảng hay kết luận của báo cáo thường nằm ở đó. */
 export const SHRUNK_TAIL_SHARE = 0.25
-/** How a cut recent result starts its note; a result starting with it is never cut again. */
+/** Cách một kết quả gần đây bị cắt mở đầu ghi chú của nó; kết quả bắt đầu bằng chuỗi này không bao giờ bị cắt lần nữa. */
 const SHRUNK_PREFIX = "(large result shortened"
 export const shrunkNote = (id: string | undefined, head: number, tail: number, total: number) =>
   id
     ? `${SHRUNK_PREFIX}: kept the first ${head} and the last ${tail} of ${total} characters; the exact copy as fetched: read_result id="${id}".)`
     : `${SHRUNK_PREFIX}: kept the first ${head} and the last ${tail} of ${total} characters; the middle is no longer in context.)`
-/** Between the start and the end a cut result keeps. */
+/** Nằm giữa phần đầu và phần cuối mà một kết quả bị cắt giữ lại. */
 export const SHRUNK_GAP = "\n[… middle cut …]\n"
-/** Their results are small and carry state the harness or the model still needs. */
+/** Kết quả của chúng nhỏ và mang state mà harness hoặc model vẫn cần. */
 const PROTECTED = new Set(["todo_write", "load_skill", "ask_user"])
 
-/** Head this large gets the lean summary variant (drops the analysis section). */
+/** Phần đầu lớn cỡ này dùng biến thể tóm tắt gọn (bỏ phần phân tích). */
 export const COMPACT_LEAN_TOKENS = 100_000
 
 export type CompactVariant = "full" | "lean"
 
 /**
- * Old results are pruned before the summary is asked for (compactHistory), so the figures of most
- * calls are left only in the answer of the same turn; a turn without a call has none to give (on
- * 30/10 a figure no tool had returned got a tool as its source: AAA "LNTT +29,3%"). An earlier
- * summary is an assistant message without calls, hence its own rule.
+ * Các kết quả cũ bị cắt tỉa trước khi yêu cầu tóm tắt (compactHistory), nên số liệu của phần lớn
+ * lời gọi chỉ còn lại trong câu trả lời của cùng lượt; lượt không có lời gọi thì không có số liệu nào (ngày
+ * 30/10 một số liệu không tool nào trả về lại được gán một tool làm nguồn: AAA "LNTT +29,3%"). Một bản tóm tắt
+ * trước đó là tin nhắn assistant không có lời gọi, vì vậy có luật riêng.
  */
 const VERIFIED_FIGURES =
   'Table: chỉ tiêu | giá trị | đơn vị | nguồn | thời điểm. Include only figures supported by a tool result with a source and time. Copy values and units verbatim, no rounding. When a result is pruned, enter every figure the answer of that same turn took from it, with its read_result id in the source column. The answer of a turn without a tool call supports no figure. Rows of an earlier summary\'s table that name a tool, a link or a read_result id stay as they are. Never enter user-provided, hypothetical or earlier-answer-only figures in this table; keep them under "Yêu cầu của người dùng" with their actual origin, never a tool name. If there are no supported figures, write (không có).'
 
 /**
- * Spec 007: memory, the user's saved constraints and the investor profile are sent again with every
- * request, so a summary that copies them only keeps an old copy a later edit or delete cannot reach.
+ * Spec 007: bộ nhớ, các ràng buộc đã lưu của người dùng và hồ sơ nhà đầu tư được gửi lại với mọi
+ * request, nên bản tóm tắt chép lại chúng chỉ giữ một bản cũ mà lần sửa hoặc xóa sau này không chạm tới được.
  */
 const MEMORY_LABELS =
   'Do not copy the content of memory blocks ("[Memory · …]"), saved constraints or the investor profile: they are resent every turn. To refer to one, use its label, e.g. "bài học #7", "luận điểm HPG".'
@@ -160,17 +160,17 @@ const PREFERENCES = "What the user said in this conversation about risk appetite
 const MISSING_DATA = "Which tools or sources failed, how that was handled, and which figures are still missing. Never fill in numbers for the missing parts."
 
 /**
- * The order and the answers let a resumed model say what came first (#420). One sentence each: a
- * summary over COMPACT_MAX_OUTPUT_TOKENS is thrown away, so a long conversation must still fit.
+ * Thứ tự và các câu trả lời giúp model khi tiếp tục nói được điều gì đến trước (#420). Mỗi cái một câu: bản
+ * tóm tắt vượt COMPACT_MAX_OUTPUT_TOKENS bị vứt bỏ, nên một cuộc hội thoại dài vẫn phải vừa.
  */
 const REQUEST_HISTORY =
   "The overall goal. Then each user request on its own numbered line, in chronological order from the first, close to its original wording, followed by the answer that was given: one short sentence with its key figures as stated. Label figures the user provided or assumed as such; do not imply that an earlier answer was independently verified."
 
 /**
- * Sent after the head when summarizing; the summary must stand in for everything above it.
- * One request, as Claude Code's /compact does: the model first inventories
- * the conversation in an <analysis> scratchpad, then writes the <summary>;
- * {@link formatCompactSummary} keeps only the summary.
+ * Gửi sau phần đầu khi tóm tắt; bản tóm tắt phải thay thế được mọi thứ phía trên nó.
+ * Một request, như /compact của Claude Code: model trước tiên kiểm kê
+ * cuộc hội thoại trong một nháp <analysis>, rồi viết <summary>;
+ * {@link formatCompactSummary} chỉ giữ lại phần tóm tắt.
  */
 export function compactPrompt(instructions?: string, variant: CompactVariant = "full") {
   const sections =
@@ -214,8 +214,8 @@ export function compactPrompt(instructions?: string, variant: CompactVariant = "
 }
 
 /**
- * The summary without the <analysis> scratchpad. A reply without the tags is taken whole;
- * an <analysis> that never closes means the reply was cut off (undefined).
+ * Bản tóm tắt không có nháp <analysis>. Câu trả lời không có các thẻ thì được lấy nguyên;
+ * một <analysis> không bao giờ đóng nghĩa là câu trả lời bị cắt ngang (undefined).
  */
 export function formatCompactSummary(text: string): string | undefined {
   const opened = text.indexOf("<analysis>")
@@ -228,7 +228,7 @@ export function formatCompactSummary(text: string): string | undefined {
 
 const isRealUser = (m: ModelMessage) => m.role === "user"
 
-/** Turns: each starts at a user message; tool calls and their results stay in one turn. */
+/** Các lượt: mỗi lượt bắt đầu ở một tin nhắn người dùng; tool call và kết quả của chúng nằm cùng một lượt. */
 export function splitTurns(messages: readonly ModelMessage[]): ModelMessage[][] {
   const turns: ModelMessage[][] = []
   for (const message of messages) {
@@ -238,15 +238,15 @@ export function splitTurns(messages: readonly ModelMessage[]): ModelMessage[][] 
   return turns
 }
 
-/** What one image costs (Anthropic: about 1.6k tokens for a 1092×1092 picture). */
+/** Chi phí của một ảnh (Anthropic: khoảng 1.6k token cho ảnh 1092×1092). */
 export const IMAGE_TOKENS = 1600
 
-/** Estimated size of messages; an image counts as IMAGE_TOKENS, not as its base64 text. */
+/** Kích thước ước tính của các tin nhắn; một ảnh tính là IMAGE_TOKENS, không tính theo chuỗi base64 của nó. */
 export const tokensOf = (messages: readonly ModelMessage[]) => {
   let images = 0
   const text = JSON.stringify(messages, function (this: Record<string, unknown>, key, value) {
-    // Only the base64 of an image part (user image, tool image-data/media/file, a file part's
-    // tagged `{ type: "data", data }`), not any long "data".
+    // Chỉ phần base64 của một part ảnh (ảnh người dùng, image-data/media/file của tool, phần
+    // `{ type: "data", data }` có gắn thẻ của một file part), không phải mọi "data" dài.
     const imagePart =
       this.type === "image" || this.type === "image-data" || this.type === "media" || this.type === "file" || this.type === "data" || "mediaType" in this
     if (imagePart && (key === "image" || key === "data") && typeof value === "string" && value.length > 1000) {
@@ -272,8 +272,8 @@ function firstLine(output: ResultPart["output"]): string | undefined {
 
 const isPrunedError = (output: ResultPart["output"]) => typeof output?.value === "string" && output.value.endsWith(PRUNED_ERROR_TEXT)
 
-/** Replace large tool results outside the last `keepTurns` turns with a placeholder. */
-/** The `<subagent_meta>` block of a spawn_subagent result, if any. */
+/** Thay các tool result lớn nằm ngoài `keepTurns` lượt cuối bằng một dòng giữ chỗ. */
+/** Khối `<subagent_meta>` của một kết quả spawn_subagent, nếu có. */
 function subagentMeta(output: unknown): string | undefined {
   const value = (output as { value?: unknown } | undefined)?.value
   if (typeof value !== "string") return undefined
@@ -295,8 +295,8 @@ export function pruneToolResults(messages: readonly ModelMessage[], keepTurns = 
         const head = firstLine(p.output)
         if (size < PRUNE_MIN_CHARS || head?.startsWith(PRUNED_PREFIX) || head?.startsWith(VI_PRUNED_PREFIX) || isPrunedError(p.output)) return part
         pruned++
-        // The loaded-tools line is how later turns know which deferred tools are callable;
-        // a subagent's metadata block keeps its agent_id reachable for send_message.
+        // Dòng loaded-tools là cách các lượt sau biết deferred tool nào gọi được;
+        // khối metadata của subagent giữ agent_id của nó để send_message còn tìm tới được.
         const meta = subagentMeta(p.output)
         const failed = p.output?.type === "error-text" || p.output?.type === "error-json"
         const value = loadedPrefixOf(head)
@@ -316,7 +316,7 @@ export function pruneToolResults(messages: readonly ModelMessage[], keepTurns = 
   return { messages: out, pruned }
 }
 
-/** Skills whose body was loaded with load_skill (tool-call inputs, and an earlier compaction's list). */
+/** Các skill có nội dung đã được nạp bằng load_skill (đầu vào của tool call, và danh sách của lần nén trước). */
 function loadedSkills(messages: readonly ModelMessage[]): string[] {
   const names = new Set<string>()
   for (const m of messages) {
@@ -333,21 +333,21 @@ function loadedSkills(messages: readonly ModelMessage[]): string[] {
 }
 
 export interface CompactOptions {
-  /** Tokens of the last request (provider usage), or undefined to estimate. */
+  /** Số token của request gần nhất (usage của provider), hoặc undefined để ước tính. */
   contextTokens?: number
-  /** The model's limits (contextLimits); undefined → no auto threshold (manual only) and no tail cap. */
+  /** Các giới hạn của model (contextLimits); undefined → không có ngưỡng tự động (chỉ thủ công) và không giới hạn phần đuôi. */
   limits?: ContextLimits
-  /** Manual /compact: summarize even below the threshold. */
+  /** /compact thủ công: tóm tắt cả khi dưới ngưỡng. */
   manual?: boolean
   /**
-   * Summarize when the pruned history is still at least this big, in place of the auto
-   * threshold (idle compaction: 200k on a 1M window is far below it).
+   * Tóm tắt khi lịch sử đã cắt tỉa vẫn lớn ít nhất chừng này, thay cho ngưỡng
+   * tự động (idle compaction: 200k trên cửa sổ 1M thấp hơn nhiều so với ngưỡng đó).
    */
   summarizeAbove?: number
   instructions?: string
-  /** Summarize the head (everything but the kept turns). Throws on failure. */
+  /** Tóm tắt phần đầu (mọi thứ trừ các lượt được giữ). Ném lỗi khi thất bại. */
   summarize: (head: ModelMessage[], instructions?: string) => Promise<string>
-  /** Called right before the summary request is sent (it costs one request). */
+  /** Được gọi ngay trước khi gửi request tóm tắt (nó tốn một request). */
   onSummarize?: () => void
 }
 
@@ -357,11 +357,11 @@ export interface CompactResult {
   after: number
   pruned: number
   summary?: string
-  /** Why summarizing failed (pruning, if any, still applied). */
+  /** Lý do tóm tắt thất bại (việc cắt tỉa, nếu có, vẫn được áp dụng). */
   error?: string
 }
 
-/** Scale the measured context by how much the history shrank (system and tools are unchanged). */
+/** Co giãn context đo được theo mức lịch sử đã thu nhỏ (system và tool không đổi). */
 function scaled(before: number, from: readonly ModelMessage[], to: readonly ModelMessage[]) {
   const a = tokensOf(from)
   const b = tokensOf(to)
@@ -370,15 +370,15 @@ function scaled(before: number, from: readonly ModelMessage[], to: readonly Mode
 }
 
 /**
- * Files attached with `@` (mentions.ts) outside the last `keepTurns` turns lose their content
- * (path, lines and mtime stay). Only when that saves at least `minTokens`: each rewrite of old
- * history costs the provider's prefix cache, so it is done in batches (opencode's
- * PRUNE_MINIMUM is 20k). `0` prunes whatever there is (compaction).
+ * Các file đính kèm bằng `@` (mentions.ts) nằm ngoài `keepTurns` lượt cuối bị mất nội dung
+ * (đường dẫn, số dòng và mtime vẫn giữ). Chỉ khi việc đó tiết kiệm ít nhất `minTokens`: mỗi lần viết lại lịch sử
+ * cũ làm mất prefix cache của provider, nên nó được làm theo đợt (PRUNE_MINIMUM của
+ * opencode là 20k). `0` cắt tỉa bất cứ thứ gì có (khi nén).
  */
 export function pruneAttachments(messages: readonly ModelMessage[], minTokens = ATTACHMENT_PRUNE_TOKENS, keepTurns = KEEP_TURNS): { messages: ModelMessage[]; pruned: number } {
   const turns = splitTurns(messages)
   const old = turns.slice(0, Math.max(0, turns.length - keepTurns)).reduce((n, t) => n + t.length, 0)
-  // A later "unchanged, see above" stub still points at this content: it stays.
+  // Một stub "unchanged, see above" sau đó vẫn trỏ tới nội dung này: nó được giữ.
   const stubbedAt = new Map<string, number>()
   messages.forEach((message, index) => {
     for (const text of attachmentsOf(message)) {
@@ -404,7 +404,7 @@ export function pruneAttachments(messages: readonly ModelMessage[], minTokens = 
   return { messages: out, pruned }
 }
 
-/** Before a request: clear old attachments once they add up (pruneAttachments). */
+/** Trước một request: xóa các đính kèm cũ khi chúng cộng dồn đủ nhiều (pruneAttachments). */
 export function pruneAttachmentsForRequest(history: readonly ModelMessage[], contextTokens: number | undefined) {
   const { messages, pruned } = pruneAttachments(history)
   if (pruned === 0) return undefined
@@ -412,11 +412,11 @@ export function pruneAttachmentsForRequest(history: readonly ModelMessage[], con
 }
 
 /**
- * Emergency step for the turns compaction keeps (#335): when they alone exceed their share of the
- * window, every large tool result there keeps its start and its end plus a note. The tool-call/result pairing
- * stays; the loaded-tools line, a subagent's metadata, errors and protected tools are untouched.
- * A result the model read back with read_result is not cut again, so compaction cannot loop on
- * "cut → read_result → cut".
+ * Bước khẩn cấp cho các lượt mà việc nén giữ lại (#335): khi riêng chúng đã vượt phần được chia của
+ * cửa sổ context, mọi tool result lớn ở đó chỉ giữ phần đầu và phần cuối kèm một ghi chú. Cặp tool-call/result
+ * được giữ nguyên; dòng loaded-tools, metadata của subagent, lỗi và các tool được bảo vệ không bị động tới.
+ * Kết quả mà model đã đọc lại bằng read_result không bị cắt lần nữa, nên việc nén không thể lặp vòng
+ * "cắt → read_result → cắt".
  */
 export function shrinkRecentResults(messages: readonly ModelMessage[], maxChars = TAIL_RESULT_MAX_CHARS): { messages: ModelMessage[]; shrunk: number } {
   let shrunk = 0
@@ -464,11 +464,11 @@ export async function compactHistory(history: readonly ModelMessage[], opts: Com
   let keep = KEEP_TURNS
   const tailShare = opts.limits ? opts.limits.window * TAIL_MAX_SHARE : Infinity
   if (tokensOf(turns.slice(-keep).flat()) > tailShare) keep = 1
-  // Even one kept turn is too large: cut its large results to their start, keeping a way back.
+  // Ngay cả một lượt được giữ cũng quá lớn: cắt các kết quả lớn của nó còn phần đầu, giữ lại cách lấy lại.
   let tail = turns.slice(-keep).flat()
   let shrunk = 0
   if (tokensOf(tail) > tailShare) ({ messages: tail, shrunk } = shrinkRecentResults(tail))
-  // Too short to summarize: worth saying only when the user asked, unless cutting results helped.
+  // Quá ngắn để tóm tắt: chỉ đáng báo khi người dùng yêu cầu, trừ khi việc cắt kết quả đã có tác dụng.
   if (turns.length <= keep) {
     if (shrunk === 0) return { ...base, error: opts.manual && turns.length > 0 ? "Hội thoại còn quá ngắn để tóm tắt." : undefined }
     const messages = [...turns.slice(0, -keep).flat(), ...tail]
@@ -490,18 +490,18 @@ export async function compactHistory(history: readonly ModelMessage[], opts: Com
     skills: loadedSkills(head),
     todos: currentTodos(history),
   }
-  // A kept "unchanged, see above" file stub may point into the summarized head.
+  // Một stub file "unchanged, see above" được giữ có thể trỏ vào phần đầu đã được tóm tắt.
   const messages = withoutOrphanStubs([...compactPair(summary, carry), ...tail])
   return { messages, before, after: scaled(before, history, messages), pruned: pruned + shrunk, summary }
 }
 
-/** Whether the next turn should compact first. */
+/** Lượt kế tiếp có nên nén trước hay không. */
 export function shouldAutoCompact(opts: { contextTokens: number; limits?: ContextLimits; floor?: number; failures: number; disabled: boolean }) {
   if (opts.disabled || !opts.limits || opts.failures >= MAX_AUTO_FAILURES) return false
   if (opts.contextTokens < opts.limits.threshold) return false
-  // Compacted already but still large: wait for real growth, or each turn would pay again —
-  // but no further than half the room left under (window − reserve): with a threshold near
-  // the window, 10% of a 1M window would lie past the window itself.
+  // Đã nén nhưng vẫn lớn: chờ tăng trưởng thật sự, nếu không mỗi lượt sẽ lại tốn phí —
+  // nhưng không quá một nửa khoảng trống còn lại dưới (window − reserve): với ngưỡng sát
+  // cửa sổ context, 10% của cửa sổ 1M sẽ nằm vượt ra ngoài chính cửa sổ đó.
   if (opts.floor !== undefined) {
     const room = opts.limits.window - opts.limits.reserve - opts.floor
     const growth = Math.min(opts.limits.window * RECOMPACT_GROWTH_SHARE, Math.max(0, room / 2))

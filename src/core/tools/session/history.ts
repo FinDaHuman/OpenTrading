@@ -18,7 +18,7 @@ function assistantText(m: ModelMessage) {
     .trim()
 }
 
-/** Each user question with the last assistant text before the next question (its conclusion). */
+/** Mỗi câu hỏi của người dùng kèm đoạn văn bản cuối của assistant trước câu hỏi tiếp theo (phần kết luận). */
 export function turnsOf(messages: ModelMessage[]) {
   const turns: { question: string; answer: string }[] = []
   for (const m of messages) {
@@ -34,8 +34,8 @@ export function turnsOf(messages: ModelMessage[]) {
 }
 
 /**
- * This user's saved sessions (~/.opentrading/sessions), the local counterpart of the MCP
- * server's shared run log: past conversations never mix between users.
+ * Các session đã lưu của người dùng này (~/.opentrading/sessions), bản cục bộ tương ứng với nhật ký
+ * chạy dùng chung của server MCP: các hội thoại cũ không bao giờ bị lẫn giữa những người dùng.
  */
 export function sessionHistoryTools(deps: { redaction?: RedactionCheck } = {}): ToolDef[] {
   const list: ToolDef<{ limit?: number }> = {
@@ -76,9 +76,9 @@ export function sessionHistoryTools(deps: { redaction?: RedactionCheck } = {}): 
       if (matches.length > 1 && !matches.some((s) => s.id === input.id)) {
         throw new Error(`Prefix "${input.id}" matches ${matches.length} sessions: ${matches.slice(0, 5).map((s) => s.id).join(", ")}. Use a longer id.`)
       }
-      // Read with the masks (never written here): what the user deleted does not come back through an old session.
+      // Đọc kèm các mặt nạ (không bao giờ ghi ở đây): những gì người dùng đã xóa không quay lại qua một session cũ.
       const loaded = await loadSession(input.id, { check: deps.redaction })
-      // The whole conversation (display), not just what is left after the last compaction.
+      // Toàn bộ hội thoại (phần hiển thị), không chỉ phần còn lại sau lần compaction gần nhất.
       const turns = turnsOf(loaded.display).slice(-12)
       return [
         `Session ${loaded.summary.id} · ${loaded.summary.turns} turns · ${loaded.summary.title} (${loaded.summary.updatedAt})`,
@@ -86,20 +86,20 @@ export function sessionHistoryTools(deps: { redaction?: RedactionCheck } = {}): 
       ].join("\n")
     },
   }
-  // Marked here, for every tool of the group, so a history tool added later is kept from
-  // subagents without anyone having to list its name.
+  // Đánh dấu ở đây, cho mọi tool trong nhóm, để tool lịch sử thêm sau này cũng bị chặn với
+  // subagent mà không ai phải liệt kê tên nó.
   return [list, get].map((def): ToolDef => ({ ...def, mainAgentOnly: true }))
 }
 
-/** Health check of this machine's harness, as opposed to the MCP server's own `doctor`. */
+/** Kiểm tra tình trạng harness trên máy này, khác với `doctor` riêng của server MCP. */
 export function doctorLocalTool(deps: {
   mcpStatus: () => { name: string; state: string; tools: string[]; error?: string }[]
-  /** The configured model id, never its key. */
+  /** Id model đã cấu hình, không bao giờ là key của nó. */
   model: () => Promise<string | undefined>
   home: string
-  /** Providers with a saved key (names only). */
+  /** Các provider đã lưu key (chỉ tên). */
   providers?: () => Promise<string[]>
-  /** Auto skills hidden because a required tool is missing, with the missing names. */
+  /** Các skill tự động bị ẩn vì thiếu tool bắt buộc, kèm tên các tool thiếu. */
   hiddenSkills?: () => { name: string; missing: string[] }[]
 }): ToolDef<Record<string, never>> {
   return {
@@ -109,7 +109,7 @@ export function doctorLocalTool(deps: {
     input: z.object({}),
     readOnly: true,
     deferrable: true,
-    // Not deferred by default (#317): hidden, turns listed files or checked config with shell instead.
+    // Mặc định không bị hoãn (#317): nếu ẩn đi, các lượt sẽ liệt kê file hoặc kiểm tra config bằng shell thay thế.
     source: LOCAL_SOURCE,
     summarize: () => "doctor_local()",
     async execute() {

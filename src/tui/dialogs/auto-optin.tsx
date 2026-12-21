@@ -9,10 +9,10 @@ import { color } from "../theme"
 import { DialogFrame } from "./frame"
 
 /**
- * The first switch to ▸▸ auto asks first (as Claude Code does): what the mode
- * does, what it costs, where it stops. The gate stays in its old mode until the user says
- * yes, so nothing is approved by the classifier while this is open. Nothing is written to
- * the transcript. Shift+Tab closes it without turning auto on and moves on (to ‖ chỉ đọc).
+  * Lần đầu chuyển sang ▸▸ auto sẽ hỏi trước (như Claude Code làm): chế độ này
+  * làm gì, tốn gì, dừng ở đâu. Cổng vẫn ở chế độ cũ cho đến khi người dùng nói
+  * đồng ý, nên không có gì được classifier phê duyệt trong lúc hộp thoại này mở. Không có gì được ghi vào
+  * transcript. Shift+Tab đóng nó mà không bật auto và chuyển tiếp (sang ‖ chỉ đọc).
  */
 
 type Choice = "on" | "default" | "back"
@@ -23,14 +23,14 @@ const CHOICES: { value: Choice; label: string; hint: (from: string) => string }[
   { value: "back", label: "Không, quay lại", hint: (from) => `giữ ${from}` },
 ]
 
-/** What ▸▸ auto does, costs and where it stops; also shown in /permissions while in auto. */
+/** ▸▸ auto làm gì, tốn gì và dừng ở đâu; cũng hiển thị trong /permissions khi đang ở auto. */
 export const AUTO_EXPLAIN = [
   "Agent làm liên tục, không hỏi từng bước. Mỗi lệnh shell, lần sửa file có sẵn, tool ghi hay trang web mới được một model duyệt trước (khoảng 1 request mỗi lần, thêm 1 khi bị nghi ngờ; đổi model duyệt ở /config).",
   "Đọc file và tạo file mới trong workspace không cần duyệt (vẫn /undo được). File khoá/mật khẩu, cấu hình OpenTrading, ghi ngoài workspace vẫn luôn hỏi bạn.",
   "Model duyệt có thể sai: đừng dùng cho việc nhạy cảm. Bị chặn 3 lần liên tiếp, hoặc model duyệt lỗi/hết quota, thì quay về hỏi bạn.",
 ]
 
-/** Accept or decline; also used when the session opens with defaultMode "auto" not yet accepted. */
+/** Chấp nhận hoặc từ chối; cũng được dùng khi session mở với defaultMode "auto" chưa được chấp nhận. */
 export async function answerAutoOptIn(gate: PermissionGate, choice: Choice) {
   const from = state.autoOptIn?.from ?? gate.mode
   setState("autoOptIn", undefined)
@@ -48,7 +48,7 @@ export function AutoOptInDialog(props: { gate: PermissionGate }) {
 
   useKeyboard((evt) => {
     if (evt.eventType === "release") return
-    // Shift+Tab (or Alt+M) keeps cycling: auto is skipped, the next mode is ‖ chỉ đọc.
+    // Shift+Tab (hoặc Alt+M) tiếp tục xoay vòng: auto bị bỏ qua, chế độ kế tiếp là ‖ chỉ đọc.
     if ((evt.name === "tab" && evt.shift) || (evt.meta && evt.name === "m")) {
       evt.preventDefault()
       setState("autoOptIn", undefined)

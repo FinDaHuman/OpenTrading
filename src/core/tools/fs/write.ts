@@ -10,14 +10,14 @@ import { realish, type Workspace } from "../../fs/workspace"
 import { LOCAL_SOURCE, type ApprovalPreview, type ToolDef } from "../types"
 
 /**
- * write_file / edit_file: the agent's artifacts (plans, reports, CSV tables, HTML pages)
- * and edits to the user's files. Rules as in Claude Code's Write/Edit tools:
- * - an existing file is changed only after read_file showed it (whole, for an overwrite) and
- *   only while it is unchanged since (checked again under the write lock: compare and swap);
- * - encoding, BOM and CRLF of an existing file are kept;
- * - a new file is created exclusively (`wx`), so a file that appeared meanwhile is not lost;
- * - every change is copied first (FileHistory) so /undo can put it back.
- * Where a write may go is the permission gate's business (writeCheck → askFor/blockFor).
+ * write_file / edit_file: các sản phẩm của agent (kế hoạch, báo cáo, bảng CSV, trang HTML)
+ * và các chỉnh sửa trên file của người dùng. Quy tắc giống tool Write/Edit của Claude Code:
+ * - file đã tồn tại chỉ được sửa sau khi read_file đã hiển thị nó (toàn bộ, nếu ghi đè) và
+ *   chỉ khi nó chưa đổi từ lúc đó (kiểm tra lại dưới khóa ghi: compare and swap);
+ * - encoding, BOM và CRLF của file đã tồn tại được giữ nguyên;
+ * - file mới được tạo ở chế độ độc quyền (`wx`), nên file nào xuất hiện trong lúc đó không bị mất;
+ * - mọi thay đổi đều được sao lưu trước (FileHistory) để /undo có thể khôi phục.
+ * Được ghi vào đâu là việc của cổng quyền (writeCheck → askFor/blockFor).
  */
 
 export interface WriteDeps {
@@ -41,7 +41,7 @@ async function readBytes(abs: string): Promise<Uint8Array | undefined> {
   return new Uint8Array(await Bun.file(abs).arrayBuffer())
 }
 
-/** Why `abs` (currently `bytes`) must not be changed now, or undefined. */
+/** Lý do `abs` (hiện là `bytes`) không được sửa lúc này, hoặc undefined. */
 function notReadYet(abs: string, bytes: Uint8Array, state: FileState, whole: boolean): string | undefined {
   const seen = state.get(abs)
   if (!seen) return `${abs} has not been read: call read_file before ${whole ? "overwriting" : "editing"} it (so no unseen content is lost).`
@@ -59,13 +59,13 @@ const scopeOf = (deps: WriteDeps, raw: string) =>
     (p) => deps.workspace.inScratch(p),
   )
 
-/** The gate hooks both tools share: where (askFor/blockFor), what for rules (subject), one session group. */
+/** Các hook của cổng quyền mà cả hai tool dùng chung: ở đâu (askFor/blockFor), đối tượng cho quy tắc (subject), một nhóm session. */
 function gateHooks(deps: WriteDeps) {
   return {
     effect: "file" as const,
     approvalGroup: "file-edit",
     readOnly: false,
-    // Sent by name only in ‖ read-only mode (tool search); declared in full in ▸ (agent.ts).
+    // Chỉ gửi theo tên ở chế độ chỉ đọc ‖ (tool search); khai báo đầy đủ ở ▸ (agent.ts).
     deferrable: true,
     source: LOCAL_SOURCE,
     blockFor: (input: { path: string }) => {
@@ -82,7 +82,7 @@ function gateHooks(deps: WriteDeps) {
   }
 }
 
-/** Content as it will be written to an existing file: its line endings, then its encoding. */
+/** Nội dung đúng như sẽ được ghi vào file đã tồn tại: theo kiểu xuống dòng của file, rồi theo encoding của file. */
 function encodeLike(content: string, existing: Uint8Array | undefined) {
   if (!existing) return { bytes: encodeFile(content, "utf8"), text: content }
   const { encoding, eol } = decodeFile(existing)
@@ -149,7 +149,7 @@ export function writeFileTool(deps: WriteDeps): ToolDef<WriteFileInput> {
     summarize: (input) => `write_file ${input.path}`,
     async execute(input) {
       const abs = deps.workspace.resolve(input.path)
-      // Again under the write lock: the user may have edited the file while the prompt was up.
+      // Kiểm tra lại dưới khóa ghi: người dùng có thể đã sửa file trong lúc hộp hỏi quyền đang hiện.
       const invalid = await validate(input)
       if (invalid) throw new Error(invalid)
       const current = await readBytes(abs)
@@ -164,7 +164,7 @@ const CURLY = /[‘’‚‛“”„‟]/g
 const HAS_CURLY = /[‘’‚‛“”„‟]/
 const straight = (s: string) => s.replace(CURLY, (c) => ("‘’‚‛".includes(c) ? "'" : '"'))
 
-/** Straight quotes in `text` styled like the file's curly ones (opening after a space or bracket). */
+/** Dấu nháy thẳng trong `text` được đổi theo kiểu nháy cong của file (nháy mở khi đứng sau dấu cách hoặc dấu ngoặc). */
 function curlify(text: string) {
   return text.replace(/["']/g, (q, i: number) => {
     const before = i === 0 ? " " : text[i - 1]!
@@ -174,7 +174,7 @@ function curlify(text: string) {
   })
 }
 
-/** The edited text, or why it cannot be done. Works on LF text; the caller restores CRLF. */
+/** Văn bản đã sửa, hoặc lý do không sửa được. Làm việc trên văn bản LF; nơi gọi khôi phục CRLF. */
 export function applyEdit(text: string, oldString: string, newString: string, all = false): { text: string; count: number } | { error: string } {
   if (oldString === "") return { error: "old_string is empty: use write_file to create a new file." }
   if (oldString === newString) return { error: "old_string and new_string are identical: nothing to change." }
@@ -182,7 +182,7 @@ export function applyEdit(text: string, oldString: string, newString: string, al
   let replacement = newString.replace(/\r\n/g, "\n")
   let count = text.split(target).length - 1
   if (count === 0) {
-    // The file has curly quotes where the model typed straight ones (Word exports).
+    // File có nháy cong ở chỗ model gõ nháy thẳng (file xuất từ Word).
     const at = straight(text).indexOf(straight(target))
     if (at >= 0) {
       const actual = text.slice(at, at + target.length)
@@ -197,7 +197,7 @@ export function applyEdit(text: string, oldString: string, newString: string, al
 }
 
 export function editFileTool(deps: WriteDeps): ToolDef<EditFileInput> {
-  /** The file's bytes, its LF text and the edited LF text, or an error for the model. */
+  /** Byte của file, văn bản LF của nó và văn bản LF đã sửa, hoặc một lỗi cho model. */
   async function plan(input: EditFileInput) {
     const abs = deps.workspace.resolve(input.path)
     const current = await readBytes(abs)
@@ -238,7 +238,7 @@ export function editFileTool(deps: WriteDeps): ToolDef<EditFileInput> {
     },
     summarize: (input) => `edit_file ${input.path}`,
     async execute(input) {
-      // Planned again under the write lock (compare and swap with what read_file saw).
+      // Lập lại kế hoạch dưới khóa ghi (compare and swap với những gì read_file đã thấy).
       const p = await plan(input)
       if ("error" in p) throw new Error(p.error)
       const text = p.decoded.eol === "\r\n" ? p.after.replace(/\n/g, "\r\n") : p.after

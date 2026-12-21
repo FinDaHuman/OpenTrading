@@ -23,7 +23,7 @@ export function ConnectDialog() {
     try {
       await setKey(id, value)
       setState("connected", await connectedProviders())
-      // First provider becomes the default; later ones just add their models to /model.
+      // Provider đầu tiên trở thành mặc định; các provider sau chỉ thêm model của chúng vào /model.
       if (!state.provider) {
         await saveConfig({ provider: id })
         setState("provider", id)

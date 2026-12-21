@@ -1,15 +1,15 @@
 /**
- * The one deadline and retry policy of the turn binding's two reads (INVESTOR.md and the constraint
- * store), and the words a disk error is shown with. A read that fails is never turned into "nothing
- * there": the caller gets the error and holds the turn.
+ * Deadline và chính sách retry duy nhất cho hai lần đọc của phần binding lượt (INVESTOR.md và kho
+ * ràng buộc), cùng câu chữ dùng để hiển thị lỗi đĩa. Một lần đọc thất bại không bao giờ bị biến thành "không
+ * có gì": nơi gọi nhận lỗi và giữ lượt lại.
  */
 
 const DEADLINE_MS = 2000
-// Windows antivirus and sync tools hold a file for a moment: retry in under a second in all.
+// Phần mềm diệt virus và công cụ đồng bộ trên Windows giữ file trong chốc lát: retry trong tổng cộng chưa tới một giây.
 const RETRY_WINDOW_MS = 900
 const RETRY_DELAYS_MS = [100, 200, 300]
 
-/** The deadline passed (a drive that is not ready, a network share that hangs). */
+/** Đã quá deadline (ổ đĩa chưa sẵn sàng, ổ mạng chia sẻ bị treo). */
 export class ReadTimeout extends Error {}
 
 export const errorCode = (error: unknown) => String((error as { code?: unknown }).code ?? "")
@@ -20,11 +20,11 @@ const REASONS: Record<string, string> = {
   EBUSY: "file đang bị chương trình khác giữ",
   EAGAIN: "file đang bị chương trình khác giữ",
   EISDIR: "đường dẫn là thư mục, không phải file",
-  // Never the raw code: retry.ts reads "ETIMEDOUT" in an error as a network failure and would retry the run.
+  // Không bao giờ dùng mã gốc: retry.ts đọc "ETIMEDOUT" trong lỗi là lỗi mạng và sẽ retry cả lần chạy.
   ETIMEDOUT: "ổ đĩa không phản hồi",
 }
 
-/** Short Vietnamese reason of a disk error; never the file's content. */
+/** Lý do ngắn bằng tiếng Việt cho lỗi đĩa; không bao giờ là nội dung file. */
 export function diskReason(error: unknown): string {
   const code = errorCode(error)
   return REASONS[code] ?? `lỗi ${code || "không rõ"}`
@@ -36,12 +36,12 @@ export function timeoutReason(deadlineMs: number): string {
   return `đọc quá ${duration(deadlineMs)} (ổ đĩa chưa sẵn sàng?)`
 }
 
-/** Disk errors worth a retry; a reader adds its own (a busy store). */
+/** Các lỗi đĩa đáng retry; mỗi reader tự thêm lỗi riêng (kho dữ liệu bận). */
 export const isPassingCode = (error: unknown) => ["EBUSY", "EPERM", "EAGAIN"].includes(errorCode(error))
 
 /**
- * Runs `once`, retrying it 100, 200, 300 ms apart while `passing` says the error is passing and the
- * first failure is younger than the window, all under one deadline. Throws ReadTimeout or the last error.
+ * Chạy `once`, retry cách nhau 100, 200, 300 ms khi `passing` cho biết lỗi là tạm thời và lần
+ * thất bại đầu tiên còn mới hơn khoảng cửa sổ, tất cả trong một deadline. Ném ReadTimeout hoặc lỗi cuối cùng.
  */
 export async function timedRead<T>(
   once: () => Promise<T>,

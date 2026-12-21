@@ -5,11 +5,11 @@ import { Ticker, tierOf } from "./common"
 import { kiemChung } from "./kiem-chung"
 
 /**
- * tranh-bien: a bull/bear debate on one ticker (TauricResearch/TradingAgents' shape, driven by
- * code instead of the main agent pasting reports around). Analysts report in parallel; bull
- * and bear open, then rebut each other for 0–2 rounds; at the large tier the key numbers of
- * both sides go through a small kiem-chung; a referee weighs the evidence into scenarios and
- * makes the buy/hold/sell call, when the evidence supports one.
+ * tranh-bien: một cuộc tranh luận bull/bear về một mã (theo hình mẫu của TauricResearch/TradingAgents, được điều khiển bởi
+ * code thay vì để agent chính dán các báo cáo qua lại). Các nhà phân tích báo cáo song song; phe bull
+ * và phe bear mở màn, rồi phản bác nhau trong 0–2 vòng; ở tier lớn, các con số then chốt của
+ * cả hai phe được đưa qua một kiem-chung nhỏ; một trọng tài cân nhắc bằng chứng thành các kịch bản và
+ * đưa ra khuyến nghị mua/giữ/bán, khi bằng chứng ủng hộ một khuyến nghị.
  */
 
 const Args = z.object({
@@ -39,7 +39,7 @@ const TIERS = {
   large: { analysts: [...CORE, ...MORE], analystSteps: 8, rounds: 2, check: true, judgeSteps: 6 },
 } as const
 const DEBATE_STEPS = 4
-/** kiem-chung at small inside a large debate, from its own estimate (the tables cannot drift apart). */
+/** kiem-chung ở mức small bên trong một cuộc tranh luận large, lấy từ ước tính riêng của nó (các bảng không thể lệch nhau). */
 const CHECK = kiemChung.meta.estimate(kiemChung.meta.args.parse({ noi_dung: "x".repeat(40) }), "small")
 
 function analystPrompt(a: Analyst, args: Args) {
@@ -131,7 +131,7 @@ async function run(ctx: DeskContext<Args>): Promise<string> {
 
   let check: string | undefined
   if (tier.check && !ctx.stopping() && bull.length + bear.length > 0) {
-    // The numbers both sides lean on, checked at the small tier (5 claims, 1 voter each).
+    // Các con số mà cả hai phe dựa vào, được kiểm chứng ở tier small (5 nhận định, mỗi nhận định 1 người bỏ phiếu).
     const noi_dung = [bull.at(-1), bear.at(-1)].filter(Boolean).join("\n\n")
     if (noi_dung.length < 40) ctx.log("Lập luận quá ngắn để kiểm chứng số liệu.")
     else check = await ctx.playbook<string>("kiem-chung", { noi_dung: noi_dung.slice(0, 30_000), boi_canh: `ticker ${ticker}` }, { size: "small" }).catch(() => undefined)
@@ -154,7 +154,7 @@ export const tranhBien: Playbook<Args, string> = {
     description: "Tranh biện một mã: các analyst báo cáo song song, phe lạc quan và thận trọng phản bác nhau, trọng tài đưa ra kịch bản và khuyến nghị",
     whenToUse: "A multi-angle analysis of one ticker with a bull/bear debate, e.g. \"FPT có đáng giữ không, nhìn cả hai phía\". Not for one-dimensional questions (only RSI, only P/E).",
     args: Args,
-    // kiem-chung (large) runs with its own agent types.
+    // kiem-chung (large) chạy với các loại agent riêng của nó.
     agentTypes: ["co-ban", "dinh-gia", "tin-tuc", "ky-thuat", "vi-mo", "bull", "bear", "tong-hop"],
     phases: ["Phân tích", "Tranh luận", "Trọng tài"],
     estimate(_args, size) {

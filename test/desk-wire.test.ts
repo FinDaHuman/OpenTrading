@@ -7,7 +7,7 @@ import { toolSetOptions } from "../src/core/agent"
 import { languageModel } from "../src/core/providers"
 import { ToolRegistry } from "../src/core/tools/registry"
 
-/** desk_run as Gemini receives it (no network: the request body is captured). */
+/** desk_run đúng như Gemini nhận được (không dùng mạng: body của request được bắt lại). */
 async function geminiDeclaration() {
   const registry = new ToolRegistry()
   registry.register(deskRunTool({ engine: {} as never, approvals: {} as never, playbooks: () => PLAYBOOKS, optIn: () => "keyword", mode: () => "ask" }))
@@ -31,14 +31,14 @@ async function geminiDeclaration() {
 test("Gemini gets desk_run with a real object per playbook (no empty OBJECT it would reject)", async () => {
   const decl = await geminiDeclaration()
   expect(decl).toBeDefined()
-  // @ai-sdk/google sends full JSON Schema (parametersJsonSchema), else the OpenAPI subset.
+  // @ai-sdk/google gửi JSON Schema đầy đủ (parametersJsonSchema), nếu không thì gửi tập con OpenAPI.
   const params = (decl!.parametersJsonSchema ?? decl!.parameters) as { properties: Record<string, { type?: string; properties?: Record<string, unknown> }> }
   for (const p of PLAYBOOKS) {
     const key = p.meta.name.replace(/-/g, "_")
     expect(params.properties[key]?.properties).toBeDefined()
     expect(Object.keys(params.properties[key]!.properties!).length).toBeGreaterThan(0)
   }
-  // Nowhere an OBJECT without properties.
+  // Không có chỗ nào là một OBJECT không có properties.
   const empty: string[] = []
   const walk = (node: unknown, path: string) => {
     if (!node || typeof node !== "object") return

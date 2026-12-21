@@ -52,57 +52,57 @@ import { connectedProviders } from "./auth"
 
 export interface Runtime {
   registry: ToolRegistry
-  /** Approval prompts for tools with side effects; the TUI answers them. */
+  /** Các prompt xin phê duyệt cho tool có tác dụng phụ; TUI trả lời chúng. */
   permissions: PermissionGate
-  /** Questions from the model (ask_user); the TUI answers them. */
+  /** Câu hỏi từ model (ask_user); TUI trả lời chúng. */
   questions: AskBroker
   mcp: McpManager
   hooks: HookBus
-  /** Current memory provider; replaced in place by switchMemory (callers read it per turn). */
+  /** Memory provider hiện tại; được thay tại chỗ bởi switchMemory (nơi gọi đọc nó ở mỗi lượt). */
   memory: MemoryProvider
-  /** Undo the current provider's hook subscriptions. */
+  /** Gỡ các đăng ký hook của provider hiện tại. */
   detachMemory?: () => void
-  /** Subagents started by spawn_subagent: progress, limits, stop. */
+  /** Các subagent được khởi chạy bởi spawn_subagent: tiến độ, giới hạn, dừng. */
   subagents: SubagentManager
-  /** Ultradesk runs (playbooks of many subagents). */
+  /** Các lượt chạy ultradesk (playbook gồm nhiều subagent). */
   desk: DeskEngine
-  /** Approval cards before a desk run; the TUI answers them. */
+  /** Các thẻ phê duyệt trước một lượt chạy desk; TUI trả lời chúng. */
   deskApprovals: DeskApprovals
-  /** How the request being answered opted into desk runs (set by the UI per turn). */
+  /** Cách request đang được trả lời đã chọn tham gia các lượt chạy desk (UI đặt mỗi lượt). */
   deskOptIn?: DeskOptIn
   /**
-   * The user's constraints in <home>/memory.db, read at the start of every turn of every agent,
-   * whatever `memory` is. It holds no connection between reads, so nothing to close on exit or switch.
+   * Các ràng buộc của người dùng trong <home>/memory.db, được đọc khi bắt đầu mọi lượt của mọi agent,
+   * bất kể `memory` là gì. Nó không giữ kết nối giữa các lần đọc, nên không có gì để đóng khi thoát hay chuyển đổi.
    */
   constraints: ConstraintReader
   /**
-   * Checks memory blocks in a session's history against <home>/memory.db (read-only, no connection kept),
-   * whatever `memory` is: the main agent's turns, resume, /export and the session history tools mask with it.
+   * Kiểm tra các khối memory trong lịch sử session đối chiếu với <home>/memory.db (chỉ đọc, không giữ kết nối),
+   * bất kể `memory` là gì: các lượt của agent chính, resume, /export và các tool lịch sử session dùng nó để che.
    */
   redaction: RedactionCheck
-  /** The waiver of the main turn now running (set by the UI per turn, like deskOptIn). */
+  /** Sự miễn trừ của lượt chính đang chạy (UI đặt mỗi lượt, giống deskOptIn). */
   turnWaiver?: Waiver
-  /** Agent types loaded by setAgents (desk agents resolve their type here). */
+  /** Các loại agent được nạp bởi setAgents (desk agent tra loại của mình tại đây). */
   agents: AgentDefinition[]
-  /** Data directory this runtime reads and writes (OPENTRADING_HOME or the test's temp dir). */
+  /** Thư mục dữ liệu mà runtime này đọc và ghi (OPENTRADING_HOME hoặc thư mục tạm của test). */
   home: string
-  /** Folders the file tools work in (cwd, or <home>/workspace when cwd is too broad, plus /add-dir). */
+  /** Các thư mục mà tool file làm việc trong đó (cwd, hoặc <home>/workspace khi cwd quá rộng, cộng thêm /add-dir). */
   workspace: Workspace
-  /** Files read this session (the edit tools require a read first). */
+  /** Các file đã đọc trong session này (tool chỉnh sửa yêu cầu phải đọc trước). */
   files: FileState
-  /** Copies taken before write_file/edit_file changed a file (/undo). */
+  /** Các bản sao được tạo trước khi write_file/edit_file thay đổi một file (/undo). */
   history: FileHistory
-  /** ▸▸ auto mode's reviewer; also the log of the user's words and the agent's actions. */
+  /** Bộ duyệt của auto mode ▸▸; đồng thời là nhật ký lời của người dùng và hành động của agent. */
   auto: AutoReviewer
-  /** The shell tool runs in the OS sandbox (tools/shell/sandbox.ts): fixed for the session. */
+  /** Tool shell chạy trong sandbox của OS (tools/shell/sandbox.ts): cố định trong suốt session. */
   shellSandbox: boolean
 }
 
 export type MemoryChoice = "none" | "notebook"
 
 /**
- * Pick the memory implementation named in config (`memory.provider`). Default: off. The notebook opens
- * <home>/memory.db now; a store that fails to open still yields a provider that says why.
+ * Chọn cài đặt memory được nêu trong config (`memory.provider`). Mặc định: tắt. Notebook mở
+ * <home>/memory.db ngay; một store mở thất bại vẫn tạo ra một provider cho biết lý do.
  */
 export function createMemory(choice: MemoryChoice | undefined, home = dataDir()): MemoryProvider {
   if (choice === "notebook") return openNotebook(path.join(home, "memory.db"))
@@ -110,8 +110,8 @@ export function createMemory(choice: MemoryChoice | undefined, home = dataDir())
 }
 
 /**
- * Run the current provider's cleanup (unhooks it; the notebook also closes its store, which Windows
- * keeps locked while open). For the exit path: session-end also fires on /clear, so it cannot close it.
+ * Chạy phần dọn dẹp của provider hiện tại (gỡ hook của nó; notebook còn đóng store của nó, thứ mà Windows
+ * khóa lại khi đang mở). Dùng cho đường thoát: session-end cũng được kích hoạt khi /clear, nên nó không thể đóng store.
  */
 export function closeMemory(runtime: Runtime) {
   runtime.detachMemory?.()
@@ -119,9 +119,9 @@ export function closeMemory(runtime: Runtime) {
 }
 
 /**
- * Build the tool registry, hooks, memory and MCP manager. Called explicitly by the entry point
- * (never on import), so tests can build their own runtime against temporary directories. This
- * is the seam where a daemon would later live.
+ * Dựng registry tool, hook, memory và trình quản lý MCP. Được entry point gọi tường minh
+ * (không bao giờ khi import), để test có thể dựng runtime riêng trên các thư mục tạm. Đây
+ * là điểm nối nơi một daemon sẽ nằm sau này.
  */
 export function initRuntime(opts: {
   cwd?: string
@@ -129,20 +129,20 @@ export function initRuntime(opts: {
   skills: () => Skill[]
   memory?: MemoryProvider
   workspaceDirs?: string[]
-  /** The session's temp folder (scratch.ts): the TUI turns it on; tests and evals leave it off. */
+  /** Thư mục tạm của session (scratch.ts): TUI bật nó; test và eval để tắt. */
   scratchpad?: ScratchOptions | false
   /**
-   * Config `results.exportDir`: a folder inside the workspace where data results are also written as
-   * `<ref>.json` for scripts (refs.ts). Without it they go to the session's temp folder, if any.
+   * Config `results.exportDir`: một thư mục bên trong workspace, nơi các kết quả dữ liệu cũng được ghi thành
+   * `<ref>.json` cho script (refs.ts). Không có nó thì chúng được ghi vào thư mục tạm của session, nếu có.
    */
   resultFiles?: string
-  /** See `McpManagerOptions.transport`. */
+  /** Xem `McpManagerOptions.transport`. */
   mcpTransport?: McpManagerOptions["transport"]
   mcpBreakerThreshold?: McpManagerOptions["breakerThreshold"]
   onMcpBreakerEvent?: McpManagerOptions["onBreakerEvent"]
   /**
-   * Run the shell tool in the OS sandbox (`--sandbox`, or config `shell.sandbox`; tools/shell/sandbox.ts).
-   * Read once here: a command can never turn it off during the session.
+   * Chạy tool shell trong sandbox của OS (`--sandbox`, hoặc config `shell.sandbox`; tools/shell/sandbox.ts).
+   * Chỉ đọc một lần ở đây: không lệnh nào có thể tắt nó trong suốt session.
    */
   sandbox?: boolean
 }): Runtime {
@@ -153,11 +153,11 @@ export function initRuntime(opts: {
   const workspace = new Workspace(opts.cwd ?? process.cwd(), { data: home, dirs: opts.workspaceDirs })
   registry.workspace = workspace
   if (opts.scratchpad) workspace.scratch = new Scratchpad(opts.cwd ?? process.cwd(), opts.scratchpad)
-  // Issue #309 A2: data results as files a script can read. A configured folder must be in the workspace
-  // and is always used (the host chose it). Without one, the session's temp folder is used only in ▸▸▸
-  // bypass: in ‖ and ▸ a script that opens a file always asks the user, while a typed arithmetic command
-  // runs unasked, so pointing the model at the files there would turn every series sum into a prompt
-  // (#311 review F2). The reminder line follows the same folder (agent.ts fileAccessNote).
+  // Issue #309 A2: kết quả dữ liệu dưới dạng file mà script đọc được. Thư mục được cấu hình phải nằm trong workspace
+  // và luôn được dùng (host đã chọn nó). Không có thư mục đó, thư mục tạm của session chỉ được dùng ở chế độ ▸▸▸
+  // bypass: ở ‖ và ▸, một script mở file luôn hỏi người dùng, trong khi một lệnh số học được gõ
+  // chạy mà không hỏi, nên chỉ model tới các file ở đó sẽ biến mọi phép cộng chuỗi số thành một prompt
+  // (#311 review F2). Dòng nhắc nhở cũng theo cùng thư mục đó (agent.ts fileAccessNote).
   const wanted = opts.resultFiles ? path.resolve(workspace.primary, opts.resultFiles) : undefined
   if (wanted && workspace.contains(wanted)) exportResultsTo(wanted)
   else if (workspace.scratch) exportResultsTo(() => {
@@ -170,7 +170,7 @@ export function initRuntime(opts: {
   const historyRoot = path.join(home, "file-history")
   const history = new FileHistory(historyRoot)
   void pruneHistory(historyRoot)
-  // Saved shell output can hold whatever an approved command printed: kept a week (opencode).
+  // Output shell đã lưu có thể chứa bất cứ thứ gì một lệnh được phê duyệt đã in ra: giữ một tuần (opencode).
   void pruneHistory(path.join(home, "tool-output"), 7)
   const questions = new AskBroker()
   registry.register(currentTimeTool())
@@ -253,7 +253,7 @@ export function initRuntime(opts: {
         ...(await git.lines(workspace.roots())),
       ]
     },
-    // INVESTOR.md lives in the data folder (profile.ts), which the agent cannot write.
+    // INVESTOR.md nằm trong thư mục dữ liệu (profile.ts), nơi agent không thể ghi.
     onReset: () => git.reset(),
     profile: async () => profileForClassifier(await readFile(path.join(home, "INVESTOR.md"), "utf8").catch(() => undefined)),
   })
@@ -265,13 +265,13 @@ export function initRuntime(opts: {
     skills: opts.skills,
     serverInstructions: () => mcp.instructions(),
     constraints,
-    // Read lazily: the UI sets it around each turn, after the runtime exists.
+    // Đọc lười: UI đặt nó quanh mỗi lượt, sau khi runtime đã tồn tại.
     waiver: () => runtime.turnWaiver,
   })
   registry.register(spawnSubagentTool(subagents))
   registry.register(sendMessageTool(subagents))
   registry.register(stopAgentTool(subagents))
-  // Read lazily: setAgents replaces the list once agent types load.
+  // Đọc lười: setAgents thay danh sách một lần khi các loại agent được nạp.
   const desk = new DeskEngine({
     starter: subagents,
     agents: () => runtime.agents,
@@ -294,14 +294,14 @@ export function initRuntime(opts: {
   return runtime
 }
 
-/** Re-register spawn_subagent with the loaded agent types (its description lists them). */
+/** Đăng ký lại spawn_subagent với các loại agent đã nạp (mô tả của nó liệt kê chúng). */
 export function setAgents(runtime: Runtime, agents: AgentDefinition[]) {
   runtime.agents = agents
   runtime.registry.register(spawnSubagentTool(runtime.subagents, agents))
   runtime.registry.register(sendMessageTool(runtime.subagents, agents))
 }
 
-/** Swap the memory provider live: its tools and hooks are replaced, nothing else restarts. */
+/** Đổi memory provider khi đang chạy: tool và hook của nó được thay, không gì khác khởi động lại. */
 export function switchMemory(runtime: Runtime, memory: MemoryProvider) {
   runtime.detachMemory?.()
   runtime.registry.unregisterSource(`memory:${runtime.memory.id}`)

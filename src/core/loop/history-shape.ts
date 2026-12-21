@@ -3,18 +3,18 @@ import type { AssistantModelMessage, ModelMessage } from "ai"
 type AssistantPart = Exclude<AssistantModelMessage["content"], string>[number]
 
 /**
- * Past turns never end on a tool result in what is sent. A turn may stop right after a step
- * that answered and called a tool (stop-gate.ts answeredAndClosedTodos: answer + closing
- * todo_write), so history holds assistant [answer, call] → tool → next user message. Gemini
- * gets the tool result and the new question in one user content (providers.ts
- * mergeGeminiTurns) and reads it as "after the tool": on 30/10 gemini-3.1-flash-lite answered
- * "Đi sâu vào mã VCB" with a fragment continuing its previous closing line (3/3), while
- * assistant [call] → tool → assistant [answer] → user worked (3/3).
+ * Các lượt trước không bao giờ kết thúc bằng một tool result trong những gì được gửi đi. Một lượt có thể dừng ngay sau một bước
+ * vừa trả lời vừa gọi tool (stop-gate.ts answeredAndClosedTodos: câu trả lời + todo_write
+ * đóng việc), nên history chứa assistant [answer, call] → tool → user message tiếp theo. Gemini
+ * nhận tool result và câu hỏi mới trong cùng một user content (providers.ts
+ * mergeGeminiTurns) và đọc nó như "sau tool": ngày 30/10 gemini-3.1-flash-lite trả lời
+ * "Đi sâu vào mã VCB" bằng một đoạn viết tiếp dòng kết thúc trước đó của nó (3/3), trong khi
+ * assistant [call] → tool → assistant [answer] → user thì hoạt động đúng (3/3).
  *
- * So the answer text of such a step moves after its tool results, unchanged: no part is
- * invented, and the calls keep their parts (Gemini signs the first call, never the moved
- * text; only the current turn's signatures are checked). Only for the request: the session
- * file keeps the streamed order. Callers pass past turns only, never the running turn.
+ * Vì vậy phần văn bản trả lời của bước như thế được dời ra sau các tool result của nó, giữ nguyên: không phần nào
+ * bị bịa ra, và các lời gọi giữ nguyên các part của chúng (Gemini ký lời gọi đầu tiên, không bao giờ ký phần
+ * văn bản bị dời; chỉ chữ ký của lượt hiện tại được kiểm tra). Chỉ áp dụng cho request: file session
+ * giữ thứ tự như khi stream. Nơi gọi chỉ truyền các lượt trước, không bao giờ truyền lượt đang chạy.
  */
 export function answerAfterTools(messages: readonly ModelMessage[]): ModelMessage[] {
   const out: ModelMessage[] = []
@@ -41,9 +41,9 @@ export function answerAfterTools(messages: readonly ModelMessage[]): ModelMessag
 }
 
 /**
- * OpenAI's Responses API sends a text part with a stored item id as a reference to that item;
- * moved away from the reasoning and call items it came with, the reference may be refused.
- * Without the id it is sent as a plain assistant message, which is always accepted.
+ * Responses API của OpenAI gửi một text part có stored item id như một tham chiếu tới item đó;
+ * khi bị dời khỏi các item reasoning và call đi cùng, tham chiếu đó có thể bị từ chối.
+ * Không có id thì nó được gửi như một assistant message thông thường, luôn được chấp nhận.
  */
 function plainText(part: Extract<AssistantPart, { type: "text" }>): Extract<AssistantPart, { type: "text" }> {
   const openai = part.providerOptions?.openai

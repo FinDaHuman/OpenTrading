@@ -40,7 +40,7 @@ test("a stale cache is used at once, without waiting for the download; later cal
     return new Promise<Response>((r) => (answer = r))
   }) as unknown as typeof fetch
 
-  // The network has not answered yet: the old catalog comes back anyway.
+  // Mạng chưa trả lời: catalog cũ vẫn được trả về.
   expect(Object.keys(await loadCatalog())).toEqual(["cached"])
   expect(fetches).toBe(1)
 

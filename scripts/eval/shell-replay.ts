@@ -2,20 +2,20 @@ import { mathNearMiss, mathOnlyCommand } from "../../src/core/tools/shell/math"
 import type { ShellInfo } from "../../src/core/tools/shell/run"
 
 /**
- * What the harness does with an arithmetic command a model wrote, with nobody to approve it
- * (`ot -p`, evals, read-only agents): "run" it unasked, refuse it as a "near" miss with the form
- * to use, or send it to the approval gate ("ask"), where it is denied. No model, no shell: this
- * replays recorded commands against the grammar, on any machine.
+ * Harness làm gì với một lệnh số học do model viết, khi không có ai để phê duyệt
+ * (`ot -p`, eval, các agent chỉ đọc): "run" chạy nó mà không hỏi, từ chối nó như một ca "near" (suýt đúng) kèm dạng lệnh
+ * cần dùng, hoặc gửi nó tới gate phê duyệt ("ask"), nơi nó bị từ chối. Không model, không shell: script này
+ * chạy lại các lệnh đã ghi với grammar, trên bất kỳ máy nào.
  */
 export type Replayed = "run" | "near" | "ask"
 
 export interface RecordedCommand {
-  /** The shell the command was written for. */
+  /** Shell mà lệnh được viết cho. */
   shell: ShellInfo["kind"]
   command: string
-  /** A label to group by (awk-vars, python…). */
+  /** Nhãn để nhóm theo (awk-vars, python…). */
   form?: string
-  /** The question the command was written for, when it comes from an eval run. */
+  /** Câu hỏi mà lệnh được viết cho, khi nó đến từ một lần chạy eval. */
   task?: string
   source?: string
 }

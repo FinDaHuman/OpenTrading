@@ -7,29 +7,29 @@ import { readPresence, readTombstones, type PresenceRef, type PresenceVersion } 
 import { APPLICATION_ID, SCHEMA_VERSION } from "./schema"
 
 /**
- * memory.db opened only to read, for the constraints that apply whatever /config chose. Unlike
- * openMemoryStore it never creates the file or its folder, never migrates and never writes, so a store
- * from a newer build, a foreign file or a damaged one is left exactly as it is.
+ * memory.db được mở chỉ để đọc, cho các ràng buộc áp dụng bất kể /config đã chọn gì. Khác với
+ * openMemoryStore, nó không bao giờ tạo file hay thư mục của file, không bao giờ migrate và không bao giờ ghi, nên một store
+ * từ bản build mới hơn, một file lạ hoặc một file hỏng được để nguyên y như cũ.
  *
- * A future migration that changes the constraint tables must update this reader: it accepts every
- * schema version from 1 to SCHEMA_VERSION as is.
+ * Một migration trong tương lai thay đổi các bảng ràng buộc phải cập nhật bộ đọc này: nó chấp nhận mọi
+ * schema version từ 1 tới SCHEMA_VERSION như hiện có.
  */
 
 export type ReadOnlyStore =
   | { state: "missing" }
-  /** A file with no schema yet (a first open that stopped before building it). */
+  /** File chưa có schema (một lần mở đầu tiên đã dừng trước khi dựng nó). */
   | { state: "empty" }
   | {
       state: "open"
       gate: MemoryGate
-      /** For the redaction check only (presence.ts); not the policy-checked path. */
+      /** Chỉ cho bước kiểm tra redaction (presence.ts); không phải đường đọc có kiểm tra policy. */
       presence(refs: readonly PresenceRef[]): PresenceVersion[]
-      /** For the redaction check only: the refs whose deletion the store recorded (presence.ts). */
+      /** Chỉ cho bước kiểm tra redaction: các ref mà store đã ghi nhận việc xoá (presence.ts). */
       tombstones(refs: readonly PresenceRef[]): PresenceRef[]
       close(): void
     }
 
-/** Test seam (spyOn): the look for the file before SQLite opens it. */
+/** Điểm nối cho test (spyOn): bước tìm file trước khi SQLite mở nó. */
 export const readOnlyDisk = {
   exists: (file: string) => existsSync(file),
 }
@@ -38,14 +38,14 @@ const pragma = (db: Database, name: string) => (db.query(`PRAGMA ${name}`).get()
 
 const DEFAULT_BUSY_TIMEOUT_MS = 100
 
-/** Throws MemoryStoreError (newer_schema, not_a_store, corrupt, busy, open_failed). */
+/** Ném MemoryStoreError (newer_schema, not_a_store, corrupt, busy, open_failed). */
 export function openStoreReadOnly(file: string, opts: { busyTimeoutMs?: number } = {}): ReadOnlyStore {
   if (!readOnlyDisk.exists(file)) return { state: "missing" }
   let db: Database | undefined
   try {
-    // readwrite + create:false: Bun 1.4.2 rejects { create: false } alone ("bad parameter or other API
-    // misuse") even for a file that exists. Read-only mode is not used: a WAL store then needs an existing
-    // -shm file and fails spuriously. Nothing below writes, and query_only makes SQLite refuse it anyway.
+    // readwrite + create:false: Bun 1.4.2 từ chối riêng { create: false } ("bad parameter or other API
+    // misuse") kể cả với file có tồn tại. Không dùng chế độ chỉ đọc: khi đó store WAL cần một file -shm
+    // có sẵn và thất bại vô cớ. Không gì bên dưới ghi, và query_only khiến SQLite từ chối việc ghi đằng nào cũng vậy.
     db = new Database(file, { readwrite: true, create: false, strict: true })
     db.run(`PRAGMA busy_timeout = ${opts.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS}`)
     db.run("PRAGMA query_only = ON")
@@ -68,15 +68,15 @@ export function openStoreReadOnly(file: string, opts: { busyTimeoutMs?: number }
           `(lược đồ bản ${version}, bản này hiểu tới bản ${SCHEMA_VERSION}). Kho được giữ nguyên: ${file}`,
       )
     }
-    // Version 0 has no constraint table to read; only a migration (never run here) would add it.
+    // Version 0 không có bảng ràng buộc để đọc; chỉ một migration (không bao giờ chạy ở đây) mới thêm nó.
     if (version === 0) {
       db.close(true)
       return { state: "empty" }
     }
   } catch (error) {
-    // close(true) releases the file now; Windows keeps it locked until every statement is collected otherwise.
+    // close(true) giải phóng file ngay; nếu không, Windows khoá nó cho tới khi mọi statement được thu gom.
     db?.close(true)
-    // The file went between the look and the open (moved away by the user or another window): nothing to read.
+    // File đã biến mất giữa lúc tìm và lúc mở (bị người dùng hoặc cửa sổ khác chuyển đi): không có gì để đọc.
     if ((error as { code?: unknown }).code === "SQLITE_CANTOPEN" && !readOnlyDisk.exists(file)) {
       return { state: "missing" }
     }

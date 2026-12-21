@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { IDLE_COMPACT_MIN_TOKENS, IDLE_COMPACT_MINUTES, idleCompactSettings, IdleTimer } from "../src/core/idle-compact"
 
-/** Timers the test advances by hand. */
+/** Các timer mà test cho chạy tới bằng tay. */
 function fakeTimers() {
   let now = 0
   const pending = new Map<number, { at: number; fn: () => void }>()
@@ -37,7 +37,7 @@ test("settings: defaults 15 minutes / 200k; 0 turns it off; autoCompact off turn
   expect(idleCompactSettings({ idleCompact: { minutes: 0 } }).minutes).toBe(0)
   expect(idleCompactSettings({ idleCompact: { minutes: 30, minTokens: 120_000 } })).toEqual({ minutes: 30, minTokens: 120_000 })
   expect(idleCompactSettings({ autoCompact: "off", idleCompact: { minutes: 30 } }).minutes).toBe(0)
-  // Nonsense in config.json falls back to the defaults.
+  // Nội dung vô nghĩa trong config.json sẽ fallback về giá trị mặc định.
   expect(idleCompactSettings({ idleCompact: { minutes: -5, minTokens: 0 } })).toEqual({ minutes: IDLE_COMPACT_MINUTES, minTokens: IDLE_COMPACT_MIN_TOKENS })
 })
 
@@ -48,15 +48,15 @@ test("the timer fires once after the idle time; a key press starts it over; disa
   timer.arm(15 * 60_000, () => fired++)
   expect(timer.armed).toBe(true)
   clock.advance(10 * 60_000)
-  timer.poke() // typing at minute 10: the 15 minutes start again
+  timer.poke() // gõ phím ở phút thứ 10: 15 phút bắt đầu lại
   clock.advance(10 * 60_000)
   expect(fired).toBe(0)
   clock.advance(5 * 60_000)
   expect(fired).toBe(1)
   expect(timer.armed).toBe(false)
   clock.advance(60 * 60_000)
-  expect(fired).toBe(1) // once per idle spell
-  timer.poke() // nothing pending: a key press does not start one
+  expect(fired).toBe(1) // một lần cho mỗi đợt rảnh
+  timer.poke() // không có gì đang chờ: một lần nhấn phím không khởi động nó
   expect(clock.count).toBe(0)
 
   timer.arm(60_000, () => fired++)

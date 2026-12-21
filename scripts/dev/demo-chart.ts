@@ -4,9 +4,9 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { chartRenderTool, type ChartRenderInput } from "../../src/core/tools/chart/render"
 
 /**
- * Demo chart mới: lấy data thật từ OpenTrading MCP rồi chạy qua chart_render.
+ * Demo chart mới: lấy dữ liệu thật từ OpenTrading MCP rồi chạy qua chart_render.
  * Cách chạy: bun scripts/dev/demo-chart.ts [kind] [symbol]
- * Không kind = vẽ tất cả kinds mới.
+ * Không có kind = vẽ tất cả các kind mới.
  */
 
 type OhlcvBar = { time: string; open: number; high: number; low: number; close: number; volume: number }

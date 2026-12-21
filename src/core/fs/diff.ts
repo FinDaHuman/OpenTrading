@@ -1,15 +1,15 @@
 import { splitLines } from "./text"
 
 /**
- * A short line diff for the approval prompt: what the write or edit will change, with two
- * lines of context around each change. Common head and tail are trimmed first; the middle
- * uses an LCS table when it is small, else shows old lines removed and new lines added.
+ * Một diff theo dòng ngắn gọn cho hộp thoại phê duyệt: những gì thao tác write hoặc edit sẽ thay đổi, kèm hai
+ * dòng ngữ cảnh quanh mỗi thay đổi. Phần đầu và phần cuối chung được cắt trước; phần giữa
+ * dùng bảng LCS khi nó nhỏ, nếu không thì hiển thị toàn bộ dòng cũ bị xoá và dòng mới được thêm.
  */
 
 export interface DiffLine {
   kind: "+" | "-" | " " | "…"
   text: string
-  /** Line number in the new file (" " and "+") or the old one ("-"). */
+  /** Số dòng trong file mới (" " và "+") hoặc trong file cũ ("-"). */
   n?: number
 }
 
@@ -81,7 +81,7 @@ export function lineDiff(before: string, after: string): Diff {
       added++
     }
   }
-  // Keep changes and CONTEXT lines around them; collapse the rest into "…".
+  // Giữ các thay đổi và CONTEXT dòng xung quanh chúng; thu gọn phần còn lại thành "…".
   const keep = full.map(() => false)
   full.forEach((line, k) => {
     if (line.kind === " ") return
@@ -96,7 +96,7 @@ export function lineDiff(before: string, after: string): Diff {
   return { lines, added, removed }
 }
 
-/** Diff of a brand-new file: every line added. */
+/** Diff của một file hoàn toàn mới: mọi dòng đều được thêm. */
 export function newFileDiff(content: string): Diff {
   const lines = splitLines(content).map((text, k) => ({ kind: "+" as const, text, n: k + 1 }))
   return { lines, added: lines.length, removed: 0 }

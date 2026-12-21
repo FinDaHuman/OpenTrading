@@ -31,7 +31,7 @@ import type { DeskOptIn } from "../core/desk/keyword"
 export type ToolStatus = "running" | "ok" | "error"
 
 export type Line =
-  /** `files`: what the user @-attached, one "⎿ Đã đọc …" line each. */
+  /** `files`: những gì người dùng đã @-đính kèm, mỗi thứ một dòng "⎿ Đã đọc …". */
   | { kind: "user"; text: string; files?: AttachedFile[] }
   | { kind: "assistant"; text: string; done: boolean }
   | {
@@ -42,59 +42,59 @@ export type Line =
       status: ToolStatus
       output?: string
       durationMs?: number
-      /** The user's answer to the approval prompt, shown under the call ("✓ Đã cho phép …"). */
+      /** Câu trả lời của người dùng cho prompt phê duyệt, hiển thị dưới lời gọi ("✓ Đã cho phép …"). */
       decision?: string
-      /** Model request that made the call; parallel subagents of one step render as one block. */
+      /** Request model đã tạo lời gọi; các subagent song song của một bước render thành một khối. */
       step?: number
     }
   | { kind: "info"; text: string }
-  /** A coloured chart the TUI paints itself (chart_render carried structured data). */
+  /** Một biểu đồ màu do TUI tự vẽ (chart_render mang dữ liệu có cấu trúc). */
   | { kind: "chart"; data: ChartData }
-  /** History was compacted here. `summary` is absent when only old tool results were pruned. */
+  /** Lịch sử đã được compact tại đây. `summary` vắng mặt khi chỉ các tool result cũ bị cắt tỉa. */
   | { kind: "compact"; summary?: string; before?: number; after?: number; pruned?: number }
   | { kind: "error"; text: string }
-  /** Something to act on, not a failure (the temp folder grew past its size). */
+  /** Một điều cần xử lý, không phải lỗi (thư mục tạm đã lớn vượt kích thước của nó). */
   | { kind: "warning"; text: string }
-  /** A background subagent finished; its result went (or goes) to the model as a notification. */
+  /** Một subagent nền đã xong; kết quả của nó đã (hoặc sẽ) đến model dưới dạng thông báo. */
   | { kind: "agent-notice"; agentId: string; text: string; status: string }
-  /** "✻ Xong sau 1m 23s": a long turn finished (`background` subagents still running). */
+  /** "✻ Xong sau 1m 23s": một lượt dài đã xong (các subagent `background` vẫn đang chạy). */
   | { kind: "done"; ms: number; background?: number; unanswered?: boolean }
-  /** A suggestion card under the answer it came with (spec 007); nothing is stored until a form saves it. */
+  /** Một thẻ gợi ý dưới câu trả lời đi kèm nó (spec 007); không lưu gì cho đến khi một form lưu nó. */
   | { kind: "card"; card: Card; state: CardState; saved?: CardOutcome["saved"] }
 
-/** The turn (or compaction) being worked on, for the row above the prompt (activity.tsx). */
+/** Lượt (hoặc lần compaction) đang được xử lý, cho dòng phía trên prompt (activity.tsx). */
 export interface Activity {
   startedAt: number
-  /** Time the turn spent waiting for the user (approval, question): not counted. */
+  /** Thời gian lượt dành để chờ người dùng (phê duyệt, câu hỏi): không được tính. */
   pausedMs: number
-  /** Set while a prompt waits for the user. */
+  /** Được đặt khi một prompt đang chờ người dùng. */
   pausedAt?: number
-  /** Output tokens the provider billed for the finished steps. */
+  /** Token đầu ra mà provider đã tính phí cho các bước đã xong. */
   billedOut: number
-  /** Output tokens of the step streaming now, estimated (chars / 4). */
+  /** Token đầu ra của bước đang stream hiện tại, ước lượng (số ký tự / 4). */
   streamedOut: number
-  /** Last sign of life: a delta, a tool event, streamed reasoning. */
+  /** Dấu hiệu hoạt động cuối cùng: một delta, một sự kiện tool, reasoning được stream. */
   lastProgressAt: number
-  /** Tool calls started and not yet ended, by call id: their tool names (the row names the first). */
+  /** Các tool call đã bắt đầu và chưa kết thúc, theo call id: tên tool của chúng (dòng hiển thị tên đầu tiên). */
   tools: Record<string, string>
-  /** What the model was last seen doing, cleared at each tool event or finished step: no stale claim. */
+  /** Việc model được thấy đang làm gần nhất, bị xoá ở mỗi sự kiện tool hoặc bước đã xong: không có khẳng định cũ. */
   phase?: "reasoning" | "writing"
-  /** A compaction, not a turn. */
+  /** Một lần compaction, không phải một lượt. */
   compacting?: boolean
   tip?: string
-  /** A model request waiting to be retried; `until` is when it goes out again. */
+  /** Một request model đang chờ retry; `until` là lúc nó được gửi lại. */
   retry?: { attempt: number; max: number; until: number; label: string }
 }
 
 /**
- * A message typed while an answer was streaming, sent once it ends (Claude Code). `display`
- * is what the box showed; `saved` turns its pills back on if it returns to the box.
+ * Một tin nhắn được gõ khi câu trả lời đang stream, được gửi khi nó kết thúc (Claude Code). `display`
+ * là thứ ô nhập đã hiển thị; `saved` bật lại các pill của nó nếu nó quay về ô nhập.
  */
 export type Queued = { text: string; display: string; images: PromptImage[]; saved: Omit<DraftSnapshot, "text">; desk?: DeskOptIn }
 
-/** What the user may do with a turn held before sending (memory/binding: a source failed to read). */
+/** Những gì người dùng có thể làm với một lượt bị giữ trước khi gửi (memory/binding: một nguồn đọc thất bại). */
 export type HoldChoice = "retry" | "waive" | "cancel"
-/** The card of a held turn: why, the run-anyway button's label, and where the answer goes. */
+/** Thẻ của một lượt bị giữ: lý do, nhãn nút chạy-bất-chấp, và nơi câu trả lời đi đến. */
 export interface TurnHoldCard {
   text: string
   waive: string
@@ -103,13 +103,13 @@ export interface TurnHoldCard {
 
 export type DialogName = "connect" | "model" | "skills" | "help" | "mcp" | "tools" | "context" | "sessions" | "memory" | "config" | "agents" | "tasks" | "watchlist" | "permissions" | "shortcuts" | "desk" | "effort" | "notebook-form"
 
-/** A form opened from a suggestion card (spec 007): saving marks the card, and the user's words are shown. */
+/** Một form được mở từ thẻ gợi ý (spec 007): lưu sẽ đánh dấu thẻ, và lời của người dùng được hiển thị. */
 export interface FormCard {
   id: string
   quote?: string
 }
 
-/** Which notebook form is open, and for what: a notebook command's arguments, or an entry picked in /memory. */
+/** Form notebook nào đang mở, và cho cái gì: các đối số của một lệnh notebook, hoặc một mục được chọn trong /memory. */
 export type NotebookFormRequest =
   | { group: "constraint"; text?: string; edit?: { id: number }; kind?: "constraint" | "style"; fromLesson?: boolean; card?: FormCard }
   | { group: "thesis"; alias?: string }
@@ -119,145 +119,145 @@ export type NotebookFormRequest =
 
 export const [state, setState] = createStore({
   lines: [] as Line[],
-  /** What the model sees next turn, including tool calls and results. */
+  /** Những gì model thấy ở lượt kế tiếp, bao gồm tool call và kết quả. */
   history: [] as ModelMessage[],
   streaming: false,
   provider: undefined as ProviderId | undefined,
   model: undefined as string | undefined,
   catalog: {} as Catalog,
-  /** Providers that have a stored key or env var. */
+  /** Các provider có key đã lưu hoặc biến môi trường. */
   connected: [] as ProviderId[],
-  /** Favourite and recent models (~/.opentrading/model.json). */
+  /** Các model yêu thích và gần đây (~/.opentrading/model.json). */
   modelPrefs: { favorite: [], recent: [] } as ModelPrefs,
-  /** Pre-filled filter for the next /model dialog (e.g. right after /connect). */
+  /** Bộ lọc điền sẵn cho dialog /model kế tiếp (vd. ngay sau /connect). */
   modelFilter: "",
   skills: [] as Skill[],
   skillProblems: [] as SkillProblem[],
-  /** Skills pinned for the session with /skill <name>. */
+  /** Các skill được ghim cho session bằng /skill <name>. */
   activeSkills: [] as string[],
-  /** Market-clock snapshot last sent to the model; undefined → send on the next turn. */
+  /** Snapshot đồng hồ thị trường gửi model lần gần nhất; undefined → gửi ở lượt kế tiếp. */
   clock: undefined as ClockSnapshot | undefined,
   mcp: [] as McpServerStatus[],
-  /** Show full tool output instead of the first lines (ctrl+o). */
+  /** Hiển thị toàn bộ output của tool thay vì vài dòng đầu (ctrl+o). */
   expandTools: false,
   dialog: undefined as DialogName | undefined,
   notebookForm: undefined as NotebookFormRequest | undefined,
-  /** The notebook form was opened from /memory: closing or saving it goes back there, on the same tab. */
+  /** Form notebook được mở từ /memory: đóng hoặc lưu nó sẽ quay lại đó, đúng tab cũ. */
   notebookFormBack: false,
-  /** The /memory tab shown; set when /memory opens (Gợi ý when a card waits), kept while a form opened from it is up. */
+  /** Tab /memory đang hiển thị; đặt khi /memory mở (Gợi ý khi có thẻ đang chờ), giữ nguyên khi một form mở từ nó đang hiện. */
   memoryTab: "notebook" as MemoryTab,
-  /** The open notebook form differs from what it opened with: Ctrl+C asks before dropping it. */
+  /** Form notebook đang mở khác với lúc nó được mở: Ctrl+C hỏi trước khi bỏ nó. */
   notebookFormDirty: false,
-  /** Set by Ctrl+C on a changed notebook form (instead of closing it); the form asks, then clears it. */
+  /** Được đặt bởi Ctrl+C trên một form notebook đã thay đổi (thay vì đóng nó); form hỏi, rồi xoá nó. */
   notebookFormAskLeave: false,
-  /** Tool call waiting for the user's yes/no (head of the permission queue). */
+  /** Tool call đang chờ người dùng đồng ý/từ chối (đầu queue quyền). */
   approval: undefined as ApprovalRequest | undefined,
-  /** The footer notification showing now (see notify.ts); the rest wait in its queue. */
+  /** Thông báo footer đang hiển thị (xem notify.ts); phần còn lại chờ trong queue của nó. */
   notification: undefined as ShownNotice | undefined,
-  /** Warning/error cards in the top-right corner, newest first. */
+  /** Các thẻ cảnh báo/lỗi ở góc trên bên phải, mới nhất trước. */
   toasts: [] as ShownNotice[],
-  /** Set after one Ctrl+C / Ctrl+D: a second press within the window exits. */
+  /** Được đặt sau một lần Ctrl+C / Ctrl+D: lần nhấn thứ hai trong khoảng thời gian đó sẽ thoát. */
   exitArmed: undefined as "Ctrl+C" | "Ctrl+D" | undefined,
   exiting: false,
-  /** Questions from the model waiting for the user (ask_user). */
+  /** Các câu hỏi từ model đang chờ người dùng (ask_user). */
   question: undefined as AskRequest | undefined,
-  /** todo_write accepted during the running turn; undefined → derive from history. */
+  /** todo_write được chấp nhận trong lượt đang chạy; undefined → suy ra từ lịch sử. */
   liveTodos: undefined as Todo[] | undefined,
-  /** Context size after the last turn (provider usage, else estimated); undefined = unknown. */
+  /** Kích thước context sau lượt gần nhất (usage của provider, nếu không thì ước lượng); undefined = không rõ. */
   contextTokens: undefined as number | undefined,
-  /** `contextTokens` is an estimate (chars/4, scaled after a compaction), not the provider's count. */
+  /** `contextTokens` là ước lượng (chars/4, được scale sau một lần compaction), không phải số đếm của provider. */
   contextEstimated: false,
-  /** Size right after a compaction that stayed above the threshold: wait for growth past it. */
+  /** Kích thước ngay sau một lần compaction mà vẫn ở trên ngưỡng: chờ đến khi tăng vượt qua nó. */
   compactFloor: undefined as number | undefined,
-  /** Consecutive failed automatic compactions in this session. */
+  /** Số lần compaction tự động thất bại liên tiếp trong session này. */
   compactFailures: 0,
-  /** The main agent's last request: its prompt-cache split (cache-usage.ts); undefined = none since the prefix last changed. */
+  /** Request gần nhất của agent chính: phần chia prompt-cache của nó (cache-usage.ts); undefined = chưa có kể từ khi prefix đổi lần cuối. */
   lastRequest: undefined as RequestCache | undefined,
-  /** Every request of the main agent's last turn, summed. */
+  /** Mọi request của lượt gần nhất của agent chính, cộng dồn. */
   lastTurnCache: undefined as TurnCache | undefined,
   compacting: false,
-  /** Messages waiting for the running answer to finish. */
+  /** Các tin nhắn đang chờ câu trả lời đang chạy kết thúc. */
   queue: [] as Queued[],
-  /** Config `compactWindow`: cap on the model's window; undefined = the model's whole window. */
+  /** Config `compactWindow`: giới hạn trên cửa sổ của model; undefined = toàn bộ cửa sổ của model. */
   compactCap: undefined as number | undefined,
-  /** Config `autoCompactPercent`: compact at this share of (window − reserve). */
+  /** Config `autoCompactPercent`: compact tại tỉ lệ này của (window − reserve). */
   compactPercent: DEFAULT_COMPACT_PERCENT,
-  /** Config `idleCompact` (idle-compact.ts): summarize a big conversation after this many idle minutes (0 = off). */
+  /** Config `idleCompact` (idle-compact.ts): tóm tắt một cuộc hội thoại lớn sau chừng này phút rảnh (0 = tắt). */
   idleCompactMinutes: IDLE_COMPACT_MINUTES as number,
   idleCompactMinTokens: IDLE_COMPACT_MIN_TOKENS as number,
-  /** Subagents of this session by id (live progress from the SubagentManager). */
+  /** Các subagent của session này theo id (tiến độ trực tiếp từ SubagentManager). */
   agents: {} as Record<string, SubagentView>,
-  /** The row of the subagent panel that has the keyboard (↓ from the prompt); undefined = the prompt. */
+  /** Dòng của panel subagent đang giữ bàn phím (↓ từ prompt); undefined = prompt. */
   panelFocus: undefined as number | undefined,
-  /** Subagent /tasks opens on (enter on a panel row). */
+  /** Subagent mà /tasks mở vào (enter trên một dòng panel). */
   tasksFocus: undefined as string | undefined,
-  /** Subagent slots: running, waiting for a slot, limit (config subagents.maxConcurrent). */
+  /** Các slot subagent: đang chạy, đang chờ slot, giới hạn (config subagents.maxConcurrent). */
   agentSlots: { running: 0, waiting: 0, max: 10 },
-  /** What is being worked on now; undefined when idle. */
+  /** Thứ đang được xử lý lúc này; undefined khi rảnh. */
   activity: undefined as Activity | undefined,
-  /** Config `ui.tips`: a tip under the working row once a turn runs long. */
+  /** Config `ui.tips`: một mẹo dưới dòng đang xử lý khi một lượt chạy lâu. */
   tips: true,
-  /** Config `ui.askEffort`: /model asks for the effort after a model that has levels. */
+  /** Config `ui.askEffort`: /model hỏi effort sau khi chọn một model có các mức. */
   askEffort: true,
-  /** Config `ui.terminalNotify`: notifications and the tab progress ring (attention.ts). */
+  /** Config `ui.terminalNotify`: thông báo và vòng tiến độ trên tab (attention.ts). */
   terminalNotify: true,
-  /** Config `ui.pasteBurst`: an Enter inside keys typed faster than anyone types adds a line (prompt/burst.ts). */
+  /** Config `ui.pasteBurst`: một Enter nằm trong chuỗi phím gõ nhanh hơn bất kỳ ai gõ sẽ thêm một dòng (prompt/burst.ts). */
   pasteBurst: false,
-  /** Config `ui.scrollSpeed` / `ui.scrollAcceleration`: transcript rows per wheel notch. */
+  /** Config `ui.scrollSpeed` / `ui.scrollAcceleration`: số dòng transcript mỗi nấc cuộn chuột. */
   scroll: { speed: DEFAULT_SCROLL_SPEED, accelerate: false },
-  /** Config `autoCompact: "off"`: the status bar warns when the context runs low. */
+  /** Config `autoCompact: "off"`: thanh trạng thái cảnh báo khi context sắp hết. */
   autoCompactOff: false,
-  /** Every approval request waiting (the head is `approval`). */
+  /** Mọi yêu cầu phê duyệt đang chờ (phần đầu là `approval`). */
   approvals: [] as ApprovalRequest[],
-  /** ‖ read-only / ▸ ask (Shift+Tab); mirrors PermissionGate.mode. */
+  /** ‖ read-only / ▸ ask (Shift+Tab); phản chiếu PermissionGate.mode. */
   permissionMode: "read-only" as PermissionMode,
-  /** The ▸▸ auto opt-in dialog is open; `from` is the mode kept if the user says no. */
+  /** Dialog opt-in ▸▸ auto đang mở; `from` là mode được giữ nếu người dùng từ chối. */
   autoOptIn: undefined as { from: PermissionMode } | undefined,
-  /** Started with --yolo and not yet accepted: the red warning owns the keys (dialogs/yolo-warning). */
+  /** Khởi động với --yolo và chưa được chấp nhận: cảnh báo đỏ chiếm các phím (dialogs/yolo-warning). */
   yoloWarning: false,
-  /** The folder has its own skills/agents and is not trusted yet: the trust dialog is open. */
+  /** Thư mục có skill/agent riêng và chưa được tin cậy: dialog tin cậy đang mở. */
   folderTrust: undefined as ProjectExtras | undefined,
-  /** The folder's own skills/agents (.opentrading/) load; false until its folder is trusted. */
+  /** Skill/agent riêng của thư mục (.opentrading/) được nạp; false cho đến khi thư mục được tin cậy. */
   projectAllowed: true,
-  /** The user chose not to trust the folder this run: what was left out (/skills, /agents say so). */
+  /** Người dùng chọn không tin cậy thư mục ở lần chạy này: những gì bị bỏ ra (/skills, /agents sẽ nói vậy). */
   projectSkipped: undefined as ProjectExtras | undefined,
-  /** The user said yes to ▸▸ auto once (config permissions.autoAcknowledged). */
+  /** Người dùng đã đồng ý ▸▸ auto một lần (config permissions.autoAcknowledged). */
   autoAcknowledged: false,
-  /** ▸▸ auto's classifier paused after a quota error, until this time (ms). */
+  /** Bộ phân loại của ▸▸ auto tạm dừng sau một lỗi quota, cho đến thời điểm này (ms). */
   autoPausedUntil: undefined as number | undefined,
-  /** Subagent types (bundled, user, project) and files that failed to load. */
+  /** Các loại subagent (đi kèm, người dùng, dự án) và các file nạp thất bại. */
   agentDefs: [] as AgentDefinition[],
   agentProblems: [] as AgentProblem[],
-  /** Background subagent results not yet delivered to the model (<thong_bao_subagent>). */
+  /** Kết quả subagent nền chưa được gửi đến model (<thong_bao_subagent>). */
   notices: [] as string[],
-  /** The last turn failed: hold notices until the user sends something (no 429 retry loop). */
+  /** Lượt gần nhất thất bại: giữ các thông báo cho đến khi người dùng gửi gì đó (không có vòng retry 429). */
   noticeHold: false,
-  /** Ultradesk runs of this session by id (live views from the DeskEngine). */
+  /** Các lần chạy Ultradesk của session này theo id (view trực tiếp từ DeskEngine). */
   deskRuns: {} as Record<string, DeskRunView>,
-  /** /desk on: every request of the session may run playbooks (config desk.alwaysOn at start). */
+  /** /desk bật: mọi request của session đều có thể chạy playbook (config desk.alwaysOn lúc khởi động). */
   deskMode: false,
-  /** Reasoning effort of the main agent: the level saved for the current model; undefined = the provider's default. */
+  /** Reasoning effort của agent chính: mức đã lưu cho model hiện tại; undefined = mặc định của provider. */
   effort: undefined as Effort | undefined,
-  /** Config `efforts` and the older `effort`, mirrored so pickers show each model's saved level. */
+  /** Config `efforts` và `effort` cũ hơn, được phản chiếu để các picker hiển thị mức đã lưu của từng model. */
   effortSettings: {} as { effort?: Effort; efforts?: SavedEfforts },
-  /** Config desk.keyword: the ultradesk keyword opts a request in. */
+  /** Config desk.keyword: từ khoá ultradesk đưa một request vào chế độ này. */
   deskKeywordOn: true,
-  /** The approval card of a desk run waiting for the user. */
+  /** Thẻ phê duyệt của một lần chạy desk đang chờ người dùng. */
   deskApproval: undefined as DeskApprovalRequest | undefined,
-  /** A turn held before sending, waiting for the user's choice. */
+  /** Một lượt bị giữ trước khi gửi, đang chờ lựa chọn của người dùng. */
   turnHold: undefined as TurnHoldCard | undefined,
-  /** Run /desk opens on (enter on a panel row). */
+  /** Lần chạy mà /desk mở vào (enter trên một dòng panel). */
   deskFocus: undefined as string | undefined,
 })
 
-/** Window, reserve and auto-compaction threshold of the selected model (see core/compact). */
+/** Cửa sổ, reserve và ngưỡng auto-compaction của model đang chọn (xem core/compact). */
 export const contextLimits = (): ContextLimits | undefined =>
   limitsOf(state.provider && state.model ? state.catalog[state.provider]?.models[state.model]?.limit : undefined, {
     cap: state.compactCap,
     percent: state.compactPercent,
   })
 
-/** Fresh-session values for the compaction bookkeeping. */
+/** Các giá trị của session mới cho phần sổ sách compaction. */
 export const NO_COMPACTION = {
   contextTokens: undefined,
   contextEstimated: false,
@@ -267,7 +267,7 @@ export const NO_COMPACTION = {
   lastTurnCache: undefined,
 } as const
 
-/** What the provider cached belongs to a prompt that changed (compaction, another model): forget it. */
+/** Thứ provider đã cache thuộc về một prompt đã thay đổi (compaction, model khác): bỏ quên nó. */
 export const NO_CACHE_USAGE = { lastRequest: undefined, lastTurnCache: undefined } as const
 
 export function pushLine(line: Line) {
@@ -278,12 +278,12 @@ export const closeDialog = () => setState("dialog", undefined)
 
 export type MemoryTab = "cards" | "notebook" | "settings"
 
-/** Closing a notebook form: back to /memory when it was opened from there, else to the prompt. */
+/** Đóng một form notebook: quay lại /memory nếu nó được mở từ đó, nếu không thì về prompt. */
 export const leaveNotebookForm = () => setState("dialog", state.notebookFormBack ? "memory" : undefined)
 
 export const providerName = (id?: ProviderId) => (id ? (state.catalog[id]?.name ?? id) : "")
 
-/** Claude Code's double-press window for Ctrl+C / Ctrl+D. */
+/** Khoảng thời gian nhấn đúp của Claude Code cho Ctrl+C / Ctrl+D. */
 export const EXIT_WINDOW_MS = 800
 
 let exitTimer: ReturnType<typeof setTimeout> | undefined
@@ -294,7 +294,7 @@ export function armExit(key: "Ctrl+C" | "Ctrl+D") {
 }
 
 let exitHandler: (() => void) | undefined
-/** The app registers its exit routine; SIGINT (main.tsx) goes through the same path. */
+/** App đăng ký thủ tục thoát của nó; SIGINT (main.tsx) đi qua cùng đường đó. */
 export function onExitRequest(fn: (() => void) | undefined) {
   exitHandler = fn
 }
@@ -304,8 +304,8 @@ export function requestExit() {
 }
 
 /**
- * A prompt (approval or question) sits on top. Panels and dialogs stay mounted underneath —
- * nothing typed or chosen is lost — but must not react to keys meanwhile.
+ * Một prompt (phê duyệt hoặc câu hỏi) nằm trên cùng. Panel và dialog vẫn được mount bên dưới —
+ * không mất gì đã gõ hay đã chọn — nhưng không được phản ứng với phím trong lúc đó.
  */
 export const blocked = () =>
   Boolean(state.yoloWarning || state.approval || state.question || state.folderTrust || state.autoOptIn || state.deskApproval || state.turnHold)

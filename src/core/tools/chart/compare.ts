@@ -7,24 +7,24 @@ import { summarizeChart } from "./summary"
 export type ChartCompareInput = {
   title?: string
   series?: { label: string; values: number[] }[]
-  /** Refs (`rN`) of price results: every symbol each holds becomes a series (2–5 in all). */
+  /** Các ref (`rN`) của kết quả giá: mọi mã mà mỗi ref chứa trở thành một chuỗi (tổng cộng 2–5). */
   from_calls?: string[]
-  /** Keep only these symbols from the from_calls results. */
+  /** Chỉ giữ các mã này từ kết quả của from_calls. */
   symbols?: string[]
-  /** Numeric field for from_calls (default close/price). */
+  /** Trường số cho from_calls (mặc định close/price). */
   field?: string
   width?: number
   ymin?: number
   ymax?: number
   times?: string[]
   unit?: string
-  /** The values are already % change (cumulative, e.g. 0, 1.5, -2.3), not prices. */
+  /** Các giá trị đã là % thay đổi (lũy kế, ví dụ 0, 1.5, -2.3), không phải giá. */
   percent?: boolean
 }
 
 const BLOCKS = "▁▂▃▄▅▆▇█"
 
-/** Evenly spaced samples, first and last kept, so long series fit the width. */
+/** Các mẫu cách đều nhau, giữ điểm đầu và điểm cuối, để chuỗi dài vừa với chiều rộng. */
 function sample(values: number[], width: number) {
   if (values.length <= width) return values
   return Array.from({ length: width }, (_, i) => values[Math.round((i * (values.length - 1)) / (width - 1))]!)
@@ -33,8 +33,8 @@ function sample(values: number[], width: number) {
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`
 
 /**
- * Several series side by side (VCB vs HPG vs VNINDEX), each as % change from its first
- * point on one shared scale. The TUI draws the coloured chart; the model gets a summary.
+ * Nhiều chuỗi đặt cạnh nhau (VCB vs HPG vs VNINDEX), mỗi chuỗi là % thay đổi so với điểm
+ * đầu tiên của nó trên một thang chung. TUI vẽ biểu đồ có màu; model nhận một bản tóm tắt.
  */
 export function chartCompareTool(): ToolDef<ChartCompareInput> {
   return {
@@ -76,15 +76,15 @@ export function chartCompareTool(): ToolDef<ChartCompareInput> {
       if ((raw.ymin === undefined) !== (raw.ymax === undefined)) throw new Error("ymin and ymax must go together.")
       let input = raw as ChartCompareInput & { series: { label: string; values: number[] }[] }
       if (raw.from_calls) {
-        // A batch result gives one series per symbol it holds. `symbols` filters the union of
-        // every ref (r1 holds FPT, r2 holds HPG): a symbol is missing only if no ref has it.
+        // Một kết quả batch cho mỗi mã nó chứa một chuỗi. `symbols` lọc trên hợp của
+        // mọi ref (r1 chứa FPT, r2 chứa HPG): một mã chỉ bị thiếu nếu không ref nào có nó.
         const all = raw.from_calls.flatMap((ref) => extractAllFromRef(ref, { field: raw.field }))
         const wanted = raw.symbols?.map((s) => s.trim().toUpperCase()).filter(Boolean) ?? []
         let got = all
         if (wanted.length > 0) {
           const held = all.map((g) => g.symbol?.toUpperCase())
           const missing = wanted.filter((s) => !held.includes(s))
-          // A result that names no symbol may be the one asked for: kept, not reported missing.
+          // Một kết quả không nêu mã nào có thể chính là mã được yêu cầu: được giữ lại, không báo là thiếu.
           if (missing.length > 0 && !held.includes(undefined)) {
             const known = [...new Set(held.filter(Boolean))]
             throw new Error(`Results ${raw.from_calls.join(", ")} have no ticker ${missing.join(", ")}.${known.length ? ` Tickers present: ${known.join(", ")}.` : ""}`)
@@ -110,7 +110,7 @@ export function chartCompareTool(): ToolDef<ChartCompareInput> {
       else if (raw.percent) input = { ...input, series: input.series.map((s) => ({ label: s.label, values: fromPercent(s) })) }
       const zero = input.series.find((s) => s.values[0] === 0)
       if (zero) {
-        // Numbers from a result are prices (or the chosen field): percent does not apply there.
+        // Các con số từ một kết quả là giá (hoặc trường đã chọn): percent không áp dụng ở đó.
         if (raw.from_calls) throw new Error(`Series ${zero.label} (${raw.from_calls.join(", ")}, field ${raw.field ?? "close"}) starts at 0, so % change from the first point cannot be computed. Compare a price field (field: "close") or use another result.`)
         throw new Error(zeroStart(zero.label))
       }
@@ -128,17 +128,17 @@ export function chartCompareTool(): ToolDef<ChartCompareInput> {
 }
 
 /**
- * Why a series starting at 0 is refused (#331): no price is 0, so it is almost always % change
- * the model computed itself. Say what to pass instead of only that it failed.
+ * Lý do một chuỗi bắt đầu từ 0 bị từ chối (#331): không có giá nào bằng 0, nên gần như chắc chắn đó là % thay đổi
+ * do model tự tính. Nói rõ nên truyền gì thay vì chỉ nói rằng nó thất bại.
  */
 function zeroStart(label: string) {
   return `Series ${label} starts at 0, so it cannot be a price series. Pass the raw prices (e.g. closes): the tool turns them into % change from the first point itself. If these numbers are already % changes, call again with percent: true.`
 }
 
 /**
- * % changes from the first point as index levels (base 100), which the chart rebases back to
- * the same %. They must start at 0: prices sent with percent: true would otherwise be drawn
- * as a wrong % without any error.
+ * % thay đổi so với điểm đầu dưới dạng mức chỉ số (gốc 100), mà biểu đồ sẽ quy về lại
+ * đúng % đó. Chúng phải bắt đầu từ 0: nếu không, giá gửi kèm percent: true sẽ bị vẽ
+ * thành một % sai mà không có lỗi nào.
  */
 function fromPercent(series: { label: string; values: number[] }) {
   if (series.values[0] !== 0) {
@@ -148,7 +148,7 @@ function fromPercent(series: { label: string; values: number[] }) {
   return series.values.map((v) => 100 + v)
 }
 
-/** Plain-text twin (headless debugging, tests). Throws when a series starts at 0. */
+/** Bản sao văn bản thuần (debug headless, test). Throw khi một chuỗi bắt đầu từ 0. */
 export function compareText(input: ChartCompareInput & { series: { label: string; values: number[] }[] }) {
   const width = input.width ?? 40
   const bad = input.series.find((s) => s.values[0] === 0)

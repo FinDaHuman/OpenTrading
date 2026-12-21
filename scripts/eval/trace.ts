@@ -2,14 +2,14 @@ import { appendFileSync, mkdirSync } from "node:fs"
 import path from "node:path"
 
 /**
- * One line per event, in the order things happened. The scorer reads this format and nothing
- * else: traces of other harnesses are converted to it, so a field added here must be optional
- * for them, and any other change bumps the version.
+ * Mỗi sự kiện một dòng, theo đúng thứ tự xảy ra. Scorer đọc định dạng này và không đọc gì
+ * khác: trace của các harness khác được chuyển đổi sang nó, nên một trường thêm vào đây phải là optional
+ * đối với chúng, và mọi thay đổi khác đều phải tăng version.
  */
 export const TRACE_VERSION = 1
 
 interface Asked {
-  /** Question id and repeat number: every event of a run of a question carries them. */
+  /** Id câu hỏi và số thứ tự lần lặp: mọi sự kiện của một lần chạy một câu hỏi đều mang chúng. */
   q: string
   rep: number
 }
@@ -26,57 +26,57 @@ export type TraceEvent =
       model: string
       started_at: string
       tools: number
-      /** The permission mode the run used ("read-only" with the unattended list, or "bypass" with --yolo). */
+      /** Chế độ quyền mà lần chạy dùng ("read-only" với danh sách khi không người trông, hoặc "bypass" với --yolo). */
       permission_mode?: string
-      /** "notebook" (an empty one per question) or "none". */
+      /** "notebook" (mỗi câu hỏi một notebook rỗng) hoặc "none". */
       memory?: string
       settings?: Record<string, unknown>
     }
   | (Asked & { type: "question"; group: string; question: string; now: string })
   | (Asked & { type: "tool_call"; call_id: string; tool: string; input: unknown; step: number })
-  /** What the model was shown, after notices and the output cap. Subagent calls have none. */
+  /** Những gì model được cho xem, sau các thông báo và giới hạn output. Lời gọi của subagent thì không có. */
   | (Asked & {
       type: "tool_result"
       call_id: string
       ok: boolean
       visible: string
       duration_ms: number
-      /** Only for the `shell` tool: what became of the command (shell-route.ts) and how long it ran. */
+      /** Chỉ cho tool `shell`: kết cục của lệnh (shell-route.ts) và thời gian nó chạy. */
       shell?: { route: "math" | "read-only" | "approved" | "near-miss" | "denied" | "error"; exec_ms?: number }
     })
-  /** What the tool returned, before any cap: `agent` is set when a subagent made the call. */
+  /** Những gì tool trả về, trước mọi giới hạn: `agent` được đặt khi một subagent thực hiện lời gọi. */
   | (Asked & { type: "tool_raw"; call_id: string; tool: string; input: unknown; ok: boolean; raw: string; agent?: string })
   | (Asked & { type: "retry"; attempt: number; delay_ms: number; label: string })
   | (Asked & { type: "notice"; text: string; failure_policy?: { action: "nudge" | "stop"; streak: number; step: number }; breaker?: { server: string; event: import("../../src/core/mcp/breaker").BreakerEvent } })
   | (Asked & { type: "error"; message: string; kind?: string })
-  /** The run ended early: questions after this one were not asked. */
+  /** Lần chạy kết thúc sớm: các câu hỏi sau câu này không được hỏi. */
   | { type: "stopped"; reason: "request-cap"; spent: number; cap: number }
   | (Asked & {
       type: "answer"
-      /** The answer the harness kept. */
+      /** Câu trả lời mà harness giữ lại. */
       text: string
-      /** Everything the user saw stream, drafts the stop gate threw away included. */
+      /** Mọi thứ người dùng thấy được stream ra, kể cả các bản nháp mà stop gate đã bỏ đi. */
       streamed?: string
       outcome: string
-      /** Why it was cut. A cap says nothing about the harness; a timeout does. */
+      /** Lý do nó bị cắt. Một trần không nói gì về harness; một timeout thì có. */
       abort?: "cap" | "timeout"
       unanswered: boolean
       recoveries: { kind: string; attempt: number }[]
       data_gaps: string[]
-      /** What the harness itself measured, to compare with the scorer's untraced figures. */
+      /** Những gì chính harness đo được, để so với các con số không truy được của scorer. */
       ungrounded?: string[]
-      /** Harness markup the loop took out of the answer (loop/markup.ts). */
+      /** Markup của harness mà loop đã cắt khỏi câu trả lời (loop/markup.ts). */
       markup_stripped?: string[]
-      /** The harness wrote the answer: the model gave none (or only echoed a reminder) and no data tool brought data (loop/failures.ts gapsAnswer). */
+      /** Harness tự viết câu trả lời: model không đưa ra câu nào (hoặc chỉ lặp lại một lời nhắc) và không data tool nào mang về dữ liệu (gapsAnswer trong loop/failures.ts). */
       fallback?: boolean
-      /** Finished model steps, subagents included. */
+      /** Số bước model đã hoàn thành, kể cả subagents. */
       model_steps: number
-      /** Those steps per upstream provider that answered them, when the gateway says (OpenRouter display names). */
+      /** Số bước đó theo từng provider phía trên đã trả lời chúng, khi gateway cho biết (tên hiển thị của OpenRouter). */
       served_by?: Record<string, number>
-      /** HTTP requests to a model: retries, subagents and side calls included. */
+      /** Số HTTP request tới model: kể cả retry, subagents và các lời gọi phụ. */
       requests?: number
       input_tokens: number
-      /** Part of input_tokens the provider read from its prompt cache; absent when no step reported it. */
+      /** Phần input_tokens mà provider đọc từ prompt cache của nó; vắng mặt khi không bước nào báo cáo. */
       cached_input_tokens?: number
       output_tokens: number
       duration_ms: number
@@ -84,7 +84,7 @@ export type TraceEvent =
 
 export type TraceWriter = (event: TraceEvent) => void
 
-/** Appends synchronously: a killed run keeps every line written so far. */
+/** Ghi nối đồng bộ: một lần chạy bị kill vẫn giữ mọi dòng đã ghi tới lúc đó. */
 export function traceFile(file: string): TraceWriter {
   mkdirSync(path.dirname(file), { recursive: true })
   return (event) => appendFileSync(file, `${JSON.stringify(event)}\n`)

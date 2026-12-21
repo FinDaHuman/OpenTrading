@@ -7,8 +7,8 @@ export interface Tab<T extends string> {
 }
 
 /**
- * A dialog's tab row, Claude Code's Settings style: the dialog's name in bold, then the tabs, the selected
- * one on the accent colour. The dialog owns the keys (←/→/tab) and says so in its hint line.
+ * Hàng tab của một dialog, theo kiểu Settings của Claude Code: tên dialog in đậm, rồi đến các tab, tab
+ * đang chọn nằm trên màu nhấn. Dialog sở hữu các phím (←/→/tab) và ghi điều đó trong dòng gợi ý của nó.
  *
  *   Memory   Gợi ý (2)  [Sổ ghi nhớ]  Cài đặt
  */
@@ -18,8 +18,8 @@ export function TabRow<T extends string>(props: { title: string; tabs: Tab<T>[];
       <span style={{ bold: true }}>{props.title}</span>
       {"  "}
       <For each={props.tabs}>
-        {/* <Show>, not a ternary: For runs this callback once per tab, so a plain comparison would keep
-            the first highlight while a dialog that stays mounted (/context) switches tabs. */}
+        {/* <Show>, không dùng toán tử ba ngôi: For chạy callback này một lần cho mỗi tab, nên một phép so sánh thường sẽ giữ
+            vệt sáng đầu tiên trong khi một dialog vẫn được mount (/context) chuyển tab. */}
         {(tab) => (
           <Show when={tab.id === props.selected} fallback={<span style={{ fg: color.tx2 }}>{` ${tab.label} `}</span>}>
             <span style={{ fg: color.panel, bg: color.tang, bold: true }}>{` ${tab.label} `}</span>
@@ -30,7 +30,7 @@ export function TabRow<T extends string>(props: { title: string; tabs: Tab<T>[];
   )
 }
 
-/** The next tab after a ←/→/tab/shift+tab press, wrapping; undefined for any other key. */
+/** Tab tiếp theo sau một lần nhấn ←/→/tab/shift+tab, quay vòng; undefined với mọi phím khác. */
 export function nextTab<T extends string>(tabs: readonly T[], current: T, key: { name: string; shift?: boolean }): T | undefined {
   const step = key.name === "right" || (key.name === "tab" && !key.shift) ? 1 : key.name === "left" || (key.name === "tab" && key.shift) ? -1 : 0
   if (!step) return undefined

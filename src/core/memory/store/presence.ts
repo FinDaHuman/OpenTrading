@@ -3,16 +3,16 @@ import { escapeMemoryLine } from "../notebook/escape"
 import { parseList } from "./theses"
 
 /**
- * Which versions a block in a session's history still has in the store, for the redaction check only:
- * it decides whether a block is masked, and nothing it reads goes to a model or a file. It reads what the
- * policy gate never returns (older thesis versions, retired aliases), because a block in the history may
- * be any version and a thesis label carries the name the subject had when it was sent. Decisions are
- * never read.
+ * Một khối trong lịch sử của session vẫn còn những version nào trong store, chỉ dùng cho bước kiểm tra redaction:
+ * nó quyết định một khối có bị mask không, và không gì nó đọc đi tới model hay file. Nó đọc những thứ mà
+ * policy gate không bao giờ trả về (các version thesis cũ hơn, alias đã ngừng dùng), vì một khối trong lịch sử có thể
+ * là bất kỳ version nào và nhãn thesis mang tên mà subject có vào lúc được gửi. Quyết định thì
+ * không bao giờ được đọc.
  */
 
 export type PresenceRef =
   | { kind: "lesson"; id: number; version: number }
-  /** `name` exactly as the block's label printed it (escaped). */
+  /** `name` đúng như nhãn của khối đã in ra (đã escape). */
   | { kind: "thesis"; name: string; version: number }
 
 export type PresenceVersion =
@@ -37,7 +37,7 @@ export type PresenceVersion =
       detail?: string
     }
 
-/** Every alias ever used, retired included, keyed as a label prints it; read once, on first use. */
+/** Mọi alias từng dùng, kể cả đã ngừng dùng, làm khoá theo cách nhãn in ra; đọc một lần, ở lần dùng đầu tiên. */
 function aliasIndex(db: Database): (name: string) => number[] {
   let names: Map<string, number[]> | undefined
   return (name) => {
@@ -59,9 +59,9 @@ function aliasIndex(db: Database): (name: string) => number[] {
 }
 
 /**
- * The refs whose deletion this store recorded: the version's row is still there (deletes are logical, ids
- * and version numbers are never reused) and carries the delete. A ref the store has no row for is not here:
- * the store may simply not be the one that wrote it (re-created empty, restored from an older backup).
+ * Các ref mà store này đã ghi nhận việc xoá: dòng của version vẫn còn (xoá là xoá logic, id
+ * và số version không bao giờ dùng lại) và mang dấu xoá. Ref mà store không có dòng nào thì không nằm ở đây:
+ * store có thể đơn giản không phải là store đã ghi nó (được tạo lại rỗng, khôi phục từ bản sao lưu cũ hơn).
  */
 export function readTombstones(db: Database, refs: readonly PresenceRef[]): PresenceRef[] {
   const lesson = db.query(
@@ -80,7 +80,7 @@ export function readTombstones(db: Database, refs: readonly PresenceRef[]): Pres
 const optional =<K extends string>(key: K, value: string | null) =>
   (value === null ? {} : { [key]: value }) as Partial<Record<K, string>>
 
-/** Live versions matching `refs`, in the order of `refs`; a thesis name used by several subjects gives each. */
+/** Các version còn sống khớp với `refs`, theo thứ tự của `refs`; tên thesis được nhiều subject dùng thì trả về cho từng subject. */
 export function readPresence(db: Database, refs: readonly PresenceRef[]): PresenceVersion[] {
   const lesson = db.query(
     `SELECT v.title, v.summary, v.exceptions, v.detail, v.tags FROM lessons l

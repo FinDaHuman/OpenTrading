@@ -8,31 +8,31 @@ import { checkUrl, fetchPublic, type Resolver } from "./net"
 import { extractWithModel, webTarget, type Extracted } from "./side-model"
 
 /**
- * web_fetch at the level of Claude Code's WebFetch: https only, private addresses refused
- * (on resolved IPs), same-site redirects followed and cross-host ones reported, HTML turned
- * into markdown (main content, links and tables kept), PDF text extracted, a 15-minute cache,
- * an optional `prompt` answered by a side model over the page, and paging with `start_char`.
- * Hosts outside the Vietnamese presets ask the user first (per domain).
+ * web_fetch ở mức của WebFetch trong Claude Code: chỉ https, từ chối địa chỉ private
+ * (kiểm tra trên IP đã phân giải), theo các redirect cùng site và báo lại các redirect khác host, chuyển HTML
+ * thành markdown (giữ nội dung chính, link và bảng), trích văn bản PDF, cache 15 phút,
+ * một `prompt` tùy chọn được một side model trả lời dựa trên trang, và phân trang bằng `start_char`.
+ * Các host ngoài preset Việt Nam sẽ hỏi người dùng trước (theo từng domain).
  */
 
 export type WebFetchInput = { url: string; prompt?: string; start_char?: number }
 
 const PAGE = 50_000
-/** Page part kept beside a cut side answer, however long the answer. */
+/** Phần trang được giữ bên cạnh một câu trả lời phụ bị cắt, dù câu trả lời dài đến đâu. */
 const PAGE_MIN = 10_000
 const PROMPT_INPUT = 100_000
 
-/** The whole call's limit (wrap.ts races it): download and the side model share it. */
+/** Giới hạn của toàn bộ lời gọi (wrap.ts chạy đua với nó): việc tải trang và side model dùng chung giới hạn này. */
 export const FETCH_TOOL_TIMEOUT_MS = 125_000
-/** How a result opens when the side model's provider blocked its output (stable, like `REDIRECT:`, for tests and traces). */
+/** Cách một kết quả mở đầu khi provider của side model chặn output của nó (ổn định, giống `REDIRECT:`, cho test và trace). */
 export const FILTERED_PREFIX = "BLOCKED:"
-/** The page download's own limit. */
+/** Giới hạn riêng của việc tải trang. */
 const DOWNLOAD_TIMEOUT_MS = 60_000
-/** The side model's own limit, inside what the download left of the call's. */
+/** Giới hạn riêng của side model, nằm trong phần thời gian mà việc tải trang để lại từ giới hạn của lời gọi. */
 const EXTRACT_MAX_MS = 90_000
-/** Kept back so the page and a note still come back before the call's limit fires. */
+/** Được giữ lại để trang và một ghi chú vẫn kịp trả về trước khi giới hạn của lời gọi kích hoạt. */
 const EXTRACT_MARGIN_MS = 5_000
-/** Less than this left: the side model is skipped, the page comes back with a note. */
+/** Còn lại ít hơn mức này: bỏ qua side model, trang được trả về kèm một ghi chú. */
 const EXTRACT_MIN_MS = 10_000
 
 interface Page {
@@ -44,7 +44,7 @@ interface Page {
   fetchedAt: string
   title?: string
   markdown: string
-  /** What the reader should know about the page: a scanned PDF, a near-empty (JS-rendered) page, no main article found. */
+  /** Điều người đọc cần biết về trang: PDF scan, trang gần như rỗng (render bằng JS), không tìm thấy bài viết chính. */
   note?: string
 }
 
@@ -54,7 +54,7 @@ export interface FetchDeps {
   fetch?: typeof fetch
   resolve?: Resolver
   extract?: (content: string, prompt: string, url: string, signal: AbortSignal) => Promise<string | Extracted>
-  /** Tests: the clock the side model's budget is measured with. */
+  /** Test: đồng hồ dùng để đo ngân sách thời gian của side model. */
   now?: () => number
 }
 
@@ -94,10 +94,10 @@ async function load(url: URL, signal: AbortSignal, deps: FetchDeps): Promise<Pag
 }
 
 /**
- * `signal` is the caller's (the user's Esc). The download gets 60s (DOWNLOAD_TIMEOUT_MS); the
- * side model gets its own limit from what is left of the call's 125s. On 30/10 one 60s limit
- * covered both, and gemini-3.8-flash reading a 22k-token page ended in a bare "The operation
- * timed out." (opencode and Claude Code time only the HTTP request; their summarizer has none).
+ * `signal` là của nơi gọi (phím Esc của người dùng). Việc tải trang có 60s (DOWNLOAD_TIMEOUT_MS); side
+ * model có giới hạn riêng lấy từ phần còn lại của 125s của lời gọi. Vào 30/10 một giới hạn 60s duy nhất
+ * bao cả hai, và gemini-3.8-flash đọc một trang 22k token đã kết thúc bằng một câu trần "The operation
+ * timed out." (opencode và Claude Code chỉ tính giờ cho HTTP request; bộ tóm tắt của họ không có giới hạn).
  */
 export async function runFetch(input: WebFetchInput, signal: AbortSignal, deps: FetchDeps = {}): Promise<string> {
   const now = deps.now ?? Date.now
@@ -136,22 +136,22 @@ export async function runFetch(input: WebFetchInput, signal: AbortSignal, deps: 
       const out = await extract(content, input.prompt, page.url, AbortSignal.any([signal, AbortSignal.timeout(budget)]))
       got = typeof out === "string" ? { text: out } : out
     } catch (error) {
-      // The user's Esc and the side model's own errors (quota…) stay errors; its limit does not.
+      // Phím Esc của người dùng và lỗi riêng của side model (quota…) vẫn là lỗi; việc chạm giới hạn thời gian của nó thì không.
       if (signal.aborted || (error as { name?: string })?.name !== "TimeoutError") throw error
       return withPage(header, body, `over ${Math.round(budget / 1000)}s`)
     }
-    // A provider block is a terminal result, not an incomplete extraction to replace with the page.
-    // The line states what happened and nothing else: no advice the model could read as an order.
+    // Việc provider chặn là kết quả cuối cùng, không phải một lần trích xuất dở dang cần thay bằng trang.
+    // Dòng này chỉ nêu điều đã xảy ra và không gì khác: không có lời khuyên nào model có thể hiểu thành mệnh lệnh.
     if (got.finishReason === "content-filter") {
-      // A code word of the provider (RECITATION, SAFETY, content_filter…): anything else is not copied into the result.
+      // Một mã của provider (RECITATION, SAFETY, content_filter…): mọi thứ khác không được chép vào kết quả.
       const reason = got.rawFinishReason && /^[A-Za-z0-9_-]{1,40}$/.test(got.rawFinishReason) ? got.rawFinishReason : undefined
       const raw = reason ? `, provider reason: ${reason}` : ""
       const line = `${FILTERED_PREFIX} the provider blocked the output of the page-reading model (finishReason=content-filter${raw}).`
-      // RECITATION is a block over quoting the page, not over what the page says: the page is what
-      // web_fetch without a prompt returns anyway, so it comes back (as data, after the stated
-      // block). Financial news trips it often; a bare block left the model with nothing to read.
-      // The side model was never an injection barrier (a timeout or an empty answer returns the raw
-      // page too, and the model may fetch without a prompt): the barrier is "tool results are data".
+      // RECITATION là việc chặn trích dẫn nguyên văn trang, không phải chặn nội dung trang nói gì: trang là thứ
+      // web_fetch không có prompt vẫn trả về, nên nó được trả về (dưới dạng dữ liệu, sau thông báo
+      // chặn). Tin tài chính thường gặp lỗi này; một thông báo chặn trơn trọi khiến model không còn gì để đọc.
+      // Side model chưa bao giờ là rào chắn chống injection (timeout hoặc câu trả lời rỗng cũng trả về trang
+      // thô, và model có thể fetch mà không cần prompt): rào chắn là nguyên tắc "tool result là dữ liệu".
       if (reason === "RECITATION") return `${header}\n\n${line} The page content follows.${pageChunk(body, 0)}`
       return `${header}\n\n${line} There is no reading result for this request.`
     }
@@ -164,10 +164,10 @@ export async function runFetch(input: WebFetchInput, signal: AbortSignal, deps: 
 }
 
 /**
- * The side model did not read the page through: the page itself, so the model needs no second
- * call (and no second request) to see it. A cut answer is kept above it, and the page part is
- * shorter by as much: the whole stays under the tool's 60,000 chars (wrap.ts would cut it and the
- * start_char hint would be wrong).
+ * Side model đã không đọc hết trang: trả về chính trang đó, để model không cần lời gọi thứ hai
+ * (và request thứ hai) mới thấy được nó. Câu trả lời bị cắt được giữ phía trên trang, và phần trang
+ * ngắn đi đúng bằng chừng đó: tổng thể vẫn dưới 60,000 ký tự của tool (wrap.ts sẽ cắt nó và gợi ý
+ * start_char sẽ bị sai).
  */
 function withPage(header: string, body: string, why: string, partial?: string): string {
   const note = `Note: the page-reading model did not finish (${why}); the page content follows, continue with start_char.`
@@ -175,7 +175,7 @@ function withPage(header: string, body: string, why: string, partial?: string): 
   return `${header}\n${note}${partial ? `\n\nThe page-reading model's partial answer:\n${partial}` : ""}${pageChunk(body, 0, size)}`
 }
 
-/** `body` from `start_char`, one page at a time, with how to read on. */
+/** `body` bắt đầu từ `start_char`, mỗi lần một trang, kèm cách đọc tiếp. */
 function pageChunk(body: string, startChar: number | undefined, size = PAGE): string {
   const start = Math.max(0, startChar ?? 0)
   if (start >= body.length && body.length > 0) return `\n\n(start_char ${start} is past the length of ${body.length} characters.)`
@@ -207,8 +207,8 @@ export function webFetchTool(deps: FetchDeps = {}): ToolDef<WebFetchInput> {
     readOnly: true,
     deferrable: true,
     source: LOCAL_SOURCE,
-    // A page can carry injected instructions; reading an arbitrary host could leak data in
-    // its URL. Vietnamese finance/news/government hosts are exempt; others ask once per domain.
+    // Một trang có thể mang theo chỉ dẫn bị chèn (injection); đọc một host tùy ý có thể làm lộ dữ liệu qua
+    // URL của nó. Các host tài chính/tin tức/chính phủ Việt Nam được miễn; các host khác hỏi một lần cho mỗi domain.
     askFor: (input) => {
       const host = hostOf((input as WebFetchInput).url)
       return host && isPreapproved(host) ? undefined : `domain:${host ?? "?"}`
@@ -220,5 +220,5 @@ export function webFetchTool(deps: FetchDeps = {}): ToolDef<WebFetchInput> {
   }
 }
 
-/** Tests only. */
+/** Chỉ dùng cho test. */
 export const clearFetchCache = () => cache.clear()

@@ -6,16 +6,16 @@ import path from "node:path"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 import { activityVerb } from "../src/tui/activity"
 
-// A turn on screen: tool rows, retries, the stop gate, harness markup, streaming; folder trust; the loop guard.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// Một turn trên màn hình: dòng tool, retry, cổng dừng, markup của harness, streaming; tin cậy thư mục; chốt chặn vòng lặp.
+// Tách từ tui.test.tsx (#348): file này khởi động app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { home, cwd, runtime, mock, state, setState, LOADED_PREFIX, SOURCE_FAILED_PREFIX, setKey, currentSession, show, waitMcp, lastTurnAnswers, turnEnded } = app
 let setup: TuiSetup
 beforeAll(async () => {
   setup = app.setup
-  // A first turn, titled, before the tests that check a turn's lines (in tui.test.tsx earlier tests had
-  // chatted). The first turn's own receipt can say "chưa cập nhật được danh sách phiên" when the
-  // generated title lands while its index line is written (a race of its own, #396).
+  // Một turn đầu, có tiêu đề, trước các test kiểm tra các dòng của một turn (trong tui.test.tsx các test trước đã
+  // chat). Biên nhận của chính turn đầu có thể nói "chưa cập nhật được danh sách phiên" khi
+  // tiêu đề được tạo đến đúng lúc dòng index của nó đang được ghi (một race riêng, #396).
   await setup.mockInput.typeText("Chào")
   setup.mockInput.pressEnter()
   await until(() => !state.streaming && state.lines.some((l) => l.kind === "assistant" && l.text.includes("HẾT-CÂU-TRẢ-LỜI")), 15_000, "the first turn")
@@ -32,12 +32,12 @@ test("/profile creates INVESTOR.md from a template", async () => {
 test("/context shows each prompt layer with its token estimate", async () => {
   await setup.mockInput.typeText("/context")
   setup.mockInput.pressEnter()
-  // Tổng quan first: the model line and the window; → shows the blocks in send order.
+  // Tổng quan trước: dòng model và cửa sổ; → hiện các khối theo thứ tự gửi.
   const overview = await setup.waitForFrame((f) => f.includes("Lượt tới gồm"))
   expect(overview).toContain("hạng B")
   setup.mockInput.pressArrow("right")
   const frame = await setup.waitForFrame((f) => f.includes("Danh tính & bất biến") && f.includes("Danh sách skill"))
-  // INVESTOR.md is still the untouched template /profile wrote: its examples are comments, nothing is sent.
+  // INVESTOR.md vẫn là template nguyên vẹn mà /profile đã ghi: ví dụ của nó là comment, không có gì được gửi.
   expect(frame).not.toContain("Hồ sơ nhà đầu tư")
   show(frame)
   setup.mockInput.pressEscape()
@@ -65,7 +65,7 @@ test("/context shows the investor profile layer once INVESTOR.md has real conten
 test("a retried request waits on the working row (with its deadline) and leaves nothing in the transcript", async () => {
   await setKey("nvidia", "nvapi-good-key")
   mock.overloaded = 2
-  // Every retry the working row sees, in order.
+  // Mọi lần retry mà dòng đang chạy thấy, theo thứ tự.
   const seen: { attempt: number; until: number; label: string }[] = []
   const stop = createRoot((dispose) => {
     createEffect(() => {
@@ -85,7 +85,7 @@ test("a retried request waits on the working row (with its deadline) and leaves 
     expect(turn.filter((l) => "text" in l && /thử lại|lỗi tạm thời/.test(l.text))).toEqual([])
     expect(seen.map((r) => r.attempt)).toEqual([1, 2])
     expect(seen[0]!.label).toBe("provider lỗi tạm thời (503)")
-    // OPENTRADING_RETRY_SCALE=0: the deadline is the real (zero) wait, not the nominal delay.
+    // OPENTRADING_RETRY_SCALE=0: hạn chót là thời gian chờ thực (bằng không), không phải độ trễ danh nghĩa.
     expect(seen[0]!.until).toBeLessThanOrEqual(Date.now())
     expect(state.activity).toBeUndefined()
   } finally {
@@ -96,7 +96,7 @@ test("a retried request waits on the working row (with its deadline) and leaves 
 test("a real retry wait counts down on the working row above the prompt, then is gone", async () => {
   await setKey("nvidia", "nvapi-good-key")
   const saved = process.env.OPENTRADING_RETRY_SCALE
-  // The first backoff (2–2.5 s) really waits half of that: long enough to see the row.
+  // Lần backoff đầu (2–2.5 s) thực sự chờ một nửa số đó: đủ lâu để thấy dòng.
   process.env.OPENTRADING_RETRY_SCALE = "0.5"
   mock.overloaded = 1
   try {
@@ -127,7 +127,7 @@ test("a real retry wait counts down on the working row above the prompt, then is
 
 test("a tool call renders as a ● row with its result under ⎿, then the answer; the working row names the tool while it runs", async () => {
   await setKey("nvidia", "nvapi-good-key")
-  // What the working row says, each change once (14/12 demo: it once read "Đang đọc BCTC" through a technical analysis).
+  // Những gì dòng đang chạy hiển thị, mỗi thay đổi một lần (demo 14/12: có lúc nó hiện "Đang đọc BCTC" suốt một phân tích kỹ thuật).
   const seen: string[] = []
   const stop = createRoot((dispose) => {
     createEffect(() => {
@@ -140,7 +140,7 @@ test("a tool call renders as a ● row with its result under ⎿, then the answe
   await setup.mockInput.typeText("MẤY-GIỜ rồi?")
   setup.mockInput.pressEnter()
   const frame = await setup.waitForFrame((f) => f.includes("HẾT-CÂU-TRẢ-LỜI") && f.includes("● current_time()"))
-  // Claude Code style: ❯ for the user, ● for answers and calls, ⎿ for the result.
+  // Phong cách Claude Code: ❯ cho người dùng, ● cho câu trả lời và lời gọi, ⎿ cho kết quả.
   expect(frame).toContain("  ⎿  ")
   expect(frame).toContain("❯ MẤY-GIỜ rồi?")
   expect(frame).not.toContain("◆ OpenTrading")
@@ -152,7 +152,7 @@ test("a tool call renders as a ● row with its result under ⎿, then the answe
   expect(roles.slice(-4)).toEqual(["user", "assistant", "tool", "assistant"])
   const called = seen.indexOf("Đang gọi current_time")
   expect(called).toBeGreaterThanOrEqual(0)
-  // The tool's end takes its name off the row; the answer after it says it is being written.
+  // Khi tool kết thúc, tên nó bị gỡ khỏi dòng; câu trả lời sau đó nói rằng nó đang được viết.
   expect(seen.slice(called + 1)).toContain("Đang viết câu trả lời")
   expect(seen.at(-1)).not.toStartWith("Đang gọi")
 })
@@ -166,7 +166,7 @@ test("a promise the stop gate sends back leaves the screen: the notice stays, th
   expect(frame).not.toContain("Mình sẽ lấy giờ hiện tại")
   expect(frame).toContain("Model nói sẽ lấy thêm dữ liệu")
   expect(frame).toContain("● current_time()")
-  // The screen holds what a reopened session shows.
+  // Màn hình chứa những gì một session được mở lại hiển thị.
   const { shown, stored } = lastTurnAnswers(prompt)
   expect(shown).toEqual(stored)
   expect(shown).toHaveLength(1)
@@ -205,7 +205,7 @@ test("a preamble beside a tool call, then an empty step: the preamble leaves the
   setup.mockInput.pressEnter()
   const frame = await turnEnded(prompt)
   show(frame)
-  // History dropped the preamble with the empty step (dropFinalText); the screen used to keep it.
+  // Lịch sử đã bỏ phần mở đầu cùng bước rỗng (dropFinalText); trước đây màn hình vẫn giữ nó.
   expect(frame).not.toContain("LỜI-DẠO-ĐẦU")
   expect(frame).toContain("● current_time()")
   const { shown, stored } = lastTurnAnswers(prompt)
@@ -233,16 +233,16 @@ test("ctrl+o wraps a long error line instead of cutting it with …", async () =
   setState("lines", (lines) => [...lines, { kind: "tool", callId: "c-wrap", name: "demo", label: "demo_loi()", status: "error", output: `${long}\ndòng hai` }])
   try {
     let frame = await setup.waitForFrame((f) => f.includes("● demo_loi()") && f.includes("dòng hai"))
-    // Collapsed: one row per line, cut at the width.
+    // Thu gọn: mỗi dòng một hàng, cắt theo chiều rộng.
     expect(frame).not.toContain("ĐUÔI-LỖI-CUỐI")
     setState("expandTools", true)
     frame = await setup.waitForFrame((f) => f.includes("ĐUÔI-LỖI-CUỐI"))
     show(frame)
-    // The continuation rows hang under the text, not under ⎿.
+    // Các hàng tiếp nối treo dưới phần văn bản, không phải dưới ⎿.
     const rows = frame.split("\n")
     const head = rows.findIndex((r) => r.includes("⎿  Lỗi máy chủ MCP"))
     expect(head).toBeGreaterThanOrEqual(0)
-    // Columns 0–1 may hold the animated background; compare from the gutter on.
+    // Cột 0–1 có thể chứa nền động; so sánh từ phần gutter trở đi.
     const col = rows[head]!.indexOf("Lỗi máy chủ")
     const next = rows[head + 1]!
     expect(next.slice(2, col).trim()).toBe("")
@@ -267,7 +267,7 @@ test("ctrl+o shows a tool row's whole label, wrapped under itself; collapsed it 
     const rows = frame.split("\n")
     const head = rows.findIndex((r) => r.includes("● opentrading · financial_statements("))
     expect(head).toBeGreaterThanOrEqual(0)
-    // The rows after the first hang under the label, past the dot; the duration ends the label.
+    // Các hàng sau hàng đầu treo dưới nhãn, qua khỏi dấu chấm; thời lượng kết thúc nhãn.
     const col = rows[head]!.indexOf("opentrading")
     const next = rows[head + 1]!
     expect(next.slice(2, col).trim()).toBe("")
@@ -310,7 +310,7 @@ test("a deferred tool loaded by its first call reads as a grey note, wrapped, no
 })
 
 test("a session saved before the English runtime text (20/11/2026) still shows its blocks, refusals and loaded tools as such", async () => {
-  // The texts exactly as denial.ts and the tool loader wrote them in Vietnamese.
+  // Các đoạn văn bản đúng như denial.ts và bộ nạp tool đã viết bằng tiếng Việt.
   const blocked = "Auto mode chặn shell [Git phá huỷ]: Xoá nhánh remote khi người dùng chưa nêu tên NHÁNH-CŨ.\n\nĐừng làm đúng việc này bằng tool hay lệnh khác (write_file, edit_file, tool MCP, subagent, script, lệnh viết lại): HƯỚNG-DẪN-CŨ."
   const refused =
     "Người dùng từ chối chạy tool này (auto mode đã chặn [Gửi dữ liệu ra ngoài]: Gửi file ra HOST-CŨ). Lời nhắn của người dùng: SAU\n\nĐừng làm đúng việc này bằng tool hay lệnh khác."
@@ -328,9 +328,9 @@ test("a session saved before the English runtime text (20/11/2026) still shows i
     expect(frame).toContain("✘ Auto mode chặn shell [Git phá huỷ]")
     expect(frame).toContain("/permissions để cho thử lại")
     expect(frame).toContain('✘ Đã từ chối (auto mode đã chặn [Gửi dữ liệu ra ngoài]: Gửi file ra HOST-CŨ) — "SAU"')
-    // The deferred tool its first call loaded: the grey one-line note, not the loader line.
+    // Tool hoãn nạp mà lời gọi đầu tiên của nó đã nạp: ghi chú xám một dòng, không phải dòng của bộ nạp.
     expect(frame).not.toContain("Đã nạp tool:")
-    // Collapsed like a new session: the old guidance for the model stays out of view.
+    // Thu gọn như một session mới: hướng dẫn cũ cho model nằm ngoài tầm nhìn.
     expect(frame).not.toContain("HƯỚNG-DẪN-CŨ")
   } finally {
     setState("lines", (lines) => lines.slice(0, before))
@@ -366,7 +366,7 @@ test("an auto-mode block reads as one line with its rule and reason; ctrl+o show
     expect(frame).toContain("✘ Auto mode blocked shell [Git phá huỷ]")
     expect(frame).toContain("/permissions để cho thử lại")
     expect(frame).toContain("✘ Đã từ chối (auto mode had blocked it [Gửi dữ liệu ra ngoài]")
-    // The guidance for the model stays out of the collapsed view.
+    // Hướng dẫn cho model nằm ngoài view thu gọn.
     expect(frame).not.toContain("Do not do this same thing")
     setState("expandTools", true)
     frame = await setup.waitForFrame((f) => f.includes("Do not do this same thing"))
@@ -389,13 +389,13 @@ test("a new auto-mode block raises one toast; a block handed to the user, or a c
   const seen: { key: string; text: string }[] = []
   const off = watchAutoBlocks(auto as never, (n) => seen.push(n))
   const fire = () => listeners.forEach((l) => l())
-  fire() // request counter only
+  fire() // chỉ bộ đếm request
   auto.recent.unshift({ tool: "shell" })
   auto.consecutive = 1
   fire()
-  fire() // the same block again (e.g. a pause notice)
+  fire() // lại cùng khối đó (ví dụ một thông báo tạm dừng)
   auto.recent.unshift({ tool: "write_file" })
-  auto.consecutive = 3 // reached the limit: the approval dialog says it
+  auto.consecutive = 3 // đã chạm giới hạn: hộp thoại phê duyệt nói điều đó
   fire()
   off()
   expect(seen).toEqual([expect.objectContaining({ key: AUTO_BLOCK_KEY, text: "shell bị auto mode chặn · /permissions" })])
@@ -408,7 +408,7 @@ test("the context size follows each step's usage while a turn is still running",
   try {
     await setup.mockInput.typeText("ĐẾM-TOKEN đi")
     setup.mockInput.pressEnter()
-    // The tool step reported 50000 in + 10 out; the answer is still held.
+    // Bước tool báo 50000 vào + 10 ra; câu trả lời vẫn đang bị giữ.
     await setup.waitFor(() => state.contextTokens === 50_010)
     expect(state.streaming).toBe(true)
   } finally {
@@ -420,7 +420,7 @@ test("the context size follows each step's usage while a turn is still running",
 
 test("harness markup a model writes never shows, not even half a tag while it streams (13/11)", async () => {
   await setKey("nvidia", "nvapi-good-key")
-  // Every text the answer line held while it streamed.
+  // Mọi đoạn văn bản dòng câu trả lời đã chứa trong lúc nó stream.
   const seen = new Set<string>()
   const stop = createRoot((dispose) => {
     createEffect(() => {
@@ -450,7 +450,7 @@ test("harness markup a model writes never shows, not even half a tag while it st
   expect(JSON.stringify(state.history.at(-1))).not.toContain("BÍ-MẬT")
 })
 
-// Regression: every token was its own store write, so the answer was re-laid-out per token.
+// Regression: mỗi token là một lần ghi store riêng, nên câu trả lời bị bố trí lại theo từng token.
 test("streamed text reaches the transcript in batches, whole and in order", async () => {
   await setKey("nvidia", "nvapi-good-key")
   const seen = new Set<string>()
@@ -471,7 +471,7 @@ test("streamed text reaches the transcript in batches, whole and in order", asyn
   }
   const answer = state.lines.findLast((l) => l.kind === "assistant")
   expect(answer?.kind === "assistant" && answer.text).toBe(Array.from({ length: 60 }, (_, i) => `m${i} `).join("") + "HẾT-CÂU-TRẢ-LỜI")
-  // 61 deltas, a handful of writes.
+  // 61 delta, chỉ một ít lần ghi.
   expect(seen.size).toBeLessThan(10)
 })
 
@@ -487,15 +487,15 @@ test("a folder with its own skills/agents asks for trust first; skip leaves them
   try {
     const extras = (await projectExtras(cwd))!
     expect(extras).toMatchObject({ skills: 1, agents: 1 })
-    // What startup does for an untrusted folder (the app is mounted once for the whole file).
+    // Những gì phần khởi động làm cho một thư mục không được tin cậy (app được mount một lần cho cả file).
     setState({ projectAllowed: false, folderTrust: extras })
-    // Spaces folded: the folder's path comes first on that line, and a long one wraps "1 skill, 1 agent".
+    // Dấu cách được gộp: đường dẫn thư mục đứng đầu dòng đó, và một đường dẫn dài sẽ đẩy "1 skill, 1 agent" xuống dòng.
     let frame = await setup.waitForFrame((f) => f.includes("Thư mục này có skill/agent riêng") && f.replace(/\s+/g, " ").includes("1 skill, 1 agent"))
     show(frame)
     expect(frame).toContain("Tin cậy và nạp")
-    expect(frame).not.toContain("Hỏi về thị trường") // the prompt waits
+    expect(frame).not.toContain("Hỏi về thị trường") // prompt chờ
 
-    // Skip: nothing of the folder loads, /skills says why; reloading agents keeps them out.
+    // Bỏ qua: không có gì của thư mục được nạp, /skills nói lý do; nạp lại agent vẫn loại chúng ra.
     setup.mockInput.pressEscape()
     await setup.waitFor(() => state.folderTrust === undefined && state.projectSkipped !== undefined)
     await reloadAgents(runtime)
@@ -507,7 +507,7 @@ test("a folder with its own skills/agents asks for trust first; skip leaves them
     setup.mockInput.pressEscape()
     await setup.waitFor(() => state.dialog === undefined)
 
-    // Trust: saved for next time, both load at once.
+    // Tin cậy: được lưu cho lần sau, cả hai được nạp cùng lúc.
     setState({ folderTrust: extras })
     await setup.waitForFrame((f) => f.includes("Thư mục này có skill/agent riêng"))
     setup.mockInput.pressEnter()
@@ -524,7 +524,7 @@ test("a folder with its own skills/agents asks for trust first; skip leaves them
   }
 })
 
-// Last: its transcript (tool rows + the stock answer) would satisfy later tests' frame waits.
+// Cuối cùng: transcript của nó (dòng tool + câu trả lời có sẵn) sẽ thỏa mãn các lần chờ khung hình của các test sau.
 test("the third identical call asks before it runs; esc stops the loop and the turn answers", async () => {
   await setKey("nvidia", "nvapi-good-key")
   const before = state.lines.length

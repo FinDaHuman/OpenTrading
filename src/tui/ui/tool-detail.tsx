@@ -7,9 +7,9 @@ import { BADGE, toolBadge } from "./badges"
 import { truncate } from "./text"
 
 /**
- * A titled field row: bold label, value (status coloured). One line, clipped; `wrap` lets a
- * long value (a list of prompts) continue on the next lines under the value column. Never
- * shrinks: a squeezed row would be drawn over its neighbours.
+ * Một hàng trường có tiêu đề: nhãn in đậm, giá trị (trạng thái được tô màu). Một dòng, bị cắt; `wrap` cho phép một
+ * giá trị dài (một danh sách prompt) tiếp tục ở các dòng sau, dưới cột giá trị. Không bao giờ
+ * co lại: một hàng bị ép sẽ bị vẽ đè lên các hàng bên cạnh.
  */
 export function Field(props: { label: string; wrap?: boolean; children: JSX.Element }) {
   return (
@@ -24,10 +24,10 @@ export function Field(props: { label: string; wrap?: boolean; children: JSX.Elem
   )
 }
 
-/** Claude Code's tool detail: badges, names, description, parameters. */
+/** Chi tiết tool kiểu Claude Code: huy hiệu, tên, mô tả, tham số. */
 export function ToolDetail(props: { tool: ToolDef; server: string }) {
   const t = () => props.tool
-  // Native tools declare zod; MCP tools plain JSON Schema. Show both the same way.
+  // Tool gốc khai báo bằng zod; tool MCP dùng JSON Schema thuần. Hiển thị cả hai theo cùng một cách.
   const schema = (): Record<string, any> => {
     const input = t().input
     if (input instanceof z.ZodType) {
@@ -51,7 +51,7 @@ export function ToolDetail(props: { tool: ToolDef; server: string }) {
   }
   const short = () => (t().displayName ?? t().name).split(" · ").pop()!
   return (
-    // Only the description may shrink (and clip) when the pane is short; every other row keeps its line.
+    // Chỉ phần mô tả được phép co lại (và bị cắt) khi khung ngắn; mọi hàng khác giữ nguyên dòng của nó.
     <box flexDirection="column" marginTop={1}>
       <text flexShrink={0}>
         <span style={{ fg: color.tang, bold: true }}>{short()}</span>

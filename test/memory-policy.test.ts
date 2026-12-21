@@ -13,9 +13,9 @@ import { useTempStores } from "./helpers/memory-store"
 const t = useTempStores()
 
 /**
- * What each role may get, written out here on purpose instead of read from MEMORY_POLICY: changing
- * the policy then needs this table changed too, so a slip in one place turns the test red.
- * Absent = denied. An empty list = allowed, but the action carries no data (propose, activate).
+ * Mỗi vai trò được nhận những gì, được viết ra ở đây có chủ đích thay vì đọc từ MEMORY_POLICY: khi đó thay đổi
+ * policy cũng đòi hỏi thay đổi bảng này, nên một sơ suất ở một chỗ sẽ khiến test chuyển đỏ.
+ * Không có = bị từ chối. Một danh sách rỗng = được phép, nhưng hành động không mang dữ liệu nào (propose, activate).
  */
 const EXPECTED: Record<string, readonly string[]> = {
   "main_agent/system/constraint": ["id", "version", "text", "scope"],
@@ -62,7 +62,7 @@ const EXPECTED: Record<string, readonly string[]> = {
     "tags",
     "createdAt",
   ],
-  // Spotting subjects in what the user typed: aliases are compared, never put in a prompt.
+  // Nhận ra các chủ đề trong những gì người dùng gõ: bí danh được so sánh, không bao giờ được đưa vào prompt.
   "main_agent/match/thesis": ["subjectId", "aliases", "uppercaseOnly", "pastAliases"],
   "main_agent/propose/constraint": [],
   "main_agent/propose/style": [],
@@ -78,7 +78,7 @@ const ROLES: MemoryRole[] = ["user", "main_agent", "subagent"]
 const ACTIONS: MemoryAction[] = ["system", "index", "block", "match", "memory_read", "propose", "activate"]
 const KINDS: MemoryKind[] = ["constraint", "style", "thesis", "lesson", "decision"]
 
-/** One entry of every kind, every optional field filled so a projection shows all its fields. */
+/** Một mục cho mỗi loại, mọi field tuỳ chọn đều được điền để một phép chiếu hiển thị đủ mọi field của nó. */
 function oneOfEach() {
   const store = t.open()
   const w = store.writer
@@ -156,7 +156,7 @@ test("the index lists HPG with its sector and state, and lesson #1 by title; no 
     { kind: "thesis", fields: { subjectId: hpg, display: "HPG", sectorDisplay: "Thép", state: "watching" } },
     { kind: "lesson", fields: { id: 1, title: "Định giá ngân hàng" } },
   ])
-  // A ticker outside any sector has no sector field; a refuted thesis stays listed, saying so.
+  // Một mã cổ phiếu không thuộc ngành nào thì không có field sector; một thesis bị bác bỏ vẫn được liệt kê, có ghi rõ điều đó.
   const vnm = store.writer.createSubject({ kind: "ticker", alias: "VNM" }).id
   store.writer.saveThesis(vnm, null, { text: "Thương hiệu mạnh", conditions: [] })
   store.writer.setThesisState(vnm, 1, "refuted")
@@ -231,7 +231,7 @@ test("matching sees the aliases in use of subjects with a thesis, the uppercase-
   w.retireAlias(hpg, "HPG cũ")
   const tin = w.createSubject({ kind: "ticker", alias: "TIN", uppercaseOnly: true }).id
   w.saveThesis(tin, null, { text: "Tín dụng tăng", conditions: [] })
-  // A subject without a thesis is never looked for: nothing would be injected.
+  // Một chủ đề không có thesis thì không bao giờ được tìm: sẽ không có gì được chèn vào.
   w.createSubject({ kind: "ticker", alias: "VCB" })
   expect(store.gate.read("main_agent", "match").map((i) => i.fields)).toEqual([
     { subjectId: hpg, aliases: ["HPG", "Hòa Phát"], uppercaseOnly: false, pastAliases: ["HPG cũ"] },
@@ -247,9 +247,9 @@ test("memory_read names the subjects a lesson applies to, so a keyword search fi
 
 test("the gate and the reader have no write, and all three capabilities are frozen", () => {
   const { store } = oneOfEach()
-  // @ts-expect-error the gate is read-only
+  // @ts-expect-error gate là chỉ đọc
   expect(store.gate.addConstraint).toBeUndefined()
-  // @ts-expect-error the reader is read-only
+  // @ts-expect-error reader là chỉ đọc
   expect(store.reader.deleteLesson).toBeUndefined()
   expect(Object.keys(store.gate).sort()).toEqual(["allows", "read"])
   expect(Object.keys(store.reader).filter((k) => /^(add|revise|delete|save|set|create|retire)/.test(k))).toEqual([])
@@ -273,8 +273,8 @@ test("exporting to Markdown is the user's own read: decisions only when asked; n
     problem: () => undefined,
     closed: () => false,
   })
-  // The export's output is what is checked: the table holds rules for model roles and the user's
-  // "activate" only, and has no rule for the user reading or exporting their own notebook.
+  // Thứ được kiểm tra là output của export: bảng chứa quy tắc cho các vai trò model và "activate" của
+  // người dùng thôi, và không có quy tắc nào cho việc người dùng đọc hoặc export notebook của chính họ.
   const plain = await admin.exportMarkdown({ decisions: false })
   const withLog = await admin.exportMarkdown({ decisions: true })
   if (!plain.ok || !withLog.ok) throw new Error("export failed")

@@ -46,7 +46,7 @@ const memoryStore = (rules: { deny?: { tool: string; pattern?: string }[]; ask?:
   return store
 }
 
-/** Run through the gate the way the agent loop does, answering the first prompt with `choice`. */
+/** Chạy qua cổng duyệt theo cách agent loop làm, trả lời prompt đầu tiên bằng `choice`. */
 async function viaGate(gate: PermissionGate, def: ToolDef, input: unknown, choice?: Parameters<PermissionGate["respond"]>[1]) {
   let settled = false
   const run = runTool(def, input, ctx(), new RwLock(), gate).then(
@@ -54,14 +54,14 @@ async function viaGate(gate: PermissionGate, def: ToolDef, input: unknown, choic
     (e: Error) => ({ ok: false as const, output: e.message }),
   )
   void run.then(() => (settled = true))
-  // The prompt shows once validate/preview have read the file: wait for it or for the end.
+  // Prompt hiện ra khi validate/preview đã đọc file: chờ nó hoặc chờ kết thúc.
   for (let i = 0; i < 400 && !settled && !gate.head(); i++) await tick()
   const asked = gate.head()
   if (asked && choice) await gate.respond(asked.id, choice)
   return { asked, result: await run }
 }
 
-// ── where a write may go ────────────────────────────────────────────────────
+// ── nơi một lệnh ghi được phép đến ──────────────────────────────────────────
 
 test("protected writes: OpenTrading data and config, tool folders, rc files, autostart, key files", () => {
   expect(protectedWriteReason(path.join(data, "config.json"), env)).toContain("OpenTrading")
@@ -87,7 +87,7 @@ test("writeCheck: block odd Windows paths and UNC, protected and outside ask, th
   expect(writeCheck(w32`D:\Dau-tu\bao-cao\a.md`, inside, win)).toEqual({ scope: w32`edit:D:\Dau-tu\bao-cao` })
 })
 
-// ── diff, history ───────────────────────────────────────────────────────────
+// ── diff, lịch sử ───────────────────────────────────────────────────────────
 
 test("lineDiff keeps two lines of context and collapses the rest", () => {
   const before = Array.from({ length: 20 }, (_, i) => `l${i + 1}`).join("\n")
@@ -114,7 +114,7 @@ test("history: a created file undoes by deletion, a changed one by restore; a la
   expect(await history.undo(2)).toHaveProperty("error")
   expect(await history.undo(2, true)).toHaveProperty("ok")
   expect(readFileSync(old, "utf8")).toBe("v1")
-  expect(await history.undo(2)).toHaveProperty("error") // already undone
+  expect(await history.undo(2)).toHaveProperty("error") // đã được hoàn tác
   expect(await history.undo(1)).toHaveProperty("ok")
   expect(existsSync(fresh)).toBe(false)
   expect(readFileSync(path.join(history.dir, "index.jsonl"), "utf8").trim().split("\n")).toHaveLength(2)
@@ -131,7 +131,7 @@ test("write_file creates a new file (parents too) and refuses to overwrite one i
   expect(out).toContain(`Created ${file}`)
   expect(readFileSync(file, "utf8")).toBe("# Kế hoạch\n- Theo dõi FPT\n")
   expect(s.history.createdThisRun(file)).toBe(true)
-  // Written by the tool: it counts as read, so it can be rewritten at once.
+  // Được tool ghi: nó được tính là đã đọc, nên có thể ghi lại ngay.
   expect(await s.write.execute({ path: file, content: "# v2\n" }, ctx())).toContain("Overwrote")
 
   const notes = path.join(project, "ghi-chu.md")
@@ -151,7 +151,7 @@ test("pages read in order up to EOF count as a full read; a gap or a changed fil
   const file = path.join(project, "trang.md")
   writeFileSync(file, Array.from({ length: 180 }, (_, i) => `dòng ${i + 1}`).join("\n"))
   const s = setup()
-  // Four pages, following the footer's offset like the model does.
+  // Bốn trang, đi theo offset ở phần chân như model làm.
   let offset = 1
   for (let page = 0; page < 4; page++) {
     const out = (await s.read.execute({ path: file, offset, limit: 50 }, ctx())) as string
@@ -162,13 +162,13 @@ test("pages read in order up to EOF count as a full read; a gap or a changed fil
   }
   expect(await s.write.validate!({ path: file, content: "x" })).toBeUndefined()
 
-  // A gap (lines 51–100 never shown) keeps the file partial.
+  // Một khoảng trống (các dòng 51–100 chưa bao giờ được hiện) khiến file vẫn ở trạng thái đọc một phần.
   const gap = setup()
   await gap.read.execute({ path: file, offset: 1, limit: 50 }, ctx())
   await gap.read.execute({ path: file, offset: 101, limit: 100 }, ctx())
   expect(await gap.write.validate!({ path: file, content: "x" })).toContain("Only part")
 
-  // Pages of different bytes do not add up.
+  // Các trang của những byte khác nhau thì không cộng dồn được.
   const changed = setup()
   await changed.read.execute({ path: file, offset: 1, limit: 100 }, ctx())
   writeFileSync(file, Array.from({ length: 180 }, (_, i) => `DÒNG ${i + 1}`).join("\n"))
@@ -208,9 +208,9 @@ test("applyEdit: unique match, replace_all, not found, same text, curly quotes f
   expect((applyEdit("abc", "zzz", "y") as { error: string }).error).toContain("was not found")
   expect(applyEdit("abc", "b", "b")).toHaveProperty("error")
   expect(applyEdit("abc", "", "y")).toHaveProperty("error")
-  // The file says “mục tiêu”, the model typed "mục tiêu".
+  // File ghi “mục tiêu”, model gõ "mục tiêu".
   expect(applyEdit("Ghi “mục tiêu” ở đây", '"mục tiêu"', '"mục tiêu mới"')).toEqual({ text: "Ghi “mục tiêu mới” ở đây", count: 1 })
-  // $& in the new text is literal, not a regex back-reference.
+  // $& trong text mới là ký tự nguyên văn, không phải back-reference của regex.
   expect(applyEdit("giá X", "X", "$&100")).toEqual({ text: "giá $&100", count: 1 })
 })
 
@@ -226,7 +226,7 @@ test("edit_file needs a read, keeps CRLF, and reports a bad edit before anyone i
   expect(preview?.diff?.filter((l) => l.kind !== " ").map((l) => `${l.kind}${l.text}`)).toEqual(["-FPT,120", "+FPT,125"])
   expect(await s.edit.execute({ path: file, old_string: "FPT,120", new_string: "FPT,125" }, ctx())).toContain("Edited")
   expect(readFileSync(file, "utf8")).toBe("ma,gia\r\nFPT,125\r\nVCB,90\r\n")
-  // A rejected edit never reaches the gate: no prompt, the model reads the error.
+  // Một edit bị từ chối không bao giờ đến cổng duyệt: không có prompt, model đọc lỗi.
   const gate = new PermissionGate(memoryStore())
   gate.interactive = true
   const { asked, result } = await viaGate(gate, s.edit, { path: file, old_string: "không có", new_string: "x" })
@@ -234,7 +234,7 @@ test("edit_file needs a read, keeps CRLF, and reports a bad edit before anyone i
   expect(result.output).toContain("was not found")
 })
 
-// ── the gate pipeline ───────────────────────────────────────────────────────
+// ── pipeline của cổng duyệt ─────────────────────────────────────────────────
 
 test("read-only mode asks every write with 'switch to ▸'; choosing it switches the mode", async () => {
   const s = setup()
@@ -246,15 +246,15 @@ test("read-only mode asks every write with 'switch to ▸'; choosing it switches
   expect(first.asked?.preview?.title).toContain("(mới, 1 dòng)")
   expect(first.result.ok).toBe(true)
   expect(gate.mode).toBe("ask")
-  // ▸ ask: the folder may be allowed for the session, never "always".
+  // ▸ ask: thư mục có thể được cho phép trong session, không bao giờ là "always".
   const second = await viaGate(gate, s.write, { path: "ro-2.md", content: "y\n" }, "session")
   expect(second.asked?.choices).toEqual(["once", "session", "deny"])
-  // The same folder for the session covers edit_file too (one approval group).
+  // Cùng thư mục cho session cũng bao gồm edit_file (một nhóm duyệt).
   await s.read.execute({ path: "ro-2.md" }, ctx())
   const third = await viaGate(gate, s.edit, { path: "ro-2.md", old_string: "y", new_string: "z" })
   expect(third.asked).toBeUndefined()
   expect(third.result.ok).toBe(true)
-  // Back to read-only: session approvals stop counting for writes.
+  // Quay lại chỉ đọc: các phê duyệt trong session không còn tính cho lệnh ghi.
   gate.setMode("read-only")
   const fourth = await viaGate(gate, s.write, { path: "ro-3.md", content: "w\n" }, "deny")
   expect(fourth.asked?.choices).toEqual(["once", "mode", "deny"])
@@ -293,21 +293,21 @@ test("ask rules force the prompt; choices never offer 'always' for file writes",
   expect(choicesFor(fake, undefined, "ask")).toEqual(["once", "session", "always", "deny"])
   expect(choicesFor({ ...fake, effect: "file" }, "edit:/x", "ask")).toEqual(["once", "session", "deny"])
   expect(choicesFor({ ...fake, effect: "shell" }, undefined, "read-only")).toEqual(["once", "mode", "deny"])
-  // An existing write tool in read-only keeps its usual prompt (no "switch" option).
+  // Một tool ghi có sẵn ở chế độ chỉ đọc giữ prompt thông thường của nó (không có tùy chọn "switch").
   expect(choicesFor(fake, undefined, "read-only")).toEqual(["once", "session", "always", "deny"])
   const gate = new PermissionGate(memoryStore({ ask: [{ tool: "mcp__x__*" }] }))
   gate.interactive = true
   const p1 = await viaGate(gate, fake, {}, "session")
   expect(p1.asked).toBeDefined()
   const p2 = await viaGate(gate, fake, {}, "once")
-  expect(p2.asked).toBeDefined() // the ask rule beats the session approval
+  expect(p2.asked).toBeDefined() // rule ask thắng phê duyệt trong session
 })
 
 test("backups are secret to read, saved shell output is not; protected folders count inside the fallback workspace", async () => {
   const backup = path.join(data, "file-history", "2026-10-19-1", "0001-.env")
   const s = setup()
   expect(s.read.askFor?.({ path: backup })).toBe(`secret:${backup}`)
-  // Saved shell output is the rest of what an approved command printed: readable to page through.
+  // Output shell đã lưu là phần còn lại của những gì một lệnh đã duyệt in ra: đọc được để lật từng trang.
   expect(s.read.askFor?.({ path: path.join(data, "tool-output", "x.txt") })).toBeUndefined()
   expect(protectedWriteReason(path.join(data, "workspace", ".git", "hooks", "pre-commit"), env)).toContain(".git")
   expect(protectedWriteReason(path.join(data, "workspace", ".github", "workflows", "x.yml"), env)).toContain(".github")
@@ -318,7 +318,7 @@ test("deny rules held in memory stop reads too; a folder allowed for the session
   const s = setup()
   writeFileSync(path.join(project, "rieng.md"), "bí mật riêng")
   const gate = new PermissionGate(memoryStore({ deny: [{ tool: "read_file", pattern: path.join(project, "rieng*") }] }))
-  // Before refreshRules the read is not checked against rules (no config read per read).
+  // Trước refreshRules, lần đọc không được kiểm tra theo rule (không đọc config mỗi lần đọc).
   expect((await gate.check(s.read, { path: "rieng.md" }, new AbortController().signal)).allow).toBe(true)
   await gate.refreshRules()
   expect(await gate.check(s.read, { path: "rieng.md" }, new AbortController().signal)).toEqual({ allow: false, reason: "rule" })

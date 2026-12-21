@@ -2,43 +2,43 @@ import { writeSync } from "node:fs"
 import type { CliRenderer, ProgramStatus } from "@opentui/core"
 
 /**
- * Telling the terminal what the agent is doing, for when the user looks at another window
- * (opencode's attention.ts, codex's notifications, Claude Code's program status):
+ * Báo cho terminal biết agent đang làm gì, cho lúc người dùng đang nhìn sang cửa sổ khác
+ * (attention.ts của opencode, notifications của codex, program status của Claude Code):
  *
- * - the tab/taskbar progress ring (OSC 9;4) while a turn runs, yellow while it waits for the
- *   user — only on terminals known to draw it, since others (iTerm2) show OSC 9 as a
- *   notification;
- * - OSC 7501 program status (working / blocked / done), ignored where unsupported;
- * - a desktop notification when a turn ends, an approval or a question waits, or a turn
- *   fails — only while the terminal window is not focused, at most once per kind until the
- *   user comes back.
+ * - vòng tiến trình trên tab/taskbar (OSC 9;4) khi một lượt đang chạy, màu vàng khi nó chờ
+ *   người dùng — chỉ trên các terminal đã biết là vẽ được nó, vì các terminal khác (iTerm2) hiển thị OSC 9 thành
+ *   thông báo;
+ * - trạng thái chương trình OSC 7501 (working / blocked / done), bị bỏ qua nơi không hỗ trợ;
+ * - một thông báo desktop khi một lượt kết thúc, khi một yêu cầu chấp thuận hoặc câu hỏi đang chờ, hoặc khi một lượt
+ *   thất bại — chỉ khi cửa sổ terminal không được focus, nhiều nhất một lần cho mỗi loại cho đến khi
+ *   người dùng quay lại.
  *
- * The progress ring is cleared on every way out, or Windows Terminal keeps spinning.
+ * Vòng tiến trình được xóa ở mọi lối thoát, nếu không Windows Terminal sẽ tiếp tục quay.
  */
 
 export type AttentionKind = "done" | "error" | "approval" | "question"
 export type Busy = "idle" | "working" | "permission" | "question"
 
 export interface AttentionDeps {
-  /** Raw bytes to the terminal (OSC 9;4). */
+  /** Byte thô gửi tới terminal (OSC 9;4). */
   write(sequence: string): void
-  /** A desktop notification; false when the terminal took none. */
+  /** Một thông báo desktop; false khi terminal không nhận. */
   notify(message: string, title: string): boolean
   status(status: ProgramStatus): void
-  /** The terminal draws OSC 9;4 progress. */
+  /** Terminal có vẽ tiến trình OSC 9;4. */
   progress: boolean
 }
 
 const PROGRESS = { off: "\x1b]9;4;0;0\x07", working: "\x1b]9;4;3;0\x07", waiting: "\x1b]9;4;4;100\x07" } as const
 const TITLE = "OpenTrading"
 
-/** Terminals that draw OSC 9;4 (and do not turn other OSC 9 into a notification). */
+/** Các terminal vẽ OSC 9;4 (và không biến các OSC 9 khác thành thông báo). */
 export function drawsProgress(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.WT_SESSION) || env.ConEmuANSI === "ON" || env.TERM_PROGRAM === "ghostty"
 }
 
 export class Attention {
-  /** undefined until the terminal reports focus: unknown counts as looking (no notification). */
+  /** undefined cho đến khi terminal báo trạng thái focus: chưa biết thì coi như đang nhìn (không thông báo). */
   private focused: boolean | undefined
   private shown: keyof typeof PROGRESS = "off"
   private sent = new Set<AttentionKind>()
@@ -48,7 +48,7 @@ export class Attention {
     private enabled: () => boolean,
   ) {}
 
-  /** What the agent is doing now; only changes reach the terminal. Turned off: always idle. */
+  /** Việc agent đang làm lúc này; chỉ các thay đổi mới được gửi tới terminal. Khi tắt: luôn là idle. */
   setBusy(busy: Busy) {
     if (!this.enabled()) busy = "idle"
     const next = busy === "idle" ? "off" : busy === "working" ? "working" : "waiting"
@@ -69,8 +69,8 @@ export class Attention {
   }
 
   /**
-   * Something worth coming back for. Sent only while the window is known to be elsewhere, once
-   * per kind until focus returns; a notification the terminal did not take is tried again next time.
+   * Điều đáng để quay lại xem. Chỉ gửi khi đã biết cửa sổ đang ở nơi khác, một lần
+   * cho mỗi loại cho đến khi focus quay lại; thông báo mà terminal không nhận sẽ được thử lại lần sau.
    */
   attention(kind: AttentionKind, message: string) {
     if (!this.enabled() || this.focused !== false || this.sent.has(kind)) return
@@ -78,7 +78,7 @@ export class Attention {
     if (this.deps.notify(message, TITLE)) this.sent.add(kind)
   }
 
-  /** On the way out: no ring left spinning, no status left behind. */
+  /** Khi thoát: không để vòng tiến trình nào còn quay, không để lại trạng thái nào. */
   clear() {
     if (this.shown !== "off" && this.deps.progress) this.deps.write(PROGRESS.off)
     this.shown = "off"
@@ -86,7 +86,7 @@ export class Attention {
   }
 }
 
-/** The real terminal behind a renderer. */
+/** Terminal thật đứng sau một renderer. */
 export function terminalAttention(renderer: CliRenderer, enabled: () => boolean): Attention {
   const progress = drawsProgress() && Boolean(process.stdout.isTTY)
   const attention = new Attention(
@@ -97,21 +97,21 @@ export function terminalAttention(renderer: CliRenderer, enabled: () => boolean)
         try {
           renderer.setProgramStatus(status)
         } catch {
-          // An invalid or unsupported report must never break the app.
+          // Một báo cáo không hợp lệ hoặc không được hỗ trợ không bao giờ được làm hỏng app.
         }
       },
       progress,
     },
     enabled,
   )
-  // A crash or process.exit skips the app's own exit path: never leave the ring spinning.
-  // Synchronous, since an exit handler gets no further turn of the event loop.
+  // Một lần crash hoặc process.exit sẽ bỏ qua đường thoát riêng của app: không bao giờ để vòng tiến trình còn quay.
+  // Đồng bộ, vì một exit handler không còn được thêm lượt nào của event loop.
   if (progress)
     process.once("exit", () => {
       try {
         writeSync(1, PROGRESS.off)
       } catch {
-        // stdout already gone: nothing left to clear.
+        // stdout đã mất: không còn gì để xóa.
       }
     })
   return attention

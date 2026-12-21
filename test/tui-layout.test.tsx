@@ -1,8 +1,8 @@
 import { beforeAll, expect, test } from "bun:test"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// The 80x24 layout: panels, notices, todos and subagents keep the prompt and status bar on screen.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// Bố cục 80x24: panel, thông báo, todo và subagent vẫn giữ ô prompt và thanh trạng thái trên màn hình.
+// Tách từ tui.test.tsx (#348): file này khởi động app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { state, setState, resetNotifications, say, reconcile, command, show } = app
 let setup: TuiSetup
@@ -50,7 +50,7 @@ test("80×24: a short notice sits on the mode line; a long one gets its own wrap
     say(long, "error")
     frame = await setup.waitForFrame((f) => f.includes("gửi lại."))
     show(frame)
-    // Every word is on screen, on its own rows under the mode line; neither line is squeezed.
+    // Mọi từ đều nằm trên màn hình, trên các dòng riêng dưới dòng chế độ; không dòng nào bị ép lại.
     const rows = frame.split("\n")
     const modeAt = rows.findIndex((r) => r.includes("‖ chỉ đọc"))
     const barAt = rows.findIndex((r) => r.includes("▲ OpenTrading"))

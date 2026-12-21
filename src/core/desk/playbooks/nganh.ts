@@ -5,12 +5,12 @@ import { capList, cardFor, Ticker, tierOf } from "./common"
 import { rank, rankingTable, SCORECARD, type Scorecard } from "./sang-loc"
 
 /**
- * nganh: a sector deep dive. One agent scopes the sector (leading companies, drivers); the
- * themes (money-flow cycle, macro, global assets) and a scorecard per company run in
- * parallel; the sector skill (#116, 3–4k tokens each) is loaded once, by the scope agent, which
- * hands the companies its 2–4 sector metrics instead; a critic names what is still
- * missing and one extra round answers it; a referee writes the sector picture — scenarios
- * and, when asked, which companies to buy.
+ * nganh: phân tích chuyên sâu một ngành. Một agent xác định phạm vi ngành (các công ty dẫn đầu, động lực); các
+ * chủ đề (chu kỳ dòng tiền, vĩ mô, tài sản toàn cầu) và một scorecard cho mỗi công ty chạy
+ * song song; skill ngành (#116, mỗi skill 3–4k token) chỉ được nạp một lần, bởi agent xác định phạm vi, agent này
+ * thay vào đó chuyển cho các công ty 2–4 chỉ số ngành của nó; một agent phản biện nêu ra những gì còn
+ * thiếu và một vòng bổ sung trả lời phần đó; một trọng tài viết bức tranh ngành — các kịch bản
+ * và, khi được hỏi, nên mua công ty nào.
  */
 
 const Args = z.object({
@@ -49,7 +49,7 @@ const TIERS = {
 } as const
 const STEPS = { scope: 4, critic: 3, gap: 6, referee: 6 }
 
-/** Sector name (any wording) → the sector skill of #116, when there is one. */
+/** Tên ngành (cách diễn đạt bất kỳ) → skill ngành của #116, nếu có. */
 const SKILLS: [RegExp, string][] = [
   [/ngan hang|\bbank/, "ngan-hang-vn"],
   [/chung khoan|\bctck|moi gioi/, "chung-khoan-vn"],
@@ -57,7 +57,7 @@ const SKILLS: [RegExp, string][] = [
   [/bat dong san|\bbds\b|nha dat|khu cong nghiep|\bkcn\b/, "bat-dong-san-vn"],
   [/\bthep\b|\bton\b|steel/, "thep-vn"],
   [/dau khi|xang dau|khi dot|\boil\b/, "dau-khi-vn"],
-  // "điện thoại / điện máy" is retail, not power.
+  // "điện thoại / điện máy" là bán lẻ, không phải ngành điện.
   [/\bdien\b(?!\s*(thoai|may))|nang luong/, "dien-luc-vn"],
   [/hoa chat|phan bon|cao su|\bnhua\b/, "hoa-chat-vn"],
   [/ban le|tieu dung|thuc pham|do uong|\bsua\b/, "tieu-dung-ban-le-vn"],
@@ -157,7 +157,7 @@ async function run(ctx: DeskContext<Args>): Promise<string> {
   const companies = capList(ctx, picked, tier.companies, "doanh nghiệp")
   if (companies.length === 0) return `Không xác định được doanh nghiệp nào của ngành ${ctx.args.nganh}. Thử ghi rõ mã (tickers) hoặc tên ngành khác.`
 
-  // Themes and companies at once: neither needs the other.
+  // Các chủ đề và các công ty chạy cùng lúc: không bên nào cần bên kia.
   const [themeResults, cardResults] = await Promise.all([
     ctx.parallel(tier.themes.map((t) => () => ctx.agent<string>(themePrompt(t, ctx.args, scope), { label: `${t.type} ${ctx.args.nganh}`, type: t.type, phase: "Bối cảnh", maxSteps: tier.steps }))),
     ctx.pipeline(companies, (m: string) =>

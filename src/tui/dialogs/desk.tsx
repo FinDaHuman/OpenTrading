@@ -17,10 +17,10 @@ import { DialogFrame } from "./frame"
 import { Picker } from "./picker"
 
 /**
- * /desk (the user picked "cây phase → agent", 21/10; Claude Code's /workflows): runs of this
- * session → a run's phases with counts → a phase's agents → one agent. ctrl+p pauses or
- * resumes, ctrl+x stops, ctrl+r runs a cut or stopped run again from its journal. With ctrl, as
- * in /tasks and /agents: the lists filter as you type, so a plain p, x or r is a letter there.
+  * /desk (người dùng đã chọn "cây phase → agent", 21/10; giống /workflows của Claude Code): các run của
+  * session này → các phase của một run kèm số đếm → các agent của một phase → một agent. ctrl+p tạm dừng hoặc
+  * tiếp tục, ctrl+x dừng, ctrl+r chạy lại một run bị cắt hoặc đã dừng từ journal của nó. Dùng ctrl, như
+  * trong /tasks và /agents: các danh sách lọc khi bạn gõ, nên một phím p, x hay r đơn thuần là một chữ cái ở đó.
  */
 
 export const DESK_STATUS: Record<DeskRunStatus, string> = {
@@ -43,7 +43,7 @@ const AGENT_COLOR: Record<DeskAgentView["status"], string> = {
 }
 const AGENT_STATUS: Record<DeskAgentView["status"], string> = { queued: "chờ", running: "đang chạy", done: "xong", cached: "từ journal", failed: "lỗi", skipped: "bỏ qua" }
 
-/** Every agent of a run, grouped by phase in the playbook's order: what it is doing, how long, how much. */
+/** Mọi agent của một run, nhóm theo phase theo thứ tự của playbook: nó đang làm gì, bao lâu, bao nhiêu. */
 function agentItems(run: DeskRunView) {
   const order = run.phases.map((p) => p.title)
   const rank = (a: DeskAgentView) => (order.includes(a.phase) ? order.indexOf(a.phase) : order.length)
@@ -76,7 +76,7 @@ function phaseGlyph(p: DeskRunView["phases"][number], live: boolean) {
   return p.failed > 0 ? "△" : "✓"
 }
 
-/** A run of an earlier sitting of this session (only on disk): enough to resume it. */
+/** Một run của một lần ngồi trước đó của session này (chỉ có trên đĩa): đủ để tiếp tục nó. */
 function fromMeta(m: DeskMeta): DeskRunView {
   return {
     id: m.id,
@@ -104,7 +104,7 @@ export function DeskDialog(props: { runtime: Runtime }) {
     const old = (stored() ?? []).filter((m) => !state.deskRuns[m.id]).map(fromMeta)
     return [...live, ...old].sort((a, b) => Number(isLive(b)) - Number(isLive(a)) || b.createdAt - a.createdAt)
   })
-  // Enter on a panel row opens that run; a single run opens directly.
+  // Enter trên một hàng panel mở run đó; một run duy nhất được mở trực tiếp.
   const [open, setOpen] = createSignal<string | undefined>(state.deskFocus ?? (Object.keys(state.deskRuns).length === 1 ? Object.keys(state.deskRuns)[0] : undefined))
   setState("deskFocus", undefined)
   const [agentKey, setAgentKey] = createSignal<string>()
@@ -125,8 +125,8 @@ export function DeskDialog(props: { runtime: Runtime }) {
   }
 
   /**
-   * Run-level keys, wherever the view is; true when handled. The key never reaches the list's
-   * filter: preventDefault, even when the run is in no state to take it.
+    * Các phím cấp run, ở bất kỳ view nào; true khi đã xử lý. Phím không bao giờ đến được bộ lọc
+    * của danh sách: preventDefault, kể cả khi run không ở trạng thái nhận nó.
    */
   function runKey(evt: KeyEvent, id: string | undefined): boolean {
     if (!evt.ctrl || evt.meta || (evt.name !== "p" && evt.name !== "x" && evt.name !== "r")) return false
@@ -137,7 +137,7 @@ export function DeskDialog(props: { runtime: Runtime }) {
       if (target.status === "paused") props.runtime.desk.unpause(target.id)
       else if (target.status === "running") props.runtime.desk.pause(target.id)
     } else if (evt.name === "x") {
-      // One press, as ctrl+x in /tasks: a stopped run resumes from its journal with ctrl+r.
+      // Một lần bấm, như ctrl+x trong /tasks: một run đã dừng sẽ tiếp tục từ journal của nó bằng ctrl+r.
       if (isLive(target) && props.runtime.desk.stop(target.id)) say(`Đã dừng run ${target.id}`, "success")
     } else if (!isLive(target) && target.status !== "done") void resume(target.id)
     return true
@@ -150,8 +150,8 @@ export function DeskDialog(props: { runtime: Runtime }) {
       if (open() && runs().length > 1) return setOpen(undefined)
       return closeDialog()
     }
-    // The agent list takes run keys through its Picker. A run with nothing to list (one known
-    // only from disk, or one whose agents have not started) has no Picker, so they come here.
+    // Danh sách agent nhận phím run qua Picker của nó. Một run không có gì để liệt kê (một run chỉ biết
+    // từ đĩa, hoặc một run mà các agent chưa khởi động) không có Picker, nên phím đến đây.
     const r = run()
     if (r && !agent() && !(r.phases.length > 0 && r.agents.length > 0)) runKey(evt, r.id)
   })
@@ -193,7 +193,7 @@ export function DeskDialog(props: { runtime: Runtime }) {
                 when={r().phases.length > 0}
                 fallback={<text fg={color.tx3}>{`${r().playbook} · ${DESK_STATUS[r().status]} · ${runStats(r())}. Run của lần mở trước; ctrl+r để chạy tiếp từ journal.`}</text>}
               >
-                {/* The same live card as in the chat (bar, phases), then every agent by phase. */}
+                {/* Cùng card trực tiếp như trong chat (thanh, các phase), rồi mọi agent theo phase. */}
                 <DeskCard run={r()} width={cardWidth()} rows={0} footer={`${runStats(r())}${r().logs.length > 1 ? ` · ${r().logs.length} dòng log` : ""}`} />
                 <box marginTop={1} flexDirection="column" flexShrink={1} minHeight={0}>
                   <Show when={r().agents.length > 0} fallback={<text fg={color.tx3}>Chưa có agent nào bắt đầu.</text>}>

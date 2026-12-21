@@ -3,8 +3,8 @@ import { dataDir } from "./paths"
 import { readJson, updateJson } from "./store"
 
 /**
- * Favourite and recently used models (opencode's model.json): `~/.opentrading/model.json`,
- * kept apart from config.json because the TUI writes it on every model switch.
+ * Các model yêu thích và dùng gần đây (model.json của opencode): `~/.opentrading/model.json`,
+ * được tách riêng khỏi config.json vì TUI ghi nó mỗi lần đổi model.
  */
 
 export interface ModelRef {
@@ -13,9 +13,9 @@ export interface ModelRef {
 }
 
 export interface ModelPrefs {
-  /** Newest first. */
+  /** Mới nhất trước. */
   favorite: ModelRef[]
-  /** Newest first, at most MAX_RECENT. */
+  /** Mới nhất trước, tối đa MAX_RECENT. */
   recent: ModelRef[]
 }
 
@@ -35,15 +35,15 @@ export async function loadModelPrefs(): Promise<ModelPrefs> {
   return { favorite: refs(raw.favorite), recent: refs(raw.recent).slice(0, MAX_RECENT) }
 }
 
-/** The TUI's copy is the whole truth, but a model.json that exists and cannot be read is not replaced. */
+/** Bản sao của TUI là toàn bộ sự thật, nhưng một model.json có tồn tại mà không đọc được thì không bị thay thế. */
 export const saveModelPrefs = (prefs: ModelPrefs) => updateJson<Partial<ModelPrefs>>(modelPrefsFile(), {}, () => prefs)
 
-/** `ref` becomes the most recent model. */
+/** `ref` trở thành model gần đây nhất. */
 export function withRecent(prefs: ModelPrefs, ref: ModelRef): ModelPrefs {
   return { ...prefs, recent: [ref, ...prefs.recent.filter((r) => !sameModel(r, ref))].slice(0, MAX_RECENT) }
 }
 
-/** Add `ref` to the favourites (first), or take it out. */
+/** Thêm `ref` vào danh sách yêu thích (ở đầu), hoặc bỏ nó ra. */
 export function toggleFavorite(prefs: ModelPrefs, ref: ModelRef): ModelPrefs {
   const on = prefs.favorite.some((r) => sameModel(r, ref))
   return { ...prefs, favorite: on ? prefs.favorite.filter((r) => !sameModel(r, ref)) : [ref, ...prefs.favorite] }

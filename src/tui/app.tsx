@@ -127,19 +127,19 @@ import { gapsLine } from "../core/loop/failures"
 import { stripEchoes } from "../core/loop/stop-gate"
 
 let abort: AbortController | undefined
-/** /save skips OSC52 above this: megabytes of escape sequence can stall the terminal. */
+/** /save bỏ qua OSC52 khi vượt quá mức này: hàng megabyte chuỗi escape có thể làm treo terminal. */
 const MAX_OSC52_CHARS = 100_000
-/** Bumped by /clear so a stream that is still unwinding never touches the new transcript. */
+/** Được tăng bởi /clear để một stream vẫn đang tháo dỡ không bao giờ chạm vào transcript mới. */
 let epoch = 0
 
-/** /new (also typed /clear, /reset): stop any running turn and start a fresh session. */
+/** /new (cũng gõ được /clear, /reset): dừng mọi lượt đang chạy và bắt đầu một session mới. */
 export async function clearTranscript(runtime: Runtime) {
   epoch++
-  // A held turn's card belongs to the old session: answering it after epoch++ gives nothing back.
+  // Thẻ của một lượt bị giữ lại thuộc về session cũ: trả lời nó sau epoch++ không mang lại gì.
   state.turnHold?.choose("cancel")
   setState("queue", [])
   abort?.abort()
-  // Desk runs first: cut as stopped, they start no new agent while their agents stop.
+  // Các lượt chạy desk trước tiên: bị cắt ở trạng thái đã dừng, chúng không khởi động agent mới nào trong khi các agent của chúng dừng.
   runtime.desk.stopAll()
   runtime.subagents.stopAll()
   await startSession(runtime, "clear")
@@ -151,10 +151,10 @@ function lineIndex(predicate: (line: Line) => boolean) {
 }
 
 /**
- * Compact the conversation (see core/compact.ts). Runs like a turn: esc stops it, /new
- * discards it. On failure the history is left as is (or only pruned). "idle": the user has
- * been away (idleCompact); it summarizes above `state.idleCompactMinTokens` rather than the
- * auto threshold, and is recorded and counted as an auto compaction.
+ * Nén (compact) cuộc hội thoại (xem core/compact.ts). Chạy giống một lượt: esc dừng nó, /new
+ * hủy bỏ nó. Khi thất bại, lịch sử được giữ nguyên (hoặc chỉ được cắt tỉa). "idle": người dùng đã
+ * vắng mặt (idleCompact); nó tóm tắt khi vượt `state.idleCompactMinTokens` thay vì
+ * ngưỡng auto, và được ghi lại và đếm như một lần nén tự động.
  */
 export async function compact(runtime: Runtime, trigger: "auto" | "manual" | "idle", instructions?: string, projected?: number, force = false): Promise<boolean> {
   if (state.history.length === 0) {
@@ -167,10 +167,10 @@ export async function compact(runtime: Runtime, trigger: "auto" | "manual" | "id
   const limits = contextLimits()
   setState({ streaming: true, compacting: true, activity: startActivity({ compacting: true }) })
   try {
-    // The summary request must not carry what the user deleted: mask first (recorded once), and hand the
-    // compaction what would be sent. Blocks held then stay held in the part kept after compaction.
+    // Request tóm tắt không được mang theo những gì người dùng đã xóa: che (mask) trước (ghi lại một lần), và đưa cho
+    // bước nén những gì sẽ được gửi đi. Các block bị giữ lúc đó vẫn bị giữ trong phần được giữ lại sau khi nén.
     const masked = await redactHistory(state.history, runtime.redaction)
-    // /new or a stop while the store was read: the history and the session are no longer this one's.
+    // /new hoặc một lần dừng trong lúc đọc store: lịch sử và session không còn là của lần này nữa.
     if (epoch !== mine || controller.signal.aborted) return false
     if (masked.record.length > 0) {
       setState("history", masked.kept)
@@ -179,7 +179,7 @@ export async function compact(runtime: Runtime, trigger: "auto" | "manual" | "id
     const held = heldLine(masked.temporary)
     if (held) pushLine(held)
     const result = await compactHistory(masked.sent, {
-      // Auto: what the next request would hold, including the message being sent.
+      // Auto: những gì request tiếp theo sẽ chứa, bao gồm cả tin nhắn đang được gửi.
       contextTokens: projected ?? state.contextTokens,
       onSummarize: () =>
         pushLine({
@@ -192,12 +192,12 @@ export async function compact(runtime: Runtime, trigger: "auto" | "manual" | "id
                 : "Đang tóm tắt hội thoại (dùng 1 request)…",
         }),
       limits,
-      // Forced after a context-overflow error: summarize even if the estimate is below the threshold.
+      // Bị ép sau một lỗi tràn context: tóm tắt ngay cả khi ước lượng thấp hơn ngưỡng.
       manual: trigger === "manual" || force,
       summarizeAbove: trigger === "idle" ? state.idleCompactMinTokens : undefined,
       instructions,
       summarize: async (head, extra) => {
-        // One request: <analysis> scratchpad then <summary> (Claude Code); lean when the head is huge.
+        // Một request: scratchpad <analysis> rồi đến <summary> (Claude Code); bản gọn khi phần đầu quá lớn.
         const lean = tokensOf(head) > COMPACT_LEAN_TOKENS
         const text = await summarizeConversation({
           head,
@@ -207,7 +207,7 @@ export async function compact(runtime: Runtime, trigger: "auto" | "manual" | "id
           registry: runtime.registry,
           sessionId: currentSession().id,
           memory: runtime.memory,
-          // Read leniently there: compaction never holds, and shares the turn's system prefix.
+          // Đọc theo cách dễ dãi ở đó: bước nén không bao giờ giữ lại, và dùng chung tiền tố system của lượt.
           constraints: runtime.constraints,
           serverInstructions: () => runtime.mcp.instructions(),
           signal: controller.signal,
@@ -223,8 +223,8 @@ export async function compact(runtime: Runtime, trigger: "auto" | "manual" | "id
       return false
     }
     if (result.summary !== undefined || result.pruned > 0) {
-      // The clock reminder lived in the dropped turns: send it again next turn.
-      // The cached prefix is gone with the old messages.
+      // Lời nhắc đồng hồ nằm trong các lượt đã bị bỏ: gửi lại nó ở lượt tiếp theo.
+      // Tiền tố đã cache mất cùng với các tin nhắn cũ.
       setState({ history: result.messages, contextTokens: result.after, contextEstimated: true, clock: undefined, ...NO_CACHE_USAGE })
       recordCompact({ trigger: trigger === "manual" ? "manual" : "auto", before: result.before, after: result.after, messages: result.messages })
       pushLine({ kind: "compact", summary: result.summary, before: result.before, after: result.after, pruned: result.pruned })
@@ -238,7 +238,7 @@ export async function compact(runtime: Runtime, trigger: "auto" | "manual" | "id
         }
       }
     } else setState("compactFailures", 0)
-    // Still above the threshold: do not pay for another compaction until the context grows.
+    // Vẫn trên ngưỡng: không trả tiền cho một lần nén nữa cho đến khi context tăng lên.
     setState("compactFloor", limits && result.after >= limits.threshold ? result.after : undefined)
   } finally {
     if (epoch === mine) setState({ streaming: false, compacting: false, activity: undefined })
@@ -247,22 +247,22 @@ export async function compact(runtime: Runtime, trigger: "auto" | "manual" | "id
   return true
 }
 
-/** The turn being answered, so exit can wait for it to be saved. */
+/** Lượt đang được trả lời, để lúc thoát có thể chờ nó được lưu. */
 let inflight: Promise<void> | undefined
 
-/** Idle compaction (core/idle-compact.ts): armed while nothing runs, at most once per idle spell. */
+/** Nén khi rảnh (core/idle-compact.ts): được kích hoạt khi không có gì chạy, nhiều nhất một lần mỗi đợt rảnh. */
 const idleTimer = new IdleTimer()
 let idleSpent = false
 let armedMinutes = 0
-/** The session the timer and idleSpent belong to: another one (/resume, /clear) starts afresh. */
+/** Session mà timer và idleSpent thuộc về: một session khác (/resume, /clear) bắt đầu lại từ đầu. */
 let armedFor: string | undefined
 
-/** Tests fire the pending idle compaction at once instead of waiting minutes. */
+/** Các test kích hoạt ngay lần nén khi rảnh đang chờ thay vì đợi vài phút. */
 export function idleTimerForTests() {
   return idleTimer
 }
 
-/** Keep the idle timer in step with the app: armed while idle with a conversation, else not. */
+/** Giữ timer rảnh đồng bộ với app: được kích hoạt khi rảnh và có cuộc hội thoại, nếu không thì không. */
 function syncIdleTimer(runtime: Runtime) {
   const session = currentSession().id
   if (armedFor !== session) {
@@ -272,7 +272,7 @@ function syncIdleTimer(runtime: Runtime) {
   }
   const idle = !state.streaming && !state.compacting && state.history.length > 0
   if (!idle || idleSpent || state.autoCompactOff || state.idleCompactMinutes <= 0) return idleTimer.disarm()
-  // A new setting from /config takes effect at once.
+  // Một thiết lập mới từ /config có hiệu lực ngay lập tức.
   if (!idleTimer.armed || armedMinutes !== state.idleCompactMinutes) {
     armedMinutes = state.idleCompactMinutes
     idleTimer.arm(armedMinutes * 60_000, () => void idleCompact(runtime))
@@ -280,10 +280,10 @@ function syncIdleTimer(runtime: Runtime) {
 }
 
 /**
- * The user has been away `idleCompactMinutes`: summarize a big conversation now, so the next
- * message does not resend it all to a provider whose prompt cache has expired. Waits instead
- * while something needs the user (a prompt, a dialog) or work is still running in the
- * background; a conversation that is small, or too short to summarize, is left alone.
+ * Người dùng đã vắng mặt `idleCompactMinutes`: tóm tắt một cuộc hội thoại lớn ngay bây giờ, để tin nhắn
+ * tiếp theo không gửi lại toàn bộ nó tới một provider có prompt cache đã hết hạn. Thay vào đó sẽ chờ
+ * khi có thứ cần người dùng (một prompt, một hộp thoại) hoặc vẫn còn việc đang chạy ở
+ * nền; một cuộc hội thoại nhỏ, hoặc quá ngắn để tóm tắt, thì được để yên.
  */
 async function idleCompact(runtime: Runtime) {
   if (state.streaming || state.compacting || state.history.length === 0) return
@@ -291,31 +291,31 @@ async function idleCompact(runtime: Runtime) {
   const busy =
     state.dialog || state.approval || state.question || state.deskApproval || inflight || state.queue.length > 0 || state.notices.length > 0
   const working = Object.values(state.agents).some((a) => a.status === "running" || a.status === "queued")
-  // Not now: try again after another idle spell.
+  // Không phải lúc này: thử lại sau một đợt rảnh khác.
   if (busy || working) return syncIdleTimer(runtime)
   if ((state.contextTokens ?? tokensOf(state.history)) < state.idleCompactMinTokens) return
   idleSpent = true
   await compact(runtime, "idle")
 }
 
-/** A message to send: the text for the model, what the transcript shows, pasted images. */
+/** Một tin nhắn để gửi: văn bản cho model, những gì transcript hiển thị, các ảnh đã dán. */
 type Outgoing = {
   text: string
   display?: string
   images?: PromptImage[]
   notice?: boolean
   desk?: DeskOptIn
-  /** The box's pills (pastes, images), to put back if the turn is held and then cancelled. */
+  /** Các pill của ô nhập (nội dung dán, ảnh), để đặt lại nếu lượt bị giữ rồi bị hủy. */
   saved?: Queued["saved"]
-  /** The background results this message carries, to queue again if it is held and then cancelled. */
+  /** Các kết quả nền mà tin nhắn này mang theo, để xếp hàng lại nếu nó bị giữ rồi bị hủy. */
   noticeTexts?: string[]
 }
 
 /**
- * Background subagent results go to the model on their own turn when nothing else is
- * going on (Claude Code's task notifications). They wait while an answer runs, a prompt
- * owns the keyboard or messages are queued, and after a failed turn until the user sends
- * something (a 429 must not loop).
+ * Kết quả của subagent chạy nền được gửi tới model trong một lượt riêng khi không có gì khác
+ * đang diễn ra (task notifications của Claude Code). Chúng chờ khi một câu trả lời đang chạy, khi một prompt
+ * đang nắm bàn phím hoặc có tin nhắn đang xếp hàng, và sau một lượt thất bại cho đến khi người dùng gửi
+ * gì đó (một lỗi 429 không được lặp vòng).
  */
 export function deliverNotices(runtime: Runtime) {
   if (state.notices.length === 0 || state.noticeHold || state.streaming || state.compacting) return
@@ -326,24 +326,24 @@ export function deliverNotices(runtime: Runtime) {
 }
 
 function send(runtime: Runtime, message: string | Outgoing) {
-  // Any turn (a typed message, a queued one, a background result) ends the idle wait.
+  // Bất kỳ lượt nào (tin nhắn đã gõ, tin nhắn đang xếp hàng, một kết quả nền) cũng kết thúc việc chờ rảnh.
   idleTimer.disarm()
   idleSpent = false
   let msg: Outgoing = typeof message === "string" ? { text: message } : message
-  // Undelivered subagent results ride in front of what the user typed.
+  // Các kết quả subagent chưa được chuyển đi đi kèm phía trước những gì người dùng đã gõ.
   if (!msg.notice && state.notices.length > 0) {
     msg = { ...msg, display: msg.display ?? msg.text, text: `${noticesMessage(state.notices)}\n\n${msg.text}`, noticeTexts: [...state.notices] }
     setState("notices", [])
   }
   if (!msg.notice) setState("noticeHold", false)
   const turn = (async () => {
-    // Files @-attached turns ago: their content goes once it adds up (resent every request).
+    // Các file được @-đính kèm từ nhiều lượt trước: nội dung của chúng bị bỏ một khi tích lũy đủ lớn (được gửi lại ở mọi request).
     const cleared = pruneAttachmentsForRequest(state.history, state.contextTokens)
     if (cleared) {
       setState({ history: cleared.messages, contextTokens: cleared.contextTokens, contextEstimated: true })
       say(`Đã dọn nội dung ${cleared.pruned} file gắn ở các lượt cũ để tiết kiệm context.`, "info")
     }
-    // Near the window: compact first, so this turn still fits.
+    // Gần chạm cửa sổ context: nén trước, để lượt này vẫn vừa.
     const config = await loadConfig()
     const projected =
       (state.contextTokens ?? tokensOf(state.history)) + estimateTokens(msg.text) + (msg.images?.length ?? 0) * IMAGE_TOKENS
@@ -372,18 +372,18 @@ function send(runtime: Runtime, message: string | Outgoing) {
 }
 
 /**
- * Sent after a turn that ran tools and then overflowed, once the conversation is compacted.
- * A reminder block: harness text, never shown as something the user typed (transcript.ts).
+ * Được gửi sau một lượt đã chạy tool rồi bị tràn, một khi cuộc hội thoại đã được nén.
+ * Một block nhắc nhở: văn bản của harness, không bao giờ hiển thị như thứ người dùng đã gõ (transcript.ts).
  */
 const CONTINUE_AFTER_OVERFLOW = `<${REMINDER_TAG}>
 Lượt trước bị ngắt vì hội thoại quá dài cho model; harness đã nén hội thoại. Tiếp tục yêu cầu gần nhất của người dùng từ chỗ đã làm được, không gọi lại tool đã có kết quả.
 </${REMINDER_TAG}>`
 
 /**
- * The provider said the request does not fit (Claude Code's reactive compact, opencode's
- * ContextOverflowError): compact even below the threshold, then try once more. A turn that
- * failed before any tool ran is sent again as is; one whose tools already ran is kept and
- * continued, so no tool runs twice.
+ * Provider báo request không vừa (reactive compact của Claude Code, ContextOverflowError của
+ * opencode): nén ngay cả khi dưới ngưỡng, rồi thử thêm một lần. Một lượt
+ * thất bại trước khi có tool nào chạy được gửi lại y nguyên; một lượt mà tool đã chạy thì được giữ và
+ * tiếp tục, nên không tool nào chạy hai lần.
  */
 async function recoverOverflow(runtime: Runtime, msg: Outgoing, how: "resend" | "continue"): Promise<boolean> {
   const mine = epoch
@@ -402,13 +402,13 @@ async function recoverOverflow(runtime: Runtime, msg: Outgoing, how: "resend" | 
 }
 
 let returnQueue: ((items: Queued[]) => void) | undefined
-/** Puts messages back into the box, ahead of its draft, without the "queued messages" flash. */
+/** Đặt các tin nhắn trở lại ô nhập, phía trước bản nháp của nó, không có hiệu ứng nháy "queued messages". */
 let restoreInput: ((items: Queued[]) => void) | undefined
 
 /**
- * A turn, and its card when it is held before sending (memory/binding: the profile or the constraints
- * could not be read): try again, run without the failed sources (this turn and the sub-agents it
- * starts only), or cancel. A retry after compacting goes through here too, so it gets the same card.
+ * Một lượt, và thẻ của nó khi nó bị giữ lại trước khi gửi (memory/binding: không đọc được profile hoặc các ràng buộc):
+ * thử lại, chạy mà không có các nguồn bị lỗi (chỉ cho lượt này và các sub-agent nó
+ * khởi động), hoặc hủy. Một lần thử lại sau khi nén cũng đi qua đây, nên nó nhận cùng một thẻ.
  */
 async function turnWithHolds(runtime: Runtime, msg: Outgoing, mode: { recover?: boolean; resend?: boolean }): Promise<boolean | "resend" | "continue"> {
   const mine = epoch
@@ -416,14 +416,14 @@ async function turnWithHolds(runtime: Runtime, msg: Outgoing, mode: { recover?: 
   let resend = mode.resend
   for (;;) {
     const result = await sendTurn(runtime, msg, { ...mode, resend, waive })
-    // Stopped while reading: nothing was sent, so it goes back like a cancel ("Đã dừng." is on screen).
+    // Bị dừng trong lúc đọc: chưa có gì được gửi, nên nó quay lại như một lần hủy ("Đã dừng." đang trên màn hình).
     if (result === "held-stopped") {
       giveBack(msg)
       return false
     }
     if (!(result instanceof TurnHeldError)) return result
     if (epoch !== mine) return false
-    // Too large for the model: no choice would help (the constraints are never cut); the line says why.
+    // Quá lớn đối với model: không lựa chọn nào giúp được (các ràng buộc không bao giờ bị cắt); dòng hiển thị cho biết lý do.
     if (result.hold.kind === "too-large") {
       giveBack(msg)
       return false
@@ -447,17 +447,17 @@ async function turnWithHolds(runtime: Runtime, msg: Outgoing, mode: { recover?: 
       giveBack(msg)
       return false
     }
-    // Only what failed is left out; a source that reads again next time is sent.
+    // Chỉ những gì bị lỗi mới bị bỏ ra; một nguồn đọc lại được ở lần sau thì được gửi.
     if (choice === "waive") waive = { profile: waive?.profile || !!hold.profile, constraints: waive?.constraints || !!hold.constraints }
-    // The question's line is on screen already.
+    // Dòng của câu hỏi đã có trên màn hình rồi.
     resend = true
   }
 }
 
 /**
- * A held turn that will not be sent: its line leaves the screen (the model never saw it) and its words
- * go back to the box once, ahead of what was typed meanwhile and of the draft. Background results it
- * carried wait again for the next message.
+ * Một lượt bị giữ sẽ không được gửi: dòng của nó rời khỏi màn hình (model chưa bao giờ thấy nó) và lời của nó
+ * quay lại ô nhập một lần, phía trước những gì đã gõ trong lúc đó và bản nháp. Các kết quả nền nó
+ * mang theo sẽ chờ lại tin nhắn tiếp theo.
  */
 function giveBack(msg: Outgoing) {
   if (!msg.notice) {
@@ -474,8 +474,8 @@ function giveBack(msg: Outgoing) {
 }
 
 /**
- * A turn ended. Messages typed meanwhile go next, one per turn; after a stop or an error
- * they return to the input instead, to be checked before sending (Claude Code).
+ * Một lượt đã kết thúc. Các tin nhắn gõ trong lúc đó được gửi tiếp, mỗi lượt một tin; sau một lần dừng hoặc lỗi
+ * chúng quay lại ô nhập thay vào đó, để được kiểm tra trước khi gửi (Claude Code).
  */
 function afterTurn(runtime: Runtime, ok: boolean) {
   if (state.streaming) return
@@ -491,20 +491,20 @@ function afterTurn(runtime: Runtime, ok: boolean) {
   void send(runtime, next!)
 }
 
-/** The terminal side of the app (attention.ts), set while the app is mounted. */
+/** Phía terminal của app (attention.ts), được đặt trong lúc app được mount. */
 let attention: Attention | undefined
 
-/** How long a first x on a subagent panel row waits for the second one. */
+/** Thời gian lần nhấn x đầu tiên trên một dòng panel subagent chờ lần nhấn thứ hai. */
 const STOP_WINDOW_MS = 2000
 
-/** Turns shorter than this end without a "✻ Xong sau …" line. */
+/** Các lượt ngắn hơn mức này kết thúc mà không có dòng "✻ Xong sau …". */
 const DONE_LINE_MS = 5000
-/** How long streamed text is buffered before it reaches the transcript (one frame at 30 fps). */
+/** Thời gian văn bản được stream được giữ trong buffer trước khi tới transcript (một frame ở 30 fps). */
 const FLUSH_MS = 32
 
 /**
- * Feed the working row: any event is a sign of life and ends a retry wait; deltas and tool
- * inputs estimate the output so far, and the provider's count replaces the estimate per step.
+ * Cập nhật dòng đang làm việc: bất kỳ sự kiện nào cũng là dấu hiệu còn sống và kết thúc việc chờ retry; các delta và
+ * input của tool ước lượng output đến lúc này, và số đếm của provider thay thế ước lượng theo từng bước.
  */
 function track(event: AgentEvent) {
   if (!state.activity) return
@@ -540,7 +540,7 @@ function track(event: AgentEvent) {
           break
         case "retry":
           a.retry = { attempt: event.attempt, max: event.max, until: event.until, label: event.label }
-          // A request cut mid-step may never send its calls' tool-end: no tool name left on the row.
+          // Một request bị cắt giữa bước có thể không bao giờ gửi tool-end cho các lời gọi của nó: không để lại tên tool nào trên dòng.
           a.tools = {}
           a.phase = undefined
           break
@@ -553,7 +553,7 @@ function track(event: AgentEvent) {
   )
 }
 
-/** Files the message @-mentions, read for the model; images only for a model that sees them. */
+/** Các file mà tin nhắn @-nhắc tới, được đọc cho model; ảnh chỉ cho model nhìn được ảnh. */
 function mentionsOf(runtime: Runtime, text: string) {
   if (!text.includes("@")) return undefined
   const target = state.provider && state.model ? { provider: state.catalog[state.provider]!, model: state.model } : undefined
@@ -566,46 +566,46 @@ function mentionsOf(runtime: Runtime, text: string) {
 }
 
 /**
- * One turn; true when it ran to the end (not stopped, no error, no /clear meanwhile).
- * `recover`: a context-overflow error returns how to retry after compacting (recoverOverflow)
- * instead of false; a turn that failed before any tool ran is then left out of history.
- * `resend`: the same message again, its line is already in the transcript.
+ * Một lượt; true khi nó chạy đến cuối (không bị dừng, không lỗi, không có /clear trong lúc đó).
+ * `recover`: một lỗi tràn context trả về cách retry sau khi nén (recoverOverflow)
+ * thay vì false; một lượt thất bại trước khi có tool nào chạy khi đó bị bỏ ra khỏi lịch sử.
+ * `resend`: gửi lại cùng tin nhắn, dòng của nó đã có trong transcript.
  */
 async function sendTurn(
   runtime: Runtime,
   msg: Outgoing,
   mode: { recover?: boolean; resend?: boolean; waive?: Waiver } = {},
 ): Promise<boolean | "resend" | "continue" | TurnHeldError | "held-stopped"> {
-  // A notification turn already has its "◆ Subagent nền …" lines.
+  // Một lượt thông báo đã có các dòng "◆ Subagent nền …" của nó.
   if (!msg.notice && !mode.resend) pushLine({ kind: "user", text: msg.display ?? msg.text })
   const userLine = msg.notice || mode.resend ? -1 : state.lines.length - 1
   const mine = epoch
   const live = () => epoch === mine
   let failed = false
-  /** This turn's requests, summed as their usage comes in. */
+  /** Các request của lượt này, được cộng dồn khi usage của chúng đến. */
   let turnCache: TurnCache | undefined
-  /** Held before sending (memory/binding): turnWithHolds shows the card. */
+  /** Bị giữ trước khi gửi (memory/binding): turnWithHolds hiển thị thẻ. */
   let held: TurnHeldError | undefined
-  /** Held, but the user had already stopped the turn while the sources were read: no card. */
+  /** Bị giữ, nhưng người dùng đã dừng lượt trong lúc các nguồn đang được đọc: không có thẻ. */
   let heldStopped = false
   let overflow: "resend" | "continue" | undefined
-  // The request asked for ultradesk (keyword, /<playbook>) and the model started a run.
+  // Request đã yêu cầu ultradesk (từ khóa, /<playbook>) và model đã bắt đầu một lượt chạy.
   let deskStarted = false
-  /** The stop gate gave up: the turn ends without an answer (the done line says so). */
+  /** Cổng dừng (stop gate) đã bỏ cuộc: lượt kết thúc mà không có câu trả lời (dòng hoàn tất nói rõ điều đó). */
   let unanswered = false
-  // Index of the assistant line currently receiving text; -1 after a tool call.
+  // Chỉ số của dòng assistant đang nhận văn bản; -1 sau một tool call.
   let current = -1
-  // Card blocks never show, not even while they stream (spec 007): one filter per assistant line.
+  // Các block thẻ không bao giờ hiển thị, kể cả khi đang stream (spec 007): mỗi dòng assistant một bộ lọc.
   let cards = cardStreamFilter()
-  /** The card this turn's answer ended with (the core checked it); named and noted when the turn is recorded. */
+  /** Thẻ mà câu trả lời của lượt này kết thúc bằng (core đã kiểm tra nó); được đặt tên và ghi chú khi lượt được ghi lại. */
   let cardDraft: CardDraft | undefined
   let madeCard: Card | undefined
   const edit = (index: number, fn: (line: any) => void) => {
     if (live() && index >= 0) setState(produce((s) => fn(s.lines[index])))
   }
-  // Text deltas are buffered and written once per frame (opencode batches its events the same
-  // way): one store write per token re-laid-out the answer for every token. Any other event
-  // flushes first, so lines keep their order.
+  // Các delta văn bản được giữ trong buffer và ghi một lần mỗi frame (opencode gộp các sự kiện của nó theo cùng
+  // cách): mỗi token một lần ghi store sẽ dàn lại bố cục câu trả lời cho từng token. Mọi sự kiện khác
+  // đều flush trước, để các dòng giữ đúng thứ tự.
   let pending = ""
   let flushTimer: ReturnType<typeof setTimeout> | undefined
   const flush = () => {
@@ -622,11 +622,11 @@ async function sendTurn(
     edit(current, (l) => (l.text += text))
   }
   /**
-   * Where the screen stood when each of the last model requests began: lines so far, and the
-   * assistant line then open with its length; [before the one before last, before the last, now].
-   * A retract (the stop gate dropped the text of the last `steps` requests) cuts the screen back:
-   * to before the last request, or, when that one wrote nothing and history lost the preamble
-   * beside the previous request's tool calls, to before that one.
+   * Màn hình đang ở đâu khi mỗi request model gần nhất bắt đầu: số dòng tới lúc đó, và
+   * dòng assistant đang mở lúc đó cùng độ dài của nó; [trước request áp chót, trước request cuối, hiện tại].
+   * Một lần rút lại (retract — stop gate đã bỏ văn bản của `steps` request cuối) cắt màn hình trở lại:
+   * tới trước request cuối, hoặc, khi request đó không viết gì và lịch sử đã mất phần mở đầu
+   * bên cạnh các tool call của request trước, tới trước request đó.
    */
   type StepMark = { lines: number; current: number; length: number }
   const mark = (): StepMark => {
@@ -639,14 +639,14 @@ async function sendTurn(
     if (flushTimer) clearTimeout(flushTimer)
     flushTimer = undefined
     cards = cardStreamFilter()
-    // stepMarks[2] is where the request still streaming began (0: a stream cut mid-step).
+    // stepMarks[2] là nơi request vẫn đang stream bắt đầu (0: một stream bị cắt giữa bước).
     const from = stepMarks[2 - steps]!
     if (live()) {
       setState(
         produce((s) => {
           const open = s.lines[from.current]
           if (from.current >= 0 && open?.kind === "assistant") open.text = open.text.slice(0, from.length)
-          // Only the dropped request's text goes: its tool lines (a todo_write beside a draft) stay.
+          // Chỉ văn bản của request bị bỏ mới bị xóa: các dòng tool của nó (một todo_write cạnh một bản nháp) vẫn ở lại.
           s.lines = s.lines.filter((l, i) => i < from.lines || l.kind !== "assistant")
         }),
       )
@@ -658,7 +658,7 @@ async function sendTurn(
     pending += cards.end()
     cards = cardStreamFilter()
     flush()
-    // Echoed todo status lines leave the screen as they leave history (loop/stop-gate.ts).
+    // Các dòng trạng thái todo được lặp lại rời khỏi màn hình khi chúng rời khỏi lịch sử (loop/stop-gate.ts).
     edit(current, (l) => {
       l.text = stripEchoes(l.text)
       l.done = true
@@ -666,26 +666,26 @@ async function sendTurn(
     current = -1
   }
 
-  // todo_write inputs by call id; the panel updates only once a call is accepted.
+  // Input của todo_write theo call id; panel chỉ cập nhật một khi lời gọi được chấp nhận.
   const todoCalls = new Map<string, unknown>()
 
   const controller = new AbortController()
   abort = controller
   setState({ streaming: true, activity: startActivity() })
-  // The temp folder is made on the first turn (no empty folder for a session that never
-  // chats), and again after the OS emptied the temp dir; its size is measured now and then.
+  // Thư mục tạm được tạo ở lượt đầu tiên (không có thư mục rỗng cho một session không bao giờ
+  // chat), và lại được tạo sau khi OS dọn sạch thư mục temp; kích thước của nó thỉnh thoảng được đo.
   await scratchTurnStart(runtime)
   try {
-    // @-mentions in what the user typed (not in pasted text: code there is full of "@").
+    // Các @-mention trong những gì người dùng đã gõ (không tính trong văn bản dán vào: code ở đó đầy dấu "@").
     const attached = msg.notice ? undefined : await mentionsOf(runtime, msg.display ?? msg.text)
     if (attached && attached.files.length > 0) edit(userLine, (l) => (l.files = attached.files))
     if (!live() || controller.signal.aborted) return false
-    // Desk runs are allowed by what the user did (keyword, /desk on, /<playbook>), never by a notice.
+    // Các lượt chạy desk được cho phép bởi hành động của người dùng (từ khóa, /desk on, /<playbook>), không bao giờ bởi một thông báo.
     const optIn: DeskOptIn | undefined = msg.notice || PLAYBOOKS.length === 0 ? undefined : (msg.desk ?? (state.deskMode ? "session" : undefined))
     runtime.deskOptIn = optIn
-    // Sub-agents started in this turn take the same choice (SubagentManager reads it at start).
+    // Các sub-agent khởi động trong lượt này nhận cùng lựa chọn (SubagentManager đọc nó lúc khởi động).
     runtime.turnWaiver = mode.waive
-    // Cards follow the notebook's switch in /config, read for each turn (spec 007).
+    // Các thẻ theo công tắc của notebook trong /config, được đọc cho mỗi lượt (spec 007).
     const cardConfig = await loadConfig()
     const cardsOn = runtime.memory.id === "notebook" && cardsSwitchOn(cardConfig)
     const autoSave = cardsOn && cardsAutoSave(cardConfig)
@@ -703,7 +703,7 @@ async function sendTurn(
       registry: runtime.registry,
       signal: controller.signal,
       sessionId: currentSession().id,
-      // A notification is harness text, not the user's: no user-prompt hooks on it.
+      // Một thông báo là văn bản của harness, không phải của người dùng: không chạy hook user-prompt nào trên nó.
       hooks: msg.notice ? undefined : runtime.hooks,
       memory: runtime.memory,
       constraints: runtime.constraints,
@@ -749,14 +749,14 @@ async function sendTurn(
           pushLine({ kind: "info", text: event.text })
           break
         case "step":
-          // Pending text was flushed above: the screen as the next request begins.
+          // Văn bản đang chờ đã được flush ở trên: màn hình lúc request tiếp theo bắt đầu.
           stepMarks = [stepMarks[1], stepMarks[2], mark()]
           break
         case "retract":
           retract(event.steps)
           break
         case "memory-redaction": {
-          // Masks the store confirmed replace the history for good; held ones were only in what was sent.
+          // Các mask mà store đã xác nhận thay thế lịch sử vĩnh viễn; các mask bị giữ chỉ nằm trong những gì đã gửi.
           if (event.record.length > 0) {
             setState("history", event.kept)
             recordRedaction(event.record)
@@ -766,9 +766,9 @@ async function sendTurn(
           break
         }
         case "step-usage": {
-          // Live during a long tool loop: each step's prompt plus its answer (opencode).
+          // Cập nhật trực tiếp trong một vòng lặp tool dài: prompt của mỗi bước cộng với câu trả lời của nó (opencode).
           if (event.inputTokens > 0) setState({ contextTokens: event.inputTokens + event.outputTokens, contextEstimated: false })
-          // The provider's cache split of this request, and of the turn so far (/context).
+          // Phần chia cache của provider cho request này, và cho lượt tính đến giờ (/context).
           const request = requestCache(event, Date.now(), state.lastRequest)
           turnCache = addToTurn(turnCache, request)
           setState({ lastRequest: request, lastTurnCache: turnCache })
@@ -785,13 +785,13 @@ async function sendTurn(
           }
           break
         case "done":
-          // Overflowed before any tool ran: nothing worth keeping, the message is sent again.
+          // Bị tràn trước khi có tool nào chạy: không có gì đáng giữ, tin nhắn được gửi lại.
           if (overflow && !event.messages.some((m) => m.role === "tool")) break
           if (overflow) overflow = "continue"
           if (event.usage) setState({ contextTokens: event.usage.contextTokens, contextEstimated: event.usage.estimated })
           if (event.messages.length > 0) {
             setState("history", (history) => [...history, ...event.messages])
-            // Before the turn is queued: the card is written with it, named after its number.
+            // Trước khi lượt được đưa vào hàng đợi: thẻ được ghi cùng với nó, đặt tên theo số thứ tự của nó.
             if (cardDraft) madeCard = takeCard(cardDraft)
             cardDraft = undefined
             recordTurn(event.messages, event.usage?.contextTokens, { recoveries: event.recoveries, unanswered: event.unanswered, retiredTodos: event.retiredTodos, dataGaps: event.dataGaps, ungrounded: event.ungrounded })
@@ -808,15 +808,15 @@ async function sendTurn(
     flush()
     if (live() && madeCard) {
       closeText()
-      // Never takes the keys: the user's next keystroke belongs to the prompt (an "x" there must not dismiss
-      // the card). It is saved or dismissed in /memory, on the Gợi ý tab.
+      // Không bao giờ chiếm phím: lần gõ phím tiếp theo của người dùng thuộc về prompt (một chữ "x" ở đó không được làm đóng
+      // thẻ). Nó được lưu hoặc bỏ đi trong /memory, ở tab Gợi ý.
       pushLine({ kind: "card", card: madeCard, state: "pending" })
       if (autoSave) autoSaveCard(runtime.memory, madeCard)
     }
     madeCard = undefined
     if (live() && controller.signal.aborted) pushLine({ kind: "info", text: "Đã dừng." })
   } catch (error) {
-    // Setup problems (no provider, model or key) are thrown before the turn starts.
+    // Các lỗi thiết lập (không có provider, model hoặc key) được ném ra trước khi lượt bắt đầu.
     failed = true
     flush()
     if (error instanceof TurnHeldError && error.role === "main" && controller.signal.aborted) {
@@ -824,45 +824,45 @@ async function sendTurn(
       if (live()) pushLine({ kind: "info", text: "Đã dừng." })
     } else if (error instanceof TurnHeldError && error.role === "main") {
       held = error
-      // Unreadable: the card says it. Too large: no card, this line says it.
+      // Không đọc được: thẻ sẽ nói điều đó. Quá lớn: không có thẻ, dòng này nói điều đó.
       if (live() && error.hold.kind === "too-large") pushLine({ kind: "error", text: error.message })
     } else if (live()) pushLine({ kind: "error", text: describeError(error) })
   } finally {
     runtime.turnWaiver = undefined
-    // After /clear the buffer belongs to nothing; never let its timer fire into a later turn.
+    // Sau /clear, buffer không thuộc về gì cả; không bao giờ để timer của nó kích hoạt vào một lượt sau.
     clearTimeout(flushTimer)
     if (!live()) pending = ""
     const worked = state.activity ? activeMs(state.activity, now()) : 0
     if (live()) {
       closeText()
-      // The user asked for ultradesk in this message but the model ran no playbook: say so,
-      // or nothing on screen tells the run never started (/desk on has its mode-line pill).
+      // Người dùng đã yêu cầu ultradesk trong tin nhắn này nhưng model không chạy playbook nào: nói ra điều đó,
+      // nếu không thì không có gì trên màn hình cho biết lượt chạy chưa bao giờ bắt đầu (/desk on có pill riêng trên dòng mode).
       if (msg.desk && msg.desk !== "session" && !deskStarted && !failed && !controller.signal.aborted && PLAYBOOKS.length > 0) {
         pushLine({ kind: "info", text: deskSkippedNote(msg.desk, PLAYBOOKS) })
       }
-      // Someone looking at another window hears that the answer (or the error) is in.
-      // A held turn says why it waits (the last line on screen is the previous answer).
+      // Người đang nhìn sang một cửa sổ khác sẽ nghe báo rằng câu trả lời (hoặc lỗi) đã có.
+      // Một lượt bị giữ cho biết vì sao nó chờ (dòng cuối cùng trên màn hình là câu trả lời trước đó).
       if (held && !msg.notice) attention?.attention("error", held.message.replace(/\s+/g, " ").trim().slice(0, 120))
       else if (!controller.signal.aborted && !msg.notice && !overflow) {
         const last = state.lines.findLast((l) => l.kind === "assistant" || l.kind === "error")
         const text = last && "text" in last ? last.text.replace(/\s+/g, " ").trim().slice(0, 120) : ""
         attention?.attention(failed ? "error" : "done", failed ? `Lỗi: ${text}` : text || "Đã trả lời xong")
       }
-      // A long turn that ran to the end says how long it took (Claude Code's "Worked for").
+      // Một lượt dài đã chạy đến cuối cho biết nó mất bao lâu ("Worked for" của Claude Code).
       if (!failed && !controller.signal.aborted && (worked >= DONE_LINE_MS || unanswered)) {
         pushLine({ kind: "done", ms: worked, background: backgroundRunning() || undefined, ...(unanswered ? { unanswered } : {}) })
       }
-      // The temp folder passed a size step: said under this answer, once per step.
+      // Thư mục tạm đã vượt qua một mốc kích thước: được báo dưới câu trả lời này, mỗi mốc một lần.
       const scratchWarning = await scratchTurnWarning(runtime)
       if (scratchWarning && live()) pushLine({ kind: "warning", text: scratchWarning })
-      // Tools still marked running never got a result (aborted turn).
+      // Các tool vẫn đang được đánh dấu là đang chạy chưa bao giờ nhận được kết quả (lượt bị hủy giữa chừng).
       setState(
         produce((s) => {
           for (const l of s.lines) if (l.kind === "tool" && l.status === "running") Object.assign(l, { status: "error", output: "Đã dừng." })
         }),
       )
     }
-    // History now holds the accepted calls (or, after an abort, none of this turn's).
+    // Lịch sử lúc này chứa các lời gọi đã được chấp nhận (hoặc, sau một lần hủy, không có lời gọi nào của lượt này).
     setState("liveTodos", undefined)
     setState({ streaming: false, activity: undefined })
     if (abort === controller) abort = undefined
@@ -876,7 +876,7 @@ async function sendTurn(
 export function App(props: {
   runtime: Runtime
   resume?: string
-  /** Tests replace the final step (destroy the renderer, end the process). */
+  /** Các test thay thế bước cuối cùng (hủy renderer, kết thúc process). */
   onExit?: () => void
 }) {
   const renderer = useRenderer()
@@ -884,14 +884,14 @@ export function App(props: {
   const [draft, setDraft] = createSignal("")
   const [selected, setSelected] = createSignal(0)
   /**
-   * Who owns the keyboard instead of the prompt: an approval or a question from the model.
-   * Every rule that hides the prompt, closes dialogs or reroutes Esc goes through this.
+   * Ai nắm bàn phím thay cho prompt: một yêu cầu chấp thuận hoặc một câu hỏi từ model.
+   * Mọi quy tắc ẩn prompt, đóng hộp thoại hoặc chuyển hướng Esc đều đi qua đây.
    */
   const owner = () => (state.yoloWarning ? "yolo" : undefined) ?? state.approval ?? state.question ?? state.folderTrust ?? state.autoOptIn ?? state.deskApproval ?? state.turnHold
-  /** The subagent panel's rows (ticks once a second so finished agents leave). */
+  /** Các dòng của panel subagent (tick mỗi giây một lần để các agent đã xong rời đi). */
   const panelTick = useNow(1000)
   const panelList = createMemo(() => panelAgents(panelTick()))
-  // The selected row stays on the list as it changes; an empty panel gives the keys back.
+  // Dòng đang chọn vẫn nằm trong danh sách khi danh sách thay đổi; một panel trống trả lại phím.
   createEffect(() => {
     const at = state.panelFocus
     if (at === undefined) return
@@ -899,14 +899,14 @@ export function App(props: {
     if (n === 0 || owner() || state.dialog) setState("panelFocus", undefined)
     else if (at >= n) setState("panelFocus", n - 1)
   })
-  /** Draft at which Esc closed the "/" list; it reopens as soon as the draft changes. */
+  /** Bản nháp tại thời điểm Esc đóng danh sách "/"; nó mở lại ngay khi bản nháp thay đổi. */
   const [dismissedFor, setDismissedFor] = createSignal<string>()
   let input: TextareaRenderable | undefined
 
   /**
-   * Leave: stop the running answer and wait — under one 2 s deadline — for it to be saved,
-   * the session-end hook and MCP servers to stop (no orphaned child process), then restore
-   * the terminal.
+   * Rời đi: dừng câu trả lời đang chạy và chờ — trong một hạn chót 2 s duy nhất — cho nó được lưu,
+   * hook session-end và các MCP server dừng lại (không để lại process con mồ côi), rồi khôi phục
+   * terminal.
    */
   const exit = async () => {
     if (state.exiting) return
@@ -916,13 +916,13 @@ export function App(props: {
     props.runtime.desk.stopAll()
     props.runtime.subagents.stopAll()
     const deadline = Date.now() + 2000
-    // Said after the terminal is restored; set when the session's writes did not all land.
+    // Được báo sau khi terminal đã được khôi phục; được đặt khi không phải mọi thao tác ghi của session đều hoàn tất.
     let unsaved: string | undefined
     let settled = false
     await Promise.race([
       Promise.all([
-        // Waits for the aborted answer too: it queues its turn when it ends, so the wait for
-        // writes starts after it.
+        // Cũng chờ cả câu trả lời đã bị hủy: nó đưa lượt của nó vào hàng đợi khi kết thúc, nên việc chờ
+        // các thao tác ghi bắt đầu sau nó.
         (inflight ?? Promise.resolve()).then(async () => {
           unsaved = await settleForExit(Math.max(100, deadline - Date.now() - 50))
           settled = true
@@ -934,10 +934,10 @@ export function App(props: {
       ]),
       new Promise((r) => setTimeout(r, 2000)),
     ])
-    // The wait ran out before the writes were looked at (an aborted answer slow to end): say so only
-    // when the session does have something waiting.
+    // Hết thời gian chờ trước khi các thao tác ghi được kiểm tra (một câu trả lời bị hủy kết thúc chậm): chỉ báo ra
+    // khi session thật sự có thứ đang chờ.
     if (!settled) unsaved = exitTimeoutLine(currentSession())
-    // The notebook's store stays locked on Windows while open; session-end also fires on /clear, so not there.
+    // Store của notebook bị khóa trên Windows khi đang mở; session-end cũng kích hoạt khi /clear, nên không đặt ở đó.
     closeMemory(props.runtime)
     attention?.clear()
     renderer.destroy()
@@ -948,11 +948,11 @@ export function App(props: {
   onCleanup(() => onExitRequest(undefined))
 
   /**
-   * Copy what the mouse highlighted (opencode's copy-on-select); true when something was
-   * copied. `keep` leaves the highlight in place.
+   * Sao chép những gì chuột đã bôi đen (copy-on-select của opencode); true khi có gì đó được
+   * sao chép. `keep` giữ nguyên vùng bôi đen.
    */
   function copySelection(keep = false) {
-    // Inside the prompt a pill copies as what it holds, not as its label (#353).
+    // Bên trong prompt, một pill được sao chép thành nội dung nó chứa, không phải nhãn của nó (#353).
     const selected = renderer.getSelection()?.selectedRenderables ?? []
     const inPrompt = !!input && input.hasSelection() && selected.length > 0 && selected.every((r) => r === input)
     const range = inPrompt ? input!.getSelection() : null
@@ -963,13 +963,13 @@ export function App(props: {
     flash(`Đã copy ${[...text].length} ký tự`, 2000, "success")
     return true
   }
-  // A finished drag copies at once — no keystroke needed, like Claude Code in a terminal.
+  // Một thao tác kéo đã xong được sao chép ngay — không cần gõ phím, giống Claude Code trong terminal.
   const onSelection = () => {
-    // Text highlighted inside the prompt stays highlighted, so typing or Backspace
-    // replaces it as in a document editor.
+    // Văn bản bôi đen bên trong prompt vẫn được bôi đen, nên gõ phím hoặc Backspace
+    // sẽ thay thế nó như trong một trình soạn thảo văn bản.
     const selected = renderer.getSelection()?.selectedRenderables ?? []
     copySelection(selected.length > 0 && selected.every((r) => r === input))
-    // A click/drag moves focus to what was clicked; typing must still go to the prompt.
+    // Một cú click/kéo chuyển focus tới thứ được click; việc gõ phím vẫn phải đi vào prompt.
     if (!state.dialog && !owner()) input?.focus()
   }
   renderer.on("selection", onSelection)
@@ -981,12 +981,12 @@ export function App(props: {
   })
   onCleanup(() => offMcp())
 
-  // Tools with side effects ask first. A pending question takes over the keyboard: any open
-  // dialog closes so its keys cannot also act on the prompt.
+  // Các tool có tác dụng phụ hỏi trước. Một câu hỏi đang chờ chiếm bàn phím: mọi hộp thoại
+  // đang mở đều đóng để các phím của nó không thể đồng thời tác động lên prompt.
   props.runtime.permissions.interactive = true
-  // Questions from the model (ask_user) take over the same way; approval goes first.
+  // Các câu hỏi từ model (ask_user) chiếm bàn phím theo cùng cách; yêu cầu chấp thuận được ưu tiên trước.
   props.runtime.questions.interactive = true
-  // The terminal hears what the agent does: progress ring, program status, notifications.
+  // Terminal được báo những gì agent làm: vòng tiến trình, trạng thái chương trình, thông báo.
   attention = terminalAttention(renderer, () => state.terminalNotify)
   const onFocus = () => attention?.focus(true)
   const onBlur = () => attention?.focus(false)
@@ -1006,7 +1006,7 @@ export function App(props: {
   })
   const offPending = props.runtime.permissions.onPending((pending) => setState("approvals", pending))
   const subagents = props.runtime.subagents
-  // Runs of a session no longer shown (/clear, /new) still report while they stop: ignore them.
+  // Các lượt chạy của một session không còn hiển thị (/clear, /new) vẫn báo cáo trong lúc dừng: bỏ qua chúng.
   const offAgents = subagents.onChange((view) => {
     if (view.sessionId === currentSession().id) setState("agents", view.id, reconcile(view))
   })
@@ -1016,7 +1016,7 @@ export function App(props: {
     pushLine({ kind: "chart", data: chart })
     currentSession().noteChart(callId, chart)
   })
-  // A background subagent finished: a line now, its result to the model when idle.
+  // Một subagent chạy nền đã xong: một dòng ngay bây giờ, kết quả của nó tới model khi rảnh.
   const offFinished = subagents.onFinished((view) => {
     if (view.sessionId !== currentSession().id) return
     const stats = `${view.toolCount} tool · ${fmtTokens(view.usage.input + view.usage.output)} token · ${fmtSeconds((view.endedAt ?? Date.now()) - (view.startedAt ?? view.createdAt))}`
@@ -1029,7 +1029,7 @@ export function App(props: {
   const offDesk = desk.onChange((view) => {
     if (view.sessionId === currentSession().id) setState("deskRuns", view.id, reconcile(view))
   })
-  // A desk run finished: one line and one notice for the whole run, never one per agent.
+  // Một lượt chạy desk đã xong: một dòng và một thông báo cho cả lượt chạy, không bao giờ mỗi agent một cái.
   const offDeskDone = desk.onFinished((view) => {
     if (view.sessionId !== currentSession().id) return
     const status = DESK_STATUS[view.status]
@@ -1091,12 +1091,12 @@ export function App(props: {
     props.runtime.permissions.denyAll()
   })
 
-  // Subscribed before anything below awaits: a download that lands while the session starts is
-  // not lost. A new copy replaces the old one whole (models it dropped go too), and the providers
-  // with a key are counted again: a provider new to the catalog may have its env var set.
-  // Until onMount has set the first catalog it takes the newest one itself (currentCatalog), so a
-  // copy that lands earlier only marks the providers to be counted again then: setting the catalog
-  // first would let it pass for "startup done" while the provider and model are still unset.
+  // Được đăng ký trước khi bất cứ thứ gì bên dưới await: một bản tải xuống đến trong lúc session khởi động sẽ
+  // không bị mất. Một bản mới thay thế toàn bộ bản cũ (các model nó bỏ đi cũng bị bỏ theo), và các provider
+  // có key được đếm lại: một provider mới với catalog có thể đã có env var được đặt.
+  // Cho đến khi onMount đặt catalog đầu tiên, nó tự lấy bản mới nhất (currentCatalog), nên một
+  // bản đến sớm hơn chỉ đánh dấu các provider cần đếm lại lúc đó: đặt catalog
+  // trước sẽ khiến nó bị coi là "khởi động xong" trong khi provider và model vẫn chưa được đặt.
   let catalogSet = false
   let catalogMissed = false
   const recountConnected = () => void connectedProviders().then((connected) => setState({ connected }))
@@ -1109,7 +1109,7 @@ export function App(props: {
 
   onMount(async () => {
     void props.runtime.mcp.start()
-    // The folder's own skills/agents wait for the user to trust it (src/core/folder-trust.ts).
+    // Các skill/agent riêng của thư mục chờ người dùng tin cậy nó (src/core/folder-trust.ts).
     const folder = props.runtime.mcp.cwd
     const extras = await projectExtras(folder)
     const allowed = !extras || (await new FolderTrust().isTrusted(folder))
@@ -1121,13 +1121,13 @@ export function App(props: {
       loadModelPrefs(),
     ])
     const connected = await connectedProviders()
-    // A key from an env var counts as connected even before /connect is used.
+    // Một key từ env var được tính là đã kết nối ngay cả trước khi dùng /connect.
     setState({
       provider: config.provider ?? connected[0],
       model: config.model,
       skills: skillSet.skills,
       skillProblems: skillSet.problems,
-      // A newer copy may have come in while the rest loaded.
+      // Một bản mới hơn có thể đã đến trong lúc phần còn lại đang tải.
       catalog: currentCatalog() ?? catalog,
       connected,
       compactCap: config.compactWindow,
@@ -1138,7 +1138,7 @@ export function App(props: {
       pasteBurst: config.ui?.pasteBurst === true,
       scroll: scrollSetting(config.ui),
       autoCompactOff: config.autoCompact === "off",
-      // The raw setting: "Tự nén hội thoại" off is state.autoCompactOff, which the timer follows.
+      // Thiết lập thô: "Tự nén hội thoại" tắt là state.autoCompactOff, thứ mà timer tuân theo.
       idleCompactMinutes: idleCompactSettings({ idleCompact: config.idleCompact }).minutes,
       idleCompactMinTokens: idleCompactSettings({ idleCompact: config.idleCompact }).minTokens,
       autoAcknowledged: config.permissions?.autoAcknowledged === true,
@@ -1149,10 +1149,10 @@ export function App(props: {
     })
     catalogSet = true
     if (catalogMissed) recountConnected()
-    // The level saved for the model the session opens on (needs the catalog set just above).
+    // Mức được lưu cho model mà session mở ra (cần catalog vừa được đặt ngay phía trên).
     setState("effort", rememberedEffort(state.provider, state.model))
     void announceUpdate(config)
-    // Set to open in ▸▸ auto without ever having said yes (config or /config): ask now.
+    // Được đặt để mở ở ▸▸ auto mà chưa từng đồng ý (config hoặc /config): hỏi ngay bây giờ.
     if (config.permissions?.defaultMode === "auto" && !state.autoAcknowledged) setState("autoOptIn", { from: props.runtime.permissions.mode })
     attachSubagents(props.runtime)
     await reloadAgents(props.runtime)
@@ -1163,24 +1163,24 @@ export function App(props: {
     setState("agentSlots", props.runtime.subagents.limiter.stats())
     if (props.resume) await resumeFromArgs(props.runtime, props.resume)
     else await props.runtime.hooks.emit({ type: "session-start", sessionId: currentSession().id, source: "startup" })
-    // After the session is known: a resumed one keeps its temp folder however old it is.
+    // Sau khi đã biết session: một session được resume giữ thư mục tạm của nó dù cũ đến đâu.
     void pruneOldScratch(props.runtime)
     if (skillSet.problems.length > 0) {
       pushLine({ kind: "error", text: `${skillSet.problems.length} skill bị lỗi và không được nạp. Xem /skills.` })
     }
-    // A config still naming the removed legacy memory: written back as the notebook and said once (spec 007).
+    // Một config vẫn nêu tên memory cũ đã bị gỡ bỏ: được ghi lại thành notebook và báo một lần (spec 007).
     const moved = await migrateLegacyMemory(props.runtime.home).catch(() => undefined)
     if (moved) pushLine({ kind: "info", text: moved })
-    // The shell sandbox (#352): said once at start, a warning when it cannot isolate (Windows) or cannot run.
+    // Sandbox của shell (#352): báo một lần lúc khởi động, cảnh báo khi nó không thể cô lập (Windows) hoặc không thể chạy.
     const sandboxLine = sandboxNotice(props.runtime.shellSandbox, props.runtime.shellSandbox ? probeSandbox() : undefined, { bypass: props.runtime.permissions.bypassAvailable })
     if (sandboxLine) pushLine({ kind: sandboxLine.level, text: sandboxLine.text })
-    // A notebook that did not open says why at once (chat still works); it is also in /config and /memory.
+    // Một notebook không mở được sẽ báo lý do ngay (chat vẫn hoạt động); điều đó cũng có trong /config và /memory.
     if (props.runtime.memory.id === "notebook") {
       for (const problem of props.runtime.memory.problems?.() ?? []) pushLine({ kind: "error", text: problem })
     }
   })
 
-  /** MCP prompts as `/server:prompt` commands, from every connected server. */
+  /** Các MCP prompt dưới dạng lệnh `/server:prompt`, từ mọi server đã kết nối. */
   const promptCommands = createMemo<(CommandInfo & { server: string; prompt: string })[]>(() =>
     state.mcp.flatMap((s) =>
       s.state === "connected"
@@ -1196,14 +1196,14 @@ export function App(props: {
     ),
   )
 
-  /** /<playbook>: ask the model to run that playbook for the rest of the line (an opt-in). */
+  /** /<playbook>: yêu cầu model chạy playbook đó cho phần còn lại của dòng (một lựa chọn chủ động bật). */
   const playbookCommands: CommandInfo[] = PLAYBOOKS.map((p) => ({ name: p.meta.name, args: "<yêu cầu>", argsRequired: true, description: `Ultradesk: ${p.meta.description.split("\n")[0]}` }))
   const allCommands = createMemo<CommandInfo[]>(() => [...withPlaybooks(COMMANDS, playbookCommands), ...promptCommands()])
 
   /**
-   * The "/" list, Claude Code style: open while the draft is "/" + a command name (no
-   * space yet), ranked (exact, prefix, substring, description), and closed by Esc until
-   * the draft changes.
+   * Danh sách "/", theo kiểu Claude Code: mở khi bản nháp là "/" + một tên lệnh (chưa có
+   * dấu cách), được xếp hạng (khớp chính xác, tiền tố, chuỗi con, mô tả), và bị Esc đóng cho đến khi
+   * bản nháp thay đổi.
    */
   const suggestions = createMemo(() => {
     const d = draft()
@@ -1214,14 +1214,14 @@ export function App(props: {
   const allCommandItems = createMemo(() => allCommands().map((c) => commandItem(c)))
 
   /**
-   * The `@` list (Claude Code, opencode): open while the word before the cursor starts with
-   * `@`, files and folders of the workspace ranked against what follows, closed by Esc until
-   * the draft changes.
+   * Danh sách `@` (Claude Code, opencode): mở khi từ trước con trỏ bắt đầu bằng
+   * `@`, các file và thư mục của workspace được xếp hạng theo phần phía sau, bị Esc đóng cho đến khi
+   * bản nháp thay đổi.
    */
   const [cursor, setCursor] = createSignal(0)
-  // Every root: /add-dir folders are indexed too, by absolute path (#345).
+  // Mọi thư mục gốc: các thư mục /add-dir cũng được đánh chỉ mục, theo đường dẫn tuyệt đối (#345).
   const fileIndex = new WorkspaceIndex(() => props.runtime.workspace.roots(), props.runtime.workspace.env())
-  // Paths in the transcript link to files of the same roots (OSC 8).
+  // Các đường dẫn trong transcript liên kết tới file của cùng các thư mục gốc (OSC 8).
   setLinkRoots(() => props.runtime.workspace.roots())
   const [indexed, setIndexed] = createSignal(0)
   const mention = createMemo(() => {
@@ -1232,7 +1232,7 @@ export function App(props: {
     if (!m) return undefined
     return { query: m[3]!, start: offsetWidth(before) - offsetWidth(`@${m[2]}${m[3]}`), end: cursor() }
   })
-  // Opening the list (re)builds a stale index in the background; the list fills in when it ends.
+  // Mở danh sách sẽ (dựng lại) một chỉ mục đã cũ ở nền; danh sách được điền khi việc đó kết thúc.
   createEffect(
     on(
       () => mention() !== undefined,
@@ -1246,8 +1246,8 @@ export function App(props: {
     indexed()
     return m ? matchPaths(fileIndex.current(), m.query, 50) : []
   })
-  // Nothing matches: maybe the file was made a moment ago. Look again, once per query and at
-  // most once a second (an "@FPT" that is no file must not rescan the folder on every key).
+  // Không có gì khớp: có thể file vừa được tạo cách đây một lúc. Tìm lại, mỗi truy vấn một lần và
+  // nhiều nhất mỗi giây một lần (một "@FPT" không phải file thì không được quét lại thư mục ở mỗi phím).
   let missed: string | undefined
   createEffect(() => {
     const m = mention()
@@ -1259,8 +1259,8 @@ export function App(props: {
   const fileNote = () => (props.runtime.workspace.fallbackReason ? `tìm trong ${props.runtime.workspace.primary} (mở OpenTrading ở ${props.runtime.workspace.fallbackReason})` : undefined)
 
   /**
-   * Put the highlighted path in place of the `@word`: a pill (one Backspace deletes it). Tab
-   * on a folder opens it instead (`@dir/`, the list goes on inside it), as in opencode.
+   * Đặt đường dẫn được tô sáng vào chỗ của `@word`: một pill (một lần Backspace xóa nó). Tab
+   * trên một thư mục sẽ mở nó thay vào đó (`@dir/`, danh sách tiếp tục bên trong nó), như trong opencode.
    */
   function pickFile(open: boolean) {
     const m = mention()
@@ -1275,7 +1275,7 @@ export function App(props: {
     parts.insert({ kind: "file", mention: mentionText(p.rel) })
   }
 
-  /** After "/name " (with the space): the arguments the command takes, shown under the list's place. */
+  /** Sau "/name " (có dấu cách): các đối số lệnh nhận, hiển thị ở chỗ của danh sách. */
   const argHint = createMemo(() => {
     const m = /^\/(\S+) $/.exec(draft())
     if (!m) return undefined
@@ -1283,8 +1283,8 @@ export function App(props: {
     return c?.args ? c : undefined
   })
 
-  /** `/mcp enable|disable|reconnect <name>` without opening the panel (as in Claude Code). */
-  /** `/watchlist [tên]` opens the panel; `new|add|rm|rename|del …` edit the personal lists. */
+  /** `/mcp enable|disable|reconnect <name>` mà không cần mở panel (như trong Claude Code). */
+  /** `/watchlist [tên]` mở panel; `new|add|rm|rename|del …` chỉnh sửa các danh sách cá nhân. */
   async function watchlistCommand(args: string) {
     const [sub = "", ...rest] = args.split(/\s+/).filter(Boolean)
     const home = props.runtime.home
@@ -1313,17 +1313,17 @@ export function App(props: {
     }
   }
 
-  /** The conversation as Markdown, or undefined (with the reason shown) when there is none yet. */
+  /** Cuộc hội thoại dưới dạng Markdown, hoặc undefined (kèm lý do được hiển thị) khi chưa có. */
   async function transcriptOrSay() {
     if (state.streaming) return void say("Đang trả lời; chờ xong rồi lưu hội thoại.", "warning")
     const transcript = await transcriptOfCurrent(props.runtime)
     if (!transcript) say("Chưa có lượt nào để lưu.")
-    // Turns still unsaved are missing from what was read back: say so next to the result.
+    // Các lượt chưa được lưu bị thiếu trong những gì đọc lại được: báo điều đó cạnh kết quả.
     else if (transcript.unsaved) say(`${transcript.unsaved} Bản lưu thiếu phần đó.`, "warning", 8000)
     return transcript
   }
 
-  /** `/save`: the whole conversation to the clipboard, like selecting everything and copying. */
+  /** `/save`: toàn bộ cuộc hội thoại vào clipboard, giống như chọn tất cả rồi sao chép. */
   async function saveCommand() {
     try {
       const transcript = await transcriptOrSay()
@@ -1339,7 +1339,7 @@ export function App(props: {
     }
   }
 
-  /** `/export [đường dẫn] [--force]`: the conversation as a Markdown file. */
+  /** `/export [đường dẫn] [--force]`: cuộc hội thoại dưới dạng một file Markdown. */
   async function exportCommand(args: string) {
     try {
       const transcript = await transcriptOrSay()
@@ -1352,7 +1352,7 @@ export function App(props: {
     }
   }
 
-  /** `/add-dir [thư mục] [--luu]`: add a workspace folder for this session (and keep it with --luu). */
+  /** `/add-dir [thư mục] [--luu]`: thêm một thư mục workspace cho session này (và giữ lại nó với --luu). */
   async function addDirCommand(args: string) {
     const workspace = props.runtime.workspace
     const keep = /(^|\s)--luu$/.test(args)
@@ -1375,7 +1375,7 @@ export function App(props: {
     say(`Đã thêm ${added.dir} vào workspace${keep ? " (đã lưu cho các phiên sau)" : " cho phiên này (thêm --luu để giữ cho các phiên sau)"}.`, "success", 6000)
   }
 
-  /** `/undo` lists this run's file changes; `/undo <n> [--force]` puts change n back. */
+  /** `/undo` liệt kê các thay đổi file của lượt chạy này; `/undo <n> [--force]` khôi phục thay đổi n. */
   async function undoCommand(args: string) {
     const history = props.runtime.history
     const m = args.match(/^(\d+)(\s+--force)?$/)
@@ -1412,7 +1412,7 @@ export function App(props: {
     }
   }
 
-  /** Fetch an MCP prompt with the typed arguments and send it as the user's message. */
+  /** Lấy một MCP prompt với các đối số đã gõ và gửi nó như tin nhắn của người dùng. */
   async function runPrompt(command: { server: string; prompt: string; name: string }, rawArgs: string) {
     const info = state.mcp.find((s) => s.name === command.server)?.prompts.find((p) => p.name === command.prompt)
     if (!info) return say(`Không còn prompt /${command.name}.`, "error")
@@ -1421,9 +1421,9 @@ export function App(props: {
     try {
       const text = await props.runtime.mcp.getPrompt(command.server, command.prompt, parsed.values)
       if (!text.trim()) return say(`Prompt /${command.name} không có nội dung.`, "error")
-      // What is sent in the user's name is shown in full as their message.
+      // Những gì được gửi dưới tên người dùng được hiển thị đầy đủ như tin nhắn của họ.
       pushLine({ kind: "info", text: `Prompt /${command.name} của server ${command.server}:` })
-      // The classifier reads what the user typed as theirs and the server's template as harness text.
+      // Bộ phân loại (classifier) đọc những gì người dùng đã gõ là của họ và template của server là văn bản của harness.
       props.runtime.auto.log.turn(`/${command.name} ${rawArgs}`.trim())
       props.runtime.auto.log.markHarness(text)
       currentSession().noteHarness(text)
@@ -1433,27 +1433,27 @@ export function App(props: {
     }
   }
 
-  /** Keys typed faster than anyone types: a paste without bracketed paste (#353). */
+  /** Các phím được gõ nhanh hơn bất kỳ ai có thể gõ: một lần dán không có bracketed paste (#353). */
   const burst = new PasteBurst()
   let heldEnter: ReturnType<typeof setTimeout> | undefined
   onCleanup(() => clearTimeout(heldEnter))
 
-  /** Pills in the prompt: `[Pasted text #1 +49 lines]`, `[Image #2]`, `@src/x.ts`. */
+  /** Các pill trong prompt: `[Pasted text #1 +49 lines]`, `[Image #2]`, `@src/x.ts`. */
   const parts = new PromptParts(
     () => input,
     () => promptStyle(renderer.nativeScene).getStyleId("extmark.paste") ?? undefined,
     () => promptStyle(renderer.nativeScene).getStyleId("extmark.file") ?? undefined,
   )
 
-  /** `ultradesk` coloured in the prompt while the keyword is on (config desk.keyword). */
+  /** `ultradesk` được tô màu trong prompt khi từ khóa đang bật (config desk.keyword). */
   const keywordMark = new KeywordMark(
     () => input,
     () => promptStyle(renderer.nativeScene).getStyleId("extmark.desk") ?? undefined,
   )
 
   /**
-   * Replace the draft; the cursor goes to the end (or the start, for an entry recalled with
-   * ↑). `saved` turns known labels back into pills.
+   * Thay thế bản nháp; con trỏ đi tới cuối (hoặc đầu, đối với một mục được gọi lại bằng
+   * ↑). `saved` biến các nhãn đã biết trở lại thành pill.
    */
   function setInput(value: string, cursor: "start" | "end" = "end", saved?: Omit<DraftSnapshot, "text">) {
     if (input) {
@@ -1469,16 +1469,16 @@ export function App(props: {
     setSelected(0)
     if (value !== dismissedFor()) setDismissedFor(undefined)
   }
-  /** Remember what is in the box (with the pastes behind its pills) before clearing it. */
+  /** Ghi nhớ những gì đang có trong ô nhập (cùng nội dung dán đằng sau các pill của nó) trước khi xóa nó. */
   function rememberDraft() {
     const snap = parts.snapshot()
-    // A notebook command's arguments (a pasted key, a private thesis) never reach the history file.
+    // Đối số của một lệnh notebook (một key được dán, một luận điểm riêng tư) không bao giờ được ghi vào file lịch sử.
     const notebook = notebookCommandOf(snap.text)
     if (notebook) return addHistory(`/${notebook}`)
     addHistory(snap.text, snap.pastes)
   }
 
-  /** Ctrl+V / Alt+V, or an empty paste (Windows Terminal with only an image copied). */
+  /** Ctrl+V / Alt+V, hoặc một lần dán rỗng (Windows Terminal khi chỉ sao chép một ảnh). */
   async function pasteImage() {
     flash("Đang đọc ảnh từ clipboard…", 15_000)
     const image = await readClipboardImage()
@@ -1490,7 +1490,7 @@ export function App(props: {
     parts.insert({ kind: "image", ...image })
     flash("Đã đính ảnh", 1500, "success")
   }
-  /** A paste: an image path becomes `[Image #N]`, a long text `[Pasted text #N +X lines]`. */
+  /** Một lần dán: một đường dẫn ảnh trở thành `[Image #N]`, một văn bản dài thành `[Pasted text #N +X lines]`. */
   function onPaste(text: string) {
     if (!input) return
     if (!text.trim()) return void pasteImage()
@@ -1503,23 +1503,23 @@ export function App(props: {
     input.insertText(text)
   }
 
-  /** ↑/↓ through earlier prompts (slash commands included), Claude Code style. */
+  /** ↑/↓ qua các prompt trước đó (kể cả slash command), theo kiểu Claude Code. */
   const recall = new HistoryCursor()
   void loadHistory()
   function showRecalled(text: string, cursor: "start" | "end", saved: Omit<DraftSnapshot, "text"> | undefined = { pastes: pastesFor(text) }) {
     setInput(text, cursor, saved)
-    // A recalled "/model" must not open the "/" list: the next ↑ would move in the list
-    // instead of going further back.
+    // Một "/model" được gọi lại không được mở danh sách "/": lần ↑ tiếp theo sẽ di chuyển trong danh sách
+    // thay vì lùi xa hơn.
     setDismissedFor(text)
   }
   /**
-   * ↑ moves up a line first; only when the cursor cannot go higher does it bring back the
-   * previous prompt (the cursor then sits at its start, so another ↑ goes further back).
+   * ↑ trước hết di chuyển lên một dòng; chỉ khi con trỏ không thể lên cao hơn nó mới gọi lại
+   * prompt trước đó (con trỏ khi đó nằm ở đầu của nó, nên một lần ↑ nữa sẽ lùi xa hơn).
    */
   function historyKey(evt: KeyEvent, direction: "up" | "down") {
     if (!input || input.hasSelection()) return
     evt.preventDefault()
-    // ↑ on an empty prompt first takes back the queued messages, to edit them.
+    // ↑ trên một prompt trống trước hết lấy lại các tin nhắn đang xếp hàng, để chỉnh sửa chúng.
     if (direction === "up" && !draft() && state.queue.length > 0) {
       const items = [...state.queue]
       setState("queue", [])
@@ -1531,13 +1531,13 @@ export function App(props: {
     if (input.cursorOffset !== before) return
     const text = direction === "up" ? recall.up(input.plainText) : recall.down(input.plainText)
     if (text !== undefined) showRecalled(text, direction === "up" ? "start" : "end")
-    // Past the newest entry, on the draft's last line: ↓ goes on into the subagent panel.
+    // Đã qua mục mới nhất, ở dòng cuối của bản nháp: ↓ đi tiếp vào panel subagent.
     else if (direction === "down" && panelList().length > 0) setState("panelFocus", 0)
   }
 
   /**
-   * Ctrl+G: write the prompt in $EDITOR (Notepad by default on Windows). Pastes come out in
-   * full; those left untouched go back into their pills.
+   * Ctrl+G: viết prompt trong $EDITOR (mặc định là Notepad trên Windows). Nội dung dán hiện ra
+   * đầy đủ; những phần không bị chỉnh sửa sẽ quay lại thành pill của chúng.
    */
   async function openEditor() {
     const snap = parts.snapshot()
@@ -1555,7 +1555,7 @@ export function App(props: {
     setInput(text, "end", snap)
   }
 
-  /** Queued messages back into the box (joined by line breaks), ahead of any draft. */
+  /** Các tin nhắn đang xếp hàng quay lại ô nhập (nối với nhau bằng xuống dòng), phía trước mọi bản nháp. */
   function pullBack(items: Queued[]) {
     const current = parts.snapshot()
     const all = [...items, ...(current.text.trim() ? [{ display: current.text, saved: current }] : [])]
@@ -1575,7 +1575,7 @@ export function App(props: {
     restoreInput = undefined
   })
 
-  /** Ctrl+S: put the draft aside (or bring it back); it also returns after the next send. */
+  /** Ctrl+S: cất bản nháp sang một bên (hoặc lấy nó lại); nó cũng quay lại sau lần gửi tiếp theo. */
   let stash: DraftSnapshot | undefined
   function toggleStash() {
     if (draft().trim()) {
@@ -1593,10 +1593,10 @@ export function App(props: {
     stash = undefined
   }
 
-  /** Esc twice on a draft clears it (saved to history first, so ↑ brings it back). */
+  /** Esc hai lần trên một bản nháp sẽ xóa nó (được lưu vào lịch sử trước, nên ↑ lấy lại được). */
   let escArmedAt = 0
   function escapeClear(evt: KeyEvent) {
-    // Two quick presses can arrive in one read ("\x1b\x1b", parsed as alt+escape).
+    // Hai lần nhấn nhanh có thể đến trong một lần đọc ("\x1b\x1b", được parse thành alt+escape).
     if (evt.sequence === "\x1b\x1b" || Date.now() - escArmedAt <= EXIT_WINDOW_MS) {
       escArmedAt = 0
       rememberDraft()
@@ -1609,9 +1609,9 @@ export function App(props: {
   }
 
   /**
-   * Ctrl+R: search earlier prompts as you type; the input shows the newest match. Ctrl+R
-   * again goes to an older match, Enter sends it, Tab/Esc keep it in the input to edit,
-   * Ctrl+C gives the draft back.
+   * Ctrl+R: tìm các prompt trước đó trong lúc gõ; ô nhập hiển thị kết quả khớp mới nhất. Nhấn Ctrl+R
+   * lần nữa để tới kết quả khớp cũ hơn, Enter gửi nó, Tab/Esc giữ nó trong ô nhập để chỉnh sửa,
+   * Ctrl+C trả lại bản nháp.
    */
   const [search, setSearch] = createSignal<{ query: string; skip: number; original: DraftSnapshot }>()
   const searchMatches = createMemo(() => {
@@ -1652,14 +1652,14 @@ export function App(props: {
     if (!evt.ctrl && !evt.meta && evt.sequence && evt.sequence.length >= 1 && evt.sequence.charCodeAt(0) >= 32 && evt.sequence !== "\x7f") {
       return showSearch({ ...s, query: s.query + evt.sequence, skip: 0 })
     }
-    // Tab, Esc, arrows, anything else: keep the match in the input and edit it there.
+    // Tab, Esc, phím mũi tên, bất kỳ phím nào khác: giữ kết quả khớp trong ô nhập và chỉnh sửa ở đó.
     end()
   }
 
   /**
-   * Ctrl+C / Ctrl+D like Claude Code: the first press does the nearest useful thing and
-   * says "press again to exit"; a second press within 800 ms exits. Ctrl+C with text
-   * highlighted copies it instead. Ctrl+D only counts on an empty prompt.
+   * Ctrl+C / Ctrl+D giống Claude Code: lần nhấn đầu làm việc hữu ích gần nhất và
+   * báo "nhấn lần nữa để thoát"; lần nhấn thứ hai trong vòng 800 ms sẽ thoát. Ctrl+C khi có văn bản
+   * được bôi đen thì sao chép nó thay vào đó. Ctrl+D chỉ có tác dụng trên prompt trống.
    */
   function onQuitKey(name: "c" | "d") {
     if (name === "c" && renderer.hasSelection && copySelection()) return
@@ -1667,16 +1667,16 @@ export function App(props: {
     if (name === "d" && (draft() || owner() || state.dialog)) return
     if (state.exitArmed === key) return void exit()
     if (name === "c") {
-      // An approval or question answers Ctrl+C itself (like Esc: deny / skip).
+      // Một yêu cầu chấp thuận hoặc câu hỏi tự trả lời Ctrl+C (giống Esc: từ chối / bỏ qua).
       if (owner()) {
-        // handled by the prompt's own keyboard hook
+        // được xử lý bởi hook bàn phím riêng của prompt
       } else if (state.dialog === "notebook-form" && state.notebookFormDirty) {
-        // A changed notebook form asks first, like Esc: Ctrl+C is also Windows' copy key, a long thesis typed
-        // so far must not go on one press. A second press within the window still exits.
+        // Một form notebook đã thay đổi sẽ hỏi trước, giống Esc: Ctrl+C cũng là phím sao chép của Windows, một luận điểm dài đã gõ
+        // đến giờ không được mất chỉ vì một lần nhấn. Lần nhấn thứ hai trong khoảng thời gian đó vẫn thoát.
         setState("notebookFormAskLeave", true)
       } else if (state.dialog) closeDialog()
       else if (draft()) {
-        // Cleared, not lost: ↑ brings it back (Codex, Claude Code).
+        // Bị xóa, không bị mất: ↑ lấy lại được (Codex, Claude Code).
         rememberDraft()
         recall.reset()
         setInput("")
@@ -1686,19 +1686,19 @@ export function App(props: {
     armExit(key)
   }
 
-  /** Tab: put the highlighted command in the input ("/name ") without running it; the list closes. */
+  /** Tab: đặt lệnh được tô sáng vào ô nhập ("/name ") mà không chạy nó; danh sách đóng lại. */
   function complete() {
     const c = suggestions()[selected()]
     if (c) setInput(`/${c.name} `)
   }
 
   /**
-   * Enter. With the "/" list open it runs the highlighted command — or, when the command
-   * cannot run without arguments, fills "/name " and waits (Claude Code). Otherwise a
-   * "/…" line is a command (unknown ones are reported, never sent to the model) and
-   * anything else is a message.
+   * Enter. Khi danh sách "/" đang mở, nó chạy lệnh được tô sáng — hoặc, khi lệnh
+   * không thể chạy mà không có đối số, điền "/name " và chờ (Claude Code). Nếu không, một
+   * dòng "/…" là một lệnh (lệnh không biết được báo lỗi, không bao giờ gửi tới model) và
+   * mọi thứ khác là một tin nhắn.
    */
-  /** Enter in the prompt: what the box shows, with its pills expanded. With the `@` list open, it picks. */
+  /** Enter trong prompt: những gì ô nhập hiển thị, với các pill được mở rộng. Khi danh sách `@` đang mở, nó chọn mục. */
   function submit() {
     if (fileMatches().length > 0) return pickFile(false)
     run(input?.plainText ?? draft(), parts.expand())
@@ -1706,8 +1706,8 @@ export function App(props: {
 
   function run(value: string, expanded?: ExpandedPrompt) {
     const shown = value.trim()
-    // What the model gets: pasted text put back in place of its pill.
-    // "/resume" runs as "/sessions": an alias is rewritten before anything reads the command name.
+    // Những gì model nhận được: văn bản dán được đặt trở lại vào chỗ của pill.
+    // "/resume" chạy như "/sessions": một alias được viết lại trước khi bất cứ thứ gì đọc tên lệnh.
     const text = canonicalCommandLine((expanded?.text ?? value).trim())
     const images = expanded?.images ?? []
     const list = suggestions()
@@ -1721,30 +1721,30 @@ export function App(props: {
       return restoreStash()
     }
     if (!text && images.length === 0) return setInput("")
-    // A notebook command is recognised before the history is written: only its name is kept there.
+    // Một lệnh notebook được nhận diện trước khi lịch sử được ghi: chỉ tên của nó được giữ ở đó.
     const notebook = notebookCommandOf(text)
     if (notebook) {
       addHistory(`/${notebook}`)
       const problem = openNotebookForm(props.runtime.memory, notebook, parseCommand(text)!.args)
-      // Not saved anywhere: keep what was typed in the box so it is not lost.
+      // Không được lưu ở đâu cả: giữ những gì đã gõ trong ô nhập để nó không bị mất.
       if (problem) return sayOff(problem)
       setInput("")
       return restoreStash()
     }
-    // Every line sent or run is remembered for ↑ — typos in a command name too, to fix them.
+    // Mọi dòng đã gửi hoặc đã chạy đều được ghi nhớ cho ↑ — kể cả lỗi gõ trong tên lệnh, để sửa chúng.
     addHistory(shown, expanded?.pastes)
     const cmd = parseCommand(text)
     if (!cmd) {
-      if (text.startsWith("/")) return setInput("") // "/" alone or "/ text": nothing to run, nothing to send
+      if (text.startsWith("/")) return setInput("") // Chỉ "/" hoặc "/ text": không có gì để chạy, không có gì để gửi
       const target = state.provider && state.model ? { provider: state.catalog[state.provider]!, model: state.model } : undefined
       if (images.length > 0 && target?.provider && !acceptsImageInput(target)) {
-        // Keep the draft: switch model or delete the image, then send again.
+        // Giữ bản nháp: đổi model hoặc xóa ảnh, rồi gửi lại.
         return say(`Model ${state.model} không đọc được ảnh. Đổi model bằng /model, hoặc xoá ${images.length > 1 ? "các ảnh" : "ảnh"} khỏi ô nhập rồi gửi lại.`, "error")
       }
       const saved = expanded ? parts.snapshot() : {}
       setInput("")
       restoreStash()
-      // Typed while an answer is streaming: sent when it ends (Claude Code), ↑ to edit it.
+      // Gõ trong lúc một câu trả lời đang stream: được gửi khi nó kết thúc (Claude Code), ↑ để chỉnh sửa.
       const desk = state.deskKeywordOn && hasDeskKeyword(shown) ? ("keyword" as const) : undefined
       if (state.streaming) return void setState("queue", (q) => [...q, { text, display: shown, images, saved, desk }])
       void send(props.runtime, { text, display: shown, images, desk, saved })
@@ -1752,7 +1752,7 @@ export function App(props: {
     }
     const known = allCommands().some((c) => c.name.toLowerCase() === cmd.name)
     if (!known) {
-      // Keep what was typed so it can be fixed.
+      // Giữ những gì đã gõ để có thể sửa lại.
       const near = closestCommand(cmd.name, allCommands())
       return say(`Không có lệnh /${cmd.name}.${near ? ` Có phải /${near.name}?` : ""} Gõ /help để xem các lệnh.`, "error")
     }
@@ -1761,11 +1761,11 @@ export function App(props: {
     restoreStash()
   }
 
-  /** Why a notebook command did not open, said at once; then, read from the store, the constraints that still apply. */
+  /** Lý do một lệnh notebook không mở được, báo ngay; sau đó, đọc từ store, các ràng buộc vẫn còn áp dụng. */
   function sayOff(problem: string) {
     say(problem, "warning")
     void offWithConstraints(props.runtime.memory, props.runtime.constraints, problem).then((text) => {
-      // Only if nothing newer replaced the message meanwhile.
+      // Chỉ khi không có gì mới hơn đã thay thế tin nhắn trong lúc đó.
       if (text && state.notification?.text === problem) say(text, "warning")
     })
   }
@@ -1781,7 +1781,7 @@ export function App(props: {
     if (playbook) {
       if (!cmd.args) return say(`Dùng: /${playbook.meta.name} <yêu cầu>`, "error")
       const text = `Run the ultradesk playbook ${playbook.meta.name} for the request below (call desk_run with arguments matching its schema): ${cmd.args}`
-      // The transcript shows the start of a long pasted argument; the model gets all of it.
+      // Transcript hiển thị phần đầu của một đối số dài được dán; model nhận toàn bộ.
       const outgoing = { text, display: `/${playbook.meta.name} ${truncate(cmd.args.replace(/\s+/g, " "), 200)}`, desk: "command" as const }
       if (state.streaming) return void setState("queue", (q) => [...q, { ...outgoing, images: [], saved: {} }])
       return void send(props.runtime, outgoing)
@@ -1799,11 +1799,11 @@ export function App(props: {
       case "context":
       case "sessions":
       case "permissions":
-        // Rules edited by hand in config.json take effect from here on.
+        // Các quy tắc chỉnh tay trong config.json có hiệu lực từ đây trở đi.
         void props.runtime.permissions.refreshRules()
         return setState("dialog", cmd.name)
       case "memory":
-        // A card waiting to be saved comes first; otherwise the notebook itself.
+        // Một thẻ đang chờ được lưu sẽ đứng trước; nếu không thì là chính notebook.
         setState("memoryTab", pendingCards().length > 0 ? "cards" : "notebook")
         return setState("dialog", "memory")
       case "config":
@@ -1814,7 +1814,7 @@ export function App(props: {
       case "luandiem":
       case "baihoc":
       case "quyetdinh": {
-        // Picked in the "/" list: the box held only the name, so clearing it lost nothing.
+        // Được chọn trong danh sách "/": ô nhập chỉ chứa tên, nên xóa nó không mất gì.
         const problem = openNotebookForm(props.runtime.memory, cmd.name, cmd.args)
         if (problem) sayOff(problem)
         return
@@ -1838,7 +1838,7 @@ export function App(props: {
         return void clearTranscript(props.runtime)
       case "compact":
         if (state.streaming) return say("Đang trả lời; chờ xong rồi nén.", "warning")
-        // Messages typed while it runs are queued: send them (or give them back) afterwards.
+        // Các tin nhắn gõ trong lúc nó chạy được xếp hàng: gửi chúng (hoặc trả lại chúng) sau đó.
         return void compact(props.runtime, "manual", cmd.args || undefined).then((ok) => afterTurn(props.runtime, ok))
       case "save":
         return void saveCommand()
@@ -1857,8 +1857,8 @@ export function App(props: {
     }
   }
 
-  /** /desk: the runs; on|off for the session; resume <run> runs a cut run again from its journal. */
-  /** Save the current model's effort (undefined = auto) and say what it takes. */
+  /** /desk: các lượt chạy; on|off cho session; resume <run> chạy lại một lượt chạy bị cắt từ journal của nó. */
+  /** Lưu effort của model hiện tại (undefined = auto) và báo những mức nó nhận. */
   async function setEffort(next: Effort | undefined) {
     const target = currentTarget()
     if (!target) return say("Chưa chọn model: /model trước, rồi đặt effort.", "warning", 3000)
@@ -1871,7 +1871,7 @@ export function App(props: {
     say(`Effort ${effortText(state.effort, "auto")} cho ${target.model} · ${supportNote().text} · /effort`, "success", 3000)
   }
 
-  /** /effort opens the panel; /effort <level|auto> sets the current model's level at once (only one it takes). */
+  /** /effort mở panel; /effort <level|auto> đặt ngay mức của model hiện tại (chỉ mức nó nhận). */
   async function effortCommand(args: string) {
     const wanted = args.trim().toLowerCase()
     if (!wanted) return setState("dialog", "effort")
@@ -1879,7 +1879,7 @@ export function App(props: {
     await setEffort(wanted === "auto" ? undefined : wanted)
   }
 
-  /** ctrl+t: auto → each level the current model takes → auto. */
+  /** ctrl+t: auto → từng mức mà model hiện tại nhận → auto. */
   async function cycleEffort() {
     const target = currentTarget()
     if (!target || supportedEfforts(target).length === 0) return say("Model này không có mức effort để đổi. /effort chỉnh effort của subagent và ultradesk.", "warning", 3000)
@@ -1905,14 +1905,14 @@ export function App(props: {
     say("Dùng: /desk, /desk on, /desk off, /desk resume <run>", "error")
   }
 
-  /** A first x on a panel row only asks; a second x on the same row within the window stops it. */
+  /** Lần nhấn x đầu tiên trên một dòng panel chỉ hỏi; lần nhấn x thứ hai trên cùng dòng trong khoảng thời gian đó sẽ dừng nó. */
   let stopArmed: { id: string; at: number } | undefined
 
   /**
-   * Keys while a panel row is selected: ↑↓ move (↑ on the first row goes back to the prompt),
-   * enter opens the agent in /tasks, x twice (or ctrl+x, as in /tasks) stops it, esc goes back;
-   * any other key goes back to the prompt, a typed character landing in it. Stopping asks twice
-   * because a stray ↓ then a word starting with "x" must not throw away a running agent's work.
+   * Các phím khi một dòng panel được chọn: ↑↓ di chuyển (↑ ở dòng đầu tiên quay lại prompt),
+   * enter mở agent trong /tasks, x hai lần (hoặc ctrl+x, như trong /tasks) dừng nó, esc quay lại;
+   * bất kỳ phím nào khác quay lại prompt, ký tự đã gõ rơi vào đó. Việc dừng hỏi hai lần
+   * vì một lần ↓ vô tình rồi một từ bắt đầu bằng "x" không được vứt bỏ công việc của một agent đang chạy.
    */
   function panelKey(evt: KeyEvent) {
     const list = panelList()
@@ -1953,28 +1953,28 @@ export function App(props: {
     }
   }
 
-  // Idle compaction: armed after each turn (and on a resumed session) while nothing runs.
+  // Nén khi rảnh: được kích hoạt sau mỗi lượt (và trên một session được resume) khi không có gì chạy.
   createEffect(() => syncIdleTimer(props.runtime))
   onCleanup(() => idleTimer.disarm())
 
   useKeyboard((evt) => {
     if (evt.eventType === "release") return
-    // Text an undo or redo brings back is not swept; an undo after a sweep takes back the cut too (#353).
+    // Văn bản mà một lần undo hoặc redo mang lại không bị quét; một lần undo sau khi quét cũng lấy lại phần bị cắt (#353).
     parts.undoing = undoKeyKind(evt) ?? false
-    // An Enter held back as part of a paste (below): a key right behind it means it was a line break.
+    // Một Enter bị giữ lại như một phần của lần dán (bên dưới): một phím ngay sau nó nghĩa là nó là một lần xuống dòng.
     if (heldEnter !== undefined) {
       clearTimeout(heldEnter)
       heldEnter = undefined
       input?.newLine()
     }
-    // Keys that type a character feed the paste-burst detector (#353).
+    // Các phím gõ ra ký tự sẽ được đưa vào bộ phát hiện dán dồn dập (paste-burst) (#353).
     if (!evt.ctrl && !evt.meta && evt.sequence?.length === 1 && evt.sequence >= " ") burst.key()
-    // Typing is not being away.
+    // Đang gõ phím thì không phải là vắng mặt.
     idleTimer.poke()
     if (search() && !owner() && !state.dialog) return searchKey(evt)
     if (evt.ctrl && (evt.name === "c" || evt.name === "d")) return onQuitKey(evt.name)
     if (evt.ctrl && evt.name === "o") return void setState("expandTools", (v) => !v)
-    // ctrl+t: the next effort level the model takes (Claude Code's ← → in /model, one key here).
+    // ctrl+t: mức effort tiếp theo mà model nhận (← → trong /model của Claude Code, ở đây là một phím).
     if (evt.ctrl && evt.name === "t" && !owner() && !state.dialog) {
       evt.preventDefault()
       return void cycleEffort()
@@ -1986,9 +1986,9 @@ export function App(props: {
     }
     if (owner() || state.dialog) return
     if (state.panelFocus !== undefined) return panelKey(evt)
-    // A terminal without bracketed paste types a paste out key by key (#353). An Enter inside such a
-    // burst waits BURST_HOLD_MS: more keys behind it make it a line break (above); none, and it sends,
-    // so keys a busy app received all at once still end in a send.
+    // Một terminal không có bracketed paste gõ ra một lần dán từng phím một (#353). Một Enter bên trong
+    // đợt dồn dập như vậy chờ BURST_HOLD_MS: có thêm phím phía sau thì nó là xuống dòng (ở trên); không có, thì nó gửi,
+    // nên các phím mà một app đang bận nhận cùng một lúc vẫn kết thúc bằng một lần gửi.
     const plainEnter = (evt.name === "return" || evt.name === "kpenter") && !evt.ctrl && !evt.meta && !evt.shift
     if (plainEnter && state.pasteBurst && input && !search() && suggestions().length === 0 && fileMatches().length === 0 && burst.enterIsPaste()) {
       evt.preventDefault()
@@ -1998,20 +1998,20 @@ export function App(props: {
       }, BURST_HOLD_MS)
       return
     }
-    // The chat scrolls from the keyboard too (opencode): PageUp/PageDown half a screen,
-    // Ctrl+Home/Ctrl+End to the start/end (plain Home/End stay with the prompt).
+    // Phần chat cũng cuộn được từ bàn phím (opencode): PageUp/PageDown nửa màn hình,
+    // Ctrl+Home/Ctrl+End tới đầu/cuối (Home/End thường vẫn thuộc về prompt).
     const move =
       evt.name === "pageup" ? "page-up" : evt.name === "pagedown" ? "page-down" : evt.ctrl && evt.name === "home" ? "top" : evt.ctrl && evt.name === "end" ? "bottom" : undefined
     if (move && scrollTranscript(move)) return evt.preventDefault()
     const n = suggestions().length
-    // "?" on an empty prompt: the keys at a glance (Claude Code). Typed anywhere else it is text.
-    // The textarea's own text: draft() follows it a moment later, so fast typing would lose a "?".
+    // "?" trên một prompt trống: xem nhanh các phím (Claude Code). Gõ ở bất kỳ chỗ nào khác thì nó là văn bản.
+    // Văn bản riêng của textarea: draft() theo sau nó một chút, nên gõ nhanh sẽ làm mất một dấu "?".
     if (evt.sequence === "?" && !evt.ctrl && !evt.meta && n === 0 && !(input?.plainText ?? draft())) {
       evt.preventDefault()
       return setState("dialog", "shortcuts")
     }
-    // Esc closes the "/" or "@" list first (it stays closed until the draft changes) and never
-    // also stops the running answer.
+    // Esc đóng danh sách "/" hoặc "@" trước (nó vẫn đóng cho đến khi bản nháp thay đổi) và không bao giờ
+    // đồng thời dừng câu trả lời đang chạy.
     if (evt.name === "escape" && (n > 0 || fileMatches().length > 0)) {
       evt.preventDefault()
       setDismissedFor(draft())
@@ -2034,22 +2034,22 @@ export function App(props: {
       evt.preventDefault()
       return void openEditor()
     }
-    // Permission mode: Shift+Tab, or Alt+M where the terminal does not send Shift+Tab
-    // (as in Claude Code). Not while a prompt or dialog owns the keys (checked above).
+    // Chế độ quyền: Shift+Tab, hoặc Alt+M ở nơi terminal không gửi Shift+Tab
+    // (như trong Claude Code). Không áp dụng khi một prompt hoặc hộp thoại đang nắm phím (đã kiểm tra ở trên).
     if ((evt.name === "tab" && evt.shift) || (evt.meta && evt.name === "m")) {
       evt.preventDefault()
       const next = cycleMode(props.runtime.permissions.mode, { bypass: props.runtime.permissions.bypassAvailable })
-      // The first time, auto waits for a yes in the opt-in dialog; the gate keeps its mode.
+      // Lần đầu tiên, auto chờ một lời đồng ý trong hộp thoại opt-in; cổng kiểm duyệt giữ nguyên mode của nó.
       if (next === "auto" && !state.autoAcknowledged) return void setState("autoOptIn", { from: props.runtime.permissions.mode })
       return props.runtime.permissions.setMode(next)
     }
-    // Paste an image from the clipboard: Alt+V (Windows Terminal keeps Ctrl+V for its own
-    // text paste, as in Claude Code), or Ctrl+V where the terminal passes the key through.
+    // Dán ảnh từ clipboard: Alt+V (Windows Terminal giữ Ctrl+V cho thao tác dán
+    // văn bản của riêng nó, như trong Claude Code), hoặc Ctrl+V ở nơi terminal chuyển phím đó qua.
     if ((evt.meta || evt.ctrl) && evt.name === "v" && !evt.shift) {
       evt.preventDefault()
       return void pasteImage()
     }
-    // The "@" list: ↑↓ choose, Tab fills (opens a folder), Enter picks (submit()).
+    // Danh sách "@": ↑↓ chọn, Tab điền (mở một thư mục), Enter chọn mục (submit()).
     const k = fileMatches().length
     if (n === 0 && k > 0) {
       if (evt.name === "tab" && !evt.shift) {
@@ -2065,11 +2065,11 @@ export function App(props: {
         return setSelected((i) => (i + 1) % k)
       }
     }
-    // With the list closed, Tab does nothing special (no autofill) and the arrows walk
-    // through the prompt history.
+    // Khi danh sách đóng, Tab không làm gì đặc biệt (không tự điền) và các phím mũi tên đi
+    // qua lịch sử prompt.
     if (n === 0) {
       const plain = !evt.ctrl && !evt.meta && !evt.shift
-      // "\" then Enter: a new line, for terminals that send Shift+Enter as Enter (Claude Code).
+      // "\" rồi Enter: một dòng mới, cho các terminal gửi Shift+Enter thành Enter (Claude Code).
       if (plain && evt.name === "return" && input) {
         const at = input.cursorOffset
         if (at > 0 && input.getTextRange(at - 1, at) === "\\") {
@@ -2099,8 +2099,8 @@ export function App(props: {
     <box width={dims().width} height={dims().height} backgroundColor={color.bg}>
       <Background quiet={state.lines.length > 0} />
       <box position="absolute" left={0} top={0} width="100%" height="100%" zIndex={1} flexDirection="column">
-        {/* Tall panels below (/mcp, approval) shrink this area; clip it instead of letting
-            flexbox squeeze rows on top of each other. */}
+        {/* Các panel cao bên dưới (/mcp, yêu cầu chấp thuận) làm co vùng này; cắt bớt nó thay vì để
+            flexbox ép các dòng chồng lên nhau. */}
         <box flexGrow={1} flexShrink={1} minHeight={0} overflow="hidden" flexDirection="column">
           <Show when={state.lines.length > 0} fallback={<Show when={!state.dialog}>{<Home workspace={props.runtime.workspace.primary} fallback={props.runtime.workspace.fallbackReason} />}</Show>}>
             <Transcript />
@@ -2129,7 +2129,7 @@ export function App(props: {
             </box>
           )}
         </Show>
-        {/* Messages waiting for the answer to finish (Claude Code shows them above the prompt). */}
+        {/* Các tin nhắn đang chờ câu trả lời kết thúc (Claude Code hiển thị chúng phía trên prompt). */}
         <Show when={!owner() && !state.dialog && state.queue.length > 0}>
           <box marginLeft={2} marginRight={2} paddingLeft={1} flexShrink={0} flexDirection="column" backgroundColor={color.bg}>
             <For each={state.queue}>
@@ -2148,15 +2148,15 @@ export function App(props: {
           {(c) => <ArgumentHint command={c()} />}
         </Show>
 
-        {/* The approval prompt and /mcp take the input's place; the input is hidden, not
-            unmounted, so a half-typed message survives. */}
-        {/* Keyed: a new request starts with a fresh selection and no leftover note. */}
+        {/* Prompt chấp thuận và /mcp chiếm chỗ của ô nhập; ô nhập bị ẩn, không bị
+            unmount, nên một tin nhắn gõ dở vẫn còn. */}
+        {/* Có gắn khóa: một request mới bắt đầu với lựa chọn mới và không còn ghi chú sót lại. */}
         <Show when={state.approval} keyed>
           {(request) => <ApprovalPrompt gate={props.runtime.permissions} request={request} subagents={props.runtime.subagents} />}
         </Show>
-        {/* The ▸▸ auto opt-in gives way to an approval or a question (it is asked again later). */}
-        {/* Asked once at start, before the ▸▸ auto opt-in; waits behind approvals and questions. */}
-        {/* --yolo asks before anything else at start; until then the gate keeps its mode. */}
+        {/* Hộp opt-in ▸▸ auto nhường chỗ cho một yêu cầu chấp thuận hoặc một câu hỏi (nó được hỏi lại sau). */}
+        {/* Được hỏi một lần lúc khởi động, trước hộp opt-in ▸▸ auto; chờ phía sau các yêu cầu chấp thuận và câu hỏi. */}
+        {/* --yolo hỏi trước mọi thứ khác lúc khởi động; cho đến lúc đó cổng kiểm duyệt giữ nguyên mode của nó. */}
         <Show when={state.yoloWarning}>
           <YoloWarningDialog gate={props.runtime.permissions} />
         </Show>
@@ -2166,15 +2166,15 @@ export function App(props: {
         <Show when={state.autoOptIn && !state.yoloWarning && !state.approval && !state.question && !state.folderTrust}>
           <AutoOptInDialog gate={props.runtime.permissions} />
         </Show>
-        {/* A desk run's approval card waits behind tool approvals and questions. */}
+        {/* Thẻ chấp thuận của một lượt chạy desk chờ phía sau các yêu cầu chấp thuận tool và câu hỏi. */}
         <Show when={!state.approval && !state.question ? state.deskApproval : undefined} keyed>
           {(request) => <DeskApprovalCard request={request} approvals={props.runtime.deskApprovals} />}
         </Show>
-        {/* A held turn's card waits behind tool approvals and questions. */}
+        {/* Thẻ của một lượt bị giữ chờ phía sau các yêu cầu chấp thuận tool và câu hỏi. */}
         <Show when={!state.approval && !state.question ? state.turnHold : undefined} keyed>
           {(card) => <HoldCard card={card} />}
         </Show>
-        {/* A question stays mounted (answers kept) while an approval covers it. */}
+        {/* Một câu hỏi vẫn được mount (giữ các câu trả lời) trong khi một yêu cầu chấp thuận che nó. */}
         <Show when={state.question} keyed>
           {(request) => (
             <box visible={!state.approval} flexShrink={0} flexDirection="column">
@@ -2182,9 +2182,9 @@ export function App(props: {
             </box>
           )}
         </Show>
-        {/* Every dialog is a pane docked here, in place of the prompt (Claude Code style). It
-            stays mounted — hidden and deaf to keys — while a prompt covers it, so a typed key,
-            a pasted token or an OAuth login in progress survives. */}
+        {/* Mọi hộp thoại là một pane gắn ở đây, thay cho prompt (theo kiểu Claude Code). Nó
+            vẫn được mount — bị ẩn và không nhận phím — khi một prompt che nó, nên một phím đã gõ,
+            một token đã dán hoặc một lần đăng nhập OAuth đang diễn ra vẫn còn nguyên. */}
         <box visible={!owner()} flexShrink={0} flexDirection="column">
           <Switch>
             <Match when={state.dialog === "mcp"}>
@@ -2253,14 +2253,14 @@ export function App(props: {
             state.streaming ? "đang trả lời… esc để dừng · enter để xếp hàng tin tiếp" : "Hỏi về thị trường, hoặc gõ / để xem lệnh · ↑ lịch sử · ctrl+j xuống dòng"
           }
           onChange={(v) => {
-            // A pill cut in part (Ctrl+W, a selection) goes whole (#353); the sweep's own change comes back here.
+            // Một pill bị cắt một phần (Ctrl+W, một vùng chọn) sẽ bị xóa toàn bộ (#353); thay đổi do chính lần quét tạo ra quay lại đây.
             if (parts.sweep() > 0) v = input?.plainText ?? v
             if (input) setCursor(input.cursorOffset)
             if (v === draft()) return
             setDraft(v)
             keywordMark.update(v, state.deskKeywordOn)
             setSelected(0)
-            // A dismissed list stays closed only until the draft changes.
+            // Một danh sách đã bị đóng chỉ giữ trạng thái đóng cho đến khi bản nháp thay đổi.
             if (v !== dismissedFor()) setDismissedFor(undefined)
           }}
           onCursor={(at) => {
@@ -2299,20 +2299,20 @@ export function App(props: {
 }
 
 const BRAND = " ▲ OpenTrading "
-/** The status bar warns this close (share of the threshold) to auto-compaction. */
+/** Thanh trạng thái cảnh báo khi gần đến mức này (tỉ lệ so với ngưỡng) của việc nén tự động. */
 const CONTEXT_WARN_LEFT = 0.15
 
 const backgroundRunning = () =>
   Object.values(state.agents).filter((a) => a.background && (a.status === "running" || a.status === "queued")).length
 
 /**
- * The bottom line: who answers (provider · model), MCP, skills on the left; a context
- * warning on the right when compaction is near. The mode, hints and notifications live on
- * the line under the prompt (mode-line.tsx).
+ * Dòng dưới cùng: ai trả lời (provider · model), MCP, skill ở bên trái; một cảnh báo
+ * context ở bên phải khi sắp nén. Mode, gợi ý và thông báo nằm trên
+ * dòng dưới prompt (mode-line.tsx).
  */
 function StatusBar() {
   const target = () => ` ${state.provider ? `${providerName(state.provider)} · ${state.model ?? "chưa chọn model"}` : "chưa kết nối"} `
-  /** "◐ medium": the level saved for the current model, as it is sent. */
+  /** "◐ medium": mức được lưu cho model hiện tại, đúng như khi được gửi đi. */
   const effort = () => {
     const t = currentTarget()
     const sent = t ? effectiveEffort(t, state.effort) : undefined
@@ -2321,9 +2321,9 @@ function StatusBar() {
   const ready = () => state.mcp.filter((s) => s.state === "connected").length
   const attention = () => state.mcp.some((s) => s.state === "failed" || s.state === "untrusted")
   /**
-   * Always: the context used against the model's window (opencode, Codex). Near the threshold,
-   * the room left before auto-compaction as a share of the threshold (Claude Code's
-   * TokenWarning); when nothing will compact by itself, a pointer to /compact.
+   * Luôn luôn: context đã dùng so với cửa sổ của model (opencode, Codex). Gần ngưỡng,
+   * phần còn trống trước khi nén tự động tính theo tỉ lệ so với ngưỡng (TokenWarning của
+   * Claude Code); khi không có gì sẽ tự nén, một chỉ dẫn tới /compact.
    */
   const ctx = (): { text: string; fg: string } | undefined => {
     const limits = contextLimits()
@@ -2333,8 +2333,8 @@ function StatusBar() {
     const head = `ctx ${Math.round(Math.min(1, tokens / limits.window) * 100)}% · ${fmtTokens(tokens)}/${fmtTokens(limits.window)}`
     const left = (limits.threshold - tokens) / limits.threshold
     if (left > CONTEXT_WARN_LEFT) return { text: ` ${head} `, fg: color.tx3 }
-    // Nothing will compact by itself: turned off, given up after failures, held until the
-    // context grows, or already past the threshold. Then only /compact helps.
+    // Không có gì sẽ tự nén: đã tắt, đã bỏ cuộc sau các lần thất bại, đang giữ cho đến khi
+    // context tăng lên, hoặc đã vượt qua ngưỡng. Khi đó chỉ /compact giúp được.
     const manual = state.autoCompactOff || state.compactFailures >= MAX_AUTO_FAILURES || state.compactFloor !== undefined || left <= 0
     if (manual) return { text: ` ${head} · /compact `, fg: color.giam }
     return { text: ` ${head} · còn ${Math.round(left * 100)}% tới tự nén `, fg: left <= 0.05 ? color.tham : color.tx2 }

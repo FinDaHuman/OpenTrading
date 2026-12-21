@@ -4,26 +4,26 @@ import path from "node:path"
 import type { DeskRunView } from "./types"
 
 /**
- * A desk run on disk: `sessions/…/<session>/desk/<runId>/journal.jsonl` (one line per agent
- * that answered) and `meta.json` (what /desk resume needs: playbook, version, args, size).
+ * Một lần chạy desk trên đĩa: `sessions/…/<session>/desk/<runId>/journal.jsonl` (mỗi agent
+ * đã trả lời là một dòng) và `meta.json` (những gì /desk resume cần: playbook, version, args, kích thước).
  *
- * Resume replays agent() calls from the journal by key. Claude Code matches the unchanged
- * prefix in start order; with concurrent pipelines the start order depends on which agent
- * finished first, so here the key is the call itself (version, prompt, identity) plus how
- * many identical calls came before it. A changed upstream result changes the downstream
- * prompts that quote it, so their keys change too.
+ * Resume phát lại các lời gọi agent() từ journal theo key. Claude Code khớp phần tiền tố không đổi
+ * theo thứ tự bắt đầu; với các pipeline chạy đồng thời, thứ tự bắt đầu phụ thuộc vào agent nào
+ * xong trước, nên ở đây key chính là lời gọi (version, prompt, danh tính) cộng với số
+ * lời gọi giống hệt đã có trước nó. Một kết quả upstream thay đổi sẽ làm đổi các prompt downstream
+ * trích dẫn nó, nên key của chúng cũng đổi theo.
  */
 export interface JournalEntry {
   type: "result"
   key: string
   label: string
   phase: string
-  /** What agent() resolved to: structured data, or the report text. */
+  /** Giá trị mà agent() resolve ra: dữ liệu có cấu trúc, hoặc văn bản báo cáo. */
   value: unknown
   requests: number
   tokens: { input: number; output: number }
   agentId?: string
-  /** Sources the agent did not get (DeskAgentView.dataGaps), kept so a resumed run still reports them. */
+  /** Các nguồn mà agent không lấy được (DeskAgentView.dataGaps), được giữ lại để lần chạy được resume vẫn báo cáo chúng. */
   dataGaps?: string[]
   ts: string
 }
@@ -36,7 +36,7 @@ export interface DeskMeta {
   args: unknown
   size: DeskRunView["size"]
   effort?: DeskRunView["effort"]
-  /** `effort` was chosen for this run; otherwise it came from desk.effort and resume rereads it. */
+  /** `effort` được chọn riêng cho lần chạy này; nếu không thì nó lấy từ desk.effort và resume sẽ đọc lại. */
   effortOverride?: boolean
   status: DeskRunView["status"]
   cut?: DeskRunView["cut"]
@@ -48,17 +48,17 @@ export interface DeskMeta {
 
 export const deskDir = (sessionDir: string) => path.join(sessionDir, "desk")
 
-/** Hash of one agent() call: playbook version, prompt, and what changes the answer. */
+/** Hash của một lời gọi agent(): version của playbook, prompt, và những gì làm thay đổi câu trả lời. */
 export function callHash(version: string, prompt: string, identity: unknown): string {
   return createHash("sha256").update(JSON.stringify([version, prompt, identity])).digest("hex").slice(0, 16)
 }
 
-/** Journal key: the call's hash and how many identical calls came before it in the run. */
+/** Key của journal: hash của lời gọi và số lời gọi giống hệt đã có trước nó trong lần chạy. */
 export const agentKey = (hash: string, occurrence: number) => `${hash}#${occurrence}`
 
 export class DeskJournal {
   private writing: Promise<void> = Promise.resolve()
-  /** Whether the file's end was checked for a line a crash cut short (once per instance). */
+  /** Đã kiểm tra cuối file xem có dòng nào bị crash cắt dở hay chưa (một lần cho mỗi instance). */
   private tailChecked = false
   readonly dir: string
   readonly file: string
@@ -70,7 +70,7 @@ export class DeskJournal {
     this.metaFile = path.join(this.dir, "meta.json")
   }
 
-  /** Results recorded so far, by key; a missing or damaged file is an empty journal. */
+  /** Các kết quả đã ghi đến giờ, theo key; file bị thiếu hoặc hỏng được coi là journal rỗng. */
   async load(): Promise<Map<string, JournalEntry>> {
     const text = await readFile(this.file, "utf8").catch(() => "")
     const out = new Map<string, JournalEntry>()
@@ -80,13 +80,13 @@ export class DeskJournal {
         const entry = JSON.parse(line) as JournalEntry
         if (entry.type === "result" && typeof entry.key === "string") out.set(entry.key, entry)
       } catch {
-        // A line cut by a crash: the agent simply runs again.
+        // Một dòng bị cắt do crash: agent đó đơn giản là chạy lại.
       }
     }
     return out
   }
 
-  /** The run's meta.json, or undefined when it is missing, damaged or not one /desk can show. */
+  /** meta.json của lần chạy, hoặc undefined khi nó bị thiếu, hỏng hoặc không phải loại /desk có thể hiển thị. */
   async readMeta(): Promise<DeskMeta | undefined> {
     try {
       const meta = JSON.parse(await readFile(this.metaFile, "utf8")) as DeskMeta
@@ -96,25 +96,25 @@ export class DeskJournal {
     }
   }
 
-  /** Writes in order; a disk error goes to `onError`, never thrown (the run goes on). */
+  /** Ghi theo thứ tự; lỗi đĩa được chuyển cho `onError`, không bao giờ ném ra (lần chạy vẫn tiếp tục). */
   append(entry: JournalEntry, onError?: (error: unknown) => void) {
     return this.queue(async () => {
       await mkdir(this.dir, { recursive: true })
-      // A crash mid-line leaves no newline: the next entry would be glued to that fragment and
-      // dropped with it on load. Start it on its own line instead (the fragment stays unread).
+      // Crash giữa dòng sẽ không để lại ký tự xuống dòng: entry tiếp theo sẽ bị dính vào mảnh đó và
+      // bị bỏ cùng nó khi load. Thay vào đó, bắt đầu entry trên một dòng riêng (mảnh dở không được đọc).
       const lead = this.tailChecked ? "" : await this.unterminatedTail()
       this.tailChecked = true
       await appendFile(this.file, lead + JSON.stringify(entry) + "\n", "utf8")
     }, onError)
   }
 
-  /** "\n" when the journal ends without one (a cut last line), else "". */
+  /** "\n" khi journal kết thúc mà không có ký tự này (dòng cuối bị cắt), nếu không thì "". */
   private async unterminatedTail(): Promise<string> {
     let handle
     try {
       handle = await open(this.file, "r")
     } catch {
-      return "" // no journal yet
+      return "" // chưa có journal
     }
     try {
       const { size } = await handle.stat()
@@ -145,8 +145,8 @@ export class DeskJournal {
 }
 
 /**
- * What /desk and resume read without further checks: ids, dates and counters. A meta.json
- * edited by hand or cut short is skipped alone; it never breaks the list of the other runs.
+ * Những gì /desk và resume đọc mà không kiểm tra thêm: id, ngày và bộ đếm. Một meta.json
+ * bị sửa tay hoặc bị cắt dở sẽ bị bỏ qua riêng; nó không bao giờ làm hỏng danh sách các lần chạy khác.
  */
 function isMeta(value: unknown): value is DeskMeta {
   if (!value || typeof value !== "object") return false
@@ -157,7 +157,7 @@ function isMeta(value: unknown): value is DeskMeta {
   return m.format === 1 && text(m.id) && text(m.playbook) && text(m.version) && text(m.status) && text(m.createdAt) && typeof m.updatedAt === "string" && counters
 }
 
-/** Runs recorded in a session folder, newest first. */
+/** Các lần chạy được ghi trong một thư mục session, mới nhất trước. */
 export async function listDeskRuns(sessionDir: string): Promise<DeskMeta[]> {
   const ids = await readdir(deskDir(sessionDir)).catch(() => [] as string[])
   const metas = await Promise.all(ids.map((id) => new DeskJournal(sessionDir, id).readMeta()))

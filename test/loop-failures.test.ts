@@ -18,7 +18,7 @@ const FAILED_SOURCE = `${SOURCE_FAILED_PREFIX} x: nguồn lỗi.\n{}`
 const DOWN = 'MCP server "ot" lỗi tạm thời (HTTP 502) — có thể đang khởi động lại hoặc quá tải. Đã thử lại 2 lần.'
 
 let id = 0
-/** One step: its calls, and their results in one tool message. */
+/** Một bước: các lệnh gọi của nó, và kết quả của chúng trong một tin nhắn tool. */
 function step(...calls: Call[]): ModelMessage[] {
   const ids = calls.map(() => `c${++id}`)
   return [
@@ -56,7 +56,7 @@ test("every failure the harness writes gets its class", () => {
     ['MCP server "ot" is restarting and did not reconnect within 30s. Wait a while and try again; do not call it repeatedly.', "transport"],
     ['MCP server "ot" failed: upstream answered HTTP 502: [HTML error page "502 Bad Gateway"] [HTTP 502, code -32603]', "transport"],
     ['MCP server "ot" failed: bad symbol [HTTP 400]', "tool-error"],
-    // Denials and the loader line in both languages: sessions saved before 20/11/2026 hold the Vietnamese.
+    // Các lời từ chối và dòng loader ở cả hai ngôn ngữ: các session lưu trước 20/11/2026 chứa bản tiếng Việt.
     ["Auto mode blocked shell [Git phá huỷ]: x.", "denied"],
     ["Auto mode chặn shell [Git phá huỷ]: x.", "denied"],
     ["The user declined to run this tool.", "denied"],
@@ -173,7 +173,7 @@ test("usable: only a tool other than the harness's own that returned data counts
   expect(turnFailures(turn(step({ tool: "todo_write" }, { tool: "load_skill" }), step({ tool: "mcp__ot__a", error: DOWN }))).usable).toBe(false)
   expect(turnFailures(turn(step({ tool: "mcp__ot__a", text: FAILED_SOURCE }), step({ tool: "mcp__ot__b" }))).usable).toBe(true)
   expect(turnFailures(turn(step({ tool: "current_time" }))).usable).toBe(true)
-  // fetched: only a data tool (MCP, web) that returned data.
+  // fetched: chỉ một tool dữ liệu (MCP, web) đã trả về dữ liệu.
   expect(turnFailures(turn(step({ tool: "current_time" }, { tool: "mcp__ot__a", error: DOWN }))).fetched).toBe(false)
   expect(turnFailures(turn(step({ tool: "mcp__ot__a", text: FAILED_SOURCE }), step({ tool: "mcp__ot__b" }))).fetched).toBe(true)
 })
@@ -193,7 +193,7 @@ test("#414: a data tool's own error (isError) is listed apart from the gaps", ()
     step({ tool: "web_fetch", error: "404 Not Found" }, { tool: "shell", error: "exit 1" }),
   ))
   expect(failures.errored).toEqual(["vn_ratios", "web_fetch"])
-  // Not a lost source: the UI line, subagent results and eval thresholds read the gaps.
+  // Không phải một nguồn bị mất: dòng UI, kết quả subagent và ngưỡng eval đọc các khoảng trống.
   expect(failures.gaps).toEqual([])
   expect(failures.fetched).toBe(false)
 })

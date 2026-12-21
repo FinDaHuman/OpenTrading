@@ -20,11 +20,11 @@ import { modelChoices, type ModelChoice } from "./model-choices"
 import { describeScroll, nextScrollSetting, scrollSetting } from "../scroll"
 import { lastWebModelCall } from "../../core/tools/web/side-model"
 
-/** Presets of `autoCompactPercent`; "cap" opens the token entry, "uncap" drops the cap. */
+/** Các preset của `autoCompactPercent`; "cap" mở ô nhập token, "uncap" bỏ giới hạn. */
 type CompactLevel = number | "cap" | "uncap"
 const COMPACT_PERCENTS = [95, 90, 80, 70]
 
-/** ▸▸▸ bypass is never a default: only `--yolo` starts it, so it is not in this cycle. */
+/** ▸▸▸ bypass không bao giờ là mặc định: chỉ `--yolo` khởi động nó, nên nó không nằm trong vòng này. */
 type DefaultMode = Exclude<PermissionMode, "bypass">
 const DEFAULT_MODE_NEXT: Record<DefaultMode, DefaultMode> = { "read-only": "ask", ask: "auto", auto: "read-only" }
 
@@ -40,10 +40,10 @@ const TOOL_SEARCH_HINT = {
   off: "Tắt · gửi mọi tool (tối đa 128)",
 } as const
 
-/** Settings that used to require editing ~/.opentrading/config.json by hand. Applied live. */
+/** Các thiết lập trước đây phải sửa ~/.opentrading/config.json bằng tay. Áp dụng ngay. */
 export function ConfigDialog(props: { runtime: Runtime }) {
   const [config, { refetch }] = createResource(loadConfig)
-  /** A setting with its own sub-view (number entry, model list); undefined = the list. */
+  /** Một thiết lập có view con riêng (ô nhập số, danh sách model); undefined = danh sách. */
   const [editing, setEditing] = createSignal<
     "memory" | "maxSteps" | "subagentMax" | "subagentModel" | "webModel" | "autoModel" | "compactLevel" | "compactWindow"
   >()
@@ -59,7 +59,7 @@ export function ConfigDialog(props: { runtime: Runtime }) {
     const w = config()?.webModel
     return w?.model ? `${providerName(w.provider ?? state.provider)} · ${w.model}` : undefined
   }
-  /** Seconds the last web call took, when it was slow and made by the model in use. */
+  /** Số giây lần gọi web gần nhất đã mất, khi nó chậm và do model đang dùng thực hiện. */
   const slowWebModel = () => {
     const last = lastWebModelCall
     const { provider, model } = webModelInUse()
@@ -74,7 +74,7 @@ export function ConfigDialog(props: { runtime: Runtime }) {
     const seconds = slowWebModel()
     if (seconds === undefined) return undefined
     const { provider, model } = webModelInUse()
-    // Names sort by version, so the last match is the newest; a Flash-Lite that is slow has no faster sibling.
+    // Tên được sắp theo phiên bản, nên kết quả khớp cuối cùng là mới nhất; một Flash-Lite chậm thì không có bản anh em nào nhanh hơn.
     const faster = provider === "google" && !/flash-lite/i.test(model ?? "")
       ? toolModels(config()?.webModel).findLast((choice) => typeof choice.value === "object" && choice.value.provider === provider && /flash-lite/i.test(choice.value.model) && !("unavailable" in choice.value))
       : undefined
@@ -92,8 +92,8 @@ export function ConfigDialog(props: { runtime: Runtime }) {
   }
 
   /**
-   * Models of connected providers that can call tools (a subagent without tools is useless),
-   * grouped as in /model (favourites, recent, per provider); `chosen` is marked ●.
+    * Các model của những provider đã kết nối có thể gọi tool (một subagent không có tool thì vô dụng),
+    * được nhóm như trong /model (yêu thích, gần đây, theo provider); `chosen` được đánh dấu ●.
    */
   const ref = (c: { provider?: string; model?: string } | undefined) =>
     c?.model && c.model !== AUTO_MODEL ? { provider: c.provider ?? state.provider ?? "", model: c.model } : undefined
@@ -101,10 +101,10 @@ export function ConfigDialog(props: { runtime: Runtime }) {
     modelChoices({
       prefs: state.modelPrefs,
       current: ref(chosen),
-      // The models already chosen stay listed even if the filters would hide them.
+      // Các model đã chọn vẫn được liệt kê kể cả khi bộ lọc sẽ ẩn chúng.
       keep: [ref(config()?.subagents), ref(config()?.webModel), ref(config()?.autoMode?.model)],
     }) as PickerItem<SubagentModel>[]
-  /** A favourite that cannot be used now is said, not saved. */
+  /** Một model yêu thích không dùng được lúc này sẽ được báo, không được lưu. */
   const usable = (c: SubagentModel) => {
     const why = typeof c === "object" ? (c as ModelChoice).unavailable : undefined
     if (why) say(`Không dùng được ${(c as ModelChoice).model}: ${why}.`, "error")
@@ -131,7 +131,7 @@ export function ConfigDialog(props: { runtime: Runtime }) {
     await refetch()
   }
 
-  /** Where auto-compaction fires for the current model, e.g. "nén ở ~977k / 1M". */
+  /** Nơi auto-compaction kích hoạt cho model hiện tại, vd. "nén ở ~977k / 1M". */
   const compactAt = () => {
     const limits = contextLimits()
     return limits ? `nén ở ~${fmtTokens(limits.threshold)} / ${fmtTokens(limits.window)}` : "nén gần đầy cửa sổ của model"
@@ -210,7 +210,7 @@ export function ConfigDialog(props: { runtime: Runtime }) {
     }
     if (setting === "effort") return setState("dialog", "effort")
     if (setting === "idleCompact") {
-      // 15 → 30 → 54 → off → 15; the timer picks it up after the next turn.
+      // 15 → 30 → 54 → tắt → 15; bộ hẹn giờ áp dụng nó sau lượt kế tiếp.
       const at = IDLE_COMPACT_CHOICES.indexOf(state.idleCompactMinutes as (typeof IDLE_COMPACT_CHOICES)[number])
       const next = IDLE_COMPACT_CHOICES[(at + 1) % IDLE_COMPACT_CHOICES.length]!
       await saveConfig((current) => ({ idleCompact: { ...current.idleCompact, minutes: next } }))
@@ -279,7 +279,7 @@ export function ConfigDialog(props: { runtime: Runtime }) {
           runtime={props.runtime}
           hint="enter chọn · esc quay lại"
           onChanged={(what) => {
-            // The card switch stays on this view, as before; a memory choice goes back to the list.
+            // Công tắc card vẫn ở view này, như trước; một lựa chọn memory quay về danh sách.
             if (what !== "cards") setEditing(undefined)
             void refetch()
           }}

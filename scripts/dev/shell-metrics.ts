@@ -4,9 +4,9 @@ import { shellMetrics } from "../eval/shell-metrics"
 import { SHELL_ROUTES } from "../eval/shell-route"
 
 /**
- * How the `shell` tool served the model's arithmetic in an eval trace (scripts/eval/run.ts):
- * commands run, refused with the form to use, denied; answers computed in the model's head;
- * operands that trace back to what the model read. Offline: no model, no key.
+ * Tool `shell` đã phục vụ các phép tính số học của model như thế nào trong một eval trace (scripts/eval/run.ts):
+ * các lệnh đã chạy, bị từ chối kèm dạng lệnh cần dùng, bị từ chối quyền; các đáp án model tự nhẩm trong đầu;
+ * các toán hạng truy ngược được về dữ liệu model đã đọc. Offline: không cần model, không cần key.
  *
  * Cách chạy: bun scripts/dev/shell-metrics.ts trace.jsonl [--untraced] [--out metrics.json]
  */

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 
-/** Provider tool-name limits: most accept [A-Za-z0-9_-] up to 64 characters. */
+/** Giới hạn tên tool của provider: phần lớn chấp nhận [A-Za-z0-9_-] tối đa 64 ký tự. */
 export const MAX_TOOL_NAME = 64
 
 export const sanitize = (value: string) => value.replace(/[^A-Za-z0-9_-]/g, "_")
@@ -8,16 +8,16 @@ export const sanitize = (value: string) => value.replace(/[^A-Za-z0-9_-]/g, "_")
 export const serverPrefix = (server: string) => `mcp__${sanitize(server)}__`
 
 /**
- * Model-visible name for an MCP tool: `mcp__<server>__<tool>`.
- * If it is too long or collides with a name already taken, it is shortened and given a
- * short hash of the raw identity, so two different tools never share a name.
- * The raw server/tool names are kept separately for the actual MCP call.
+ * Tên mà model nhìn thấy cho một MCP tool: `mcp__<server>__<tool>`.
+ * Nếu tên quá dài hoặc trùng với một tên đã có, nó được rút gọn và gắn thêm một
+ * hash ngắn của danh tính gốc, để hai tool khác nhau không bao giờ dùng chung một tên.
+ * Tên server/tool gốc được giữ riêng để dùng cho lần gọi MCP thật.
  */
 export function toolName(server: string, tool: string, taken: ReadonlySet<string> = new Set()) {
   const base = serverPrefix(server) + sanitize(tool)
   if (base.length <= MAX_TOOL_NAME && !taken.has(base)) return base
-  // The shortened name can itself be taken (another tool's raw name may equal it): salt the
-  // hash with a counter until it is free. Deterministic for the same set of names.
+  // Bản thân tên rút gọn cũng có thể đã bị dùng (tên gốc của tool khác có thể trùng với nó): thêm
+  // bộ đếm vào hash cho đến khi tên còn trống. Kết quả xác định với cùng một tập tên.
   for (let n = 0; ; n++) {
     const hash = createHash("sha1")
       .update(`${server}\u0000${tool}${n ? `\u0000${n}` : ""}`)

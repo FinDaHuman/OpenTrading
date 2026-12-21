@@ -1,21 +1,21 @@
 import type { Playbook } from "./types"
 
 /**
- * The opt-in word, like Claude Code's `ultracode`: typed in a prompt, that request may run a
- * playbook without being asked to first (when the playbook was approved before). It counts
- * only in what the user typed — not in pasted text, @file contents, MCP prompt templates or
- * harness notices.
+ * Từ khóa để chủ động bật, giống `ultracode` của Claude Code: khi gõ trong prompt, request đó có thể chạy một
+ * playbook mà không cần được hỏi trước (khi playbook đã được phê duyệt từ trước). Nó chỉ tính
+ * trong những gì người dùng gõ — không tính trong văn bản dán vào, nội dung @file, template prompt MCP hay
+ * thông báo của harness.
  */
 export const DESK_KEYWORD = "ultradesk"
 
-// Case-insensitive; a letter, digit or _ on either side makes it part of another word.
+// Không phân biệt hoa thường; một chữ cái, chữ số hoặc _ ở hai bên khiến nó thành một phần của từ khác.
 const PATTERN = new RegExp(`(^|[^\\p{L}\\p{N}_])${DESK_KEYWORD}($|[^\\p{L}\\p{N}_])`, "iu")
 
 export function hasDeskKeyword(text: string): boolean {
   return PATTERN.test(text)
 }
 
-/** Where the keyword sits in `text` (for highlighting), or undefined. */
+/** Vị trí của từ khóa trong `text` (để tô sáng), hoặc undefined. */
 export function deskKeywordRange(text: string): { start: number; end: number } | undefined {
   const m = PATTERN.exec(text)
   if (!m) return undefined
@@ -23,7 +23,7 @@ export function deskKeywordRange(text: string): { start: number; end: number } |
   return { start, end: start + DESK_KEYWORD.length }
 }
 
-/** How a request came to allow desk runs: the keyword, the session mode, or a /<playbook> command. */
+/** Cách một request được phép chạy desk: từ khóa, chế độ của session, hoặc lệnh /<playbook>. */
 export type DeskOptIn = "keyword" | "session" | "command"
 
 const WHY: Record<DeskOptIn, string> = {
@@ -33,9 +33,9 @@ const WHY: Record<DeskOptIn, string> = {
 }
 
 /**
- * The transcript line when the user asked for ultradesk in a message (keyword or /<playbook>)
- * and the turn ended without desk_run: the model judged no playbook fits, or ignored the
- * reminder (weak models often do). Without it nothing on screen says no run started.
+ * Dòng transcript khi người dùng yêu cầu ultradesk trong tin nhắn (từ khóa hoặc /<playbook>)
+ * và lượt kết thúc mà không có desk_run: model đánh giá không playbook nào phù hợp, hoặc bỏ qua
+ * lời nhắc (model yếu thường như vậy). Không có dòng này thì không gì trên màn hình cho biết là không có lần chạy nào bắt đầu.
  */
 export function deskSkippedNote(optIn: DeskOptIn, playbooks: Playbook[]): string {
   const commands = playbooks.map((p) => `/${p.meta.name}`).join(" · ")
@@ -44,7 +44,7 @@ export function deskSkippedNote(optIn: DeskOptIn, playbooks: Playbook[]): string
     : `ultradesk: model không chạy playbook nào cho yêu cầu này (không khớp playbook, hoặc model bỏ qua). Chạy thẳng một playbook: ${commands} <yêu cầu>; /desk xem các run.`
 }
 
-/** The reminder for a request with desk runs allowed: what the playbooks are for, and how to start one. */
+/** Lời nhắc cho một request được phép chạy desk: các playbook dùng để làm gì, và cách bắt đầu một playbook. */
 export function deskReminder(optIn: DeskOptIn, playbooks: Playbook[]): string {
   const list = playbooks.map((p) => `- ${p.meta.name.replace(/-/g, "_")}: ${p.meta.whenToUse.replace(/\s+/g, " ").trim()}`).join("\n")
   const scope =

@@ -2,28 +2,28 @@ import { isChildConversation } from "./conversation"
 import { guardModelRequests, onModelRequest } from "./requests"
 
 /**
- * A caller's cap on the model requests of one turn (`ot -p --turn-requests N`, an eval's
- * `--turn-requests N`, a benchmark runner's `maxRequests`). Issue #278 R3: a benchmark cut the run
- * at its 25th request, so the summary step that the step cap forces never ran.
+ * Giới hạn của nơi gọi cho các request model của một lượt (`ot -p --turn-requests N`, `--turn-requests N`
+ * của một eval, `maxRequests` của một benchmark runner). Issue #278 R3: một benchmark đã cắt lượt chạy
+ * ở request thứ 25, nên bước tóm tắt mà giới hạn số bước ép buộc không bao giờ chạy.
  *
- * Every request the process sends while the turn runs counts: retries, stop-gate recoveries,
- * subagents, side calls (compaction, the web side model). The cap is never passed: past it a
- * request is refused before it is sent (requests.ts guard). When what is left covers only the
- * answer and one retry, the loop forces the summary step (tools off, SUMMARY_PROMPT).
+ * Mọi request mà tiến trình gửi khi lượt đang chạy đều được tính: retry, các lần phục hồi stop-gate,
+ * subagent, các lệnh gọi phụ (compaction, model phụ cho web). Giới hạn không bao giờ bị vượt: quá nó thì
+ * request bị từ chối trước khi gửi (chốt chặn trong requests.ts). Khi phần còn lại chỉ đủ cho câu
+ * trả lời và một lần retry, vòng lặp ép bước tóm tắt (tắt tool, SUMMARY_PROMPT).
  *
- * The cap is per turn: a caller running several turns (a benchmark trial with memory turns) passes
- * each turn what is left of its own cap.
+ * Giới hạn tính theo lượt: nơi gọi chạy nhiều lượt (một lần thử benchmark có các lượt memory) truyền
+ * cho mỗi lượt phần còn lại của giới hạn riêng của nó.
  *
- * Subagents spend the turn's budget (#328) but never its reserve: a child's request is refused once
- * only the reserve is left (the child's conversation is on the request, requests.ts), a child sees
- * its own view (`forChild`) that closes one request earlier, so it ends on its summary, and
- * spawn_subagent refuses a child when the room left is under SUBAGENT_MIN_REQUESTS.
+ * Subagent tiêu ngân sách của lượt (#328) nhưng không bao giờ đụng phần dự trữ: request của agent con bị từ chối khi
+ * chỉ còn lại phần dự trữ (cuộc hội thoại của agent con nằm trên request, requests.ts), agent con thấy
+ * góc nhìn riêng (`forChild`) đóng sớm hơn một request, nên nó kết thúc bằng phần tóm tắt, và
+ * spawn_subagent từ chối tạo agent con khi phần còn lại dưới SUBAGENT_MIN_REQUESTS.
  *
- * What is not promised: if a retry spends that reserve, the summary itself may be refused and the
- * turn ends with an error instead of an answer. One budget per process at a time: a budget exists
- * only for a caller that set a cap (`ot -p --turn-requests`, an eval, a benchmark), one turn per
- * process; the TUI never makes one. Two turns running together under budgets would count each
- * other's requests, so `activeBudget()` is the latest one made.
+ * Điều không được bảo đảm: nếu một lần retry tiêu mất phần dự trữ đó, chính phần tóm tắt có thể bị từ chối và
+ * lượt kết thúc bằng lỗi thay vì câu trả lời. Mỗi tiến trình chỉ có một ngân sách tại một thời điểm: ngân sách chỉ tồn tại
+ * khi nơi gọi đặt giới hạn (`ot -p --turn-requests`, một eval, một benchmark), mỗi tiến trình một lượt;
+ * TUI không bao giờ tạo ngân sách. Hai lượt chạy cùng lúc dưới hai ngân sách sẽ đếm cả request của
+ * nhau, nên `activeBudget()` là ngân sách được tạo gần nhất.
  */
 export class RequestBudget implements TurnBudget {
   used = 0
@@ -47,19 +47,19 @@ export class RequestBudget implements TurnBudget {
     return this.max - this.used
   }
 
-  /** The next step must be the answer: what is left covers it and one retry. */
+  /** Bước tiếp theo phải là câu trả lời: phần còn lại đủ cho nó và một lần retry. */
   get closing() {
     return this.remaining() <= BUDGET_RESERVE
   }
 
-  /** What a subagent may still spend: the budget left, less the parent's reserve. */
+  /** Phần mà một subagent còn được tiêu: ngân sách còn lại, trừ phần dự trữ của agent cha. */
   childRoom() {
     return this.remaining() - BUDGET_RESERVE
   }
 
   /**
-   * A subagent's view: its room is the parent's, less the reserve, and it closes when one request
-   * is left there, so its summary goes out before the guard refuses it.
+   * Góc nhìn của subagent: phần còn lại của nó là của agent cha, trừ phần dự trữ, và nó đóng khi còn một request
+   * ở đó, để phần tóm tắt của nó được gửi đi trước khi chốt chặn từ chối.
    */
   forChild(): TurnBudget {
     const parent = this
@@ -79,24 +79,24 @@ export class RequestBudget implements TurnBudget {
   }
 }
 
-/** What the loop reads of a budget: a turn's own (RequestBudget) or a subagent's view of its parent's. */
+/** Những gì vòng lặp đọc từ một ngân sách: ngân sách riêng của lượt (RequestBudget) hoặc góc nhìn của subagent về ngân sách của agent cha. */
 export interface TurnBudget {
   readonly max: number
   remaining(): number
-  /** The next step must be the answer. */
+  /** Bước tiếp theo phải là câu trả lời. */
   readonly closing: boolean
 }
 
 let active: RequestBudget | undefined
 
-/** The budget of the turn now running, if its caller set one (agent.ts); subagents read it. */
+/** Ngân sách của lượt đang chạy, nếu nơi gọi đã đặt (agent.ts); subagent đọc nó. */
 export const activeBudget = () => active
 
-/** Fewer requests left for a subagent than this: spawn_subagent refuses it (the child would end before doing anything). */
+/** Nếu số request còn lại cho subagent ít hơn mức này: spawn_subagent từ chối (agent con sẽ kết thúc trước khi làm được gì). */
 export const SUBAGENT_MIN_REQUESTS = 3
 
-/** Requests kept back for the answer step and one retry of it. */
+/** Số request giữ lại cho bước trả lời và một lần retry của nó. */
 export const BUDGET_RESERVE = 2
 
-/** The smallest budget a caller may set. Below BUDGET_RESERVE + 1 the first step is already the answer, tools off. */
+/** Ngân sách nhỏ nhất nơi gọi được phép đặt. Dưới BUDGET_RESERVE + 1 thì bước đầu tiên đã là câu trả lời, tắt tool. */
 export const MIN_REQUEST_BUDGET = 1

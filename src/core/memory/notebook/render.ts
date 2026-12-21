@@ -3,9 +3,9 @@ import { labelledList } from "../binding/render"
 import { escapeMemoryLine, escapeMemoryText } from "./escape"
 
 /**
- * Every text the notebook provider sends: the system part, the index, labelled blocks, reminders.
- * Formats are fixed byte for byte (same data, same bytes) so prompt caching holds and a block in a saved
- * session reads exactly as the model saw it. Stored text goes through escape.ts and never starts a line.
+ * Mọi văn bản mà notebook provider gửi đi: phần system, trang mục lục, các khối có nhãn, các reminder.
+ * Định dạng được cố định tới từng byte (cùng dữ liệu, cùng byte) để prompt caching giữ được và một khối trong một
+ * session đã lưu đọc đúng như model đã thấy. Văn bản được lưu đi qua escape.ts và không bao giờ bắt đầu một dòng.
  */
 
 export const THESIS_STATE_LABEL: Readonly<Record<string, string>> = {
@@ -13,16 +13,16 @@ export const THESIS_STATE_LABEL: Readonly<Record<string, string>> = {
   refuted: "đã bị bác bỏ",
   closed: "đã đóng",
 }
-/** A thesis state as blocks and notes print it. */
+/** Một state luận điểm như các khối và ghi chú in ra. */
 export const stateLabel = (state: string) => THESIS_STATE_LABEL[state] ?? escapeMemoryLine(state)
 
-// Vietnam has no daylight saving time, so a fixed offset gives the same day on every machine, with no
-// dependence on the time zone data a runtime ships.
+// Việt Nam không có giờ mùa hè, nên một offset cố định cho ra cùng một ngày trên mọi máy, không
+// phụ thuộc vào dữ liệu múi giờ mà một runtime mang theo.
 export const VIETNAM_OFFSET_MS = 7 * 3_600_000
 
 /**
- * dd/mm/yyyy: a stored instant as the Vietnamese calendar day, or a stored calendar day as is. A value
- * that is not a date (a file damaged outside the app) is shown as stored, escaped, never guessed.
+ * dd/mm/yyyy: một thời điểm được lưu dưới dạng ngày theo lịch Việt Nam, hoặc một ngày lịch được lưu thì giữ nguyên. Một giá trị
+ * không phải ngày (một file bị hỏng bên ngoài ứng dụng) được hiển thị như đã lưu, đã escape, không bao giờ đoán.
  */
 export function formatDate(value: string): string {
   const ms = new Date(value).getTime()
@@ -35,8 +35,8 @@ export function formatDate(value: string): string {
 export type { ConstraintLine }
 
 /**
- * The system part: the guide, then style in full. The constraints are not here: memory/binding sends
- * them to every agent in their own block, whatever memory is switched to, so they go out exactly once.
+ * Phần system: phần hướng dẫn, rồi tới phong cách đầy đủ. Các ràng buộc không nằm ở đây: memory/binding gửi
+ * chúng tới mọi agent trong khối riêng của chúng, bất kể memory đang bật chế độ nào, nên chúng chỉ đi ra đúng một lần.
  */
 export function renderInstructions(guide: string, styles: readonly ConstraintLine[]): string {
   const body = labelledList("Cách trình bày người dùng muốn:", styles)
@@ -78,9 +78,9 @@ function indexText(theses: readonly IndexThesis[], lessons: readonly IndexLesson
 }
 
 /**
- * Names only, by id. Over `maxChars` the longer list loses its oldest entry (lowest id, listed first) until
- * it fits, and the rest is counted: the newest entries stay in view and the core never has to cut the
- * index mid-entry.
+ * Chỉ tên, theo id. Khi vượt `maxChars`, danh sách dài hơn mất mục cũ nhất của nó (id thấp nhất, liệt kê đầu tiên) cho tới khi
+ * vừa, và phần còn lại được đếm: các mục mới nhất vẫn trong tầm nhìn và core không bao giờ phải cắt
+ * trang mục lục giữa một mục.
  */
 export function renderIndex(
   theses: readonly IndexThesis[],
@@ -110,7 +110,7 @@ export interface ThesisBlockData {
   detail?: string
 }
 
-// Users often start each condition with "Sai nếu"; the block's field label already says it.
+// Người dùng thường bắt đầu mỗi điều kiện bằng "Sai nếu"; nhãn trường của khối đã nói điều đó.
 const WRONG_IF = /^\s*sai\s+nếu\s*:?\s*/iu
 const condition = (c: string) => c.normalize("NFC").replace(WRONG_IF, "") || c
 
@@ -163,13 +163,13 @@ export function renderLessonBlock(l: LessonBlockData): string {
   return lines.join("\n")
 }
 
-/** The label line of a block: what proves the block reached the history. */
+/** Dòng nhãn của một khối: thứ chứng minh khối đã tới lịch sử. */
 export const labelOf = (block: string) => block.split("\n", 1)[0]!
 
 const NOTE = "[Memory · nhắc]"
 
-/** One-line notes about items already sent this session, and pointers to blocks not injected. */
-/** How a card's kind is said to the model and the user. */
+/** Ghi chú một dòng về các mục đã gửi trong session này, và con trỏ tới các khối không được chèn. */
+/** Cách gọi loại của một thẻ với model và người dùng. */
 export const CARD_KIND_LABEL: Record<"constraint" | "style" | "lesson", string> = {
   constraint: "ràng buộc",
   style: "cách trình bày",
@@ -205,18 +205,18 @@ export const reminders = {
 }
 
 /*
- * What stands in for a block in the history. `name` is the thesis name exactly as the block's label
- * printed it (already escaped), since the mask is built from the history, never from the store.
+ * Thứ đứng thay cho một khối trong lịch sử. `name` là tên luận điểm đúng như nhãn của khối
+ * đã in (đã escape), vì mặt nạ được dựng từ lịch sử, không bao giờ từ store.
  */
 
-/** A block of an item the store confirmed deleted: replaces it in the history for good. */
+/** Khối của một mục mà store đã xác nhận bị xóa: thay thế nó trong lịch sử vĩnh viễn. */
 export const maskedLesson = (id: number) => `[Memory · bài học #${id} đã bị người dùng xoá]`
 export const maskedThesis = (name: string) => `[Memory · luận điểm ${name} đã bị người dùng xoá]`
 
 /**
- * A block that could not be checked against the store (no store, unreadable, or its content differs from
- * the stored version): masked only in what is sent, never in the history. It does not say "deleted",
- * which nothing proved.
+ * Một khối không thể kiểm tra với store (không có store, không đọc được, hoặc nội dung của nó khác
+ * phiên bản đã lưu): chỉ bị che trong những gì được gửi, không bao giờ trong lịch sử. Nó không nói "đã xóa",
+ * điều mà không gì chứng minh được.
  */
 export const heldLesson = (id: number, version: number) =>
   `[Memory · bài học #${id} · bản ${version} tạm che: chưa đối chiếu được với kho]`
@@ -224,8 +224,8 @@ export const heldThesis = (name: string, version: number) =>
   `[Memory · luận điểm ${name} · bản ${version} tạm che: chưa đối chiếu được với kho]`
 
 /**
- * memory_read's answer when the very version asked for is already in what the model sees at this step.
- * It points at the block by its label, not by turn: the model is never shown turn numbers.
+ * Câu trả lời của memory_read khi đúng phiên bản được hỏi đã nằm trong những gì model thấy ở bước này.
+ * Nó chỉ tới khối bằng nhãn của khối, không theo lượt: model không bao giờ được cho thấy số lượt.
  */
 export const alreadyShown = {
   lesson: (id: number, version: number) =>

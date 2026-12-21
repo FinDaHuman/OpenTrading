@@ -8,7 +8,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { streamText, type ModelMessage } from "ai"
 import { HARNESS_OPTIONS } from "../src/core/tools/todos"
 
-/** History whose last answer carries the harness's retire mark (todos.ts retireLeftTodos). */
+/** Lịch sử có câu trả lời cuối mang dấu retire của harness (todos.ts retireLeftTodos). */
 const history: ModelMessage[] = [
   { role: "user", content: "phân tích VCB" },
   {
@@ -31,7 +31,7 @@ function capture() {
 async function send(model: Parameters<typeof streamText>[0]["model"]) {
   const result = streamText({ model, messages: history, maxRetries: 0, onError: () => {} })
   for await (const _ of result.fullStream) {
-    // drain
+    // rút cạn (drain)
   }
 }
 
@@ -64,7 +64,7 @@ test("a past turn reshaped by answerAfterTools (call, result, answer) is accepte
       role: "assistant",
       content: [
         { type: "text", text: "VCB tốt." },
-        // As streamed from a Gemini 3 model: the call carries its thought signature.
+        // Như được stream từ một model Gemini 3: call mang thought signature của nó.
         { type: "tool-call", toolCallId: "t1", toolName: "todo_write", input: { todos: [] }, providerOptions: { google: { thoughtSignature: "sig-1" } } },
       ],
     },
@@ -76,7 +76,7 @@ test("a past turn reshaped by answerAfterTools (call, result, answer) is accepte
     const c = capture()
     const result = streamText({ model: make(c.fetch), messages: reshaped, maxRetries: 0, onError: () => {} })
     for await (const _ of result.fullStream) {
-      // drain
+      // rút cạn (drain)
     }
     sent.push(...c.bodies)
   }
@@ -87,12 +87,12 @@ test("a past turn reshaped by answerAfterTools (call, result, answer) is accepte
   await via((fetch) => createMistral({ apiKey: "x", fetch })("mistral-x"))
   await via((fetch) => createOpenAICompatible({ name: "nv", baseURL: "https://x.test/v1", apiKey: "x", fetch })("m"))
   expect(sent.length).toBeGreaterThanOrEqual(6)
-  // The reshaped call keeps its signature for Gemini (no validator-skip sentinel).
+  // Call được định dạng lại vẫn giữ signature của nó cho Gemini (không có sentinel bỏ qua validator).
   expect(sent[0]).toContain('"thoughtSignature":"sig-1"')
   expect(sent[0]).not.toContain("skip_thought_signature_validator")
   for (const body of sent) {
     expect(body.indexOf("todo_write")).toBeGreaterThan(-1)
-    // Each serializer keeps the answer after the call and before the new question.
+    // Mỗi serializer giữ câu trả lời sau call và trước câu hỏi mới.
     expect(body.indexOf("VCB tốt.")).toBeGreaterThan(body.indexOf("todo_write"))
     expect(body.indexOf("còn FPT?")).toBeGreaterThan(body.indexOf("VCB tốt."))
   }
@@ -115,7 +115,7 @@ test("openai responses: a moved answer is sent as a plain message, not a referen
   const c = capture()
   const result = streamText({ model: createOpenAI({ apiKey: "x", fetch: c.fetch })("gpt-x"), messages: reshaped, maxRetries: 0, onError: () => {} })
   for await (const _ of result.fullStream) {
-    // drain
+    // rút cạn (drain)
   }
   const body = c.bodies.join("")
   expect(body).toContain("VCB tốt.")

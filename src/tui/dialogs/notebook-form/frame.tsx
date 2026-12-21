@@ -9,28 +9,28 @@ import { DialogFrame } from "../frame"
 import { ButtonRow, ChoiceRow, FieldLabel, Lines, TextBox, type ChoiceOption } from "./fields"
 
 /**
- * The frame every notebook form shares: title, "đang sửa từ bản N", fields, counts, warnings, buttons, and
- * the questions a save may need (warnings to accept, changes to review, a conflict). Keys: Tab / Shift+Tab
- * move, a number picks an option or a choice, Enter on a button presses it. Esc, and Ctrl+C (which the app
- * turns into `notebookFormAskLeave`), close at once when nothing changed and ask first otherwise.
- * The fields, notes and messages scroll; the title and the buttons always stay on screen, and the focused
- * field is scrolled into view, so a long form works in a short terminal.
+  * Khung mà mọi form notebook dùng chung: tiêu đề, "đang sửa từ bản N", các trường, số đếm, cảnh báo, nút, và
+  * các câu hỏi mà một lần lưu có thể cần (cảnh báo cần chấp nhận, thay đổi cần xem lại, một xung đột). Phím: Tab / Shift+Tab
+  * di chuyển, một chữ số chọn một tuỳ chọn hoặc một lựa chọn, Enter trên một nút sẽ bấm nó. Esc, và Ctrl+C (mà ứng dụng
+  * biến thành `notebookFormAskLeave`), đóng ngay khi không có gì thay đổi và hỏi trước nếu ngược lại.
+  * Các trường, ghi chú và thông báo cuộn được; tiêu đề và các nút luôn ở trên màn hình, và trường đang
+  * focus được cuộn vào tầm nhìn, nên một form dài vẫn dùng được trong một terminal thấp.
  */
 
 export interface FormField {
   id: string
   label: string
   kind: "line" | "text" | "choice"
-  /** Text fields: the value at mount (the form remounts its fields to load another version). */
+  /** Các trường text: giá trị lúc mount (form mount lại các trường để nạp một phiên bản khác). */
   initial?: string
   onChange?: (value: string) => void
   placeholder?: string
-  /** Enter in a one-line field; by default it moves to the next field. */
+  /** Enter trong một trường một dòng; mặc định nó chuyển sang trường kế tiếp. */
   onEnter?: () => void
   options?: readonly ChoiceOption[]
   value?: string
   onPick?: (value: string) => void
-  /** Shown, not focusable (the section of an entry being edited). */
+  /** Được hiển thị, không focus được (mục của một entry đang được sửa). */
   locked?: boolean
   showHints?: boolean
   count?: FieldCount
@@ -46,17 +46,17 @@ export interface FormButton {
 
 export interface StepChoice {
   label: string
-  /** Omitted: back to the form. */
+  /** Bỏ qua: quay lại form. */
   run?: () => void
 }
 
-/** A question that takes the frame over until answered; the draft stays as it is. */
+/** Một câu hỏi chiếm khung cho đến khi được trả lời; bản nháp vẫn giữ nguyên. */
 export interface FormStep {
   title: string
   lines?: readonly string[]
   body?: () => JSX.Element
   choices: readonly StepChoice[]
-  /** The choice Enter picks (index); the first by default. */
+  /** Lựa chọn mà Enter chọn (chỉ số); mặc định là lựa chọn đầu tiên. */
   enterPicks?: number
   accent?: string
 }
@@ -71,15 +71,15 @@ export function createFormUi() {
     error,
     setError,
     generation,
-    /** Remount the text fields, after the draft was replaced (another version loaded). */
+    /** Mount lại các trường text, sau khi bản nháp đã bị thay (một phiên bản khác được nạp). */
     reload: () => setGeneration((g) => g + 1),
   }
 }
 export type FormUi = ReturnType<typeof createFormUi>
 
 /**
- * Rows the scrolling part leaves for everything else on screen: the app's status lines, the dialog's rule,
- * title, subtitle, hint and margins, and the button row.
+  * Số hàng mà phần cuộn để lại cho mọi thứ khác trên màn hình: các dòng trạng thái của ứng dụng, đường kẻ của hộp thoại,
+  * tiêu đề, phụ đề, gợi ý và lề, và hàng nút.
  */
 const CHROME_ROWS = 16
 
@@ -90,14 +90,14 @@ export function FormFrame(props: {
   ui: FormUi
   title: string
   subtitle?: string
-  /** Fixed lines above the fields (where a decision is kept, a renamed code). */
+  /** Các dòng cố định phía trên các trường (nơi một quyết định được giữ, một mã đã đổi tên). */
   notes?: readonly string[]
   fields: readonly FormField[]
-  /** Lines under the fields: lists, limits in force, the reason the confirm button is off. */
+  /** Các dòng dưới các trường: danh sách, giới hạn đang áp dụng, lý do nút xác nhận bị tắt. */
   info?: readonly string[]
-  /** Red lines: why the form cannot be confirmed now. */
+  /** Các dòng đỏ: vì sao form không thể xác nhận lúc này. */
   problems?: readonly string[]
-  /** Yellow lines: warnings that do not block. */
+  /** Các dòng vàng: cảnh báo không chặn. */
   warnings?: readonly string[]
   buttons: readonly FormButton[]
   dirty: boolean
@@ -125,7 +125,7 @@ export function FormFrame(props: {
   const dims = useTerminalDimensions()
   let scroll: ScrollBoxRenderable | undefined
   const rowId = (id: string) => `notebook-field-${id}`
-  // After layout (positions are known only once the frame is laid out): the focused field into view.
+  // Sau layout (vị trí chỉ biết được khi khung đã được bố trí): đưa trường đang focus vào tầm nhìn.
   createEffect(() => {
     const at = focused()
     props.ui.generation()
@@ -136,7 +136,7 @@ export function FormFrame(props: {
   })
 
   createEffect(() => setState("notebookFormDirty", props.dirty))
-  // Ctrl+C reaches the app first: on a changed form it sets this flag instead of closing.
+  // Ctrl+C đến ứng dụng trước: trên một form đã thay đổi nó đặt flag này thay vì đóng.
   createEffect(() => {
     if (!state.notebookFormAskLeave) return
     setState("notebookFormAskLeave", false)
@@ -150,7 +150,7 @@ export function FormFrame(props: {
     if (evt.eventType === "release") return
     if (asking()) {
       evt.preventDefault()
-      // Enter keeps the draft: dropping it takes the explicit "1".
+      // Enter giữ lại bản nháp: bỏ nó cần bấm rõ ràng "1".
       if (digit(evt) === 1) return leaveNotebookForm()
       if (digit(evt) === 2 || isEnter(evt) || evt.name === "escape") return setAsking(false)
       return
@@ -232,7 +232,7 @@ export function FormFrame(props: {
         <Match when={true}>
           <scrollbox
             ref={(r: ScrollBoxRenderable) => (scroll = r)}
-            // A fixed cap instead of shrinking: a shrinking child would squeeze the frame's title rows too.
+            // Một giới hạn cố định thay vì co lại: một phần tử con co lại cũng sẽ ép các hàng tiêu đề của khung.
             flexShrink={0}
             maxHeight={Math.max(4, dims().height - CHROME_ROWS)}
             scrollY

@@ -1,5 +1,5 @@
-// Dev helper: prints what test/skill-lint.test.ts checks, for every bundled skill.
-// Run: bun scripts/dev/skill-scan.ts
+// Công cụ hỗ trợ dev: in ra những gì test/skill-lint.test.ts kiểm tra, cho mọi skill đi kèm.
+// Cách chạy: bun scripts/dev/skill-scan.ts
 import path from "node:path"
 import { lintSkills } from "../../test/helpers/skill-lint"
 

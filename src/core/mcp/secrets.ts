@@ -4,18 +4,18 @@ import type { OAuthClientInformationMixed, OAuthTokens } from "@modelcontextprot
 import { readJson, updateJson } from "../store"
 
 /**
- * `~/.opentrading/mcp-auth.json` (mode 0600 off Windows): everything secret about MCP.
- * - `env`: values for `${NAME}` in mcp.json (team tokens, PATs) so they never sit in config.
- * - `oauth`: per-server OAuth client registration and tokens, keyed by name + URL hash so a
- *   server whose URL changes starts clean instead of sending tokens to a new host.
+ * `~/.opentrading/mcp-auth.json` (mode 0600 trừ trên Windows): mọi thứ bí mật về MCP.
+ * - `env`: giá trị cho `${NAME}` trong mcp.json (token của nhóm, PAT) để chúng không bao giờ nằm trong config.
+ * - `oauth`: thông tin đăng ký client OAuth và token theo từng server, khóa theo tên + hash URL để
+ *   server đổi URL bắt đầu lại từ đầu thay vì gửi token tới một host mới.
  */
 export interface OAuthRecord {
   serverUrl: string
   clientInfo?: OAuthClientInformationMixed
-  /** Callback port the client was registered with — its redirect URI must stay the same. */
+  /** Cổng callback mà client đã được đăng ký cùng — redirect URI của nó phải giữ nguyên. */
   callbackPort?: number
   tokens?: OAuthTokens
-  /** Epoch ms; derived from `expires_in` when tokens are saved. */
+  /** Epoch ms; suy ra từ `expires_in` khi lưu token. */
   expiresAt?: number
 }
 
@@ -34,7 +34,7 @@ async function read(home: string) {
   return readJson<McpAuthFile>(mcpAuthFile(home), {})
 }
 
-/** Parallel OAuth flows / refreshes must not lose each other's changes, nor a file that failed to read. */
+/** Các luồng OAuth / refresh song song không được làm mất thay đổi của nhau, cũng như một file đọc thất bại. */
 async function update(home: string, change: (data: McpAuthFile) => void) {
   await updateJson<McpAuthFile>(
     mcpAuthFile(home),
@@ -71,7 +71,7 @@ export async function writeOAuth(home: string, key: string, record: OAuthRecord 
   })
 }
 
-/** Remove every OAuth record of a server, whatever URL it was stored under. */
+/** Xóa mọi bản ghi OAuth của một server, bất kể nó được lưu dưới URL nào. */
 export async function clearOAuth(home: string, name: string) {
   await update(home, (data) => {
     for (const key of Object.keys(data.oauth ?? {})) if (key.startsWith(`${name}|`)) delete data.oauth![key]

@@ -1,6 +1,6 @@
 /**
- * Tips under the working row once a turn has run for a while (Claude Code's spinner tips).
- * Each names a real key or command; none repeats twice in a row.
+ * Các mẹo dưới dòng đang xử lý khi một lượt đã chạy được một lúc (các mẹo spinner của Claude Code).
+ * Mỗi mẹo nêu một phím hoặc lệnh có thật; không mẹo nào lặp lại hai lần liên tiếp.
  */
 export const TIPS = [
   "Gõ tiếp khi agent đang làm: tin được xếp hàng và gửi khi xong (↑ để sửa)",
@@ -21,7 +21,7 @@ export const TIPS = [
 
 let last = -1
 
-/** A tip other than the one shown last. */
+/** Một mẹo khác với mẹo được hiển thị gần nhất. */
 export function pickTip(random: () => number = Math.random): string {
   let i = Math.floor(random() * TIPS.length)
   if (i === last) i = (i + 1) % TIPS.length

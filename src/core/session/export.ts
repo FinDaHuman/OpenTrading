@@ -9,22 +9,22 @@ import type { LoadedSession } from "./store"
 import { transcriptFromMessages } from "./transcript"
 
 /**
- * A whole conversation as Markdown for /save (clipboard) and /export (file), in the shape of
- * opencode's `formatTranscript`: title and meta, then each turn with every tool call's input
- * and output. Built from the session file, so turns before a compaction are included and
- * tool outputs are what the model received (already capped when the tool ran).
+ * Toàn bộ một cuộc hội thoại dưới dạng Markdown cho /save (clipboard) và /export (file), theo dạng của
+ * `formatTranscript` của opencode: tiêu đề và thông tin meta, rồi từng lượt với input và output của mọi tool call.
+ * Được dựng từ file session, nên các lượt trước một lần compaction vẫn có mặt và
+ * output của tool là thứ model đã nhận (đã bị cắt giới hạn khi tool chạy).
  */
 
 const when = (iso: string) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
 
-/** A code block that the content cannot close early: longer than any backtick run inside. */
+/** Một khối code mà nội dung không thể đóng sớm: dài hơn mọi chuỗi backtick liên tiếp bên trong. */
 export function fence(text: string, lang = "") {
   const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map((m) => m[0].length))
   const ticks = "`".repeat(Math.max(3, longest + 1))
   return `${ticks}${lang}\n${text.replace(/\n+$/, "")}\n${ticks}`
 }
 
-/** What an export does not hold (#349): said in the file, so a reader does not take it as complete. */
+/** Những gì một bản export không chứa (#349): ghi rõ trong file, để người đọc không coi nó là đầy đủ. */
 export const EXPORT_LIMITS =
   "> Bản xuất này: output tool là bản model đã nhận (đã cắt theo trần của từng tool, mặc định 30.000 ký tự mỗi kết quả); không gồm hội thoại bên trong subagent; ảnh chỉ còn chỗ đánh dấu."
 
@@ -37,7 +37,7 @@ export function formatTranscript(loaded: Pick<LoadedSession, "summary" | "displa
     EXPORT_LIMITS,
     "---",
   ]
-  // One "## OpenTrading" heading per answer, even when it is split by tool calls.
+  // Một tiêu đề "## OpenTrading" cho mỗi câu trả lời, kể cả khi nó bị chia cắt bởi các tool call.
   let speaker: "user" | "assistant" | undefined
   const answer = () => {
     if (speaker !== "assistant") out.push("## OpenTrading")
@@ -83,8 +83,8 @@ export function formatTranscript(loaded: Pick<LoadedSession, "summary" | "displa
 }
 
 /**
- * `/export [đường dẫn] [--force]`: the path (quotes allowed, for spaces) and the flag.
- * Returns the file to write and whether an existing file may be replaced.
+ * `/export [đường dẫn] [--force]`: đường dẫn (cho phép dấu ngoặc kép, để chứa khoảng trắng) và flag.
+ * Trả về file cần ghi và việc có được thay thế file đã tồn tại hay không.
  */
 export function resolveExportPath(args: string, ctx: { cwd: string; id: string }): { file: string; overwrite: boolean } {
   let raw = args.trim()
@@ -92,7 +92,7 @@ export function resolveExportPath(args: string, ctx: { cwd: string; id: string }
   if (force) raw = raw.replace(/(^|\s)--force$/, "").trim()
   raw = raw.replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1")
   const name = `${ctx.id}.md`
-  // No path: the session's own file under the data dir; exporting again updates it.
+  // Không có đường dẫn: file riêng của session dưới thư mục dữ liệu; export lại sẽ cập nhật nó.
   if (!raw) return { file: path.join(dataDir(), "exports", name), overwrite: true }
   if (raw === "~" || raw.startsWith("~/") || raw.startsWith("~\\")) raw = path.join(os.homedir(), raw.slice(1))
   let file = path.resolve(ctx.cwd, raw)
@@ -102,11 +102,11 @@ export function resolveExportPath(args: string, ctx: { cwd: string; id: string }
   return { file, overwrite: force }
 }
 
-/** Write the export (UTF-8, LF), creating parent folders. Refuses to replace a file unless allowed. */
+/** Ghi bản export (UTF-8, LF), tạo các thư mục cha. Từ chối thay thế một file trừ khi được cho phép. */
 export async function writeExport(file: string, text: string, opts: { overwrite: boolean }) {
   await mkdir(path.dirname(file), { recursive: true })
-  // Without --force the file is created exclusively ("wx"): checking first and writing after
-  // would overwrite a file another process created in between.
+  // Không có --force thì file được tạo độc quyền ("wx"): kiểm tra trước rồi mới ghi sau
+  // sẽ ghi đè lên một file mà tiến trình khác đã tạo trong khoảng giữa.
   try {
     await writeFile(file, text, { encoding: "utf8", flag: opts.overwrite ? "w" : "wx" })
   } catch (error) {

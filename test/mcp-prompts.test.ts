@@ -14,7 +14,7 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })))
 })
 
-// `expect(promise).rejects` hangs on MCP SDK promises (see test/mcp.test.ts), so catch by hand.
+// `expect(promise).rejects` bị treo với promise của MCP SDK (xem test/mcp.test.ts), nên bắt lỗi bằng tay.
 async function errorOf(promise: Promise<unknown>) {
   try {
     await promise

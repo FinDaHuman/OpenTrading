@@ -4,7 +4,7 @@ import { noticeText, type NoticeLevel } from "./notify"
 import { state } from "./state"
 import { color } from "./theme"
 
-/** opencode's SplitBorder: only the left and right edges, drawn as heavy bars. */
+/** SplitBorder của opencode: chỉ cạnh trái và phải, vẽ bằng các thanh đậm. */
 const SPLIT_BORDER = {
   topLeft: "",
   bottomLeft: "",
@@ -22,8 +22,8 @@ const SPLIT_BORDER = {
 export const LEVEL_COLOR: Record<NoticeLevel, string> = { info: color.san, success: color.tang, warning: color.tham, error: color.giam }
 
 /**
- * Warning and error cards floating in the top-right corner (opencode's ui/toast.tsx), newest
- * on top. They cover the transcript, never the prompt, and take no layout space.
+ * Các thẻ cảnh báo và lỗi nổi ở góc trên bên phải (ui/toast.tsx của opencode), mới nhất
+ * ở trên. Chúng che transcript, không bao giờ che prompt, và không chiếm chỗ trong layout.
  */
 export function Toasts() {
   const dims = useTerminalDimensions()

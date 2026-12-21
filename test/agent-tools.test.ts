@@ -48,11 +48,11 @@ test("a subagent gets the parent's tools minus spawn/ask/todo/memory, the same g
     "tool_search",
     "watchlist_local_delete",
   ])
-  // tool_search and load_skill are the child's own, bound to its registry.
+  // tool_search và load_skill là của riêng agent con, gắn với registry của nó.
   expect(child.get("tool_search")).not.toBe(parent.get("tool_search"))
   expect(child.get("load_skill")).not.toBe(parent.get("load_skill"))
 
-  // A filter can narrow, never re-add an excluded tool.
+  // Một bộ lọc có thể thu hẹp, nhưng không bao giờ thêm lại một tool đã bị loại.
   expect(() => childRegistry(parent, origin, (t) => t.name === "spawn_subagent")).toThrow("has no tools to use")
   expect(childRegistry(parent, origin, (t) => t.readOnly).list().map((t) => t.name)).toEqual(["current_time", "mcp__data__quote", "tool_search"])
 })

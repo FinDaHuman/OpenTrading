@@ -1,22 +1,22 @@
 /**
- * Conditional lines in prompts/*.md: a rule that only makes sense with some tool or for some caller
- * says so where it is written, and assemble leaves it out when the turn does not meet it.
+ * Các dòng có điều kiện trong prompts/*.md: một quy tắc chỉ có nghĩa khi có tool nào đó hoặc với nơi gọi nào đó
+ * thì ghi rõ ngay chỗ nó được viết, và assemble bỏ nó ra khi lượt không thoả điều kiện.
  *
- * - One line: end it with `<!-- khi: shell -->`.
- * - Several lines: a line `<!-- khi: chart_render -->` opens a block, a line `<!-- /khi -->` closes it
- *   (blocks do not nest).
- * - A condition is alternatives split by `|`, each a comma list that must all hold. A term is
- *   `terminal` or `machine` (the prompt profile), `memory` (the notebook is on), or a tool name;
- *   `!term` negates it.
+ * - Một dòng: kết thúc bằng `<!-- khi: shell -->`.
+ * - Nhiều dòng: một dòng `<!-- khi: chart_render -->` mở một block, một dòng `<!-- /khi -->` đóng nó
+ *   (block không lồng nhau).
+ * - Một điều kiện là các phương án tách bằng `|`, mỗi phương án là một danh sách cách nhau bởi dấu phẩy, tất cả phải đúng. Một term là
+ *   `terminal` hoặc `machine` (profile của prompt), `memory` (notebook đang bật), hoặc tên một tool;
+ *   `!term` phủ định nó.
  *
- * Tools count when the turn declares them, deferred ones included, so loading a deferred tool
- * never changes the system prompt (the cached prefix stays byte-identical).
+ * Tool được tính khi lượt khai báo chúng, kể cả tool trì hoãn (deferred), nên việc load một tool deferred
+ * không bao giờ làm thay đổi system prompt (phần tiền tố đã cache giữ nguyên từng byte).
  *
- * A term outside GATE_TERMS throws: a typo (`termnial`, `chart_redner`) would otherwise drop its line
- * without a word, the failure the old prefix-matched `MACHINE_DROPPED_TOOL_LINES` had.
+ * Một term nằm ngoài GATE_TERMS sẽ throw: nếu không, một lỗi gõ (`termnial`, `chart_redner`) sẽ âm thầm bỏ dòng của nó
+ * mà không báo gì, đúng lỗi mà `MACHINE_DROPPED_TOOL_LINES` cũ (khớp theo tiền tố) từng gặp.
  */
 
-/** The terms a condition may use: the profiles, the notebook, and the built-in tools a prompt line depends on. */
+/** Các term mà một điều kiện được dùng: các profile, notebook, và các tool có sẵn mà một dòng prompt phụ thuộc vào. */
 export const GATE_TERMS: ReadonlySet<string> = new Set(["terminal", "machine", "memory", "shell", "chart_render", "memory_read"])
 
 export interface GateContext {
@@ -50,8 +50,8 @@ function term(raw: string, ctx: GateContext): boolean {
 }
 
 /**
- * Whether a `khi:` condition holds; with no context every condition holds (the widest prompt).
- * Throws on a term outside GATE_TERMS, with or without a context.
+ * Một điều kiện `khi:` có đúng hay không; khi không có context thì mọi điều kiện đều đúng (prompt rộng nhất).
+ * Throw khi gặp term ngoài GATE_TERMS, dù có hay không có context.
  */
 export function holds(condition: string, ctx: GateContext | undefined): boolean {
   const alts = terms(condition)
@@ -60,8 +60,8 @@ export function holds(condition: string, ctx: GateContext | undefined): boolean 
 }
 
 /**
- * The prompt text for this turn: lines whose condition fails are dropped, every marker is removed.
- * Without a context every line is kept (used to size the widest prompt a role can get).
+ * Văn bản prompt cho lượt này: các dòng có điều kiện sai bị bỏ, mọi marker bị xoá.
+ * Không có context thì mọi dòng được giữ (dùng để ước kích thước prompt rộng nhất mà một role có thể nhận).
  */
 export function gate(text: string, ctx: GateContext | undefined): string
 export function gate(text: string | undefined, ctx: GateContext | undefined): string | undefined

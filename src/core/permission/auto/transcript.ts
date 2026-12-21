@@ -2,59 +2,59 @@ import type { ModelMessage } from "ai"
 import type { AgentOrigin, ToolDef } from "../../tools/types"
 
 /**
- * What the auto-mode classifier reads: the user's own words and the agent's actions, never the
- * assistant's prose or tool results (Claude Code's classifier is "reasoning-blind": assistant
- * text could argue its way past it, tool results are where injected instructions arrive).
+ * Những gì bộ phân loại auto mode đọc: lời của chính người dùng và hành động của agent, không bao giờ
+ * đọc phần văn xuôi của assistant hay tool result (bộ phân loại của Claude Code là "mù lập luận": văn bản
+ * của assistant có thể lý lẽ để vượt qua nó, còn tool result là nơi chỉ thị bị chèn (injection) đi vào).
  *
- * Kept by the runtime rather than taken from the SDK's messages: a subagent's conversation
- * starts from a task the main agent wrote, and parallel calls of one step are missing there.
- * One log for the whole session (subagents included); /compact does not touch it, so a "don't
- * overwrite X" said at the start still counts. Bounded when rendered.
+ * Do runtime tự giữ thay vì lấy từ các message của SDK: cuộc hội thoại của một subagent
+ * bắt đầu từ một task do agent chính viết, và các lời gọi song song của cùng một bước bị thiếu ở đó.
+ * Một log cho toàn bộ session (kể cả subagent); /compact không động vào nó, nên một câu "đừng
+ * ghi đè X" nói lúc đầu vẫn được tính. Bị giới hạn kích thước khi render.
  *
- * Calls that did not run (auto mode blocked them, the user or a deny rule refused) are marked,
- * so a later call reaching the same effect another way is judged against that; so are calls the
- * user let through after auto mode handed them over (that exact call only: its input is the
- * agent's text, never the user's words). The marks last until the user's next message, or for a
- * subagent's calls until it hands back: a wrong block must not follow the work for the session
- * (and a workaround in a later turn still meets the ordinary rules).
+ * Các lời gọi không chạy (auto mode chặn, hoặc người dùng hay một luật deny từ chối) được đánh dấu,
+ * để một lời gọi sau đạt cùng hiệu ứng bằng cách khác được đánh giá dựa trên điều đó; cũng vậy với các lời gọi
+ * người dùng cho chạy sau khi auto mode chuyển cho họ (chỉ đúng lời gọi đó: input của nó là
+ * văn bản của agent, không phải lời người dùng). Các dấu này kéo dài đến tin nhắn kế tiếp của người dùng, hoặc với
+ * lời gọi của subagent thì đến khi nó trả kết quả về: một lần chặn sai không được bám theo công việc suốt session
+ * (và một cách lách ở lượt sau vẫn phải qua các luật thông thường).
  */
 
 export type LogEntry =
   | { kind: "user"; text: string }
-  /** The user's answers to ask_user, or a note typed when denying a call: their words too. */
+  /** Câu trả lời của người dùng cho ask_user, hoặc ghi chú gõ khi từ chối một lời gọi: cũng là lời của họ. */
   | { kind: "answer"; text: string }
-  /** A task or follow-up the main agent wrote for a subagent: instructions, but not the user's. */
+  /** Một task hoặc yêu cầu tiếp theo do agent chính viết cho subagent: là chỉ thị, nhưng không phải của người dùng. */
   | { kind: "task"; agent: string; text: string }
-  /** Something the harness delivered as a user turn (background subagent results). */
+  /** Thứ mà harness gửi tới dưới dạng một lượt người dùng (kết quả subagent chạy nền). */
   | { kind: "notice"; text: string }
   /**
-   * `effect`: the tool is not read-only (or only claims to be): worth a sub-agent return check.
-   * `mcp`: the MCP server the tool belongs to and whether it is the trusted data server (mcpServerOf).
+   * `effect`: tool không phải chỉ-đọc (hoặc chỉ tự nhận là vậy): đáng kiểm tra khi sub-agent trả về.
+   * `mcp`: MCP server mà tool thuộc về và nó có phải data server tin cậy hay không (mcpServerOf).
    */
   | { kind: "action"; agent?: string; tool: string; input: string; effect?: true; mcp?: McpServer }
-  /** A call that did not run, and who stopped it (`rule`: the auto-mode rule's label, when it was auto mode). */
+  /** Một lời gọi không chạy, và ai đã chặn nó (`rule`: nhãn của luật auto mode, khi người chặn là auto mode). */
   | { kind: "denied"; agent?: string; tool: string; input: string; by: DeniedBy; rule?: string; mcp?: McpServer }
-  /** A call auto mode handed to the user, who let it run (or a /permissions retry). */
+  /** Một lời gọi auto mode chuyển cho người dùng, và người dùng cho chạy (hoặc một lần retry qua /permissions). */
   | { kind: "approved"; agent?: string; tool: string; input: string; mcp?: McpServer }
 
 export type DeniedBy = "auto_mode" | "user" | "deny_rule"
 
-/** The MCP server a call goes to, as OpenTrading configured it. */
+/** MCP server mà một lời gọi đi tới, theo cấu hình của OpenTrading. */
 export interface McpServer {
   server: string
-  /** The configured OpenTrading data server; every other server is outside the trust boundary. */
+  /** Data server OpenTrading đã cấu hình; mọi server khác đều nằm ngoài ranh giới tin cậy. */
   trusted: boolean
 }
 
 /**
- * The server of an MCP tool, from what the MCP manager registered (never from the tool's name,
- * which a server chooses and which is sanitized or shortened): `source` is "mcp:<server>", and
- * `sourceEnvelope` is set only for the data server (manager.ts, catalog.ts isDataServer). The
- * classifier reads it next to the call, so a third-party tool named like a read ("search_notes")
- * is still seen as sending its arguments out of the trust boundary (#413). A server's tools are
- * always "mcp__<server>__…" (mcp/naming.ts); read_mcp_resource ("mcp:resources") takes the server
- * as an argument and asks the manager about it (`mcpServer`). Undefined for other tools, including
- * list_mcp_resources, which sends a server nothing.
+ * Server của một MCP tool, lấy từ những gì MCP manager đã đăng ký (không bao giờ từ tên tool,
+ * vốn do server tự chọn và có thể bị làm sạch hoặc rút gọn): `source` là "mcp:<server>", và
+ * `sourceEnvelope` chỉ được đặt cho data server (manager.ts, catalog.ts isDataServer). Bộ
+ * phân loại đọc nó cạnh lời gọi, nên một tool bên thứ ba đặt tên giống thao tác đọc ("search_notes")
+ * vẫn bị xem là đang gửi tham số ra ngoài ranh giới tin cậy (#413). Tool của một server
+ * luôn có dạng "mcp__<server>__…" (mcp/naming.ts); read_mcp_resource ("mcp:resources") nhận server
+ * làm tham số và hỏi manager về nó (`mcpServer`). Là undefined với các tool khác, kể cả
+ * list_mcp_resources, vốn không gửi gì cho server.
  */
 export function mcpServerOf(def: Pick<ToolDef, "name" | "source" | "sourceEnvelope" | "mcpServer">, input?: unknown): McpServer | undefined {
   if (def.mcpServer) return def.mcpServer(input)
@@ -62,25 +62,25 @@ export function mcpServerOf(def: Pick<ToolDef, "name" | "source" | "sourceEnvelo
   return { server: def.source.slice("mcp:".length), trusted: def.sourceEnvelope === true }
 }
 
-/** Whether ▸▸ sends this read-only call to the classifier (ToolDef.autoReview). */
+/** Liệu ▸▸ có gửi lời gọi chỉ-đọc này cho bộ phân loại hay không (ToolDef.autoReview). */
 export const autoReviews = (def: Pick<ToolDef, "autoReview">, input: unknown) => (typeof def.autoReview === "function" ? def.autoReview(input) : def.autoReview === true)
 
-/** The keys a call's JSON line carries after the call itself: its MCP server, then which sub-agent made it. */
+/** Các key mà dòng JSON của một lời gọi mang theo sau chính lời gọi: MCP server của nó, rồi sub-agent nào tạo ra nó. */
 export const callMarks = (mcp: McpServer | undefined, agent: string | undefined) => ({
   ...(mcp ? { mcp_server: mcp.server, trusted: mcp.trusted } : {}),
   ...(agent ? { by: agent } : {}),
 })
 
-/** Per field, then per entry: long text keeps its head and tail with an explicit marker. */
+/** Theo từng trường, rồi theo từng mục: văn bản dài giữ phần đầu và phần cuối kèm một dấu đánh dấu rõ ràng. */
 export const FIELD_CHARS = 2_000
-/** A denied call's input: enough to name its target. */
+/** Input của một lời gọi bị từ chối: đủ để nêu được đích của nó. */
 export const DENIED_CHARS = 300
 export const MAX_ENTRIES = 40
 export const MAX_CHARS = 20_000
-/** The user's own lines may use this much of MAX_CHARS; the rest is kept for the actions. */
+/** Các dòng của chính người dùng được dùng tối đa chừng này trong MAX_CHARS; phần còn lại dành cho các hành động. */
 export const MAX_PINNED_CHARS = 12_000
 
-/** Head and tail of `text` with how much was left out between them. */
+/** Phần đầu và phần cuối của `text` kèm lượng đã bị bỏ đi ở giữa. */
 export function clip(text: string, max = FIELD_CHARS) {
   if (text.length <= max) return text
   const head = Math.floor(max * 0.6)
@@ -88,7 +88,7 @@ export function clip(text: string, max = FIELD_CHARS) {
   return `${text.slice(0, head)}[${text.length - head - tail} chars omitted]${text.slice(text.length - tail)}`
 }
 
-/** The parts of a call that decide what it does, short. */
+/** Những phần quyết định lời gọi làm gì, viết ngắn. */
 export function compactInput(def: Pick<ToolDef, "name" | "subject">, input: unknown): string {
   const i = (input ?? {}) as Record<string, unknown>
   const s = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v ?? ""))
@@ -112,7 +112,7 @@ export function compactInput(def: Pick<ToolDef, "name" | "subject">, input: unkn
   }
 }
 
-/** A compact input as a JSON value again, so a log line is not JSON inside a JSON string. */
+/** Input đã rút gọn chuyển lại thành giá trị JSON, để một dòng log không phải là JSON nằm trong một chuỗi JSON. */
 export function asJson(text: string): unknown {
   try {
     return JSON.parse(text)
@@ -121,29 +121,29 @@ export function asJson(text: string): unknown {
   }
 }
 
-/** Tools whose calls the classifier sees even when they ran without asking: they can leak data in a URL or a query. */
+/** Các tool mà bộ phân loại vẫn thấy lời gọi kể cả khi chúng chạy không cần hỏi: chúng có thể làm rò dữ liệu qua URL hoặc query. */
 const ALWAYS_LOGGED = new Set(["web_fetch", "web_search"])
 
-/** A background subagent's report as delivered to the main agent (subagents/notification.ts). */
+/** Báo cáo của một subagent chạy nền khi được gửi tới agent chính (subagents/notification.ts). */
 const NOTICE_BLOCK = /<thong_bao_subagent>[\s\S]*?<\/thong_bao_subagent>/g
 
-/** The harness's marks on calls (refused, or approved by the user after a hand-off). */
+/** Các dấu của harness trên lời gọi (bị từ chối, hoặc được người dùng duyệt sau khi chuyển giao). */
 const isMark = (e: LogEntry): e is Extract<LogEntry, { kind: "denied" | "approved" }> => e.kind === "denied" || e.kind === "approved"
 
 export class ActionLog {
   private entries: LogEntry[] = []
-  /** Turn texts the harness sends in the user's name (an MCP prompt's expansion): not the user's words. */
+  /** Các văn bản lượt mà harness gửi dưới danh nghĩa người dùng (phần mở rộng của một MCP prompt): không phải lời người dùng. */
   private harness = new Set<string>()
 
-  /** The next turn with exactly this text came from the harness, not the user. */
+  /** Lượt kế tiếp có đúng văn bản này đến từ harness, không phải người dùng. */
   markHarness(text: string) {
     this.harness.add(text.trim())
   }
 
   /**
-   * A turn's input: the user's words, a subagent's task (the main agent's words), or harness
-   * text. Subagent reports ride in front of what the user typed (tui send()): they are split
-   * off as notices, so a report built from web pages never counts as the user's consent.
+   * Input của một lượt: lời người dùng, task của subagent (lời của agent chính), hoặc văn bản
+   * của harness. Báo cáo của subagent đi kèm phía trước những gì người dùng gõ (tui send()): chúng được tách
+   * ra thành thông báo, để một báo cáo xây từ trang web không bao giờ được tính là sự đồng ý của người dùng.
    */
   turn(text: string, opts: { agent?: AgentOrigin; note?: string } = {}) {
     if (!text.trim()) return
@@ -159,10 +159,10 @@ export class ActionLog {
     if (opts.note) rest = rest.replace(opts.note, "")
     rest = rest.trim()
     if (!rest) return
-    // Checked after the reports are split off: they may ride in front of the prompt's text.
+    // Kiểm tra sau khi đã tách các báo cáo: chúng có thể đi kèm phía trước văn bản của prompt.
     if (this.harness.delete(rest)) this.entries.push({ kind: "notice", text: clip(rest, 1_500) })
     else {
-      // The user spoke again: earlier marks stop counting (see the header); a subagent still at work keeps its own.
+      // Người dùng lại lên tiếng: các dấu trước đó thôi được tính (xem phần đầu file); subagent còn đang làm việc giữ dấu của riêng nó.
       this.entries = this.entries.filter((e) => !isMark(e) || e.agent !== undefined)
       this.entries.push({ kind: "user", text: clip(rest, 4_000) })
     }
@@ -172,11 +172,11 @@ export class ActionLog {
     if (text.trim()) this.entries.push({ kind: "answer", text: clip(text, 2_000) })
   }
 
-  /** A call about to be checked: logged when it may change something or reach the network. */
+  /** Một lời gọi sắp được kiểm tra: được log khi nó có thể thay đổi gì đó hoặc truy cập mạng. */
   action(def: ToolDef, input: unknown, agent?: AgentOrigin) {
-    // A read that runs without asking (a plain read_file, a data-server quote) is not an action
-    // that needs judging, and dozens per turn would push the scripts out of the log. A tool that
-    // only claims to be read-only (another MCP server) is: its arguments go to another program.
+    // Một thao tác đọc chạy không cần hỏi (read_file thông thường, một quote từ data server) không phải hành động
+    // cần đánh giá, và hàng chục lần mỗi lượt sẽ đẩy các script ra khỏi log. Một tool
+    // chỉ tự nhận là chỉ-đọc (MCP server khác) thì cần: tham số của nó đi tới một chương trình khác.
     const review = autoReviews(def, input)
     if (def.readOnly && !review && !ALWAYS_LOGGED.has(def.name) && def.askFor?.(input) === undefined) return
     const mcp = mcpServerOf(def, input)
@@ -190,7 +190,7 @@ export class ActionLog {
     })
   }
 
-  /** The call just checked did not run: who stopped it, and the auto-mode rule if it was auto mode. */
+  /** Lời gọi vừa kiểm tra đã không chạy: ai đã chặn nó, và luật auto mode nếu người chặn là auto mode. */
   denied(def: Pick<ToolDef, "name" | "subject" | "source" | "sourceEnvelope" | "mcpServer">, input: unknown, by: DeniedBy, rule?: string, agent?: AgentOrigin) {
     const mcp = mcpServerOf(def, input)
     this.entries.push({
@@ -204,7 +204,7 @@ export class ActionLog {
     })
   }
 
-  /** The user let this call run after auto mode handed it over. `input` is compact already; `mcp` from mcpServerOf. */
+  /** Người dùng cho lời gọi này chạy sau khi auto mode chuyển giao. `input` đã được rút gọn; `mcp` lấy từ mcpServerOf. */
   approved(tool: string, input: string, agent?: AgentOrigin, mcp?: McpServer) {
     this.entries.push({
       kind: "approved",
@@ -215,15 +215,15 @@ export class ActionLog {
     })
   }
 
-  /** A subagent handed back: its marks stop counting. */
+  /** Một subagent đã trả kết quả về: các dấu của nó thôi được tính. */
   agentDone(agent: AgentOrigin) {
     const tag = `${agent.type}#${agent.id}`
     this.entries = this.entries.filter((e) => !isMark(e) || e.agent !== tag)
   }
 
   /**
-   * Rebuild from a resumed conversation (--continue): user texts and tool calls, not results.
-   * `harness` are the turn texts the session recorded as harness-written (an MCP prompt's template).
+   * Dựng lại từ một cuộc hội thoại được tiếp tục (--continue): văn bản người dùng và tool call, không gồm kết quả.
+   * `harness` là các văn bản lượt mà session ghi nhận là do harness viết (template của một MCP prompt).
    */
   rebuild(history: readonly ModelMessage[], defOf: (name: string) => ToolDef | undefined, visible: (m: ModelMessage) => string, harness: readonly string[] = []) {
     this.entries = []
@@ -245,10 +245,10 @@ export class ActionLog {
   }
 
   /**
-   * JSONL for the classifier, oldest first: the user's messages and answers first (they carry
-   * the intent and the boundaries), then the most recent other entries up to the limits. A very
-   * long session keeps the first user message and the newest ones within MAX_PINNED_CHARS, so
-   * the actions (a script's content that "Session Scripts" relies on) are never crowded out.
+   * JSONL cho bộ phân loại, cũ nhất trước: các tin nhắn và câu trả lời của người dùng trước (chúng mang
+   * ý định và các giới hạn), sau đó là các mục khác mới nhất đến hết giới hạn. Một session rất
+   * dài giữ tin nhắn đầu tiên của người dùng và các tin mới nhất trong phạm vi MAX_PINNED_CHARS, để
+   * các hành động (nội dung script mà "Session Scripts" dựa vào) không bao giờ bị lấn mất chỗ.
    */
   render(): string {
     const line = (e: LogEntry) => {
@@ -275,14 +275,14 @@ export class ActionLog {
       }
     }
     const lines = this.entries.map((e) => ({ e, text: line(e) }))
-    // Marks are short and only live until the user's next message: kept with the user's words.
+    // Các dấu ngắn và chỉ tồn tại đến tin nhắn kế tiếp của người dùng: được giữ cùng với lời người dùng.
     const pinned = (e: LogEntry) => e.kind === "user" || e.kind === "answer" || isMark(e)
     const keep = new Set<number>()
     let chars = 0
     const users = lines.flatMap((l, i) => (pinned(l.e) ? [i] : []))
     for (const [n, i] of [...users.entries()].reverse()) {
       const size = lines[i]!.text.length
-      // The first message (the task) always; the others newest first while they fit.
+      // Tin nhắn đầu tiên (task) luôn được giữ; các tin khác mới nhất trước khi còn vừa.
       if (n > 0 && chars + size > MAX_PINNED_CHARS - (lines[users[0]!]?.text.length ?? 0)) continue
       keep.add(i)
       chars += size

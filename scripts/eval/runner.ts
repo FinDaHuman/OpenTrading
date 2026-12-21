@@ -30,10 +30,10 @@ const QUESTIONS = z
   .array(
     z.object({
       id: z.string().min(1),
-      /** OT-VNBench group, A–F (thesis plan). */
+      /** Nhóm OT-VNBench, A–F (kế hoạch đồ án). */
       group: z.enum(["A", "B", "C", "D", "E", "F"]),
       question: z.string().min(1),
-      /** The moment the question is asked at: the prompt's date and `current_time` use it. */
+      /** Thời điểm câu hỏi được đặt ra: ngày trong prompt và `current_time` dùng giá trị này. */
       now: z.iso.datetime({ offset: true }),
     }),
   )
@@ -44,14 +44,14 @@ export type EvalQuestion = z.infer<typeof QUESTIONS>[number]
 
 export const parseQuestions = (text: string): EvalQuestion[] => QUESTIONS.parse(JSON.parse(text))
 
-/** Replay has no web results, so only long reports may search; others answer from MCP data. */
+/** Replay không có kết quả web, nên chỉ các báo cáo dài mới được search; các câu khác trả lời từ dữ liệu MCP. */
 const WEB_GROUPS = new Set(["F"])
 const WEB_TOOLS = ["web_fetch", "web_search"]
 
-/** Copied so MCP and side calls work; everything else (profile, memory, skills) stays out. */
+/** Được sao chép để MCP và các lời gọi phụ hoạt động; mọi thứ khác (profile, memory, skills) đứng ngoài. */
 const HOME_FILES = ["auth.json", "mcp.json", "mcp-auth.json", path.join("cache", "models.json")]
 
-/** Parts a run can go without that are set up rather than switched in the loop. */
+/** Các phần mà một lần chạy có thể bỏ đi, được thiết lập từ đầu thay vì bật/tắt trong loop. */
 const SETUP_ABLATIONS = ["todo", "tool-deferral", "skills"] as const
 type SetupAblation = (typeof SETUP_ABLATIONS)[number]
 
@@ -60,7 +60,7 @@ export interface Ablated {
   setup: ReadonlySet<SetupAblation>
 }
 
-/** `--ablate` values, or an error naming what is on offer: a typo must not run as the full harness. */
+/** Các giá trị `--ablate`, hoặc một lỗi nêu tên các lựa chọn có sẵn: gõ nhầm không được chạy như harness đầy đủ. */
 export function parseAblations(list: string[]): Ablated {
   const known = new Set<string>([...ABLATIONS, ...SETUP_ABLATIONS])
   const wrong = list.filter((name) => !known.has(name))
@@ -72,27 +72,27 @@ export function parseAblations(list: string[]): Ablated {
 }
 
 /**
- * The skills of an ablated run. It has to go through the runtime too: subagents read skills
- * from it, so taking them from the main agent alone would leave the catalog in every child.
+ * Các skill của một lần chạy ablate. Nó cũng phải đi qua runtime: subagents đọc skill
+ * từ đó, nên nếu chỉ bỏ chúng khỏi agent chính thì catalog vẫn còn trong mọi agent con.
  */
 export const skillsFor = (skills: Skill[], ablated?: Ablated) => (ablated?.setup.has("skills") ? [] : skills)
 
-/** What a run sets beyond the model (#338): stated by its flags, never read from the user's own config. */
+/** Những gì một lần chạy thiết lập ngoài model (#338): nêu bằng các flag của nó, không bao giờ đọc từ config riêng của người dùng. */
 export interface HomeOptions {
-  /** Reasoning effort written into the run's config (`--effort`). */
+  /** Mức reasoning effort được ghi vào config của lần chạy (`--effort`). */
   effort?: Effort
-  /** A fixture copied as the run's INVESTOR.md (`--investor`); the user's own profile never is. */
+  /** Một fixture được sao chép làm INVESTOR.md của lần chạy (`--investor`); hồ sơ riêng của người dùng thì không bao giờ. */
   investor?: string
 }
 
 /**
- * A run's own home: same model and connections as `from`, none of the user's other state.
- * Returns the sha256 of the investor fixture, when one is given, for the trace.
+ * Home riêng của một lần chạy: cùng model và kết nối như `from`, không có state nào khác của người dùng.
+ * Trả về sha256 của fixture nhà đầu tư, khi có, để ghi vào trace.
  */
 export async function prepareHome(from: string, to: string, target: { provider: string; model: string }, ablated?: Ablated, routing?: OpenRouterRouting, options: HomeOptions = {}) {
   await mkdir(path.join(to, "cache"), { recursive: true })
   for (const file of HOME_FILES) await copyFile(path.join(from, file), path.join(to, file)).catch(() => {})
-  // The pin comes from this run's flags only, never from the user's config: a run states it.
+  // Việc ghim chỉ đến từ các flag của lần chạy này, không bao giờ từ config của người dùng: lần chạy tự nêu nó.
   const pin = routing ? { openrouter: { routing: { [target.model]: routing } } } : {}
   await writeFile(path.join(to, "config.json"), JSON.stringify({ ...target, ...(options.effort ? { efforts: { [target.provider]: { [target.model]: options.effort } } } : {}), ...(ablated?.setup.has("tool-deferral") ? { toolSearch: "off" } : {}), ...pin }))
   if (!options.investor) return {}
@@ -101,7 +101,7 @@ export async function prepareHome(from: string, to: string, target: { provider: 
   return { investorSha256: createHash("sha256").update(body).digest("hex") }
 }
 
-/** Finished model steps per upstream provider over a trace's answers (OpenRouter's `served_by`). */
+/** Số bước model đã hoàn thành theo từng provider phía trên qua các câu trả lời của một trace (`served_by` của OpenRouter). */
 export function servedSummary(events: TraceEvent[]): Record<string, number> {
   const total: Record<string, number> = {}
   for (const event of events) {
@@ -112,10 +112,10 @@ export function servedSummary(events: TraceEvent[]): Record<string, number> {
 }
 
 /**
- * The OpenRouter pin of an eval run, from its flags (one key each): `--or-provider a,b` → order,
- * `--or-no-fallback` → allow_fallbacks false, `--or-quant fp8` → quantizations. Undefined with
- * none of them; an error when they are given for another provider. `warnings`: why the run can
- * still mix providers.
+ * Ghim OpenRouter của một lần eval, lấy từ các flag (mỗi flag một khoá): `--or-provider a,b` → order,
+ * `--or-no-fallback` → allow_fallbacks false, `--or-quant fp8` → quantizations. Undefined khi
+ * không có flag nào; lỗi khi chúng được đưa cho provider khác. `warnings`: lý do lần chạy vẫn
+ * có thể trộn lẫn các provider.
  */
 export function routingFromFlags(provider: string, flags: { orProvider?: string; noFallback?: boolean; quant?: string }): { routing?: OpenRouterRouting; error?: string; warnings: string[] } {
   const list = (value?: string) => value?.split(",").map((s) => s.trim()).filter(Boolean)
@@ -145,9 +145,9 @@ interface Observed {
 }
 
 /**
- * Report what each tool returned before the output cap. Definitions are changed in place, so
- * the registries subagents build from them report too; calling this again is safe. `asked` is
- * read when a call starts: a call that outlives its question stays with that question.
+ * Báo cáo mỗi tool đã trả về gì trước khi bị giới hạn output. Các định nghĩa được sửa tại chỗ, nên
+ * các registry mà subagents dựng từ chúng cũng báo cáo; gọi hàm này lần nữa là an toàn. `asked` được
+ * đọc khi một lời gọi bắt đầu: một lời gọi kéo dài quá câu hỏi của nó vẫn thuộc về câu hỏi đó.
  */
 export function observeTools(registry: ToolRegistry, seen: WeakSet<ToolDef>, asked: () => Asked, report: (asked: Asked, call: Observed) => void) {
   for (const def of registry.list()) {
@@ -174,36 +174,36 @@ export interface EvalRun {
   breakerEvents?: { server: string; event: BreakerEvent }[]
   httpCap?: { readonly capped: boolean; readonly refused: boolean; readonly sent: number; cap: number }
   runtime: Runtime
-  /** Prefix of each question's conversation id (`eval-<stamp>-<q>#<rep>`); set by runEval when missing. */
+  /** Tiền tố id hội thoại của mỗi câu hỏi (`eval-<stamp>-<q>#<rep>`); runEval đặt giá trị khi bị thiếu. */
   conversationStamp?: string
   skills: Skill[]
   target: Target
   questions: EvalQuestion[]
   repeat?: number
-  /** Limit per question; a question past it ends as aborted and the run goes on. */
+  /** Giới hạn cho mỗi câu hỏi; câu hỏi vượt quá sẽ kết thúc ở trạng thái aborted và lần chạy tiếp tục. */
   timeoutMs?: number
   write: TraceWriter
   version: string
   commit?: string
-  /** What must stay fixed between runs to compare them (effort, tool search, step limit). */
+  /** Những gì phải giữ cố định giữa các lần chạy để so sánh chúng (effort, tool search, giới hạn số bước). */
   settings?: Record<string, unknown>
-  /** Stops the run at its cap. Reaching it mid-question aborts that question. */
+  /** Dừng lần chạy khi chạm trần. Chạm trần giữa chừng một câu hỏi thì câu hỏi đó bị abort. */
   ledger?: RequestLedger
   ablated?: Ablated
-  /** --yolo: ▸▸▸ bypass instead of the narrow unattended list (approvals.ts). */
+  /** --yolo: bypass ▸▸▸ thay cho danh sách hẹp dùng khi không người trông (approvals.ts). */
   yolo?: boolean
   /**
-   * --memory: "notebook" gives every question its own empty notebook in the run's home (the guide
-   * and memory_read reach the prompt, nothing carries over); "none" (the product default) has none.
+   * --memory: "notebook" cho mỗi câu hỏi một notebook rỗng riêng trong home của lần chạy (hướng dẫn
+   * và memory_read có trong prompt, không có gì được chuyển sang câu sau); "none" (mặc định của sản phẩm) thì không có.
    */
   memory?: MemoryChoice
-  /** --profile machine: the prompt for a program caller (prompt/assemble.ts), and the calculator shell. */
+  /** --profile machine: prompt dành cho nơi gọi là chương trình (prompt/assemble.ts), và shell máy tính. */
   profile?: PromptProfile
-  /** --turn-requests: each question's cap on model requests (core/request-budget.ts), as a benchmark sets one. */
+  /** --turn-requests: trần số request model của mỗi câu hỏi (core/request-budget.ts), như một benchmark đặt ra. */
   turnRequests?: number
 }
 
-/** A fresh empty notebook for the next question: the last one is closed (Windows locks it) and its files removed. */
+/** Một notebook rỗng mới cho câu hỏi tiếp theo: notebook trước được đóng lại (Windows khoá nó) và các file của nó bị xoá. */
 async function freshMemory(runtime: Runtime, choice: MemoryChoice) {
   closeMemory(runtime)
   if (choice === "notebook") for (const suffix of ["", "-wal", "-shm"]) await rm(path.join(runtime.home, `memory.db${suffix}`), { force: true })
@@ -212,13 +212,13 @@ async function freshMemory(runtime: Runtime, choice: MemoryChoice) {
 
 const DEFAULT_TIMEOUT_MS = 15 * 60_000
 
-/** Every question, one fresh conversation each. Nothing a question does reaches the next. */
+/** Mọi câu hỏi, mỗi câu một hội thoại mới. Không có gì một câu hỏi làm lan sang câu tiếp theo. */
 export async function runEval(run: EvalRun) {
   const { runtime, write, ledger } = run
   run.conversationStamp ??= Date.now().toString(36)
   const { registry } = runtime
   const web = WEB_TOOLS.flatMap((name) => registry.get(name) ?? [])
-  // Bypass needs nobody to answer: what it still keeps for the user is refused (not interactive).
+  // Bypass không cần ai trả lời: những gì nó vẫn giữ lại cho người dùng thì bị từ chối (không tương tác).
   if (run.yolo) {
     runtime.permissions.bypassAvailable = true
     runtime.permissions.setMode("bypass")
@@ -240,12 +240,12 @@ export async function runEval(run: EvalRun) {
     started_at: new Date().toISOString(),
     memory: run.memory ?? "none",
     tools: registry.list().length,
-    // Bypass declares the write tools in full (~850 tokens a turn): the prompt differs, not only approvals.
+    // Bypass khai báo đầy đủ các tool ghi (~850 token mỗi lượt): prompt khác đi, không chỉ phần phê duyệt.
     permission_mode: runtime.permissions.mode,
     ...(run.settings ? { settings: run.settings } : {}),
   })
   const seen = new WeakSet<ToolDef>()
-  /** Calls of the current question whose tool really ran (observeTools reports before tool-end). */
+  /** Các lời gọi của câu hỏi hiện tại mà tool thực sự đã chạy (observeTools báo cáo trước tool-end). */
   const executed = new Set<string>()
   let asked: Asked = { q: "", rep: 0 }
   const meter = { requests: 0, capped: new AbortController() }
@@ -269,7 +269,7 @@ export async function runEval(run: EvalRun) {
         registry.register(currentTimeTool(() => now))
         for (const def of web) {
           if (WEB_GROUPS.has(question.group)) registry.register(def)
-          // By prefix: also drops any later tool named web_fetch_…, which replay would not cover.
+          // Theo tiền tố: cũng bỏ luôn mọi tool sau này có tên web_fetch_…, thứ mà replay sẽ không bao được.
           else registry.unregister(def.name)
         }
         asked = { q: question.id, rep }
@@ -302,17 +302,17 @@ export async function runEval(run: EvalRun) {
   }
 }
 
-/** The answer the turn kept: a draft the stop gate sent back is streamed but not in it. */
+/** Câu trả lời mà lượt đó giữ lại: một bản nháp bị stop gate trả lại vẫn được stream nhưng không nằm trong đó. */
 function finalText(messages: ModelMessage[]) {
   const content = messages.findLast((m) => m.role === "assistant")?.content
   if (typeof content === "string") return content
   return (content ?? []).flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
 }
 
-/** The `shell` field of a shell call's result line: what the gate made of the command. */
+/** Trường `shell` trong dòng result của một shell call: gate đã hiểu lệnh đó thế nào. */
 async function shellOutcome(registry: ToolRegistry, input: unknown, executed: boolean, ok: boolean, visible: string) {
-  // The input is the model's own, not yet checked against the schema (issue #268 had calls with
-  // broken arguments): reading it must never end the question it only measures.
+  // Input là của chính model, chưa được kiểm tra với schema (issue #268 có các lời gọi với
+  // tham số hỏng): việc đọc nó không bao giờ được làm kết thúc câu hỏi mà nó chỉ dùng để đo.
   try {
     const def = registry.get(SHELL_TOOL)
     const readOnly = (await def?.autoSafe?.(input as never)) ?? false
@@ -329,7 +329,7 @@ async function ask(run: EvalRun, question: EvalQuestion, asked: Asked, now: Date
   const shellInputs = new Map<string, unknown>()
   clearResults()
   useResultSession(`${asked.q}#${asked.rep}`)
-  // Each question is its own conversation for gateways that cache by it (OpenCode).
+  // Mỗi câu hỏi là một hội thoại riêng đối với các gateway cache theo hội thoại (OpenCode).
   setConversation(`eval-${run.conversationStamp ?? "run"}-${asked.q}#${asked.rep}`)
   runtime.subagents.clock = () => now
   write({ type: "question", ...asked, group: question.group, question: question.question, now: question.now })
@@ -393,7 +393,7 @@ async function ask(run: EvalRun, question: EvalQuestion, asked: Asked, now: Date
   } catch (error) {
     say({ type: "error", ...asked, message: error instanceof Error ? error.message : String(error) })
   }
-  // A background subagent must not write into the next question's trace.
+  // Một subagent chạy nền không được ghi vào trace của câu hỏi tiếp theo.
   runtime.subagents.stopAll()
   await runtime.subagents.flush()
   for (const event of run.breakerEvents?.splice(0) ?? []) say({ type: "notice", ...asked, text: `MCP breaker ${event.server}: ${event.event}.`, breaker: event })

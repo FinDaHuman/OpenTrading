@@ -5,10 +5,10 @@ import { dataDir } from "./paths"
 import { readJson, updateJson } from "./store"
 
 /**
- * A folder's own `.opentrading/skills` and `.opentrading/agents` become part of the prompt, so
- * a downloaded repo could steer the agent. Since `opentrading` opens any folder, they load only
- * after the user trusts that folder once (Claude Code's and Codex's trust prompt). `.mcp.json`
- * keeps its stricter per-server approval (src/core/mcp/trust.ts).
+ * `.opentrading/skills` và `.opentrading/agents` riêng của một thư mục trở thành một phần của prompt, nên
+ * một repo tải về có thể điều khiển agent. Vì `opentrading` mở được mọi thư mục, chúng chỉ được nạp
+ * sau khi người dùng tin cậy thư mục đó một lần (giống hộp thoại tin cậy của Claude Code và Codex). `.mcp.json`
+ * vẫn giữ cơ chế phê duyệt riêng cho từng server, chặt hơn (src/core/mcp/trust.ts).
  */
 
 export interface ProjectExtras {
@@ -26,8 +26,8 @@ async function count(dir: string, match: (name: string, isDir: boolean) => Promi
 }
 
 /**
- * What the folder would add, or undefined when there is nothing to ask about: no skill or agent
- * files, or `.opentrading` is OpenTrading's own data folder (opened in the home folder).
+ * Những gì thư mục sẽ thêm vào, hoặc undefined khi không có gì cần hỏi: không có file skill hay agent
+ * nào, hoặc `.opentrading` chính là thư mục dữ liệu của OpenTrading (khi mở ở thư mục home).
  */
 export async function projectExtras(cwd: string, data = dataDir()): Promise<ProjectExtras | undefined> {
   const dir = path.join(cwd, ".opentrading")
@@ -44,7 +44,7 @@ export async function projectExtras(cwd: string, data = dataDir()): Promise<Proj
 type TrustFile = Record<string, { trustedAt: string }>
 
 export class FolderTrust {
-  /** Trusted for this run only (folders whose trust is never saved). */
+  /** Chỉ được tin cậy trong lần chạy này (các thư mục mà quyền tin cậy không bao giờ được lưu). */
   private session = new Set<string>()
 
   constructor(private file = path.join(dataDir(), "folder-trust.json")) {}
@@ -59,8 +59,8 @@ export class FolderTrust {
   }
 
   /**
-   * `remember: false` for folders too broad to vouch for once and for all (home, a drive root:
-   * what Workspace.fallbackReason flags); Claude Code likewise keeps home-folder trust per session.
+   * `remember: false` cho các thư mục quá rộng để bảo đảm một lần cho mãi mãi (home, gốc ổ đĩa:
+   * những gì Workspace.fallbackReason đánh dấu); Claude Code cũng giữ quyền tin cậy thư mục home theo từng session.
    */
   async trust(cwd: string, remember = true) {
     const key = await this.key(cwd)

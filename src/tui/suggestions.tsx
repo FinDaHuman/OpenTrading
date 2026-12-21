@@ -4,30 +4,30 @@ import type { CommandInfo } from "./commands"
 import { color } from "./theme"
 import { truncate, width as cells } from "./ui/text"
 
-/** At most this many rows are shown; the window follows the highlighted row. */
+/** Hiển thị tối đa chừng này dòng; cửa sổ đi theo dòng đang được đánh dấu. */
 export const SUGGESTION_ROWS = 8
 
-/** One row: a name column and a description. */
+/** Một dòng: một cột tên và một mô tả. */
 export interface SuggestionItem {
   label: string
   description: string
 }
 
-/** `via`: the alias the query found it by, shown first so "/resume" visibly lands on /sessions. */
+/** `via`: alias mà truy vấn tìm ra nó, hiển thị trước để "/resume" thấy rõ là đến /sessions. */
 export const commandItem = (c: CommandInfo, via?: string): SuggestionItem => ({
   label: `/${c.name}${c.args ? ` ${c.args}` : ""}`,
   description: via ? `(/${via}) ${c.description}` : c.description,
 })
 
 /**
- * The "/" list above the prompt, after Claude Code's footer suggestions: one line per
- * command, a name column as wide as the longest name of *all* commands (so it does not
- * jump while filtering, capped at 40% of the width), the description cut with "…". The
- * `@` file list uses it too (`all` = what is shown, `hint` its own keys).
+ * Danh sách "/" phía trên prompt, theo kiểu gợi ý ở footer của Claude Code: một dòng mỗi
+ * lệnh, một cột tên rộng bằng tên dài nhất của *tất cả* các lệnh (để nó không
+ * nhảy khi lọc, giới hạn ở 40% chiều rộng), mô tả bị cắt bằng "…". Danh sách
+ * file `@` cũng dùng nó (`all` = những gì được hiển thị, `hint` là các phím riêng của nó).
  *
- * The panel and every row are `flexShrink={0}`: when the screen is short, flexbox used to
- * squeeze this panel below its content height and rows were laid out on the same line —
- * "/new" drawn over "/sessions" read as "/newsions". The transcript above shrinks instead.
+ * Panel và mọi dòng đều `flexShrink={0}`: khi màn hình thấp, flexbox từng
+ * ép panel này xuống dưới chiều cao nội dung của nó và các dòng bị xếp trên cùng một dòng —
+ * "/new" vẽ đè lên "/sessions" thành "/newsions". Thay vào đó, transcript phía trên co lại.
  */
 export function Suggestions(props: { items: SuggestionItem[]; all: SuggestionItem[]; selected: number; hint?: string; noun?: string; note?: string }) {
   const dims = useTerminalDimensions()
@@ -73,7 +73,7 @@ export function Suggestions(props: { items: SuggestionItem[]; all: SuggestionIte
   )
 }
 
-/** After "/name ": what the command expects, like Claude Code's argument hint. */
+/** Sau "/name ": những gì lệnh mong đợi, giống gợi ý đối số của Claude Code. */
 export function ArgumentHint(props: { command: CommandInfo }) {
   return (
     <box flexShrink={0} marginLeft={2} marginRight={2} paddingLeft={1} height={1}>

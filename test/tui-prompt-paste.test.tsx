@@ -4,8 +4,8 @@ import { until } from "./helpers/tui"
 import path from "node:path"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// Prompt input: @ files, pasted-text pills, images, queued messages and Ctrl+G.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// Ô nhập prompt: file @, pill văn bản dán, hình ảnh, tin nhắn xếp hàng và Ctrl+G.
+// Tách từ tui.test.tsx (#348): file này khởi động app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { home, cwd, runtime, mock, chatBodies, copied, state, setState, setKey, saveConfig, show, waitMcp, promptRows, clearPrompt, lastUserContent, sendWith, slowTool, waitFrameMs } = app
 let setup: TuiSetup
@@ -23,7 +23,7 @@ test("@: the list offers workspace files; tab opens a folder, enter makes a pill
   setup.mockInput.pressTab()
   frame = await setup.waitForFrame((f) => f.includes("@bao-cao/quy3.md") && f.includes("› tóm tắt @bao-cao/"))
   setup.mockInput.pressEnter()
-  // Enter picked the file (nothing was sent): the list closes, the pill is in the prompt.
+  // Enter đã chọn file (không có gì được gửi): danh sách đóng lại, pill nằm trong ô prompt.
   frame = await setup.waitForFrame((f) => f.includes("› tóm tắt @bao-cao/quy3.md") && !f.includes("enter gắn file"))
   const { RGBA } = await import("@opentui/core")
   const { color } = await import("../src/tui/theme")
@@ -34,22 +34,22 @@ test("@: the list offers workspace files; tab opens a folder, enter makes a pill
   expect(pill.some((s) => s.fg.equals(RGBA.fromHex(color.san)))).toBe(true)
   await setup.mockInput.typeText("giúp")
   await sendWith("test-model", "tóm tắt @bao-cao/quy3.md")
-  // What the model got: the typed text, then the file as read_file reads it.
+  // Những gì model nhận được: văn bản đã gõ, rồi file như read_file đọc nó.
   const content = lastUserContent()
   expect(content).toContain("tóm tắt @bao-cao/quy3.md giúp")
   expect(content).toContain("<tep_dinh_kem path=\\\"bao-cao/quy3.md\\\"")
   expect(content).toContain("NỘI-DUNG-QUÝ-3")
-  // The transcript shows the message as typed and one line for the file, never its content.
+  // Transcript hiện tin nhắn như đã gõ và một dòng cho file, không bao giờ hiện nội dung file.
   frame = await setup.waitForFrame((f) => f.includes("⎿  Đã đọc bao-cao/quy3.md (1 dòng)"))
   show(frame)
   expect(frame).not.toContain("NỘI-DUNG-QUÝ-3")
 })
 
 test("@: one Backspace deletes a file pill; Esc closes the list until the draft changes", async () => {
-  // Made after the list was last built: a query that matches nothing looks again (within 1s).
+  // Được tạo sau lần cuối danh sách được dựng: một truy vấn không khớp gì sẽ tìm lại (trong vòng 1s).
   await writeFile(path.join(cwd, "ghi-chu-tui.md"), "x\n")
   await setup.mockInput.typeText("@ghi-chu-t")
-  // About 4s of frames: the second look waits for the index to be 1s old.
+  // Khoảng 4s khung hình: lần tìm thứ hai chờ index đủ 1s tuổi.
   await setup.waitForFrame((f) => f.includes("@ghi-chu-tui.md") && f.includes("enter gắn file"), { maxPasses: 120 })
   setup.mockInput.pressEscape()
   await setup.waitForFrame((f) => !f.includes("enter gắn file"))
@@ -57,7 +57,7 @@ test("@: one Backspace deletes a file pill; Esc closes the list until the draft 
   await setup.waitForFrame((f) => f.includes("enter gắn file"))
   setup.mockInput.pressEnter()
   await setup.waitForFrame((f) => f.includes("› @ghi-chu-tui.md") && !f.includes("enter gắn file"))
-  // Pill + a space: Backspace removes the space, then the whole pill.
+  // Pill + một dấu cách: Backspace xóa dấu cách, rồi xóa cả pill.
   setup.mockInput.pressBackspace()
   setup.mockInput.pressBackspace()
   await setup.waitForFrame((f) => f.includes("Hỏi về thị trường"))
@@ -69,7 +69,7 @@ test("prompt: a long paste becomes one pill; one Backspace deletes it; sending p
   let frame = await setup.waitForFrame((f) => /\[Pasted text #\d+ \+49 lines\]/.test(f))
   show(frame)
   expect(frame).not.toContain("dòng-dán-2")
-  // Drawn as a yellow chip (opencode's paste pill).
+  // Vẽ thành một chip màu vàng (paste pill của opencode).
   const { RGBA } = await import("@opentui/core")
   const { color } = await import("../src/tui/theme")
   const pill = setup
@@ -77,12 +77,12 @@ test("prompt: a long paste becomes one pill; one Backspace deletes it; sending p
     .lines.flatMap((l) => l.spans)
     .filter((s) => s.text.includes("Pasted text"))
   expect(pill.some((s) => s.bg.equals(RGBA.fromHex(color.tham)))).toBe(true)
-  // Pill + a space: Backspace removes the space, then the whole pill at once.
+  // Pill + một dấu cách: Backspace xóa dấu cách, rồi xóa cả pill một lần.
   setup.mockInput.pressBackspace()
   setup.mockInput.pressBackspace()
   await setup.waitForFrame((f) => f.includes("Hỏi về thị trường"))
 
-  // Vietnamese and a line break before the pill: the offsets are not string indices.
+  // Tiếng Việt và một dấu xuống dòng trước pill: các offset không phải chỉ số trong chuỗi.
   await setup.mockInput.typeText("Phân tích")
   setup.mockInput.pressKey("LINEFEED")
   await setup.mockInput.typeText("dữ liệu: ")
@@ -91,13 +91,13 @@ test("prompt: a long paste becomes one pill; one Backspace deletes it; sending p
   frame = await setup.waitForFrame((f) => /\[Pasted text #\d+ \+49 lines\] xong/.test(f))
   show(frame)
   await sendWith("test-model", "dữ liệu: [Pasted text #")
-  // The transcript keeps the pill; the model gets the full text where the pill was.
+  // Transcript giữ pill; model nhận toàn văn tại chỗ của pill.
   expect(lastUserContent()).toContain(JSON.stringify(`Phân tích\ndữ liệu: ${pasted} xong`).slice(1, -1))
   frame = await setup.waitForFrame((f) => /❯ Phân tích/.test(f))
   expect(frame).not.toContain("dòng-dán-50")
-  expect(frame).toMatch(/dữ liệu: \[Pasted text #\d+ \+49 lines\] xong/) // shown as typed, not as a link
+  expect(frame).toMatch(/dữ liệu: \[Pasted text #\d+ \+49 lines\] xong/) // hiện như đã gõ, không phải dạng link
 
-  // ↑ brings the prompt back with its pill, and it still expands.
+  // ↑ đưa prompt trở lại cùng pill của nó, và pill vẫn mở rộng được.
   setup.mockInput.pressArrow("up")
   frame = await setup.waitForFrame((f) => /› Phân tích/.test(f) && /\[Pasted text #\d+ \+49 lines\] xong/.test(f))
   const { historyFlushed, historyFile } = await import("../src/tui/prompt/history")
@@ -118,11 +118,11 @@ test("/kiem-chung with a pasted multi-line report: the whole text reaches the mo
   expect(sent).toContain("Run the ultradesk playbook kiem-chung")
   expect(sent).toContain("dòng-báo-cáo-1:")
   expect(sent).toContain("dòng-báo-cáo-30")
-  // The <ultradesk> reminder rides on the message, and desk_run is declared for this turn only.
+  // Lời nhắc <ultradesk> đi kèm tin nhắn, và desk_run chỉ được khai báo cho turn này.
   expect(sent).toContain("instead of orchestrating the skill yourself")
   const tools = (chatBodies.at(-1) as unknown as { tools?: { function: { name: string } }[] }).tools ?? []
   expect(tools.some((t) => t.function.name === "desk_run")).toBe(true)
-  // The fake model answered in text: the transcript says the playbook never started.
+  // Model giả trả lời bằng văn bản: transcript nói playbook chưa bao giờ bắt đầu.
   await setup.waitFor(() => state.lines.some((l) => l.kind === "info" && l.text.includes("model không gọi desk_run")))
 })
 
@@ -133,7 +133,7 @@ test("ultradesk keyword answered without a run: one line says no playbook ran an
   show(frame)
   const note = state.lines.findLast((l) => l.kind === "info")
   expect(note).toMatchObject({ text: expect.stringContaining("/sang-loc · /kiem-chung · /tranh-bien · /nganh <yêu cầu>") })
-  // An ordinary message says nothing about ultradesk.
+  // Một tin nhắn thông thường không nói gì về ultradesk.
   const count = state.lines.filter((l) => l.kind === "info" && l.text.startsWith("ultradesk:")).length
   await setup.mockInput.typeText("chào bạn")
   await sendWith("test-model", "chào bạn")
@@ -166,16 +166,16 @@ test("prompt: Alt+V pastes a clipboard image as [Image #N]; blocked for a text-o
     setup.mockInput.pressKey("v", { meta: true })
     let frame = await setup.waitForFrame((f) => /\[Image #\d+\]/.test(f))
     show(frame)
-    // An empty paste (Windows Terminal with only an image copied) reads the clipboard too.
+    // Một lần dán rỗng (Windows Terminal khi chỉ sao chép một hình ảnh) cũng đọc clipboard.
     await setup.mockInput.pasteBracketedText("")
     await waitMcp(() => reads === 2)
     frame = await setup.waitForFrame((f) => (f.match(/\[Image #\d+\]/g) ?? []).length === 2)
-    // One image is enough: delete the second pill (space, then pill).
+    // Một hình là đủ: xóa pill thứ hai (dấu cách, rồi pill).
     setup.mockInput.pressBackspace()
     setup.mockInput.pressBackspace()
     frame = await setup.waitForFrame((f) => (f.match(/\[Image #\d+\]/g) ?? []).length === 1)
 
-    // A model without vision: refused, the draft stays.
+    // Một model không có vision: bị từ chối, bản nháp vẫn giữ.
     await setKey("groq", "gsk-good-key")
     setState({ provider: "groq", model: "test-model" })
     const before = chatBodies.length
@@ -184,14 +184,14 @@ test("prompt: Alt+V pastes a clipboard image as [Image #N]; blocked for a text-o
     expect(chatBodies.length).toBe(before)
     expect(frame).toMatch(/› Biểu đồ này nói gì\? \[Image #\d+\]/)
 
-    // A vision model gets the image after the text.
+    // Một model có vision nhận hình ảnh sau văn bản.
     await sendWith("vision-model", "Biểu đồ này nói gì?")
     const content = JSON.parse(lastUserContent()) as { type: string; text?: string; image_url?: { url: string } }[]
     expect(content.filter((p) => p.type === "image_url")).toHaveLength(1)
     expect(content.find((p) => p.type === "image_url")!.image_url!.url).toBe(`data:image/png;base64,${png}`)
     expect(content.find((p) => p.type === "text" && p.text?.startsWith("Biểu đồ"))?.text).toMatch(/\[Image #\d+\]/)
 
-    // Back on the text-only model, the image in history becomes a placeholder.
+    // Quay lại model chỉ đọc văn bản, hình ảnh trong lịch sử trở thành placeholder.
     await setup.mockInput.typeText("còn gì nữa?")
     await sendWith("test-model", "còn gì nữa?")
     const all = JSON.stringify(chatBodies.at(-1)!.messages)
@@ -231,7 +231,7 @@ test("prompt: a message sent while answering waits, shows above the prompt, then
     expect(state.lines.some((l) => l.kind === "user" && l.text === "câu hỏi tiếp theo")).toBe(false)
     mock.callSlowTool = false
     gate.release()
-    // The first answer ends, then the queued message is sent and answered.
+    // Câu trả lời đầu tiên kết thúc, rồi tin nhắn xếp hàng được gửi và được trả lời.
     await waitMcp(() => state.queue.length === 0 && !state.streaming && state.lines.some((l) => l.kind === "user" && l.text === "câu hỏi tiếp theo"))
     expect(lastUserContent()).toContain("câu hỏi tiếp theo")
   } finally {
@@ -251,7 +251,7 @@ test("prompt: after Esc stops the answer, queued messages come back to the promp
     await setup.mockInput.typeText("tin hai")
     setup.mockInput.pressEnter()
     await waitMcp(() => state.queue.length === 2)
-    // ↑ on the empty prompt takes them back to edit; Enter queues them again as one.
+    // ↑ trên ô prompt trống lấy chúng lại để sửa; Enter xếp hàng chúng lại thành một.
     setup.mockInput.pressArrow("up")
     let frame = await setup.waitForFrame((f) => promptRows(f).join("|") === "tin một|tin hai")
     expect(state.queue).toHaveLength(0)
@@ -271,7 +271,7 @@ test("prompt: after Esc stops the answer, queued messages come back to the promp
 }, 30_000)
 
 test("prompt: Ctrl+G edits the prompt in $EDITOR; untouched pastes go back into their pill", async () => {
-  // A stand-in editor: appends a line to the file it is given.
+  // Một editor thay thế: thêm một dòng vào file nó được giao.
   const script = path.join(home, "fake-editor.ts")
   await writeFile(script, 'const f = process.argv[2]!; await Bun.write(f, (await Bun.file(f).text()) + "\\nthêm từ editor\\n")\n')
   const saved = { VISUAL: process.env.VISUAL, EDITOR: process.env.EDITOR }

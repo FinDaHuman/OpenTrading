@@ -2,15 +2,15 @@ import type { ModelMessage } from "ai"
 import { replaceBlocks } from "../redaction/redact"
 import { memoryLines } from "./history-blocks"
 
-/** What stands under a block's label in what the summary model reads (spec 007, data-model §4). */
+/** Thứ đứng dưới nhãn của một khối trong những gì model tóm tắt đọc (spec 007, data-model §4). */
 export const LABELS_ONLY_NOTE = "(nội dung đã lược khỏi bản tóm tắt; đọc bằng memory_read)"
 
 /**
- * The messages a summary is written from, with every memory block cut down to its label (spec 007 YC-001).
- * A summary is plain text with no label, so a delete could never mask what it copied; the summary model never
- * sees the content instead. Blocks are found exactly as the redaction finds them (history-blocks.ts): only in
- * the notebook's two channels, so a label the user typed or another tool returned is left as it is. Messages
- * with no block are the same objects as before.
+ * Các message mà một bản tóm tắt được viết từ đó, với mọi khối memory bị cắt chỉ còn nhãn của nó (spec 007 YC-001).
+ * Một bản tóm tắt là văn bản thuần không có nhãn, nên một lần xóa không bao giờ che được những gì nó đã sao chép; thay vào đó model tóm tắt không bao giờ
+ * thấy nội dung. Các khối được tìm đúng như cách việc che giấu tìm chúng (history-blocks.ts): chỉ trong
+ * hai kênh của notebook, nên một nhãn người dùng gõ hoặc một tool khác trả về được giữ nguyên. Các message
+ * không có khối nào vẫn là cùng các object như trước.
  */
 export function labelsOnly(messages: readonly ModelMessage[]): ModelMessage[] {
   const { blocks } = memoryLines(messages)

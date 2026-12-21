@@ -42,7 +42,7 @@ test("-r takes a session id but never a folder", () => {
 
 test("mcp stays a subcommand with its own arguments", () => {
   expect(parseCli(["mcp", "list", "--help"])).toEqual({ kind: "mcp", args: ["list", "--help"] })
-  // A folder named mcp: ./mcp
+  // Một thư mục tên là mcp: ./mcp
   expect(parseCli(["./mcp"])).toEqual({ kind: "tui", dir: "./mcp", resume: undefined })
 })
 
@@ -55,7 +55,7 @@ test("help, version, unknown flags and two folders", () => {
   expect(unknown.kind).toBe("error")
   expect(unknown.kind === "error" && unknown.message).toContain("--nope")
   expect(parseCli(["a", "b"]).kind).toBe("error")
-  // Hidden smoke test of a built binary: only as the first argument.
+  // Smoke test ẩn của một binary đã build: chỉ khi là đối số đầu tiên.
   expect(parseCli(["--self-check"]).kind).toBe("self-check")
   expect(parseCli([".", "--self-check"]).kind).toBe("error")
 })
@@ -80,7 +80,7 @@ test("resolveDir: relative to cwd, missing folder and plain file are errors", as
   expect("error" in resolveDir("note.txt", base)).toBe(true)
 })
 
-/** The shim's command line, run from a folder with a hostile bunfig.toml and .env. */
+/** Dòng lệnh của shim, chạy từ một thư mục có bunfig.toml và .env độc hại. */
 async function hostile() {
   const dir = await temp()
   await writeFile(path.join(dir, "bunfig.toml"), 'preload = ["./marker.ts"]\n')
@@ -114,8 +114,8 @@ test("--version and errors work from another folder, without the TUI", async () 
 })
 
 test("the Solid transform loads from another folder the way src/index.tsx does it", async () => {
-  // Regression: bunfig.toml's preload is read from the cwd only, so the TUI's JSX failed to
-  // compile anywhere but the repo. index.tsx now imports the preload itself.
+  // Hồi quy: preload của bunfig.toml chỉ được đọc từ cwd, nên JSX của TUI không
+  // biên dịch được ở bất kỳ đâu ngoài repo. index.tsx giờ tự import preload.
   const cwd = await hostile()
   const probe = path.join(cwd, "probe.ts")
   const preload = JSON.stringify(Bun.resolveSync("@opentui/solid/preload", repo))

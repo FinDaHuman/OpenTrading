@@ -33,7 +33,7 @@ const ok = (text: string, data?: unknown, requests = 2): SubagentResult => ({
 })
 const fail = (failure: SubagentResult["failure"], error = "lỗi"): SubagentResult => ({ status: "failed", text: "", error, failure, toolCount: 0, usage: { input: 0, output: 0 }, requests: 1, durationMs: 1 })
 
-/** A SubagentManager stand-in: records every start and answers through `respond`. */
+/** Một bản thay thế cho SubagentManager: ghi lại mọi lần khởi động và trả lời thông qua `respond`. */
 function starter(respond: Responder) {
   const specs: StartSpec[] = []
   const listeners = new Set<(v: SubagentView) => void>()
@@ -199,8 +199,8 @@ test("maxAgents counts the retry after a 429: it is one more agent start", async
 })
 
 test("maxAgents is the run's own cap: subagents.maxConcurrent queueing below it changes nothing", async () => {
-  // The starter takes one agent at a time, as SubagentManager does with subagents.maxConcurrent: 1,
-  // while the run itself allows 3 at once.
+  // Bộ khởi động nhận từng agent một, giống SubagentManager với subagents.maxConcurrent: 1,
+  // trong khi bản thân lần chạy cho phép 3 cùng lúc.
   let queue = Promise.resolve()
   const fake = starter((s) => {
     const turn = queue.then(() => Bun.sleep(2)).then(() => ok(s.prompt))
@@ -220,7 +220,7 @@ test("resume applies desk.maxAgents as configured now, counting only the agents 
   const first = await (await e1.start("p", {})).done
   await e1.flush()
   expect(first.cut).toBe("agents")
-  // desk.maxAgents lowered to 1 since: the 2 answered agents come from the journal for free.
+  // desk.maxAgents từ đó đã hạ xuống 1: 2 agent đã trả lời được lấy miễn phí từ journal.
   const fake = starter((s) => ok(s.prompt))
   const e = engine(fake, [pb], { maxAgents: 1, maxConcurrent: 3 }, session)
   const view = await (await e.resume(first.id)).done
@@ -269,7 +269,7 @@ test("resume after a restart: answered agents come back from the journal, identi
   expect(run1.status).toBe("partial")
   expect(fake1.specs).toHaveLength(3)
 
-  // A new engine (the TUI restarted): only "b" runs again.
+  // Một engine mới (TUI đã khởi động lại): chỉ "b" chạy lại.
   quota = false
   const fake2 = starter(respond)
   const e2 = engine(fake2, [pb], {}, session)
@@ -297,7 +297,7 @@ test("sources an agent did not get reach the main agent's notice, and survive a 
   const run1 = await (await e1.start("p", {})).done
   await e1.flush()
   expect(run1.agents[0]!.dataGaps).toEqual(["price_history", "financials"])
-  // The typed result is unchanged: the gaps travel beside it, not inside it.
+  // Kết quả có kiểu không đổi: các khoảng trống đi bên cạnh nó, không nằm bên trong nó.
   expect(run1.agents[0]!.status).toBe("done")
 
   quota = false
@@ -311,7 +311,7 @@ test("sources an agent did not get reach the main agent's notice, and survive a 
   expect(notice).toContain("Missing data: 1 agents answered without some sources")
   expect(notice).toContain("FPT (price_history, financials)")
   expect(notice).not.toContain("MWG (")
-  // A stored notice with the line is still read back on resume (transcript lines).
+  // Một thông báo đã lưu kèm dòng đó vẫn được đọc lại khi resume (các dòng transcript).
   const stored = [...notice.matchAll(DESK_NOTICE_PATTERN)]
   expect(stored).toHaveLength(1)
   expect(stored[0]![3]).toBe("done")
@@ -536,7 +536,7 @@ test("a bug in a playbook stage is logged, not silently nulled; agent failures a
   expect(view.logs.filter((l) => l.startsWith("Lỗi trong code playbook"))).toHaveLength(1)
 })
 
-// Regression tests for the QA reports of 23/10/2026.
+// Các test hồi quy cho báo cáo QA ngày 23/10/2026.
 
 test("pause also holds agents already queued for a slot: after the running one ends, none of them starts", async () => {
   const first = defer()
@@ -647,7 +647,7 @@ test("journal: a line cut by a crash does not swallow the next result", async ()
   await after.append(entry("new#0"))
   await after.flush()
   expect([...(await after.load()).keys()].sort()).toEqual(["new#0", "ok#0"])
-  // Intact journals get no blank lines.
+  // Journal nguyên vẹn không bị thêm dòng trống.
   await after.append(entry("next#0"))
   await after.flush()
   const text = await Bun.file(journal.file).text()
@@ -667,12 +667,12 @@ test("accept: a rejected answer fails the agent and is not journaled; a journal 
   expect(run1.agents[0]).toMatchObject({ status: "failed", error: "Unusable result: mã HPG" })
   expect((await new DeskJournal(session, run1.id).load()).size).toBe(0)
 
-  // A journal written before the check existed (same call, no accept): its wrong answer is kept...
+  // Một journal được viết trước khi có bước kiểm tra (cùng lời gọi, không có accept): câu trả lời sai của nó được giữ lại...
   const unchecked = engine(starter(() => ok("HPG")), [playbook("p", (ctx) => ctx.agent("thẻ FPT"))], {}, session)
   await (await unchecked.resume(run1.id)).done
   await unchecked.flush()
   expect([...(await new DeskJournal(session, run1.id).load()).values()].map((e) => e.value)).toEqual(["HPG"])
-  // ...and not reused once the playbook checks it.
+  // ...và không được dùng lại khi playbook đã kiểm tra nó.
   wrong = false
   const fake2 = starter(() => ok("FPT"))
   const run2 = await (await engine(fake2, [pb], {}, session).resume(run1.id)).done

@@ -10,8 +10,8 @@ import { useNow, useSpinner } from "./ui/clock"
 import { pad, truncate, width as cells } from "./ui/text"
 
 /**
- * A desk run, live, in the transcript under its desk_run row (the user picked "card sống
- * trong chat + /desk", 22/10; Claude Code's workflow progress):
+  * Một run desk, đang chạy, trong transcript dưới hàng desk_run của nó (người dùng đã chọn "card sống
+  * trong chat + /desk", 22/10; giống tiến trình workflow của Claude Code):
  *
  *   ╭─ ◆ ultradesk · sang-loc · dk-7f3a ──────────── ⠹ đang chạy · 1m12s ─╮
  *   │ medium · effort high · 8 mã: FPT, MWG, VNM, HPG … (+4)              │
@@ -22,20 +22,20 @@ import { pad, truncate, width as cells } from "./ui/text"
  *   │ ✓ tra-cuu VNM xong · 4 req · 12s                                    │
  *   ╰─ 48 request · ↑182k ↓21k token · /desk · ctrl+p tạm dừng · ctrl+x dừng ╯
  *
- * Finished, it folds to one line; ctrl+o opens the final card. /desk shows the same card
- * with every agent listed.
+  * Khi xong, nó gập lại thành một dòng; ctrl+o mở card cuối cùng. /desk hiển thị cùng card đó
+  * với mọi agent được liệt kê.
  */
 
 const DONE: DeskAgentView["status"][] = ["done", "cached", "failed", "skipped"]
 
-/** The run a desk_run result started ("Đã bắt đầu run ultradesk dk-…"). */
+/** Run mà một kết quả desk_run đã khởi động ("Đã bắt đầu run ultradesk dk-…"). */
 export function deskRunIdOf(output: string | undefined): string | undefined {
   return /\bdk-[A-Za-z0-9]+/.exec(output ?? "")?.[0]
 }
 
 export const isLiveRun = (run: Pick<DeskRunView, "status">) => run.status === "running" || run.status === "paused"
 
-/** Agents the playbook expects at this size (its estimate), never fewer than already started. */
+/** Số agent mà playbook dự kiến ở kích thước này (ước tính của nó), không bao giờ ít hơn số đã khởi động. */
 export function plannedAgents(run: DeskRunView): number {
   const started = run.phases.reduce((n, p) => n + p.total, 0)
   const meta = PLAYBOOKS.find((p) => p.meta.name === run.playbook)?.meta
@@ -43,15 +43,15 @@ export function plannedAgents(run: DeskRunView): number {
   try {
     estimate = meta ? meta.estimate(run.args as never, run.size).agents : 0
   } catch {
-    // args from an older version: count what started
+    // args từ phiên bản cũ hơn: đếm những gì đã khởi động
   }
   return Math.max(started, run.status === "running" || run.status === "paused" ? estimate : started, 1)
 }
 
-/** Agents that have finished one way or another. */
+/** Các agent đã kết thúc theo cách này hay cách khác. */
 export const finishedAgents = (run: DeskRunView) => run.agents.filter((a) => DONE.includes(a.status)).length
 
-/** One line about the arguments, from the playbook (as on the approval card). */
+/** Một dòng về các đối số, lấy từ playbook (như trên card phê duyệt). */
 export function argsLine(run: DeskRunView): string {
   const meta = PLAYBOOKS.find((p) => p.meta.name === run.playbook)?.meta
   try {
@@ -61,7 +61,7 @@ export function argsLine(run: DeskRunView): string {
   }
 }
 
-/** ━━━━╺──── : `cells` wide, filled for done/total. */
+/** ━━━━╺──── : rộng `cells` ô, được tô theo done/total. */
 export function barParts(done: number, total: number, cells: number): { full: string; head: string; rest: string } {
   const ratio = total > 0 ? Math.min(1, done / total) : 0
   const exact = ratio * cells
@@ -81,10 +81,10 @@ function Bar(props: { done: number; total: number; cells: number; fg: string }) 
   )
 }
 
-/** The subagent behind a desk agent, once it started (live tools, tokens, times). */
+/** Subagent đứng sau một desk agent, khi nó đã khởi động (tool đang chạy, token, thời gian). */
 const liveOf = (a: DeskAgentView): SubagentView | undefined => (a.agentId ? state.agents[a.agentId] : undefined)
 
-/** Start of the first agent to the end of the last one in a phase (now while one runs). */
+/** Từ lúc agent đầu tiên bắt đầu đến lúc agent cuối cùng kết thúc trong một pha (là hiện tại nếu còn agent đang chạy). */
 function phaseSpan(run: DeskRunView, title: string, t: number): number | undefined {
   const lives = run.agents.filter((a) => a.phase === title).map(liveOf).filter((v): v is SubagentView => Boolean(v?.startedAt))
   if (lives.length === 0) return undefined
@@ -138,7 +138,7 @@ function AgentLine(props: { agent: DeskAgentView; width: number; t: number; type
   const right = (): { text: string; fg: string } => {
     const a = props.agent
     const v = live()
-    // The run's own limiter (desk.maxConcurrent), not the subagent slots: say how many of its agents run.
+    // Bộ giới hạn riêng của run (desk.maxConcurrent), không phải các slot subagent: cho biết bao nhiêu agent của nó đang chạy.
     if (a.status === "queued") return { text: `chờ lượt · ${props.runningInRun} đang chạy`, fg: color.tx3 }
     if (v?.retry) return { text: `△ thử lại sau ${Math.max(0, Math.ceil((v.retry.until - props.t) / 1000))}s`, fg: color.tham }
     const span = v?.startedAt ? fmtElapsed((v.endedAt ?? props.t) - v.startedAt) : ""
@@ -167,8 +167,8 @@ function AgentLine(props: { agent: DeskAgentView; width: number; t: number; type
 }
 
 /**
- * The card. `rows`: agent rows at most (running first, then queued, then the latest
- * finished); `all` lists every agent instead (the /desk view does its own list).
+  * Card. `rows`: tối đa bấy nhiêu hàng agent (đang chạy trước, rồi đang xếp hàng, rồi các agent
+  * xong gần nhất); `all` thay vào đó liệt kê mọi agent (view /desk tự làm danh sách riêng).
  */
 export function DeskCard(props: { run: DeskRunView; width: number; rows?: number; footer?: string }) {
   const live = () => isLiveRun(props.run)
@@ -183,7 +183,7 @@ export function DeskCard(props: { run: DeskRunView; width: number; rows?: number
     const a = props.run.agents
     const running = a.filter((x) => x.status === "running")
     const queued = a.filter((x) => x.status === "queued")
-    // Latest finished first: by the subagent's end time, else the order they were added.
+    // Xong gần nhất trước: theo thời điểm kết thúc của subagent, nếu không thì theo thứ tự được thêm vào.
     const done = a
       .map((x, i) => ({ x, i }))
       .filter(({ x }) => DONE.includes(x.status))
@@ -192,7 +192,7 @@ export function DeskCard(props: { run: DeskRunView; width: number; rows?: number
     const max = props.rows ?? 5
     const active = [...running, ...queued]
     const pick = active.slice(0, max)
-    // While running, at most two finished rows (what just happened); finished, the latest ones.
+    // Khi đang chạy, tối đa hai hàng đã xong (những gì vừa xảy ra); khi đã xong, các hàng gần nhất.
     const extra = Math.max(0, live() ? Math.min(2, max - pick.length) : max - pick.length)
     return { rows: [...pick, ...done.slice(0, extra)], hidden: active.length - pick.length }
   })
@@ -243,7 +243,7 @@ export function DeskCard(props: { run: DeskRunView; width: number; rows?: number
       <For each={props.run.phases}>
         {(p) => {
           const active = () => p.total > 0 && p.done + p.failed < p.total
-          // Spins only while one of its agents runs; agents waiting for a slot show ◌.
+          // Chỉ quay khi một trong các agent của nó đang chạy; agent đang chờ slot hiển thị ◌.
           const working = () => props.run.status === "running" && props.run.agents.some((a) => a.phase === p.title && a.status === "running")
           const pspin = useSpinner(working)
           const glyph = () =>

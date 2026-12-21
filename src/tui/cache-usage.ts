@@ -2,43 +2,43 @@ import type { AgentEvent } from "../core/events"
 import { short } from "./ui/bar"
 
 /**
- * The provider's prompt-cache split of the main agent's requests, for /context and the cache-expiry note.
- * `input` is the whole prompt (every SDK provider we ship counts cache reads and writes in it); each part
- * is set only when the provider reports it — never guessed.
+  * Phần chia prompt-cache của provider cho các request của agent chính, dùng cho /context và ghi chú hết hạn cache.
+  * `input` là toàn bộ prompt (mọi SDK provider chúng tôi phát hành đều tính lượt đọc và ghi cache vào đó); mỗi phần
+  * chỉ được đặt khi provider báo nó — không bao giờ đoán.
  */
 export interface RequestCache {
-  /** When the request's usage came back (ms). */
+  /** Thời điểm usage của request trả về (ms). */
   at: number
   input: number
   cacheRead?: number
   cacheWrite?: number
-  /** Input neither read from nor written to the cache. */
+  /** Phần input không đọc từ cache cũng không ghi vào cache. */
   noCache?: number
-  /** The tools the request declared, in the order sent. */
+  /** Các tool mà request khai báo, theo thứ tự đã gửi. */
   tools?: string[]
-  /** How its tools differ from the previous request's: the whole prompt is cached again from the tools on. */
+  /** Các tool của nó khác với request trước thế nào: toàn bộ prompt được cache lại từ phần tool trở đi. */
   toolChange?: ToolChange
 }
 
-/** A request's tool list against the previous one's. Anything but the same list re-writes the whole cache. */
+/** Danh sách tool của một request so với của request trước. Bất cứ gì khác danh sách cũ đều ghi lại toàn bộ cache. */
 export interface ToolChange {
   added: string[]
   removed: string[]
-  /** Tools both requests sent are in another order. */
+  /** Các tool mà cả hai request đều gửi nằm theo thứ tự khác. */
   moved: boolean
 }
 
-/** Every request of the last turn of the main agent, summed. */
+/** Mọi request trong lượt cuối của agent chính, cộng dồn. */
 export interface TurnCache {
   requests: number
   input: number
-  /** Undefined once any request of the turn did not report its uncached part. */
+  /** Undefined khi có bất kỳ request nào của lượt không báo phần không cache của nó. */
   uncached?: number
 }
 
 type StepUsage = Extract<AgentEvent, { type: "step-usage" }>
 
-/** `previous`: the request before, of the same prompt (state.lastRequest; cleared after a compaction or a model change). */
+/** `previous`: request trước đó, của cùng prompt (state.lastRequest; bị xoá sau một lần compaction hoặc đổi model). */
 export function requestCache(event: StepUsage, at: number, previous?: RequestCache): RequestCache {
   const change = toolChange(previous?.tools, event.tools)
   return {
@@ -52,44 +52,44 @@ export function requestCache(event: StepUsage, at: number, previous?: RequestCac
   }
 }
 
-/** Undefined when either list is unknown or both are the same, in the same order. */
+/** Undefined khi một trong hai danh sách không biết, hoặc cả hai giống nhau, cùng thứ tự. */
 export function toolChange(previous: readonly string[] | undefined, next: readonly string[] | undefined): ToolChange | undefined {
   if (!previous || !next) return undefined
   const before = new Set(previous)
   const after = new Set(next)
   const added = next.filter((n) => !before.has(n))
   const removed = previous.filter((n) => !after.has(n))
-  // The tools both requests sent, in each one's order.
+  // Các tool mà cả hai request đều gửi, theo thứ tự của từng request.
   const was = previous.filter((n) => after.has(n))
   const now = next.filter((n) => before.has(n))
   const moved = was.some((n, i) => now[i] !== n)
   return added.length > 0 || removed.length > 0 || moved ? { added, removed, moved } : undefined
 }
 
-/** The turn so far plus one more request; `turn` undefined starts a new turn. */
+/** Lượt cho đến giờ cộng thêm một request; `turn` undefined thì bắt đầu một lượt mới. */
 export function addToTurn(turn: TurnCache | undefined, request: RequestCache): TurnCache {
   const first = turn === undefined
   const uncached = first ? request.noCache : turn.uncached === undefined || request.noCache === undefined ? undefined : turn.uncached + request.noCache
   return { requests: (turn?.requests ?? 0) + 1, input: (turn?.input ?? 0) + request.input, ...(uncached !== undefined ? { uncached } : {}) }
 }
 
-/** The provider has shown it caches this conversation's prompt: it read or wrote some of it. */
+/** Provider đã cho thấy nó cache prompt của cuộc hội thoại này: nó đã đọc hoặc ghi một phần prompt. */
 export const cacheSeen = (request: RequestCache | undefined) => !!request && ((request.cacheRead ?? 0) > 0 || (request.cacheWrite ?? 0) > 0)
 
 export interface ExpiryInput {
   now: number
   lastRequest: RequestCache | undefined
-  /** The provider's cache lifetime (core/cache-ttl.ts); undefined = not known, never warn. */
+  /** Thời gian sống cache của provider (core/cache-ttl.ts); undefined = không biết, không bao giờ cảnh báo. */
   ttl: number | undefined
-  /** A turn or a compaction is running: the cache is being used right now. */
+  /** Một lượt hoặc một lần compaction đang chạy: cache đang được dùng ngay lúc này. */
   busy: boolean
-  /** The next request's size, as the status bar shows it. */
+  /** Kích thước request kế tiếp, như thanh trạng thái hiển thị. */
   contextTokens: number | undefined
 }
 
 /**
- * The note under the prompt once the cache has likely expired: the next request pays for its whole prompt
- * again. Only for a provider with a known lifetime that has shown it caches this conversation.
+  * Ghi chú dưới prompt khi cache có lẽ đã hết hạn: request kế tiếp lại phải trả tiền cho toàn bộ prompt
+  * của nó. Chỉ dành cho provider có thời gian sống đã biết và đã cho thấy nó cache cuộc hội thoại này.
  */
 export function cacheExpiryNotice(input: ExpiryInput): string | undefined {
   const r = input.lastRequest
@@ -102,7 +102,7 @@ export function cacheExpiryNotice(input: ExpiryInput): string | undefined {
 
 const names = (list: readonly string[]) => (list.length > 3 ? `${list.slice(0, 3).join(", ")} +${list.length - 3}` : list.join(", "))
 
-/** One line for /context: why the request wrote its whole prompt to the cache again. */
+/** Một dòng cho /context: vì sao request đã ghi lại toàn bộ prompt của nó vào cache. */
 export function toolChangeText(change: ToolChange): string {
   const what = [
     change.added.length > 0 ? `thêm ${names(change.added)}` : "",

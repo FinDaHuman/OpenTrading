@@ -1,7 +1,7 @@
 /**
- * Size limits of the v5.1 memory, in one table. Every number says why it is what it is; change one
- * only with a reason. Lengths are counted in user-perceived characters (grapheme clusters, after NFC),
- * so "Hòa Phát" is 8 whatever keyboard typed it. Over a limit, a save is refused; nothing is ever cut.
+ * Giới hạn kích thước của memory v5.1, gom trong một bảng. Mỗi con số đều nói lý do của nó; chỉ đổi
+ * khi có lý do. Độ dài được đếm theo ký tự người dùng cảm nhận (grapheme cluster, sau NFC),
+ * nên "Hòa Phát" là 8 dù gõ bằng bàn phím nào. Vượt giới hạn thì lần lưu bị từ chối; không bao giờ cắt bớt.
  */
 export const MEMORY_LIMITS = {
   constraintItem: { max: 200, why: "Constraints go into every request, sub-agents included, and are never cut" },
@@ -29,7 +29,7 @@ export type LimitKey = keyof typeof MEMORY_LIMITS
 
 const graphemes = new Intl.Segmenter("vi", { granularity: "grapheme" })
 
-/** Characters as a reader counts them: an emoji with a skin tone is 1, a decomposed "à" is 1. */
+/** Ký tự theo cách người đọc đếm: emoji kèm tông da là 1, chữ "à" dạng tách rời là 1. */
 export function countChars(text: string): number {
   let n = 0
   for (const _ of graphemes.segment(text.normalize("NFC"))) n++

@@ -8,23 +8,23 @@ import { realish, type Workspace } from "../../fs/workspace"
 import { LOCAL_SOURCE, type ToolDef } from "../types"
 
 /**
- * glob_files / grep_files over a folder (the workspace by default). Pure TypeScript so it
- * works without ripgrep on a stock Windows machine; VCS/package folders are pruned and key
- * files are never opened (walk.ts). Results sort newest first (Claude Code Glob/Grep).
+ * glob_files / grep_files trên một thư mục (mặc định là workspace). Viết thuần TypeScript để
+ * chạy được không cần ripgrep trên máy Windows mặc định; thư mục VCS/package bị bỏ qua và file
+ * khóa bí mật không bao giờ được mở (walk.ts). Kết quả xếp mới nhất trước (như Glob/Grep của Claude Code).
  */
 
 export const GLOB_LIMIT = 100
 export const GREP_HEAD_LIMIT = 250
-/** The same cap as read_file's text files: whatever it can read, grep can search. */
+/** Cùng giới hạn như file văn bản của read_file: cái gì nó đọc được thì grep tìm được. */
 export const GREP_MAX_FILE_BYTES = 20 * 1024 * 1024
 const GREP_MAX_LINE = 500
 
-/** Root to search: the given folder or the workspace; asks first when it is a secret tree. */
+/** Gốc để tìm: thư mục được chỉ định hoặc workspace; hỏi trước khi đó là cây thư mục bí mật. */
 function rootOf(workspace: Workspace, raw: string | undefined) {
   return raw ? workspace.resolve(raw) : workspace.primary
 }
 
-/** A search root that is a network path, an odd Windows spelling or a secret tree (also via symlinks) asks first. */
+/** Gốc tìm kiếm là đường dẫn mạng, một cách viết Windows lạ hoặc cây thư mục bí mật (kể cả qua symlink) thì hỏi trước. */
 const secretRoot = (workspace: Workspace) => (input: unknown) => {
   const raw = (input as { path?: string }).path
   return raw ? readScope(workspace.resolve(raw), workspace.env(), realish) : undefined
@@ -39,13 +39,13 @@ async function ensureDir(abs: string) {
   }
 }
 
-/** Newest first; equal times by path. */
+/** Mới nhất trước; cùng thời gian thì theo đường dẫn. */
 async function byMtime(files: WalkEntry[]) {
   const timed = await Promise.all(files.map(async (f) => ({ f, t: await stat(f.abs).then((s) => s.mtimeMs, () => 0) })))
   return timed.sort((a, b) => b.t - a.t || a.f.rel.localeCompare(b.f.rel)).map((x) => x.f)
 }
 
-/** A pattern without `/` matches the file name at any depth (`*.csv`), like rg --glob. */
+/** Mẫu không có `/` khớp tên file ở mọi độ sâu (`*.csv`), giống rg --glob. */
 function matcher(pattern: string) {
   const glob = new Bun.Glob(pattern)
   const anywhere = !pattern.includes("/")
@@ -66,7 +66,7 @@ export function globFilesTool(workspace: Workspace): ToolDef<GlobInput> {
     }),
     readOnly: true,
     deferrable: true,
-    // Not deferred by default (#317): hidden, turns listed files or checked config with shell instead.
+    // Mặc định không bị hoãn (#317): nếu ẩn đi, các lượt sẽ liệt kê file hoặc kiểm tra config bằng shell thay thế.
     source: LOCAL_SOURCE,
     askFor: secretRoot(workspace),
     subject: (input) => rootOf(workspace, input.path),
@@ -147,7 +147,7 @@ export function grepFilesTool(workspace: Workspace): ToolDef<GrepInput> {
       const limit = input.head_limit ?? GREP_HEAD_LIMIT
       const around = mode === "content" ? (input.context ?? 0) : 0
       const hits: { file: WalkEntry; count: number; rows: string[] }[] = []
-      // Files not searched are always said: "not found" must never mean "not looked at".
+      // Các file không được tìm luôn được nêu ra: "không tìm thấy" không bao giờ được hiểu là "chưa tìm".
       const tooBig: string[] = []
       const unreadable: string[] = []
       for (const file of files) {
@@ -210,7 +210,7 @@ export function grepFilesTool(workspace: Workspace): ToolDef<GrepInput> {
   }
 }
 
-/** "Bỏ qua 2 file lớn hơn 20 MiB: a.csv, b.csv; kết quả có thể thiếu." (undefined when none). */
+/** "Bỏ qua 2 file lớn hơn 20 MiB: a.csv, b.csv; kết quả có thể thiếu." (undefined khi không có file nào). */
 function skippedNote(tooBig: string[], unreadable: string[]): string | undefined {
   const list = (files: string[]) => `${files.slice(0, 5).join(", ")}${files.length > 5 ? `, … (+${files.length - 5})` : ""}`
   const parts = [

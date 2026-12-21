@@ -12,25 +12,25 @@ import { LOADED_PREFIX } from "../../src/core/tools/search"
 import { RwLock, runTool } from "../../src/core/tools/wrap"
 
 /**
- * Offline routing eval (test/routing-eval.test.ts; `bun scripts/dev/routing-eval.ts` prints
- * the per-case report). No model and no network: it measures the two deterministic layers
- * that decide whether the model even sees the right tool or skill.
+ * Eval định tuyến offline (test/routing-eval.test.ts; `bun scripts/dev/routing-eval.ts` in ra
+ * báo cáo theo từng ca). Không có model và không có mạng: nó đo hai lớp tất định
+ * quyết định việc model có thấy được đúng tool hay skill hay không.
  *
- * - tools: the question, as a keyword query, through the real tool_search over the captured
- *   MCP catalog (test/fixtures/mcp-catalog) plus the local deferrable tools.
- * - skills: the `goi_y_skill` reminder that prompt assembly attaches to the user message.
+ * - tools: câu hỏi, dưới dạng một truy vấn từ khóa, đi qua tool_search thật trên catalog
+ *   MCP đã chụp lại (test/fixtures/mcp-catalog) cộng với các tool cục bộ có thể hoãn nạp (deferrable).
+ * - skills: lời nhắc `goi_y_skill` mà bước lắp ráp prompt gắn vào tin nhắn của người dùng.
  *
- * Models write their own tool_search queries, so tool numbers are a proxy; they still move
- * with hints, descriptions and synonyms the same way live searches do.
+ * Model tự viết truy vấn tool_search của mình, nên các con số về tool chỉ là đại diện gần đúng; chúng vẫn thay đổi
+ * theo gợi ý, mô tả và từ đồng nghĩa giống như các lần tìm kiếm thật.
  */
 
 export interface RoutingCase {
   id: number
   split: "dev" | "heldout"
   q: string
-  /** Any of these skills counts as a hit; [] = no skill should be suggested; absent = not scored. */
+  /** Bất kỳ skill nào trong số này đều tính là trúng; [] = không nên gợi ý skill nào; không có = không chấm điểm. */
   skills?: string[]
-  /** Bare MCP tool names; any one loaded counts as a hit. */
+  /** Tên tool MCP trần; bất kỳ tool nào được nạp đều tính là trúng. */
   tools?: string[]
   note?: string
 }
@@ -41,7 +41,7 @@ export interface CaseResult {
   toolHit?: boolean
   suggested: string[]
   skillHit?: boolean
-  /** Suggested skills that are not among the expected ones (scored cases only). */
+  /** Các skill được gợi ý mà không nằm trong số được kỳ vọng (chỉ các ca có chấm điểm). */
   wrongSkills: string[]
 }
 
@@ -50,10 +50,10 @@ export interface Summary {
   toolHits: number
   skillPositives: number
   skillHits: number
-  /** Cases labelled "no skill" that still got a suggestion. */
+  /** Các ca được gán nhãn "no skill" nhưng vẫn nhận được gợi ý. */
   skillNegatives: number
   negativesSuggested: number
-  /** Suggestions on scored cases, and how many of them were right. */
+  /** Các gợi ý trên những ca có chấm điểm, và bao nhiêu trong số đó là đúng. */
   suggestions: number
   rightSuggestions: number
 }
@@ -65,8 +65,8 @@ export async function loadCases(root: string): Promise<RoutingCase[]> {
   return (JSON.parse(await readFile(path.join(root, "test/fixtures/eval-routing.json"), "utf8")) as { cases: RoutingCase[] }).cases
 }
 
-/** Local tools as initRuntime registers them, plus the captured MCP catalog registered the way McpManager does. */
-/** `home`: the state folder for the runtime; a fresh temp folder (left behind) when not given. */
+/** Các tool cục bộ như initRuntime đăng ký chúng, cộng với catalog MCP đã chụp lại được đăng ký theo cách McpManager làm. */
+/** `home`: thư mục state cho runtime; một thư mục tạm mới (để lại sau khi chạy) khi không được truyền vào. */
 export async function catalogRegistry(root: string, home?: string): Promise<ToolRegistry> {
   const catalog = JSON.parse(await readFile(path.join(root, "test/fixtures/mcp-catalog/opentrading.json"), "utf8")) as {
     tools: { name: string; description?: string; inputSchema?: JSONSchema7; _meta?: Record<string, unknown> }[]
@@ -89,7 +89,7 @@ export async function catalogRegistry(root: string, home?: string): Promise<Tool
   return registry
 }
 
-/** Tools a keyword tool_search for `query` would load (the first line of its result). */
+/** Các tool mà một tool_search theo từ khóa cho `query` sẽ nạp (dòng đầu tiên trong kết quả của nó). */
 export async function searchLoads(registry: ToolRegistry, query: string): Promise<string[]> {
   const ctx = { signal: new AbortController().signal, callId: "eval" }
   const out = (await runTool(registry.get("tool_search")!, { query }, ctx, new RwLock())).output
@@ -97,7 +97,7 @@ export async function searchLoads(registry: ToolRegistry, query: string): Promis
   return first.startsWith(LOADED_PREFIX) ? first.slice(LOADED_PREFIX.length).split(", ") : []
 }
 
-/** Skills named in the goi_y_skill reminder for `input`. */
+/** Các skill được nêu tên trong lời nhắc goi_y_skill cho `input`. */
 export function suggestedSkills(input: string, skills: Awaited<ReturnType<typeof loadSkills>>["skills"], declared: string[]): string[] {
   const assembled = assemble({
     tier: "A",

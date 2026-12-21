@@ -9,10 +9,10 @@ import {
 } from "./drafts"
 
 /**
- * What a form shows about its own fields, computed without the store: which fields differ between two
- * drafts (before an edit is saved, and on a conflict), and each field's length against the store's limit.
- * Lengths are counted exactly as the store counts them (NFC, trimmed, user-perceived characters), so
- * the form refuses what the store would; if the two ever disagree, the store's refusal is what shows.
+ * Những gì một form hiển thị về chính các trường của nó, tính mà không cần store: trường nào khác nhau giữa hai
+ * bản nháp (trước khi lưu một lần sửa, và khi có xung đột), và độ dài mỗi trường so với giới hạn của store.
+ * Độ dài được đếm đúng như store đếm (NFC, đã trim, ký tự người dùng cảm nhận được), nên
+ * form từ chối những gì store sẽ từ chối; nếu hai bên có lúc không khớp, lời từ chối của store là thứ được hiển thị.
  */
 
 export type FormGroup = "constraint" | "thesis" | "lesson" | "decision"
@@ -26,7 +26,7 @@ export interface DraftField {
 
 const CONFIDENCE_LABEL: Record<string, string> = { low: "thấp", medium: "vừa", high: "cao" }
 
-/** Every field of a draft in form order, as text. Lists are one field per item, plus the joined list. */
+/** Mọi trường của một bản nháp theo thứ tự trong form, dưới dạng văn bản. Danh sách thì mỗi mục một trường, cộng thêm danh sách đã nối. */
 export function draftFields(group: FormGroup, draft: AnyDraft): DraftField[] {
   switch (group) {
     case "constraint": {
@@ -69,7 +69,7 @@ export function draftFields(group: FormGroup, draft: AnyDraft): DraftField[] {
   }
 }
 
-/** A value as the store would keep it, so spaces around it or another Unicode form are not a change. */
+/** Một giá trị như store sẽ giữ, để khoảng trắng quanh nó hoặc một dạng Unicode khác không bị coi là thay đổi. */
 const normal = (value: string) => value.normalize("NFC").trim()
 
 export interface FieldChange {
@@ -79,10 +79,10 @@ export interface FieldChange {
   after: string
 }
 
-/** Only the fields that differ; conditions are compared by position, a missing one reads as empty. */
+/** Chỉ các trường khác nhau; các điều kiện được so theo vị trí, một điều kiện thiếu được coi là rỗng. */
 export function fieldChanges(group: FormGroup, before: AnyDraft, after: AnyDraft): FieldChange[] {
   if (group === "thesis") {
-    // Same number of condition fields on both sides: an added or removed one compares against "".
+    // Cùng số trường điều kiện ở cả hai bên: một trường được thêm hoặc bị xóa được so với "".
     const n = Math.max((before as ThesisDraft).conditions.length, (after as ThesisDraft).conditions.length)
     const pad = (d: ThesisDraft) => ({ ...d, conditions: Array.from({ length: n }, (_, i) => d.conditions[i] ?? "") })
     before = pad(before as ThesisDraft)
@@ -120,8 +120,8 @@ const counted = (field: string, label: string, count: number, limit: LimitKey): 
 }
 
 /**
- * Per-field counts, list sizes, and for constraints and styles the total of the active ones after this
- * save (`activeChars` leaves out the entry being edited, as the store does).
+ * Số đếm theo từng trường, kích thước danh sách, và với ràng buộc và phong cách thì tổng của các mục đang hoạt động sau lần
+ * lưu này (`activeChars` loại ra mục đang được sửa, như store làm).
  */
 export function fieldCounts(group: FormGroup, draft: AnyDraft, totals?: { activeChars: number }): FieldCount[] {
   const out = draftFields(group, draft)

@@ -11,57 +11,57 @@ import { color } from "../theme"
 import { DialogFrame } from "./frame"
 
 /**
- * /effort (the user picked "/effort + ctrl+t", 22/10; Claude Code's /effort): how hard each
- * kind of agent thinks, in one place instead of /config.
+  * /effort (người dùng đã chọn "/effort + ctrl+t", 22/10; giống /effort của Claude Code): mỗi loại
+  * agent suy nghĩ kỹ đến mức nào, gom vào một chỗ thay vì nằm trong /config.
  *
  *   ❯ Phiên chính      ◂ ◐ medium ▸        model nhận: low · medium · high
- *     Subagent         ◂ theo model ▸      levels of the subagent model
+  *     Subagent         ◂ theo model ▸      các mức của model subagent
  *     Ultradesk        ◂ ● high ▸          agent trong mỗi run
  *     Quy mô ultradesk ◂ small ▸           mặc định trên thẻ duyệt
  *
- * ←/→ change and save at once; the next request uses it. Each row offers only the levels of
- * the model it runs on; the main row is saved for the current model (config `efforts`).
+  * ←/→ đổi và lưu ngay lập tức; request kế tiếp sẽ dùng nó. Mỗi hàng chỉ đưa ra các mức của
+  * model mà nó chạy trên đó; hàng chính được lưu cho model hiện tại (config `efforts`).
  */
 
 type Row = "main" | "subagent" | "desk" | "deskSize"
 const ROWS: Row[] = ["main", "subagent", "desk", "deskSize"]
-/** Every level: for a row whose model is only known at run time ("auto" subagent model). */
+/** Mọi mức: cho một hàng mà model của nó chỉ được biết lúc chạy (model subagent "auto"). */
 const ANY_LEVEL: (Effort | undefined)[] = [undefined, ...EFFORT_LEVELS]
 
 type Target = { provider: CatalogProvider; model: string }
 
-/** A provider + model as effort.ts needs it; undefined when unknown or not in the catalog. */
+/** Một provider + model theo dạng effort.ts cần; undefined khi không biết hoặc không có trong catalog. */
 function targetOf(provider: string | undefined, model: string | undefined): Target | undefined {
   const p = provider ? (state.catalog[provider] as CatalogProvider | undefined) : undefined
   return p && model ? { provider: p, model } : undefined
 }
 
-/** The current model, as effort.ts needs it; undefined before a model is chosen. */
+/** Model hiện tại, theo dạng effort.ts cần; undefined trước khi một model được chọn. */
 export function currentTarget(): Target | undefined {
   return targetOf(state.provider, state.model)
 }
 
-/** The level saved for a model (effort.ts savedEffort over the config mirrored in state). */
+/** Mức đã lưu cho một model (savedEffort của effort.ts trên config được phản chiếu vào state). */
 export function rememberedEffort(provider: string | undefined, model: string | undefined): Effort | undefined {
   const target = targetOf(provider, model)
   return target ? savedEffort(state.effortSettings, target) : undefined
 }
 
-/** Mirror a saved config into state: the per-model map, and the current model's level. */
+/** Phản chiếu một config đã lưu vào state: map theo từng model, và mức của model hiện tại. */
 export function syncEffort(config: Pick<Config, "effort" | "efforts">) {
   setState("effortSettings", { effort: config.effort, efforts: config.efforts })
   setState("effort", rememberedEffort(state.provider, state.model))
 }
 
-/** Remember `level` (undefined = auto) for `target`; throws UnsupportedEffort for a level it lacks. */
+/** Ghi nhớ `level` (undefined = auto) cho `target`; ném UnsupportedEffort với một mức mà nó không có. */
 export async function saveEffortFor(target: Target, level: Effort | undefined) {
   syncEffort(await saveConfig((c) => withEffort(c, target, level)))
 }
 
-/** "◐ medium", or what an unset level means. */
+/** "◐ medium", hoặc ý nghĩa của một mức chưa đặt. */
 export const effortText = (e: Effort | undefined, unset: string) => (e ? `${EFFORT_SYMBOL[e]} ${e}` : unset)
 
-/** The levels the current model takes, for the main row and the ctrl+t notice. */
+/** Các mức mà model hiện tại nhận, cho hàng chính và thông báo ctrl+t. */
 export function supportNote(): { text: string; fg: string } {
   const target = currentTarget()
   if (!target) return { text: "chưa chọn model", fg: color.tx3 }
@@ -71,8 +71,8 @@ export function supportNote(): { text: string; fg: string } {
 }
 
 /**
- * The model a subagent or desk row's level goes to: its own configured model, else the next
- * one up (desk → subagents → session). "auto" = picked at run time (model-pick.ts).
+  * Model mà mức của một hàng subagent hoặc desk áp dụng vào: model được cấu hình riêng của nó, nếu không thì model
+  * ở cấp trên kế tiếp (desk → subagent → session). "auto" = được chọn lúc chạy (model-pick.ts).
  */
 function rowTarget(r: "subagent" | "desk", c: Config | undefined): Target | "auto" | undefined {
   const sub = c?.subagents
@@ -81,12 +81,12 @@ function rowTarget(r: "subagent" | "desk", c: Config | undefined): Target | "aut
   return own ? targetOf(own.provider ?? state.provider, own.model) : currentTarget()
 }
 
-/** A row's choices: auto and the levels of the model it runs on (every level when that is only known at run time). */
+/** Các lựa chọn của một hàng: auto và các mức của model mà nó chạy trên đó (mọi mức khi model chỉ được biết lúc chạy). */
 function rowChoices(target: Target | "auto" | undefined): (Effort | undefined)[] {
   return target === "auto" ? ANY_LEVEL : target ? effortChoices(target) : [undefined]
 }
 
-/** The note of a subagent or desk row: which model's levels it offers, and a saved level that model lacks. */
+/** Ghi chú của một hàng subagent hoặc desk: nó đưa ra các mức của model nào, và một mức đã lưu mà model đó không có. */
 function rowNote(target: Target | "auto" | undefined, value: Effort | undefined, base: string): { text: string; fg: string } {
   if (target === "auto") return { text: `${base}; model chọn lúc chạy, mức nó thiếu sẽ hạ`, fg: color.tx3 }
   if (!target) return { text: base, fg: color.tx3 }
@@ -103,7 +103,7 @@ export function EffortDialog() {
     r === "main" ? state.effort : r === "subagent" ? c?.subagents?.effort : r === "desk" ? c?.desk?.effort : deskSettings(c ?? {}).size
 
   async function change(r: Row, dir: 1 | -1) {
-    // Stepped from the config as it is inside the save's lock: the dialog's copy may be stale.
+    // Bước từ config như nó đang ở bên trong lock của lần lưu: bản sao của hộp thoại có thể đã cũ.
     if (r === "deskSize") {
       const list = DESK_SIZES
       await saveConfig((c) => ({ desk: { ...c.desk, size: list[(list.indexOf(deskSettings(c).size) + dir + list.length) % list.length]! } }))

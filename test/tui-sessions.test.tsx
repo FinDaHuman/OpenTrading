@@ -5,15 +5,15 @@ import os from "node:os"
 import path from "node:path"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// Sessions, /save and /export, permission modes, /undo, /permissions, /add-dir, the temp folder.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// Session, /save và /export, chế độ quyền, /undo, /permissions, /add-dir, thư mục tạm.
+// Tách từ tui.test.tsx (#348): file này khởi động app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { home, cwd, runtime, osc52, copied, state, setState, loadConfig, saveConfig, currentSession, command, show } = app
 let setup: TuiSetup
 beforeAll(async () => {
   setup = app.setup
-  // The session the first tests reopen and save: one turn with a current_time row (in tui.test.tsx,
-  // earlier tests had left it).
+  // Session mà các test đầu mở lại và lưu: một turn với một dòng current_time (trong tui.test.tsx,
+  // các test trước đó đã để lại nó).
   await setup.mockInput.typeText("MẤY-GIỜ rồi?")
   setup.mockInput.pressEnter()
   const answered = () => state.lines.some((l) => l.kind === "assistant" && l.text.includes("HẾT-CÂU-TRẢ-LỜI"))
@@ -29,36 +29,36 @@ test("/new starts a fresh session; /sessions reopens the previous one with its t
 
   await setup.mockInput.typeText("/sessions")
   setup.mockInput.pressEnter()
-  // The title shows at once, the list after the sessions are read ("Đang đọc…"): wait for the
-  // rows, or Enter lands on an empty list (slow Windows runners, main CI after #103).
-  // This folder's sessions first (the title names it); tab shows every folder and back.
+  // Tiêu đề hiện ngay, danh sách hiện sau khi đọc xong các session ("Đang đọc…"): chờ các
+  // dòng, nếu không Enter sẽ rơi vào danh sách trống (runner Windows chậm, CI main sau #103).
+  // Session của thư mục này trước (tiêu đề nêu tên nó); tab hiện mọi thư mục rồi quay lại.
   const list = await setup.waitForFrame((f) => f.includes("Phiên ·") && f.includes("lượt") && f.includes("tab mọi thư mục"))
   show(list)
   setup.mockInput.pressTab()
   await setup.waitForFrame((f) => f.includes("Phiên · mọi thư mục") && f.includes("lượt"))
   setup.mockInput.pressTab()
   await setup.waitForFrame((f) => f.includes("tab mọi thư mục") && f.includes("lượt"))
-  setup.mockInput.pressEnter() // newest first: the session we just left
+  setup.mockInput.pressEnter() // mới nhất trước: session ta vừa rời
   await setup.waitFor(() => state.dialog === undefined && state.lines.length > 0)
-  // The "reopened" note is the first line (may be scrolled out of view): check state.
+  // Ghi chú "đã mở lại" là dòng đầu (có thể bị cuộn khỏi tầm nhìn): kiểm tra state.
   expect(state.lines[0]).toMatchObject({ kind: "info" })
   expect((state.lines[0] as { text: string }).text).toContain("Mở lại phiên")
-  // The count is the session's own (its file's turn lines), the same /save and /export show.
+  // Số đếm là của chính session (các dòng turn trong file của nó), giống số /save và /export hiện.
   const told = Number(/· (\d+) lượt$/.exec((state.lines[0] as { text: string }).text)?.[1])
   expect(told).toBe(currentSession().turns)
-  // Tool rows come back (the older ones may be scrolled out of view: check state too).
+  // Các dòng tool quay lại (các dòng cũ hơn có thể bị cuộn khỏi tầm nhìn: kiểm tra cả state).
   expect(state.lines.some((l) => l.kind === "tool" && l.label.includes("current_time"))).toBe(true)
   const frame = await setup.waitForFrame((f) => f.includes("● "))
   expect(frame).not.toContain("<nhac_nho>")
   expect(state.history.length).toBeGreaterThan(0)
-  expect(state.clock).toBeUndefined() // re-sent on the next turn
+  expect(state.clock).toBeUndefined() // gửi lại ở turn kế tiếp
   show(frame)
 })
 
 test("/save copies the whole conversation as Markdown; /export writes it to a file, never replacing one unasked", async () => {
   const run = command
 
-  // The OS command may not exist (CI without xclip): then OSC52 alone carries the copy.
+  // Lệnh của OS có thể không tồn tại (CI không có xclip): khi đó chỉ OSC52 lo việc sao chép.
   const copiedBefore = copied.length
   const oscBefore = osc52.length
   const saved = await run("/save")
@@ -71,10 +71,10 @@ test("/save copies the whole conversation as Markdown; /export writes it to a fi
   expect(md).toContain("**Input**")
   expect(md).toContain("HẾT-CÂU-TRẢ-LỜI")
   expect(md).not.toContain("<nhac_nho>")
-  // The confirmation is a footer notice, never part of the conversation.
+  // Xác nhận là một thông báo ở chân trang, không bao giờ là một phần của cuộc hội thoại.
   expect(md).not.toContain("Đã copy toàn bộ")
 
-  // No path: the session's file under OPENTRADING_HOME/exports; again replaces it.
+  // Không có đường dẫn: file của session trong OPENTRADING_HOME/exports; xuất lần nữa sẽ thay thế nó.
   let line = await run("/export")
   expect(line.kind).toBe("info")
   const [defaultFile] = await readdir(path.join(home, "exports"))
@@ -82,7 +82,7 @@ test("/save copies the whole conversation as Markdown; /export writes it to a fi
   expect(await Bun.file(path.join(home, "exports", defaultFile!)).text()).toBe(md)
   expect((await run("/export")).kind).toBe("info")
 
-  // A path the user typed: ".md" added; an existing file is kept unless --force.
+  // Một đường dẫn người dùng gõ: thêm ".md"; file đã tồn tại được giữ trừ khi có --force.
   const target = path.join(cwd, "xuat", "phien")
   line = await run(`/export ${target}`)
   expect(line.text).toContain(`${target}.md`)
@@ -96,15 +96,15 @@ test("/save copies the whole conversation as Markdown; /export writes it to a fi
 test("shift+tab cycles ‖ chỉ đọc ↔ ▸ sửa có hỏi; a write in read-only shows its diff and can switch the mode", async () => {
   expect(runtime.permissions.mode).toBe("read-only")
   const lines = state.lines.length
-  // The mode sits on the line under the prompt, with the cycle hint.
-  // The mode line is indented 3 columns and starts with the mode glyph (dialog titles use 2).
+  // Chế độ nằm ở dòng dưới ô prompt, kèm gợi ý xoay vòng.
+  // Dòng chế độ thụt vào 3 cột và bắt đầu bằng ký hiệu chế độ (tiêu đề hộp thoại dùng 2).
   const modeRow = (f: string) => f.split("\n").find((r) => /^ {3}(‖|▸)/.test(r)) ?? ""
   await setup.waitForFrame((f) => modeRow(f).includes("‖ chỉ đọc (shift+tab đổi)"))
   setup.mockInput.pressTab({ shift: true })
   await setup.waitForFrame((f) => modeRow(f).includes("▸ sửa có hỏi (shift+tab đổi)"))
   expect(runtime.permissions.mode).toBe("ask")
 
-  // The first ▸▸ asks first, and the gate stays in ▸ until the user says yes.
+  // Lần ▸▸ đầu tiên hỏi trước, và cổng vẫn ở ▸ cho tới khi người dùng đồng ý.
   setup.mockInput.pressTab({ shift: true })
   let frame = await setup.waitForFrame((f) => f.includes("Bật chế độ ▸▸ tự động?"))
   show(frame)
@@ -112,18 +112,18 @@ test("shift+tab cycles ‖ chỉ đọc ↔ ▸ sửa có hỏi; a write in read
   expect(frame).toContain("Model duyệt có thể sai")
   expect(frame).toContain("giữ ▸ sửa có hỏi")
   expect(runtime.permissions.mode).toBe("ask")
-  // Esc: no, stay in ▸.
+  // Esc: không, giữ ở ▸.
   setup.mockInput.pressEscape()
   await setup.waitForFrame((f) => !f.includes("Bật chế độ ▸▸ tự động?") && modeRow(f).includes("▸ sửa có hỏi"))
   expect(runtime.permissions.mode).toBe("ask")
-  // Shift+Tab inside the dialog skips auto and moves on to ‖.
+  // Shift+Tab bên trong hộp thoại bỏ qua auto và chuyển tiếp sang ‖.
   setup.mockInput.pressTab({ shift: true })
   await setup.waitForFrame((f) => f.includes("Bật chế độ ▸▸ tự động?"))
   setup.mockInput.pressTab({ shift: true })
   await setup.waitForFrame((f) => !f.includes("Bật chế độ ▸▸ tự động?") && modeRow(f).includes("‖ chỉ đọc"))
   expect(runtime.permissions.mode).toBe("read-only")
 
-  // An approval that arrives meanwhile goes first; the dialog comes back after it.
+  // Một yêu cầu phê duyệt đến trong lúc đó được ưu tiên trước; hộp thoại quay lại sau nó.
   setup.mockInput.pressTab({ shift: true })
   setup.mockInput.pressTab({ shift: true })
   await setup.waitForFrame((f) => f.includes("Bật chế độ ▸▸ tự động?"))
@@ -136,13 +136,13 @@ test("shift+tab cycles ‖ chỉ đọc ↔ ▸ sửa có hỏi; a write in read
   await setup.waitForFrame((f) => f.includes("Bật chế độ ▸▸ tự động?"))
   expect(runtime.permissions.mode).toBe("ask")
 
-  // Yes: auto from now on, remembered; the next time Shift+Tab goes straight to it.
+  // Đồng ý: auto từ giờ trở đi, được ghi nhớ; lần sau Shift+Tab đi thẳng tới nó.
   setup.mockInput.pressKey("1")
   await setup.waitFor(() => runtime.permissions.mode === "auto")
   await setup.waitFor(async () => (await loadConfig()).permissions?.autoAcknowledged === true)
   expect((await loadConfig()).permissions?.defaultMode).toBeUndefined()
   await setup.waitForFrame((f) => modeRow(f).includes("▸▸ tự động (shift+tab đổi)"))
-  // /permissions keeps the explanation for later, while auto is on.
+  // /permissions giữ phần giải thích để xem sau, trong khi auto đang bật.
   await setup.mockInput.typeText("/permissions")
   setup.mockInput.pressEnter()
   frame = await setup.waitForFrame((f) => f.includes("Chế độ: ▸▸ tự động"))
@@ -157,7 +157,7 @@ test("shift+tab cycles ‖ chỉ đọc ↔ ▸ sửa có hỏi; a write in read
   expect(state.autoOptIn).toBeUndefined()
   setup.mockInput.pressTab({ shift: true })
   await setup.waitFor(() => runtime.permissions.mode === "read-only")
-  // Nothing about the modes went to the transcript (only the denied write is recorded).
+  // Không có gì về các chế độ đi vào transcript (chỉ lần ghi bị từ chối được lưu lại).
   expect(state.lines.slice(lines).filter((l) => "text" in l && /tự động|chỉ đọc|sửa có hỏi/i.test(l.text))).toEqual([])
   expect(state.lines.slice(lines)).toHaveLength(1)
   await saveConfig({ permissions: undefined })
@@ -180,7 +180,7 @@ test("--yolo: the red warning asks first and keeps the mode; yes turns on ▸▸
   const modeRow = (f: string) => f.split("\n").find((r) => /^ {3}(‖|▸)/.test(r)) ?? ""
   gate.bypassAvailable = true
   setState("yoloWarning", true)
-  // A ▸▸ opt-in waiting behind (defaultMode "auto" never accepted) must not undo the yes below.
+  // Một lựa chọn bật ▸▸ đang chờ phía sau (defaultMode "auto" chưa bao giờ được chấp nhận) không được hoàn tác lời đồng ý bên dưới.
   setState("autoOptIn", { from: "read-only" })
   try {
     let frame = await setup.waitForFrame((f) => f.includes("CẢNH BÁO: OpenTrading đang chạy ở chế độ ▸▸▸ bỏ qua quyền"))
@@ -189,7 +189,7 @@ test("--yolo: the red warning asks first and keeps the mode; yes turns on ▸▸
     expect(modeRow(frame)).toContain("▸▸▸ bỏ qua quyền (chờ xác nhận)")
     expect(frame).toContain("Vẫn chặn hoặc vẫn hỏi")
     expect(gate.mode).toBe("read-only")
-    // Shift+Tab does not get past the warning.
+    // Shift+Tab không vượt qua được cảnh báo.
     setup.mockInput.pressTab({ shift: true })
     await Bun.sleep(50)
     expect(gate.mode).toBe("read-only")
@@ -198,7 +198,7 @@ test("--yolo: the red warning asks first and keeps the mode; yes turns on ▸▸
     expect(state.autoOptIn).toBeUndefined()
     frame = await setup.waitForFrame((f) => modeRow(f).includes("▸▸▸ bỏ qua quyền (shift+tab đổi)"))
     expect(frame).not.toContain("CẢNH BÁO")
-    // Nothing remembered: the next --yolo launch asks again.
+    // Không có gì được ghi nhớ: lần khởi chạy --yolo tiếp theo lại hỏi.
     expect(JSON.stringify((await loadConfig()).permissions ?? {})).not.toContain("bypass")
     setup.mockInput.pressTab({ shift: true })
     await setup.waitFor(() => gate.mode === "read-only")
@@ -221,7 +221,7 @@ test("/undo lists and puts back the agent's file changes; /permissions lists rul
   expect(line.text).toContain("undo-me.md")
   expect(line.text).toContain("tạo")
   const n = runtime.history.list()[0]!.n
-  // The list stays in the transcript; the result is a footer notice.
+  // Danh sách giữ trong transcript; kết quả là một thông báo ở chân trang.
   expect(line.kind).toBe("info")
   line = await run(`/undo ${n}`)
   expect(line).toMatchObject({ kind: "notice", level: "success" })
@@ -236,15 +236,15 @@ test("/undo lists and puts back the agent's file changes; /permissions lists rul
     let frame = await setup.waitForFrame((f) => f.includes("Quyền · 2 quy tắc") && f.includes("mẫu *bi-mat*"))
     show(frame)
     expect(frame).toContain("Chế độ: ‖ chỉ đọc")
-    // The header line is cut at the dialog's width: with a long TEMP the folder does not fit whole.
+    // Dòng tiêu đề bị cắt theo chiều rộng hộp thoại: với TEMP dài, thư mục không vừa trọn vẹn.
     const shown = frame.split("\n").find((l) => l.includes("Workspace: "))!.trim()
     expect(shown.length).toBeGreaterThan("Workspace: ".length)
     expect(`Workspace: ${cwd}`.startsWith(shown)).toBe(true)
-    setup.mockInput.pressEnter() // the deny rule comes first
+    setup.mockInput.pressEnter() // quy tắc deny đứng trước
     frame = await setup.waitForFrame((f) => f.includes("d xoá"))
     setup.mockInput.pressKey("d")
-    // The list shows 1 rule once the dialog has saved and read the config back; reading the
-    // file while it is being replaced would race with that save.
+    // Danh sách hiện 1 quy tắc sau khi hộp thoại đã lưu và đọc lại config; đọc
+    // file trong lúc nó đang bị thay thế sẽ tranh chấp với lần lưu đó.
     await setup.waitForFrame((f) => f.includes("Quyền · 1 quy tắc"))
     const saved = (await loadConfig()).permissions
     expect(saved?.deny ?? []).toHaveLength(0)
@@ -296,7 +296,7 @@ test("the session's temp folder: a size warning sits under the answer, /scratch 
     const warning = state.lines.findLast((l) => l.kind === "warning") as { text: string }
     expect(warning.text).toContain("Thư mục tạm của dự án đã 5 KB")
     expect(warning.text).toContain(pad.project)
-    // Under the answer: nothing but the done line between them.
+    // Dưới câu trả lời: giữa chúng không có gì ngoài dòng hoàn tất.
     const at = state.lines.lastIndexOf(warning as never)
     expect(state.lines.slice(0, at).findLast((l) => l.kind !== "done")?.kind).toBe("assistant")
     const frame = await setup.waitForFrame((f) => f.includes("▲ Thư mục tạm của dự án"))
@@ -320,7 +320,7 @@ test("/permissions: ctrl+r on an auto-mode block grants the retry and never land
     await setup.mockInput.typeText("/permissions")
     setup.mockInput.pressEnter()
     await setup.waitForFrame((f) => f.includes("1 lần auto mode chặn") && f.includes("gõ để lọc"))
-    // In the list r and d only filter.
+    // Trong danh sách, r và d chỉ để lọc.
     await setup.mockInput.typeText("rd")
     let frame = await setup.waitForFrame((f) => f.includes("› rd"))
     expect(granted).toEqual([])
@@ -329,7 +329,7 @@ test("/permissions: ctrl+r on an auto-mode block grants the retry and never land
     await setup.waitForFrame((f) => f.includes("gõ để lọc"))
     setup.mockInput.pressEnter()
     frame = await setup.waitForFrame((f) => f.includes("ctrl+r cho thử lại một lần"))
-    // A plain r does nothing here; ctrl+r grants the retry.
+    // Một phím r thường không làm gì ở đây; ctrl+r cho phép retry.
     setup.mockInput.pressKey("r")
     await new Promise((r) => setTimeout(r, 100))
     expect(granted).toEqual([])

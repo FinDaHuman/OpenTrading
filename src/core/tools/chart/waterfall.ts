@@ -1,9 +1,9 @@
 import type { ChartRenderInput } from "./render"
 
 /**
- * Waterfall as cumulative bars on one shared value axis: each step a bar from the
- * previous running total to the next, █ for a positive delta and ░ for a negative
- * one, with the delta and running total after. Start and end rows are │ markers.
+ * Biểu đồ thác nước dưới dạng các thanh lũy kế trên một trục giá trị chung: mỗi bước là một thanh từ
+ * tổng lũy kế trước đó đến tổng tiếp theo, █ cho mức thay đổi dương và ░ cho mức thay đổi
+ * âm, kèm mức thay đổi và tổng lũy kế ở sau. Các hàng đầu và cuối là ký hiệu │.
  */
 export function renderWaterfall(input: ChartRenderInput): { subtitle: string; body: string } {
   const start = input.start

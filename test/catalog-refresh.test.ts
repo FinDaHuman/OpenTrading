@@ -4,8 +4,8 @@ import os from "node:os"
 import path from "node:path"
 import { until } from "./helpers/tui"
 
-// A session open for hours must see models that came out meanwhile (15/12: DeepSeek V4.1 Flash 1214
-// was missing from /model until ot was restarted). Mocked fetch and a scratch OPENTRADING_HOME only.
+// Một session mở nhiều giờ phải thấy các model ra mắt trong lúc đó (15/12: DeepSeek V4.1 Flash 1214
+// bị thiếu trong /model cho đến khi khởi động lại ot). Chỉ dùng fetch đã mock và một OPENTRADING_HOME tạm.
 const { addedModels, catalogStatus, loadCatalog, onCatalogChange, refreshCatalog } = await import("../src/core/catalog")
 
 const original = process.env.OPENTRADING_HOME
@@ -41,7 +41,7 @@ async function home(cached?: object, ageMs = 0) {
   return file
 }
 
-/** fetch answers with `next()`; counts the calls. */
+/** fetch trả lời bằng `next()`; đếm số lần gọi. */
 function serve(next: () => object | Error) {
   const calls = { n: 0 }
   globalThis.fetch = (async () => {
@@ -68,13 +68,13 @@ test("a copy an hour old in memory is downloaded again on the next call, and lis
   expect(calls.n).toBe(0)
 
   setSystemTime(new Date(Date.now() + HOUR + 1000))
-  // Answers at once with the copy it has; the download runs behind.
+  // Trả lời ngay bằng bản sao đang có; việc tải xuống chạy phía sau.
   expect(Object.keys((await loadCatalog()).p!.models)).toEqual(["old"])
   await until(async () => seen.length === 1)
   expect(seen[0]).toEqual({ ids: ["p"], added: ["p/new"] })
   expect(Object.keys((await loadCatalog()).p!.models)).toEqual(["old", "new"])
   expect(calls.n).toBe(1)
-  // Fresh again: no download.
+  // Lại còn mới: không tải xuống.
   await loadCatalog()
   expect(calls.n).toBe(1)
   served = catalog("p")
@@ -87,7 +87,7 @@ test("a stale cache's background download reaches a listener that subscribed lat
   expect(Object.keys(await loadCatalog())).toEqual(["cached"])
   answer(Response.json(catalog("fresh")))
   await until(async () => Object.keys(await loadCatalog())[0] === "fresh")
-  // The TUI subscribes, then reads what is current: it gets the fresh copy even though the event went by.
+  // TUI đăng ký theo dõi, rồi đọc bản hiện tại: nó nhận được bản mới dù sự kiện đã trôi qua.
   const seen = listen()
   expect(Object.keys(await loadCatalog())).toEqual(["fresh"])
   expect(seen).toEqual([])
@@ -105,7 +105,7 @@ test("a failed download waits five minutes before calls try again; force does no
   await loadCatalog()
   await new Promise((r) => setTimeout(r, 20))
   expect(calls.n).toBe(1)
-  // /model opening meanwhile does not try either: it shows the failure.
+  // /model mở ra trong lúc đó cũng không thử lại: nó hiển thị lỗi.
   expect(await refreshCatalog()).toEqual({ ok: false, reason: "không kết nối được models.dev" })
   expect(calls.n).toBe(1)
 

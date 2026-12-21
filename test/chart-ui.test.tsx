@@ -17,7 +17,7 @@ const bars = closes.map((c, i) => ({ o: c - 0.3, h: c + 0.5, l: c - 0.6, c: c + 
 
 let setup: Awaited<ReturnType<typeof testRender>> | undefined
 
-// The TUI store is a module singleton shared by every test file: leave it empty.
+// Store của TUI là một singleton cấp module dùng chung cho mọi file test: để trống nó.
 afterAll(() => {
   setup?.renderer.destroy()
   setState("lines", [])
@@ -43,7 +43,7 @@ test("the tool row shows a one-line summary and the coloured chart is drawn once
   const frame = await frameWith("Xu hướng tăng nhẹ.")
   expect(frame).not.toContain(String.fromCharCode(27))
   expect(frame).toContain("Drew candles VCB")
-  // The model's text never carries the picture, so the transcript shows it once (the chart line).
+  // Văn bản của model không bao giờ mang hình, nên transcript hiển thị nó một lần (dòng biểu đồ).
   expect(frame.split("Drew candles VCB").length - 1).toBe(1)
   expect(frame).toContain("Xu hướng tăng nhẹ.")
 })
@@ -63,7 +63,7 @@ test("a chart line paints up candles green and down candles red", async () => {
   const frame = await frameWith("VCB")
   expect(frame).toContain("█")
   expect(frame).toContain("│")
-  // Colours the model never sees: theme green for up candles, red for down ones.
+  // Những màu mà model không bao giờ thấy: xanh của theme cho nến tăng, đỏ cho nến giảm.
   const spans = setup!.captureSpans().lines.flatMap((l) => l.spans)
   const up = RGBA.fromHex(color.tang)
   const down = RGBA.fromHex(color.giam)
@@ -89,14 +89,14 @@ test("a multiline chart paints each series in its own colour", async () => {
   const frame = await frameWith("multiline")
   expect(frame).toContain("VCB")
   expect(frame).toContain("HPG")
-  // Braille plot cells (U+2800 block) carry one theme colour per series.
-  // Same-colour runs merge into one span, so expect the two series colours, not a count.
+  // Các ô vẽ Braille (khối U+2800) mang một màu theme cho mỗi chuỗi.
+  // Các đoạn cùng màu gộp thành một span, nên chờ đúng hai màu của hai chuỗi, không phải một số lượng.
   const isBraille = (t: string) => [...t].some((ch) => ch >= "⠀" && ch <= "⣿")
   const plot = setup!.captureSpans().lines.flatMap((l) => l.spans).filter((s) => isBraille(s.text))
   expect(plot.length).toBeGreaterThanOrEqual(2)
   const fgs = new Set(plot.map((s) => `${s.fg.r.toFixed(2)},${s.fg.g.toFixed(2)},${s.fg.b.toFixed(2)}`))
   const key = (c: RGBA) => `${c.r.toFixed(2)},${c.g.toFixed(2)},${c.b.toFixed(2)}`
-  // Categorical colours, not the up/down pair (two tickers in green/red read as up vs down).
+  // Màu phân loại, không phải cặp tăng/giảm (hai mã màu xanh/đỏ sẽ bị đọc thành tăng với giảm).
   expect(fgs.has(key(RGBA.fromHex(color.san)))).toBe(true)
   expect(fgs.has(key(RGBA.fromHex(color.tham)))).toBe(true)
   expect(fgs.has(key(RGBA.fromHex(color.giam)))).toBe(false)
@@ -247,7 +247,7 @@ test("unit hiện ở tiêu đề mọi chart", () => {
   // gauge đã nhúng unit trong số — không lặp.
   const gauge = buildChart({ kind: "gauge", value: 73, max: 100, unit: "%" }, 80)
   expect(gauge.title.map((t) => t.text).join("")).not.toContain("[%]")
-  // donut draws a ratio bar without the unit in its number: the unit goes in the title (#329).
+  // donut vẽ thanh tỉ lệ mà không có đơn vị trong con số: đơn vị nằm trong tiêu đề (#329).
   const donut = buildChart({ kind: "donut", value: 35, max: 100, unit: "%" }, 80)
   expect(donut.title.map((t) => t.text).join("")).toContain("[%]")
 })

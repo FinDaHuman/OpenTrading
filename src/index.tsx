@@ -4,8 +4,8 @@ import { HELP, parseCli, resolveDir } from "./cli/args"
 
 const cli = parseCli(process.argv.slice(2))
 
-// `opentrading mcp …` is a plain CLI: branch before anything loads the TUI or runtime.
-// This file has no JSX, so the CLI also runs without the Solid transform.
+// `opentrading mcp …` là một CLI thuần: rẽ nhánh trước khi bất cứ thứ gì tải TUI hay runtime.
+// File này không có JSX, nên CLI cũng chạy được mà không cần Solid transform.
 if (cli.kind === "mcp") {
   const { runMcpCli } = await import("./cli/mcp")
   process.exit(await runMcpCli(cli.args))
@@ -31,7 +31,7 @@ if (cli.kind === "version") {
     process.exit(0)
   }
   const { prebundled } = await import("./core/build-info")
-  // The shims' bundle lives in node_modules/.opentrading-dev/<key>/ (src/cli/dev-launch.ts).
+  // Bundle của các shim nằm trong node_modules/.opentrading-dev/<key>/ (src/cli/dev-launch.ts).
   const root = path.resolve(import.meta.dir, prebundled ? "../../.." : "..")
   const { version } = await import("../package.json")
   let commit = ""
@@ -39,7 +39,7 @@ if (cli.kind === "version") {
     const git = Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"], { cwd: root, stdout: "pipe", stderr: "ignore" })
     if (git.success) commit = ` (${git.stdout.toString().trim()})`
   } catch {
-    // no git on PATH: the version alone
+    // không có git trên PATH: chỉ dùng phiên bản
   }
   process.stdout.write(`opentrading ${version}${commit}\ncài tại ${root}\n`)
   process.exit(0)
@@ -61,20 +61,20 @@ if (cli.dir !== undefined) {
     process.stderr.write(`${dir.error}\n`)
     process.exit(1)
   }
-  // Before anything reads process.cwd(): the workspace, project skills/agents, .mcp.json,
-  // sessions and /export all follow the folder the user asked for.
+  // Trước khi bất cứ thứ gì đọc process.cwd(): workspace, skill/agent của project, .mcp.json,
+  // session và /export đều theo thư mục mà người dùng yêu cầu.
   process.chdir(dir.path)
 }
 
-// One turn without the TUI: no Solid transform needed (src/cli/print.ts has no JSX).
+// Một lượt không có TUI: không cần Solid transform (src/cli/print.ts không có JSX).
 if (cli.kind === "print") {
   const { runPrint } = await import("./cli/print")
   process.exit(await runPrint(cli))
 }
 
-// Bun reads bunfig.toml (and its Solid preload) from the current folder only, so started from
-// any other folder the JSX would not compile. Register the transform here instead.
-// A binary is already compiled by scripts/build.ts, and the shims' bundle by src/cli/dev-launch.ts.
+// Bun chỉ đọc bunfig.toml (và preload Solid của nó) từ thư mục hiện tại, nên nếu khởi động từ
+// thư mục khác thì JSX sẽ không biên dịch được. Thay vào đó, đăng ký transform ở đây.
+// Binary đã được biên dịch sẵn bởi scripts/build.ts, và bundle của các shim bởi src/cli/dev-launch.ts.
 const { compiled, prebundled } = await import("./core/build-info")
 if (!compiled && !prebundled) await import("@opentui/solid/preload")
 const { startTui } = await import("./tui/main")

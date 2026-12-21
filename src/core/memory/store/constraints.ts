@@ -15,7 +15,7 @@ import {
   type Source,
 } from "./types"
 
-/** Constraints and presentation style: versioned texts, plus the constraint-set counter decisions record. */
+/** Ràng buộc và phong cách trình bày: các văn bản có version, cùng bộ đếm tập ràng buộc mà quyết định ghi lại. */
 
 interface Row {
   id: number
@@ -56,11 +56,11 @@ function toVersion(r: Row, v: VersionRow): ConstraintVersion {
   }
 }
 
-/** The constraint-set counter; read inside a decision's transaction too. */
+/** Bộ đếm tập ràng buộc; cũng được đọc bên trong transaction của một quyết định. */
 export const readConstraintSet = (db: Database) =>
   (db.query("SELECT value FROM counters WHERE name = 'constraint_set'").get() as { value: number }).value
 
-/** Characters of a kind's active current versions, leaving one entry out (the one being revised). */
+/** Số ký tự các version hiện tại đang hoạt động của một loại, bỏ ra một mục (mục đang được sửa). */
 function activeTotal(db: Database, kind: ConstraintKind, except = 0) {
   const texts = db
     .query(
@@ -82,7 +82,7 @@ const totalLimit = (kind: ConstraintKind) => (kind === "constraint" ? "constrain
 export function constraintReads(ctx: StoreContext) {
   const { db } = ctx
   return {
-    /** Active entries of one kind at their current version, oldest first. */
+    /** Các mục đang hoạt động của một loại ở version hiện tại, cũ nhất trước. */
     constraints(kind: ConstraintKind): ConstraintVersion[] {
       return ctx.read(() => {
         const rows = db
@@ -117,7 +117,7 @@ export function constraintReads(ctx: StoreContext) {
   }
 }
 
-/** The entry to change, checked against the version the form read; throws not_found / deleted / conflict. */
+/** Mục cần thay đổi, được kiểm tra với version mà form đã đọc; ném not_found / deleted / conflict. */
 function expectCurrent(db: Database, id: number, expected: number): Row {
   const r = row(db, id)
   if (!r) throw new MemoryStoreError("not_found", `Không có ràng buộc #${id}.`)
@@ -175,7 +175,7 @@ export function constraintWrites(ctx: StoreContext) {
       })
     },
 
-    /** Logical delete: every version's text goes, the id and version numbers stay. */
+    /** Xoá logic: văn bản của mọi version bị xoá, id và số version vẫn giữ. */
     deleteConstraint(id: number, expected: number): void {
       ctx.write(() => {
         const r = expectCurrent(db, id, expected)

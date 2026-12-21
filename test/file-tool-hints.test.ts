@@ -8,9 +8,9 @@ import { ToolRegistry } from "../src/core/tools/registry"
 import { shellTool } from "../src/core/tools/shell/shell"
 
 /**
- * A host can keep the shell and drop the file tools (a benchmark runner keeps MCP + shell). The
- * model must not be sent to read_file, grep_files or write_file then: the shell description, the
- * `<quyen_tep>` workspace line and its mode line name only the tools the registry holds.
+ * Một host có thể giữ shell và bỏ các tool file (một benchmark runner giữ MCP + shell). Khi đó
+ * model không được bị dẫn đến read_file, grep_files hay write_file: mô tả của shell, dòng
+ * workspace `<quyen_tep>` và dòng mode của nó chỉ nêu tên các tool mà registry đang giữ.
  */
 
 const root = mkdtempSync(path.join(os.tmpdir(), "ot-file-hints-"))
@@ -90,7 +90,7 @@ test("▸▸▸ mode line: short for a program caller, unchanged for a person (i
 test("▸▸▸ bypass names Python only when it really runs, and never sends PowerShell into a nested powershell (16/11)", () => {
   const present = new Set(["shell"])
   const PS = { kind: "powershell" as const, path: "powershell.exe" }
-  // Windows with only the Store alias: no Python in the text, PowerShell arrays instead, no wrapping.
+  // Windows chỉ có alias của Store: không có Python trong text, thay vào đó là mảng PowerShell, không bọc lệnh.
   const none = shellTool(ws(), { shell: PS, python: () => undefined }).descriptionFor!(present, "bypass")
   expect(none).not.toContain("Python")
   expect(none).toContain("Measure-Object")
@@ -98,11 +98,11 @@ test("▸▸▸ bypass names Python only when it really runs, and never sends Po
   const withPy = shellTool(ws(), { shell: PS, python: () => "python" }).descriptionFor!(present, "bypass")
   expect(withPy).toContain("`python -c`")
   expect(withPy).not.toContain("heredoc")
-  // bash without Python: awk with arrays and loops.
+  // bash không có Python: awk với mảng và vòng lặp.
   const bash = shellTool(ws(), { shell: BASH, python: () => undefined }).descriptionFor!(present, "bypass")
   expect(bash).not.toContain("Python")
   expect(bash).toContain("arrays and loops work")
-  // The probe runs only for the bypass text.
+  // Lệnh dò (probe) chỉ chạy cho text bypass.
   let probes = 0
   const lazy = shellTool(ws(), { shell: BASH, python: () => (probes++, "python3") })
   for (const mode of ["read-only", "ask", "auto"] as const) lazy.descriptionFor!(present, mode)
@@ -115,8 +115,8 @@ test("tool_search shows the description the request declares for the mode, not t
   const shell = shellTool(ws(), { shell: BASH, python: () => "python3" })
   registry.register(shell)
   registry.gate = { mode: "bypass" } as never
-  // The card is the declared text (clipped): with only the shell registered it names no file tool,
-  // where the static description sends the model to read_file.
+  // Thẻ là text đã khai báo (bị cắt bớt): khi chỉ có shell được đăng ký thì nó không nêu tool file nào,
+  // trong khi mô tả tĩnh lại dẫn model đến read_file.
   const card = describeTool(registry, shell)
   expect(card).toContain(shell.descriptionFor!(new Set(["shell"]), "bypass").slice(0, 300))
   expect(card).not.toContain("read_file")
@@ -126,6 +126,6 @@ test("tool_search shows the description the request declares for the mode, not t
 test("detectPython returns only a command that ran a script (a Store alias or a missing one gives undefined)", async () => {
   const { detectPython } = await import("../src/core/tools/shell/run")
   const py = detectPython()
-  expect(detectPython()).toBe(py) // checked once per process
+  expect(detectPython()).toBe(py) // chỉ kiểm tra một lần mỗi process
   if (py) expect(Bun.spawnSync([py, "-c", "print(1)"]).exitCode).toBe(0)
 })

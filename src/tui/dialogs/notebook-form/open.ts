@@ -7,10 +7,10 @@ import type { CardDraft } from "../../../core/memory/cards/types"
 import { setState, type NotebookFormRequest } from "../../state"
 
 /**
- * Where a notebook command goes from the command dispatcher. The dispatcher never holds the notebook's
- * write handle: it asks here, and either a form opens or it gets the reason it cannot. When the notebook
- * cannot be used nothing is opened, created or written, and the config is left alone; the caller keeps
- * what was typed so it is not lost.
+  * Nơi một lệnh notebook đi tới từ bộ điều phối lệnh. Bộ điều phối không bao giờ giữ handle ghi
+  * của notebook: nó hỏi ở đây, và hoặc một form được mở hoặc nó nhận lý do không mở được. Khi notebook
+  * không dùng được thì không gì được mở, tạo hay ghi, và config được để nguyên; nơi gọi giữ lại
+  * những gì đã gõ để nó không bị mất.
  */
 
 function requestFor(name: NotebookCommand, args: string): NotebookFormRequest {
@@ -19,7 +19,7 @@ function requestFor(name: NotebookCommand, args: string): NotebookFormRequest {
     case "nho":
       return { group: "constraint", text: arg }
     case "luandiem":
-      // The whole argument is the code or name: a sector name has spaces ("Ngân hàng").
+      // Toàn bộ đối số là mã hoặc tên: một tên ngành có dấu cách ("Ngân hàng").
       return { group: "thesis", alias: arg }
     case "baihoc":
       return { group: "lesson", title: arg || undefined }
@@ -28,14 +28,14 @@ function requestFor(name: NotebookCommand, args: string): NotebookFormRequest {
   }
 }
 
-/** Opens a form for `request`; undefined when it opened, otherwise why not (nothing opened, nothing written). */
+/** Mở một form cho `request`; undefined khi đã mở, nếu không thì là lý do không mở (không gì được mở, không gì được ghi). */
 export function openNotebookRequest(memory: MemoryProvider, request: NotebookFormRequest, command?: string, back = false): string | undefined {
   const admin = notebookAdmin(memory)
   if (!admin) {
     const what = command ? `; /${command} chưa lưu gì` : ""
     return `Sổ ghi nhớ đang tắt${what}. Bật trong /config (mục Memory → Sổ ghi nhớ) rồi gõ lại.`
   }
-  // A read that failed earlier may have passed (another window finished writing): read again before refusing.
+  // Một lần đọc thất bại trước đó có thể đã ổn (một cửa sổ khác đã ghi xong): đọc lại trước khi từ chối.
   if (admin.problem()) admin.entries()
   const problem = admin.problem()
   if (problem) return problem
@@ -44,9 +44,9 @@ export function openNotebookRequest(memory: MemoryProvider, request: NotebookFor
 }
 
 /**
- * The notebook-off message plus, when the store still holds constraints, that they still apply: they
- * reach every agent whatever memory is set to. Undefined when the notebook is on or there is none to
- * mention. Asynchronous, so the caller shows `message` first and this right after.
+  * Thông báo notebook đang tắt cộng thêm, khi store vẫn còn giữ ràng buộc, rằng chúng vẫn áp dụng: chúng
+  * đến được mọi agent bất kể memory được đặt thế nào. Undefined khi notebook đang bật hoặc không có gì để
+  * nhắc. Bất đồng bộ, nên nơi gọi hiển thị `message` trước và phần này ngay sau đó.
  */
 export async function offWithConstraints(
   memory: MemoryProvider,
@@ -59,23 +59,23 @@ export async function offWithConstraints(
   return `${message}\n${stillApplyLine(read.lines.length)}`
 }
 
-/** Opens a form from /memory, which already holds a working notebook. */
-/** `back`: opened from /memory, so closing or saving the form goes back there. */
+/** Mở một form từ /memory, nơi đã giữ một notebook đang hoạt động. */
+/** `back`: được mở từ /memory, nên đóng hoặc lưu form sẽ quay về đó. */
 export function showNotebookForm(request: NotebookFormRequest, back = false) {
   setState({ notebookForm: request, notebookFormBack: back, notebookFormDirty: false, notebookFormAskLeave: false, dialog: "notebook-form" })
 }
 
-/** undefined: the form is open. A string: why it cannot open (nothing written, nothing opened). */
+/** undefined: form đang mở. Một chuỗi: lý do nó không mở được (không gì được ghi, không gì được mở). */
 export function openNotebookForm(memory: MemoryProvider, name: NotebookCommand, args: string): string | undefined {
   return openNotebookRequest(memory, requestFor(name, args), name)
 }
 
 /**
- * A constraint or style card saved as its form would save it unchanged (config `memory.cardsAutoSave`,
- * tui/cards.ts autoSaveCard). Only a card whose rule is itself the user's own words of the turn
- * (`verbatim`, cards/check.ts): a rule the model wrote, even next to a valid quote, may carry text a web page
- * or a tool planted, so it waits for the user in the form. A lesson or a notebook that cannot be written is
- * not saved either. Lives here: only the notebook forms hold the write handle.
+  * Một thẻ ràng buộc hoặc phong cách được lưu như form của nó sẽ lưu nếu không đổi gì (config `memory.cardsAutoSave`,
+  * autoSaveCard trong tui/cards.ts). Chỉ một thẻ mà quy tắc của nó chính là lời của người dùng trong lượt
+  * (`verbatim`, cards/check.ts): một quy tắc do model viết, kể cả cạnh một trích dẫn hợp lệ, có thể mang text mà một trang web
+  * hoặc một tool cài vào, nên nó chờ người dùng trong form. Một bài học hoặc một notebook không ghi được cũng
+  * không được lưu. Nằm ở đây: chỉ các form notebook giữ handle ghi.
  */
 export function saveCardNow(memory: MemoryProvider, card: CardDraft): { group: "constraint" | "style"; id: number } | undefined {
   if (card.kind === "lesson" || !card.verbatim || !card.quote || !card.text) return undefined

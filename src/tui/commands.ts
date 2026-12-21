@@ -3,12 +3,12 @@ import { fold, rank } from "./ui/text"
 export interface CommandInfo {
   name: string
   args?: string
-  /** Cannot run without its arguments: Enter on it in the "/" list fills "/name " and waits. */
+  /** Không thể chạy nếu thiếu đối số: Enter trên nó trong danh sách "/" sẽ điền "/name " và chờ. */
   argsRequired?: boolean
   description: string
   /**
-   * Other names it answers to: what another harness (Claude Code, Gemini CLI, Codex, opencode) calls the same
-   * feature, so a user who types that finds this command. Only for the same feature, not a near one.
+    * Các tên khác mà nó đáp lại: tên mà một harness khác (Claude Code, Gemini CLI, Codex, opencode) gọi cùng
+    * tính năng đó, để người dùng gõ tên đó vẫn tìm thấy lệnh này. Chỉ cho cùng một tính năng, không cho tính năng gần giống.
    */
   aliases?: string[]
 }
@@ -46,22 +46,22 @@ export const COMMANDS: CommandInfo[] = [
   { name: "exit", aliases: ["quit"], description: "Thoát OpenTrading" },
 ]
 
-/** The built-in commands with the playbook commands right after /desk (so /exit stays last). */
+/** Các lệnh dựng sẵn với các lệnh playbook ngay sau /desk (để /exit vẫn ở cuối). */
 export function withPlaybooks(commands: CommandInfo[], playbooks: CommandInfo[]): CommandInfo[] {
   const at = commands.findIndex((c) => c.name === "desk")
   return at < 0 ? [...commands, ...playbooks] : [...commands.slice(0, at + 1), ...playbooks, ...commands.slice(at + 1)]
 }
 
-/** The built-in command a typed name means: itself, or the command it is another name for. */
+/** Lệnh dựng sẵn mà một tên đã gõ muốn nói tới: chính nó, hoặc lệnh mà nó là tên khác của lệnh đó. */
 export function commandFor(name: string, commands: readonly CommandInfo[] = COMMANDS): CommandInfo | undefined {
   const n = name.toLowerCase()
   return commands.find((c) => c.name.toLowerCase() === n) ?? commands.find((c) => c.aliases?.includes(n))
 }
 
 /**
- * A "/alias …" line rewritten to its command ("/resume" → "/sessions"), arguments kept; anything else as it is.
- * Applied before anything reads the command name (the notebook commands included), so an alias runs exactly
- * like the command.
+  * Một dòng "/alias …" được viết lại thành lệnh của nó ("/resume" → "/sessions"), giữ nguyên đối số; mọi thứ khác giữ nguyên.
+  * Được áp dụng trước khi bất cứ thứ gì đọc tên lệnh (kể cả các lệnh notebook), nên một alias chạy y hệt
+  * như lệnh đó.
  */
 export function canonicalCommandLine(text: string, commands: readonly CommandInfo[] = COMMANDS): string {
   const m = /^(\s*)\/(\S+)([\s\S]*)$/.exec(text)
@@ -72,14 +72,14 @@ export function canonicalCommandLine(text: string, commands: readonly CommandInf
   return target ? `${m[1]}/${target.name}${m[3]}` : text
 }
 
-/** The alias a "/" query found this command by, when its own name does not hold the query. */
+/** Alias mà một truy vấn "/" dùng để tìm ra lệnh này, khi tên riêng của lệnh không chứa truy vấn. */
 export function aliasMatched(command: CommandInfo, query: string): string | undefined {
   const q = fold(query.trim())
   if (!q || !command.aliases || fold(command.name).includes(q)) return undefined
   return command.aliases.find((a) => fold(a).startsWith(q)) ?? command.aliases.find((a) => fold(a).includes(q))
 }
 
-/** For an unknown command: the closest one by name or alias, if any is close enough to suggest. */
+/** Với một lệnh không biết: lệnh gần nhất theo tên hoặc alias, nếu có lệnh đủ gần để gợi ý. */
 export function closestCommand(name: string, commands: readonly CommandInfo[] = COMMANDS): CommandInfo | undefined {
   const q = fold(name)
   if (q.length < 2) return undefined
@@ -87,7 +87,7 @@ export function closestCommand(name: string, commands: readonly CommandInfo[] = 
 }
 
 export function parseCommand(input: string): { name: string; args: string } | undefined {
-  // Arguments may span lines (a pasted report for /kiem-chung, a long /compact instruction).
+  // Đối số có thể trải qua nhiều dòng (một báo cáo được dán cho /kiem-chung, một chỉ dẫn /compact dài).
   const match = input.trim().match(/^\/(\S+)\s*([\s\S]*)$/)
   if (!match) return undefined
   return { name: match[1]!.toLowerCase(), args: match[2]!.trim() }
@@ -99,16 +99,16 @@ export interface PromptArg {
   required?: boolean
 }
 
-/** `<ticker> [focus]` for the suggestion list. */
+/** `<ticker> [focus]` cho danh sách gợi ý. */
 export function promptUsage(args: PromptArg[]) {
   return args.map((a) => (a.required ? `<${a.name}>` : `[${a.name}]`)).join(" ")
 }
 
 /**
- * Arguments for an MCP prompt typed after its slash command.
- * - `ticker=VCB focus="biên lãi"`: by name (quotes optional; a value runs until the next `name=`).
- * - `VCB biên lãi gộp`: positional, in declaration order; the last argument filled takes
- *   the rest of the line, so free text with spaces works.
+  * Đối số cho một MCP prompt được gõ sau lệnh slash của nó.
+  * - `ticker=VCB focus="biên lãi"`: theo tên (dấu nháy là tuỳ chọn; một giá trị kéo dài đến `name=` kế tiếp).
+  * - `VCB biên lãi gộp`: theo vị trí, theo thứ tự khai báo; đối số cuối cùng được điền sẽ nhận
+  *   phần còn lại của dòng, nên text tự do có dấu cách vẫn chạy được.
  */
 export function parsePromptArgs(args: PromptArg[], raw: string): { values: Record<string, string> } | { error: string } {
   const values: Record<string, string> = {}

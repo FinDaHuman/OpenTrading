@@ -1,4 +1,4 @@
-// Live check of web_search / web_fetch without any LLM key: bun scripts/dev/web-live.ts
+// Kiểm tra live web_search / web_fetch mà không cần key LLM nào: bun scripts/dev/web-live.ts
 import { runFetch } from "../../src/core/tools/web/fetch"
 import { runSearch } from "../../src/core/tools/web/search"
 

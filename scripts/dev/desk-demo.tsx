@@ -1,15 +1,15 @@
 /**
- * Ultradesk in action without an API key: the real TUI, engine, subagents and cards, with a
- * scripted model in place of the provider.
+ * Ultradesk hoạt động mà không cần API key: TUI, engine, subagents và các thẻ thật, với
+ * một model theo kịch bản thay cho provider.
  *
  *   bun scripts/dev/desk-demo.tsx
  *
- * Then type, for example:  ultradesk so sánh FPT, MWG, VNM, HPG, VCB, ACB theo ROE
- * and press enter on the approval card. The run plays out in the chat card and in /desk.
+ * Sau đó gõ, ví dụ:  ultradesk so sánh FPT, MWG, VNM, HPG, VCB, ACB theo ROE
+ * và nhấn enter trên thẻ phê duyệt. Lần chạy diễn ra trong thẻ chat và trong /desk.
  *
- * Safety: state lives in a fresh temp OPENTRADING_HOME (never ~/.opentrading), provider key
- * variables are removed, and every network request except the fake provider is refused, so
- * this script can never spend a real key or reach a real server. Numbers are random.
+ * An toàn: state nằm trong một OPENTRADING_HOME tạm mới tạo (không bao giờ là ~/.opentrading), các biến
+ * chứa key của provider bị xoá, và mọi request mạng trừ provider giả đều bị từ chối, nên
+ * script này không bao giờ tiêu tốn key thật hay chạm tới server thật. Các con số là ngẫu nhiên.
  */
 import { mkdtemp } from "node:fs/promises"
 import os from "node:os"

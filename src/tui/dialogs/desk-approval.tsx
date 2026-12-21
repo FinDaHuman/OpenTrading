@@ -10,8 +10,8 @@ import { DialogFrame } from "./frame"
 import { enterGrace } from "../ui/clock"
 
 /**
- * The card before a desk run (the user picked "gọn, chỉnh được", 21/10): what it will do,
- * what it costs at each size, and ◂ ▸ to change size and effort before saying yes.
+  * Card trước một run desk (người dùng đã chọn "gọn, chỉnh được", 21/10): nó sẽ làm gì,
+  * tốn bao nhiêu ở mỗi kích thước, và ◂ ▸ để đổi kích thước và effort trước khi đồng ý.
  *
  *   Quy mô   ◂ small ▸   6 agent · ~36 request
  *   Effort   ◂ medium ▸  model: …
@@ -28,10 +28,10 @@ export function DeskApprovalCard(props: { request: DeskApprovalRequest; approval
   const [row, setRow] = createSignal<Row>("run")
   const [size, setSize] = createSignal<DeskSize>(r().size)
   const [effort, setEffort] = createSignal<Effort | undefined>(r().effort)
-  /** undefined = the default effort (config desk.effort, else as subagents), then the levels of the agents' model (all when it is picked at run time). */
+  /** undefined = effort mặc định (config desk.effort, nếu không thì như subagent), sau đó là các mức của model của các agent (tất cả khi model được chọn lúc chạy). */
   const efforts = (): (Effort | undefined)[] => [undefined, ...(r().levels ?? EFFORT_LEVELS)]
   const [showArgs, setShowArgs] = createSignal(false)
-  // Enter right after the card appears was meant for the prompt.
+  // Enter ngay sau khi card xuất hiện là dành cho prompt.
   const inGrace = enterGrace()
 
   const estimate = () => r().estimates[size()]

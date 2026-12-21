@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Stdio MCP server for tests: tools, prompts and resources in pages (sizes from PAGES, e.g.
- * "1500,1500"), and, with NAME_CLASH, two tools whose model-visible names would collide.
+ * MCP server qua stdio dùng cho test: tool, prompt và resource theo trang (kích thước lấy từ PAGES, ví dụ
+ * "1500,1500"), và, khi có NAME_CLASH, hai tool có tên hiển thị cho model sẽ trùng nhau.
  */
 import { Server } from "@modelcontextprotocol/sdk/server/index.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"

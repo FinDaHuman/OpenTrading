@@ -3,31 +3,31 @@ import { toolErrorText } from "./errors"
 import { LOADED_PREFIX, loadedPrefixOf } from "./search"
 
 /**
- * Native tool deferral (Anthropic `defer_loading` + `tool_reference`), where the model takes it.
+ * Hoãn tool kiểu native (Anthropic `defer_loading` + `tool_reference`), ở những model hỗ trợ.
  *
- * Loading a deferred tool used to add it to the request's tool list. Claude caches tools first, so every load
- * re-wrote the whole prompt to the cache, and the thinking already in the conversation, bound to the tool
- * list above it, was dropped from then on (05–06/12, Claude Haiku 5.5 through OpenRouter: 3 of 3 prompts
- * shrank by the earlier turns' thinking right after a load; none without one).
+ * Trước đây nạp một tool bị hoãn là thêm nó vào danh sách tool của request. Claude cache tool trước tiên, nên mỗi lần nạp
+ * lại ghi toàn bộ prompt vào cache, và phần thinking đã có trong hội thoại, gắn với danh sách tool
+ * phía trên nó, bị bỏ đi từ đó (05–06/12, Claude Haiku 5.5 qua OpenRouter: 3 trên 3 prompt
+ * bị hụt phần thinking của các lượt trước ngay sau một lần nạp; không lần nào như vậy khi không nạp).
  *
- * Here every deferred tool is declared from the first request with `defer_loading: true` (registry.ts,
- * ToolSetOptions.native) and stays so; tool_search loads one by returning a `tool_reference` to it, which the
- * API expands where it stands. The tool list never changes, and neither does anything before the result.
+ * Ở đây mọi tool bị hoãn được khai báo từ request đầu tiên với `defer_loading: true` (registry.ts,
+ * ToolSetOptions.native) và giữ nguyên như thế; tool_search nạp một tool bằng cách trả về một `tool_reference` tới nó, thứ mà
+ * API mở rộng ngay tại chỗ. Danh sách tool không bao giờ đổi, và mọi thứ trước kết quả cũng vậy.
  *
- * History keeps the text result (`Tools loaded: a, b` + descriptions): resume, compaction, the transcript and
- * the non-native path read it. The references are rebuilt from that line on every request, the same bytes
- * each time, so the cached prefix holds.
+ * Lịch sử giữ kết quả dạng văn bản (`Tools loaded: a, b` + mô tả): resume, compaction, transcript và
+ * nhánh không native đọc nó. Các tham chiếu được dựng lại từ dòng đó ở mỗi request, cùng các byte
+ * như nhau mỗi lần, nên tiền tố đã cache được giữ nguyên.
  */
 
-/** Models whose API takes `defer_loading` and `tool_reference` (Anthropic's tool search table). */
+/** Các model có API nhận `defer_loading` và `tool_reference` (bảng tool search của Anthropic). */
 const SUPPORTED = /claude-(opus|sonnet)-4-[5-9]|claude-(opus|sonnet|haiku)-5|claude-(fable|mythos)/
 
-/** A model id as Anthropic names it: `anthropic/claude-haiku-5.5` (OpenRouter) → `claude-haiku-5-5`. */
+/** Id model theo cách Anthropic đặt tên: `anthropic/claude-haiku-5.5` (OpenRouter) → `claude-haiku-5-5`. */
 export const anthropicId = (model: string) => model.toLowerCase().replace(/^~?anthropic\//, "").replace(/\./g, "-")
 
 export const supportsNativeDeferral = (model: string) => SUPPORTED.test(anthropicId(model))
 
-/** Tools whose result announces loads on its first line (tools/loaded.ts LOADERS). */
+/** Các tool mà kết quả thông báo các tool đã nạp ở dòng đầu tiên (tools/loaded.ts LOADERS). */
 const SEARCH = "tool_search"
 const SKILL = "load_skill"
 
@@ -43,17 +43,17 @@ function loadedNames(line: string): string[] {
   return prefix ? line.slice(prefix.length).split(",").map((n) => n.trim()).filter(Boolean) : []
 }
 
-/** A `tool_reference` block, as the Anthropic SDK takes it (a custom part). */
+/** Một khối `tool_reference`, theo dạng Anthropic SDK nhận (một part tùy biến). */
 const reference = (name: string) => ({ type: "custom", providerOptions: { anthropic: { type: "tool-reference", toolName: name } } })
 
-/** What the model reads in place of a skill's `Tools loaded:` line: under native deferral load_skill loads nothing. */
+/** Nội dung model đọc thay cho dòng `Tools loaded:` của một skill: khi hoãn kiểu native thì load_skill không nạp gì cả. */
 export const skillToolsNote = (names: string[]) =>
   `Deferred tools this skill uses: ${names.join(", ")}. Load them with tool_search "select:${names.join(",")}" before calling them.`
 
 /**
- * The error a deferred tool answers when the model calls it before anything loaded it (it saw the name in
- * <tool_hoan>, not the schema): it does not run, and the request turns this result into a `tool_reference` to
- * it, so the call itself loads the tool and the model calls again knowing its parameters.
+ * Lỗi mà một tool bị hoãn trả lời khi model gọi nó trước khi có gì nạp nó (model thấy tên trong
+ * <tool_hoan>, chưa thấy schema): tool không chạy, và request biến kết quả này thành một `tool_reference` tới
+ * nó, nên chính lời gọi đó nạp tool và model gọi lại khi đã biết các tham số.
  */
 export const notLoadedYet = (name: string) => `${LOADED_PREFIX}${name}\nIt was not loaded, so it did not run; it is loaded now: make the same call again.`
 
@@ -62,7 +62,7 @@ const referenceName = (item: unknown) => {
   return (item as { type?: string }).type === "custom" && anthropic?.type === "tool-reference" ? anthropic.toolName : undefined
 }
 
-/** Deferred tools some result in the conversation has loaded: a tool_search result, or a not-loaded-yet error. */
+/** Các tool bị hoãn mà một kết quả nào đó trong hội thoại đã nạp: kết quả tool_search, hoặc lỗi chưa-được-nạp. */
 export function referencedTools(messages: readonly ModelMessage[]): Set<string> {
   const names = new Set<string>()
   for (const message of messages) {
@@ -82,11 +82,11 @@ export function referencedTools(messages: readonly ModelMessage[]): Set<string> 
 }
 
 /**
- * The request's messages with tool_search results as `tool_reference` blocks, and load_skill's loaded line as a
- * note to load them: a tool_result holding references must hold nothing else (the API answers 400 "Tool
- * definitions/code execution functions cannot be mixed with other content", 06/12). `deferred`: the tools
- * declared with `defer_loading`; names outside it are not referenced (the model already has them). Copies only
- * where something changes; a result already converted (content output) is left alone.
+ * Các message của request, với kết quả tool_search thành các khối `tool_reference`, và dòng đã nạp của load_skill thành
+ * ghi chú để nạp chúng: một tool_result chứa tham chiếu thì không được chứa gì khác (API trả 400 "Tool
+ * definitions/code execution functions cannot be mixed with other content", 06/12). `deferred`: các tool
+ * khai báo với `defer_loading`; các tên ngoài tập này không được tham chiếu (model đã có chúng). Chỉ sao chép
+ * ở chỗ có thay đổi; kết quả đã được chuyển đổi (content output) thì để nguyên.
  */
 export function nativeToolResults(messages: readonly ModelMessage[], deferred: ReadonlySet<string>): ModelMessage[] {
   return messages.map((message) => {
@@ -94,7 +94,7 @@ export function nativeToolResults(messages: readonly ModelMessage[], deferred: R
     let changed = false
     const content = message.content.map((part) => {
       const p = part as Part
-      // A not-loaded-yet error (any tool, or an older session's repair error): the tools it names, referenced.
+      // Lỗi chưa-được-nạp (của tool bất kỳ, hoặc lỗi sửa lời gọi của session cũ): các tool nó nêu tên được tham chiếu.
       if (p.type === "tool-result" && p.output?.type === "error-text") {
         const names = loadedNames(firstLineOf(toolErrorText(p.output.value))).filter((n) => deferred.has(n))
         if (names.length === 0) return part

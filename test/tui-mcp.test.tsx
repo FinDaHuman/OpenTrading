@@ -2,8 +2,8 @@ import { beforeAll, expect, test } from "bun:test"
 import path from "node:path"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// /mcp, /tools and MCP prompts as slash commands.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// /mcp, /tools và các MCP prompt dưới dạng lệnh slash.
+// Tách từ tui.test.tsx (#348): file này khởi động app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { home, runtime, memory, chatCalls, state, setState, readJson, saveConfig, show, waitMcp } = app
 let setup: TuiSetup
@@ -25,7 +25,7 @@ test("/mcp: grouped list → server menu → tools → tool detail, esc steps ba
   expect(frame).toContain("Có sẵn (đang tắt")
   expect(frame).toMatch(/context7 · ○ không cần đăng nhập/)
   expect(frame).toContain("+ Thêm server tuỳ chỉnh")
-  // The panel replaces the prompt input.
+  // Panel thay thế ô nhập prompt.
   expect(frame).not.toContain("Hỏi về thị trường")
 
   setup.mockInput.pressEnter()
@@ -44,9 +44,9 @@ test("/mcp: grouped list → server menu → tools → tool detail, esc steps ba
   frame = await setup.waitForFrame((f) => f.includes("Tool của demo"))
   expect(frame).toMatch(/◇ add +\[chỉ đọc\]/)
   expect(frame).toMatch(/◆ ghi_chu +\[ghi\]/)
-  // Labels are words in brackets, never emoji (⚠ rendered as a colour emoji in Windows Terminal).
+  // Nhãn là chữ trong ngoặc vuông, không bao giờ là emoji (⚠ được render thành emoji màu trong Windows Terminal).
   expect(frame).not.toContain("⚠")
-  // The [label] column lines up whatever the name length.
+  // Cột [label] thẳng hàng bất kể độ dài tên.
   const labelCols = frame.split("\n").filter((l) => /[◇◆] \S+ +\[/.test(l)).map((l) => l.indexOf("["))
   expect(new Set(labelCols).size).toBe(1)
   for (let i = 0; i < 3; i++) setup.mockInput.pressArrow("down")
@@ -58,8 +58,8 @@ test("/mcp: grouped list → server menu → tools → tool detail, esc steps ba
   expect(frame).toContain("mcp__demo__ghi_chu")
   expect(frame).toMatch(/• noi_dung \(bắt buộc\): string - Nội dung ghi chú/)
 
-  // Wait between presses: two ESC bytes in one read ("\x1b\x1b") parse as a single
-  // alt+escape keypress.
+  // Chờ giữa các lần bấm: hai byte ESC trong một lần đọc ("\x1b\x1b") được parse thành một
+  // lần bấm alt+escape duy nhất.
   setup.mockInput.pressEscape()
   await setup.waitForFrame((f) => f.includes("Tool của demo") && f.includes("❯ ◆ ghi_chu"))
   setup.mockInput.pressEscape()
@@ -78,7 +78,7 @@ test("/mcp server screen: a page-long error or prompt list never draws rows over
   const lines = (f: string) => f.split("\n")
   setup.resize(80, 24)
   try {
-    // A long prompt list wraps under the value column instead of being cut at the edge.
+    // Danh sách prompt dài xuống dòng dưới cột giá trị thay vì bị cắt ở mép.
     const prompts = Array.from({ length: 6 }, (_, i) => ({ name: `quy_trinh_rat_dai_so_${i}`, arguments: [] }))
     setState("mcp", 0, { prompts })
     await setup.mockInput.typeText("/mcp")
@@ -87,7 +87,7 @@ test("/mcp server screen: a page-long error or prompt list never draws rows over
     setup.mockInput.pressEnter()
     let frame = await setup.waitForFrame((f) => f.includes("demo · MCP server") && f.includes("Xem tool"))
     show(frame)
-    // Short terminal: the list is cut to what fits ("… +N"), and the whole menu stays.
+    // Terminal thấp: danh sách bị cắt cho vừa ("… +N"), và toàn bộ menu vẫn giữ nguyên.
     expect(frame).toContain("/demo:quy_trinh_rat_dai_so_0")
     expect(frame).toMatch(/… \+\d+/)
     expect(frame).toContain("4. Xoá khỏi cấu hình")
@@ -96,21 +96,21 @@ test("/mcp server screen: a page-long error or prompt list never draws rows over
     show(frame)
     setup.resize(80, 24)
 
-    // A raw HTML 502 body as the SDK reports it (the manager already shortens these; the
-    // panel cleans whatever it is given too).
+    // Một body HTML 502 thô đúng như SDK báo (manager đã rút gọn chúng; panel
+    // cũng làm sạch bất cứ thứ gì nó nhận được).
     const html = `Streamable HTTP error: Error POSTing to endpoint: <!DOCTYPE html>\n<html lang="en">\n${"  <meta name=x content=y>\n".repeat(40)}${"d09GMk9UVE8AAKewAAwAAAABa6QAAKdfAAEAAAAAAAAAAAAA".repeat(60)}`
     setState("mcp", 0, { state: "failed", error: html, tools: [], prompts: [] })
     frame = await setup.waitForFrame((f) => f.includes("Lỗi:") && f.includes("[trang HTML]"))
     expect(frame).not.toContain("<meta")
-    // Any other page-long error (a stderr dump) is cut to what fits.
+    // Mọi lỗi dài cả trang khác (một bản dump stderr) bị cắt cho vừa.
     setState("mcp", 0, { error: `stderr: ${"Traceback line with some details\n".repeat(200)}` })
     frame = await setup.waitForFrame((f) => f.includes("Lỗi: stderr") && f.includes("Kết nối lại"))
-    // Scroll the menu: the bug showed while moving through it.
+    // Cuộn menu: lỗi xuất hiện khi di chuyển qua nó.
     setup.mockInput.pressArrow("down")
     setup.mockInput.pressArrow("down")
     frame = await setup.waitForFrame((f) => f.includes("❯ 3. Xoá khỏi cấu hình"))
     show(frame)
-    // Each field keeps its own line (label, then value), with nothing drawn over it.
+    // Mỗi trường giữ dòng riêng (nhãn, rồi giá trị), không có gì vẽ đè lên.
     expect(frame).toMatch(/│ Trạng thái +✘ lỗi +│/)
     expect(lines(frame).find((l) => l.includes("Lệnh"))).toMatch(/^ *│ Lệnh +\S.*│ *$/)
     expect(lines(frame).find((l) => l.includes("Cấu hình"))).toMatch(/^ *│ Cấu hình +\S.*│ *$/)
@@ -185,15 +185,15 @@ test("/mcp: enabling an OAuth catalog entry connects, then starts the login (no 
     expect(state.mcp.find((s) => s.name === "notion")?.state).toBe("needs-auth")
     const frame = await setup.waitForFrame((f) => f.includes("Đang đăng nhập notion") && f.includes("login.example"))
     show(frame)
-    // c copies the link; the login view has no input for it to land in.
+    // c sao chép đường link; view đăng nhập không có ô nhập nào để nó rơi vào.
     expect(frame).toContain("(c để copy)")
     setup.mockInput.pressKey("c")
     await setup.waitForFrame((f) => f.includes("Đang đăng nhập notion") && !f.includes("› c"))
-    // Esc cancels the login and returns to the server screen.
+    // Esc hủy đăng nhập và quay về màn hình server.
     setup.mockInput.pressEscape()
     await setup.waitForFrame((f) => f.includes("notion · MCP server"))
-    // Then remove it again (global servers can be removed from the panel).
-    // Menu for a server that needs auth: 1 Đăng nhập · 2 Kết nối lại · 3 Tắt · 4 Xoá…
+    // Rồi gỡ nó ra lần nữa (server global có thể được gỡ từ panel).
+    // Menu cho một server cần xác thực: 1 Đăng nhập · 2 Kết nối lại · 3 Tắt · 4 Xoá…
     const menu = await setup.waitForFrame((f) => f.includes("4. Xoá khỏi cấu hình"))
     expect(menu).toContain("1. Đăng nhập")
     await setup.mockInput.typeText("4")
@@ -222,7 +222,7 @@ test("/mcp: r reconnects the highlighted server; the panel has no filter and the
     expect(restarted).toEqual(["demo"])
     setup.mockInput.pressEscape()
     await setup.waitFor(() => state.dialog === undefined)
-    // Nothing was typed into the prompt under the panel.
+    // Không có gì được gõ vào ô prompt dưới panel.
     await setup.waitForFrame((f) => f.includes("Hỏi về thị trường"))
   } finally {
     runtime.mcp.restart = realRestart
@@ -248,35 +248,35 @@ test("/mcp: a pasted token is never shown on screen", async () => {
 })
 
 test("/tools lists built-in and MCP tools", async () => {
-  // Tool search forced on: the demo server's tools are marked as deferred.
+  // Bắt buộc bật tool search: các tool của server demo được đánh dấu là hoãn nạp (deferred).
   await saveConfig({ toolSearch: "on" })
   let frame: string
   try {
     await setup.mockInput.typeText("/tools")
     setup.mockInput.pressEnter()
-    // 6 core built-ins (current_time, load_skill, ask_user, todo_write, tool_search, read_file)
-    // + 16 local tools (glob_files, grep_files, write_file, edit_file, shell, chart, session, watchlist_local, web, spawn_subagent, send_message, stop_agent, doctor_local, desk_run)
-    // + read_result + 4 from the demo MCP server (memory is off here: no memory_read)
+    // 6 built-in lõi (current_time, load_skill, ask_user, todo_write, tool_search, read_file)
+    // + 16 tool cục bộ (glob_files, grep_files, write_file, edit_file, shell, chart, session, watchlist_local, web, spawn_subagent, send_message, stop_agent, doctor_local, desk_run)
+    // + read_result + 4 từ MCP server demo (ở đây bộ nhớ tắt: không có memory_read)
     frame = await setup.waitForFrame((f) => f.includes("Tool · 27") && f.includes("16 tool hoãn"))
     show(frame)
-    // Regression for the 01/10 screenshot: every tool is exactly one line, long descriptions
-    // end in "…" instead of wrapping mid-word, and the mark column is straight.
+    // Regression cho ảnh chụp màn hình 01/10: mỗi tool đúng một dòng, mô tả dài
+    // kết thúc bằng "…" thay vì xuống dòng giữa chữ, và cột đánh dấu thẳng hàng.
     const rows = frame.split("\n").filter((l) => /^ {2}(❯ |  )[◇◆] \S/.test(l))
     expect(rows.length).toBeGreaterThanOrEqual(7)
     expect(new Set(rows.map((r) => r.search(/[◇◆]/))).size).toBe(1)
-    // Labels sit in their own right-hand column, so descriptions still start at one cell.
+    // Nhãn nằm trong cột riêng bên phải, nên phần mô tả vẫn bắt đầu tại cùng một ô.
     expect(new Set(rows.map((r) => r.search(/\[(chỉ đọc|ghi|không hoàn tác)\]/))).size).toBe(1)
     const timeRow = rows.find((r) => r.includes("current_time"))!
     expect(timeRow).toMatch(/…\s+\[chỉ đọc\]\s*$/)
     expect(frame).not.toMatch(/^\s+Asia\/H/m)
     expect(frame).toContain("Có sẵn")
-    // 3 demo tools (add is alwaysLoad) + 21 optional local tools (incl. glob_files/grep_files/write_file/edit_file) (incl. web_search/web_fetch) (chart, session, watchlist, doctor, send_message, stop_agent); desk_run is on demand, shell always declared (arithmetic)
+    // 3 tool demo (add là alwaysLoad) + 21 tool cục bộ tùy chọn (gồm glob_files/grep_files/write_file/edit_file) (gồm web_search/web_fetch) (chart, session, watchlist, doctor, send_message, stop_agent); desk_run nạp khi cần, shell luôn được khai báo (số học)
     expect(frame).toContain("16 tool hoãn: model chỉ thấy tên")
     expect(timeRow).not.toContain("hoãn · ")
-    // read_file and spawn_subagent sit below the fold now.
+    // read_file và spawn_subagent giờ nằm dưới vùng hiển thị.
     expect(rows.find((r) => r.includes(" glob_files "))).toContain("hoãn · ")
     expect(rows.find((r) => r.includes(" chart_render "))).toContain("hoãn · ")
-    // ↑ from the first row wraps to the last: the MCP group sits below the fold (memory is off: no Memory group).
+    // ↑ từ dòng đầu quay vòng xuống dòng cuối: nhóm MCP nằm dưới vùng hiển thị (bộ nhớ tắt: không có nhóm Memory).
     setup.mockInput.pressArrow("up")
     frame = await setup.waitForFrame((f) => f.includes("MCP · demo") && f.includes("27/27"))
     show(frame)
@@ -287,10 +287,10 @@ test("/tools lists built-in and MCP tools", async () => {
   } finally {
     await saveConfig({ toolSearch: undefined })
   }
-  // Enter shows the tool's details; esc goes back to the list, esc again closes.
+  // Enter hiện chi tiết của tool; esc quay lại danh sách, esc lần nữa thì đóng.
   setup.mockInput.pressEnter()
   frame = await setup.waitForFrame((f) => f.includes("Chi tiết tool") && f.includes("Tên đầy đủ"))
-  // First row is ask_user (built-ins sort by name); native zod schemas show their parameters.
+  // Dòng đầu là ask_user (built-in sắp theo tên); schema zod gốc hiện các tham số của chúng.
   expect(frame).toContain("ask_user")
   expect(frame).toMatch(/• questions \(bắt buộc\): array/)
   setup.mockInput.pressEscape()
@@ -317,12 +317,12 @@ test("MCP prompts are slash commands: suggested, argument-checked, sent as the u
   for (let i = 0; i < "/demo:".length; i++) setup.mockInput.pressBackspace()
   await setup.waitForFrame((f) => !f.includes("enter chạy · tab điền"))
 
-  // The prompt needs <ma>: enter on it in the list fills "/demo:phan_tich " and shows the arguments.
+  // Prompt cần <ma>: enter trên nó trong danh sách điền "/demo:phan_tich " và hiện các đối số.
   await setup.mockInput.typeText("/demo:phan_tich")
   setup.mockInput.pressEnter()
   const hint = await setup.waitForFrame((f) => f.includes("› /demo:phan_tich ") && f.includes("<ma> [goc_nhin]"))
   show(hint)
-  // Enter again without arguments: the usage error.
+  // Enter lần nữa mà không có đối số: lỗi cách dùng.
   setup.mockInput.pressEnter()
   await setup.waitForFrame((f) => f.includes("Thiếu ma"))
 
@@ -330,7 +330,7 @@ test("MCP prompts are slash commands: suggested, argument-checked, sent as the u
   setup.mockInput.pressEnter()
   const sent = await setup.waitForFrame((f) => f.includes("Phân tích nhanh mã VCB, trọng tâm: biên lãi gộp"))
   expect(sent).toContain("Prompt /demo:phan_tich của server demo")
-  // Sent as the user's own message (the provider's reply does not matter here).
+  // Gửi như tin nhắn của chính người dùng (câu trả lời của provider không quan trọng ở đây).
   expect(state.lines.some((l) => l.kind === "user" && l.text.startsWith("Phân tích nhanh mã VCB, trọng tâm: biên lãi gộp."))).toBe(true)
   for (let i = 0; i < 100 && state.streaming; i++) await new Promise((r) => setTimeout(r, 50))
 })

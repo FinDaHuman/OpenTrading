@@ -20,10 +20,10 @@ import { DeskCard, deskRunIdOf, isLiveRun, runSummary } from "./desk-card"
 import { linkMarkdown, linkSegments, useLinks } from "./file-links"
 
 /**
- * The conversation, in Claude Code's style:
- *   ❯ what you typed
- *   ● an answer, or a tool call whose dot shows its state
- *     ⎿  the tool's result, a few lines, "… +N dòng (ctrl+o để mở rộng)"
+ * Cuộc hội thoại, theo phong cách của Claude Code:
+ *   ❯ những gì bạn đã gõ
+ *   ● một câu trả lời, hoặc một tool call có dấu chấm thể hiện state của nó
+ *     ⎿  kết quả của tool, vài dòng, "… +N dòng (ctrl+o để mở rộng)"
  */
 
 type ToolLine = Extract<Line, { kind: "tool" }>
@@ -38,39 +38,39 @@ function duration(ms?: number) {
   return ms < 1000 ? ` · ${ms}ms` : ` · ${(ms / 1000).toFixed(1)}s`
 }
 
-/** First lines of a tool's output, or all of it when ctrl+o is on. */
+/** Các dòng đầu của output một tool, hoặc toàn bộ khi ctrl+o bật. */
 function preview(output: string, expanded: boolean, max: number) {
   const lines = output.replace(/\r\n/g, "\n").trimEnd().split("\n")
-  // Claude Code: if exactly one line would be hidden, show it instead of "+1 line".
+  // Claude Code: nếu chỉ đúng một dòng bị ẩn, hiển thị luôn dòng đó thay vì "+1 line".
   if (expanded || lines.length <= max + 1) return { lines, hidden: 0 }
   return { lines: lines.slice(0, max), hidden: lines.length - max }
 }
 
 const sourceFailed = (line: ToolLine) => line.status === "ok" && (line.output ?? "").startsWith(SOURCE_FAILED_PREFIX)
 
-/** What a tool row says under its header, besides raw output. */
+/** Những gì một dòng tool nói dưới header của nó, ngoài output thô. */
 function summary(line: ToolLine): { tone: "ok" | "denied" | "answers" | "warning"; lines: string[]; wrap?: boolean } | undefined {
   const out = line.output ?? ""
-  // The source failed though the call worked: the notice, not the envelope (ctrl+o shows it).
+  // Nguồn thất bại dù lời gọi thành công: hiển thị thông báo, không phải phần envelope (ctrl+o hiển thị nó).
   if (sourceFailed(line) && !state.expandTools) return { tone: "warning", lines: [out.split("\n", 1)[0]!], wrap: true }
-  // The pinned panel shows the list; the transcript keeps one line (ctrl+o for the list).
+  // Panel được ghim hiển thị danh sách; transcript giữ một dòng (ctrl+o để xem danh sách).
   if (line.status === "ok" && (out.startsWith(TODO_PREFIX) || out.startsWith(LEGACY_TODO_PREFIX)) && !state.expandTools) return { tone: "ok", lines: [] }
-  // A deferred tool called before loading: the call loaded it. One sentence; ctrl+o shows the
-  // parameters the model got with it.
+  // Một deferred tool được gọi trước khi nạp: chính lời gọi đã nạp nó. Một câu; ctrl+o hiển thị
+  // các tham số mà model nhận được cùng nó.
   if (line.status === "error" && loadedPrefixOf(out) && !state.expandTools) {
     return { tone: "ok", lines: [out.split("\n")[1] ?? out], wrap: true }
   }
-  // The live card under the row says the rest.
+  // Thẻ trực tiếp dưới dòng nói phần còn lại.
   if (line.name === DESK_RUN && line.status === "ok" && deskRunIdOf(out)) return { tone: "ok", lines: [out.split("\n")[0] ?? out] }
-  // Auto mode's block: its summary line; ctrl+o shows what the model was told.
-  // Both languages: sessions saved before 20/11/2026 hold the Vietnamese prefixes.
+  // Khối bị chặn của auto mode: dòng tóm tắt của nó; ctrl+o hiển thị những gì model đã được báo.
+  // Cả hai ngôn ngữ: các session lưu trước 20/11/2026 chứa các tiền tố tiếng Việt.
   if (line.status === "error" && prefixOf(out, AUTO_BLOCK_PREFIXES) && !state.expandTools) {
     return { tone: "denied", lines: [`✘ ${out.split("\n")[0]} · /permissions để cho thử lại`], wrap: true }
   }
   const denied = line.status === "error" ? prefixOf(out, USER_DENY_PREFIXES) : undefined
   if (denied) {
     const note = userNoteOf(out)
-    // A hand-off the user refused keeps auto mode's reason: "(auto mode đã chặn [nhãn]: lý do)".
+    // Một lần chuyển giao mà người dùng từ chối giữ lại lý do của auto mode: "(auto mode đã chặn [nhãn]: lý do)".
     const auto = /^ \(auto mode (?:had blocked it|đã chặn)[^\n]*\)(?=\.)/.exec(out.slice(denied.length))?.[0] ?? ""
     return { tone: "denied", lines: [`✘ Đã từ chối${auto}${note ? ` — "${note}"` : ""}`], wrap: Boolean(auto) }
   }
@@ -82,7 +82,7 @@ function summary(line: ToolLine): { tone: "ok" | "denied" | "answers" | "warning
 }
 
 function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
-  // Only running rows subscribe to the clock; finished ones cost nothing.
+  // Chỉ các dòng đang chạy mới đăng ký theo đồng hồ; các dòng đã xong không tốn gì.
   const frame = useSpinner(() => props.line.status === "running")
 
   const waiting = () =>
@@ -99,16 +99,16 @@ function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
   const out = () =>
     preview(props.line.output ?? "", state.expandTools, props.line.status === "error" ? COLLAPSED_ERROR_LINES : COLLAPSED_LINES)
   const textWidth = () => Math.max(10, props.width - RESULT.length)
-  // A deferred tool the call just loaded is not a failure: grey, not red.
+  // Một deferred tool vừa được lời gọi nạp không phải là lỗi: màu xám, không phải đỏ.
   const loaded = () => Boolean(loadedPrefixOf(props.line.output ?? ""))
   const outColor = () => (props.line.status === "error" && !loaded() ? color.giam : color.tx3)
 
-  /** First result line gets "  ⎿  ", the rest line up under it. */
+  /** Dòng kết quả đầu tiên có "  ⎿  ", các dòng còn lại thẳng hàng bên dưới nó. */
   const prefix = (first: boolean) => (first && !props.line.decision ? RESULT : RESULT_CONT)
 
   return (
     <box flexDirection="column" marginTop={props.first ? 1 : 0} flexShrink={0}>
-      {/* ctrl+o shows the whole call: the label wraps under itself instead of ending in "…". */}
+      {/* ctrl+o hiển thị toàn bộ lời gọi: nhãn xuống dòng dưới chính nó thay vì kết thúc bằng "…". */}
       <box flexDirection="row" height={state.expandTools ? undefined : 1} flexShrink={0}>
         <Gutter glyph={dot()} fg={dotColor()} />
         <text wrapMode={state.expandTools ? "word" : "none"} flexGrow={state.expandTools ? 1 : 0} flexShrink={state.expandTools ? 1 : 0}>
@@ -137,7 +137,7 @@ function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
           )}
         </Match>
         <Match when={props.line.output}>
-          {/* ctrl+o shows every character: long lines wrap under the ⎿ column instead of ending in "…". */}
+          {/* ctrl+o hiển thị mọi ký tự: dòng dài xuống dòng dưới cột ⎿ thay vì kết thúc bằng "…". */}
           <For each={out().lines}>
             {(row, i) => (
               <Show
@@ -157,7 +157,7 @@ function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
   )
 }
 
-/** Under a desk_run row: the live card while the run goes, one line once it ended (ctrl+o: the card). */
+/** Dưới một dòng desk_run: thẻ trực tiếp khi lần chạy đang diễn ra, một dòng khi nó đã kết thúc (ctrl+o: thẻ). */
 function DeskRunBlock(props: { line: ToolLine; width: number }) {
   const run = () => {
     const id = deskRunIdOf(props.line.output)
@@ -178,8 +178,8 @@ function DeskRunBlock(props: { line: ToolLine; width: number }) {
 }
 
 /**
- * Decorations (❯ ● ⎿ · ✘ and indents) are not selectable: highlighting a reply with the
- * mouse copies the words only.
+ * Các phần trang trí (❯ ● ⎿ · ✘ và thụt lề) không chọn được: bôi đen một câu trả lời bằng
+ * chuột chỉ sao chép phần chữ.
  */
 function Gutter(props: { glyph: string; fg: string }) {
   return (
@@ -190,8 +190,8 @@ function Gutter(props: { glyph: string; fg: string }) {
 }
 
 /**
- * One result line under a tool call: a fixed, unselectable "  ⎿  " prefix and the text.
- * `wrap`: the text may take several rows, each hanging under the first (not under ⎿).
+ * Một dòng kết quả dưới một tool call: tiền tố "  ⎿  " cố định, không chọn được, và văn bản.
+ * `wrap`: văn bản có thể chiếm nhiều dòng, mỗi dòng treo dưới dòng đầu (không phải dưới ⎿).
  */
 function ResultLine(props: { prefix: string; text: string; fg: string; wrap?: boolean }) {
   return (
@@ -207,8 +207,8 @@ function ResultLine(props: { prefix: string; text: string; fg: string; wrap?: bo
 }
 
 /**
- * Text whose file paths are OSC 8 links (#345) while the terminal takes them; the plain text otherwise.
- * Goes inside a <text>.
+ * Văn bản có các đường dẫn file là link OSC 8 (#345) khi terminal hỗ trợ; nếu không thì là văn bản thuần.
+ * Nằm bên trong một <text>.
  */
 function Linked(props: { text: string; fg: string; bold?: boolean }) {
   const links = useLinks(useRenderer())
@@ -228,7 +228,7 @@ function Linked(props: { text: string; fg: string; bold?: boolean }) {
   )
 }
 
-/** A glyph column and wrapped text that hangs under itself, not under the glyph. */
+/** Một cột ký hiệu và văn bản xuống dòng treo dưới chính nó, không phải dưới ký hiệu. */
 function Hanging(props: { glyph: string; glyphColor: string; text: string; fg: string; marginTop?: number; bg?: string }) {
   return (
     <box flexDirection="row" marginTop={props.marginTop ?? 1} flexShrink={0} backgroundColor={props.bg} paddingRight={props.bg ? 1 : 0}>
@@ -249,7 +249,7 @@ function Row(props: { line: Line; prev?: Line; index: number; width: number }) {
           return (
             <box flexDirection="column" flexShrink={0}>
               <Hanging glyph="❯" glyphColor={color.tx3} text={l.text} fg={color.tx} bg={color.panel2} />
-              {/* Files the message @-attached: read before the turn, like Claude Code's "⎿ Read …". */}
+              {/* Các file mà tin nhắn đã @-đính kèm: được đọc trước lượt, giống "⎿ Read …" của Claude Code. */}
               <For each={l.files ?? []}>
                 {(file, i) => (
                   <ResultLine prefix={i() === 0 ? RESULT : RESULT_CONT} text={truncate(file.note, Math.max(10, props.width - RESULT.length))} fg={file.ok ? color.tx3 : color.giam} />
@@ -266,7 +266,7 @@ function Row(props: { line: Line; prev?: Line; index: number; width: number }) {
         {(line) => <SubagentRow line={line() as ToolLine} index={props.index} width={props.width} />}
       </Match>
       <Match when={props.line.kind === "tool" && props.line}>
-        {/* Consecutive tool calls sit together; a new group gets a blank line above. */}
+        {/* Các tool call liên tiếp nằm cạnh nhau; một nhóm mới có một dòng trống phía trên. */}
         {(line) => (
           <>
             <ToolRow line={line() as ToolLine} first={props.prev?.kind !== "tool" || isSpawn(props.prev)} width={props.width} />
@@ -314,9 +314,9 @@ function Row(props: { line: Line; prev?: Line; index: number; width: number }) {
 }
 
 /**
- * An answer, rendered as markdown (bold, lists, tables, code) instead of raw ** and *. While it
- * streams, only what `streamView` settles on reaches the renderer, and the memo hands it a new
- * string only when that changes, so a token inside an unfinished heading costs nothing.
+ * Một câu trả lời, render dưới dạng markdown (in đậm, danh sách, bảng, code) thay vì ** và * thô. Khi nó
+ * đang stream, chỉ những gì `streamView` chốt mới đến renderer, và memo chỉ trao cho nó một
+ * chuỗi mới khi điều đó thay đổi, nên một token bên trong một heading chưa xong không tốn gì.
  */
 function AssistantRow(props: { line: Extract<Line, { kind: "assistant" }> }) {
   const renderer = useRenderer()
@@ -330,8 +330,8 @@ function AssistantRow(props: { line: Extract<Line, { kind: "assistant" }> }) {
       <Gutter glyph="●" fg={color.tx} />
       <box flexDirection="column" flexGrow={1} flexShrink={1}>
         <Show when={view().markdown}>
-          {/* Props are applied in order: content last, or nested list items are built
-              before the style reaches them (their highlight then fails raw). */}
+          {/* Props được áp dụng theo thứ tự: content sau cùng, nếu không các mục danh sách lồng nhau được dựng
+              trước khi style đến được chúng (khi đó phần tô sáng của chúng hỏng thành thô). */}
           <markdown
             flexGrow={1}
             flexShrink={1}
@@ -344,7 +344,7 @@ function AssistantRow(props: { line: Extract<Line, { kind: "assistant" }> }) {
             content={links() && props.line.done ? linkMarkdown(view().markdown) : view().markdown}
           />
         </Show>
-        {/* Outside <markdown>: there the text would be parsed. */}
+        {/* Bên ngoài <markdown>: ở trong đó văn bản sẽ bị parse. */}
         <Show when={view().heldTableRows > 0}>
           <text fg={color.tx3} marginTop={view().markdown ? 1 : 0}>
             {`đang dựng bảng… (${view().heldTableRows} hàng)`}
@@ -360,7 +360,7 @@ function AssistantRow(props: { line: Extract<Line, { kind: "assistant" }> }) {
 
 const kTokens = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
 
-/** "● Đã nén hội thoại (42k → 6k token)"; ctrl+o shows the summary that replaced the start. */
+/** "● Đã nén hội thoại (42k → 6k token)"; ctrl+o hiển thị bản tóm tắt đã thay thế phần đầu. */
 function CompactRow(props: { line: Extract<Line, { kind: "compact" }> }) {
   const scene = useRenderer().nativeScene
   const sizes = () =>
@@ -389,7 +389,7 @@ function CompactRow(props: { line: Extract<Line, { kind: "compact" }> }) {
   )
 }
 
-/** The chat's scrollbox; it pings after each frame so the view can check where it stands. */
+/** Scrollbox của cuộc chat; nó ping sau mỗi frame để view có thể kiểm tra mình đang ở đâu. */
 class TranscriptBox extends ScrollBoxRenderable {
   onFrame?: () => void
 
@@ -398,7 +398,7 @@ class TranscriptBox extends ScrollBoxRenderable {
     this.onFrame?.()
   }
 
-  /** Scrolled up from the bottom (by more than the row sticky scrolling tolerates). */
+  /** Đã cuộn lên khỏi đáy (nhiều hơn số dòng mà sticky scrolling chấp nhận). */
   get away() {
     return this.scrollTop < Math.max(0, this.scrollHeight - this.viewport.height) - 1
   }
@@ -412,17 +412,17 @@ declare module "@opentui/solid" {
 
 extend({ ot_transcript: TranscriptBox })
 
-/** Readable column centred over the tape; the tape shows (still) in the side gutters. */
+/** Cột dễ đọc căn giữa trên băng; băng (vẫn) hiện ở các lề hai bên. */
 export function Transcript() {
   const dims = useTerminalDimensions()
   const width = () => Math.min(dims().width - 4, 110)
-  // Scrolled up: a chip at the bottom says how to get back, and whether more came meanwhile.
+  // Đã cuộn lên: một chip ở đáy cho biết cách quay lại, và liệu có thêm nội dung đến trong lúc đó.
   const [away, setAway] = createSignal(false)
   const [fresh, setFresh] = createSignal(false)
   let seenHeight = 0
   let pending: ReturnType<typeof setTimeout> | undefined
-  // Pinged during a frame, before its layout: look once the frame is done, so a height that
-  // grew in this very frame counts (an idle renderer may draw no next frame to report it).
+  // Được ping trong một frame, trước layout của nó: xem lại một lần khi frame xong, để chiều cao
+  // tăng lên ngay trong frame này cũng được tính (một renderer rảnh có thể không vẽ frame tiếp theo để báo nó).
   const check = (box: TranscriptBox) => {
     pending ??= setTimeout(() => {
       pending = undefined

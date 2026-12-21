@@ -21,7 +21,7 @@ test("the guard counts identical calls in a row, whatever the key order", () => 
   expect(guard.note("t", { b: 2, a: 1 })).toBeUndefined()
   expect(guard.note("t", { a: 1, b: 2 })).toBe(LOOP_THRESHOLD)
   expect(guard.note("t", { a: 1, b: 2 })).toBe(LOOP_THRESHOLD + 1)
-  // Another input (or another tool) starts a new run.
+  // Một input khác (hoặc một tool khác) bắt đầu một chuỗi lặp mới.
   expect(guard.note("t", { a: 2, b: 2 })).toBeUndefined()
   expect(guard.note("u", { a: 2, b: 2 })).toBeUndefined()
 })
@@ -33,7 +33,7 @@ test("the third identical read asks; 'deny' tells the model to stop, 'session' s
   const ctx = { signal: new AbortController().signal, callId: "c", loop }
   const lock = new RwLock()
   for (let i = 0; i < LOOP_THRESHOLD - 1; i++) expect(await runTool(quote, { symbol: "FPT" }, ctx, lock, gate)).toEqual({ output: "nến" })
-  expect(gate.head()).toBeUndefined() // read-only: no prompt so far
+  expect(gate.head()).toBeUndefined() // chỉ đọc: chưa có prompt nào cho đến lúc này
 
   const third = runTool(quote, { symbol: "FPT" }, ctx, lock, gate).catch((e: Error) => e.message)
   await tick()

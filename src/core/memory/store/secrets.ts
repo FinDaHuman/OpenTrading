@@ -1,8 +1,8 @@
 /**
- * Shapes of secrets the store refuses to keep: only high-confidence ones (a fixed prefix plus a
- * long tail), so ordinary notes are never blocked. Numbers and prices are not checked here on
- * purpose; a pattern cannot tell a user's own target from market data.
- * Each pattern must not start in the middle of a word ("task-…", "risk-…").
+ * Các dạng bí mật mà store từ chối lưu: chỉ những dạng có độ tin cậy cao (một tiền tố cố định cộng một
+ * phần đuôi dài), để ghi chú thông thường không bao giờ bị chặn. Cố ý không kiểm tra số và giá ở đây;
+ * một pattern không thể phân biệt mục tiêu riêng của người dùng với dữ liệu thị trường.
+ * Mỗi pattern không được bắt đầu ở giữa một từ ("task-…", "risk-…").
  */
 const START = String.raw`(?<![A-Za-z0-9_-])`
 
@@ -14,9 +14,9 @@ const PATTERNS: readonly RegExp[] = [
   String.raw`xai-[A-Za-z0-9]{20,}`, // xAI
   String.raw`nvapi-[A-Za-z0-9_-]{20,}`, // NVIDIA
   String.raw`tvly-[A-Za-z0-9_-]{20,}`, // Tavily
-  String.raw`gh[pousr]_[A-Za-z0-9]{36,}`, // GitHub classic tokens
-  String.raw`github_pat_[A-Za-z0-9_]{22,}`, // GitHub fine-grained tokens (the GitHub MCP server asks for one)
-  String.raw`AKIA[0-9A-Z]{16}(?![0-9A-Z])`, // AWS access key id
+  String.raw`gh[pousr]_[A-Za-z0-9]{36,}`, // Token GitHub kiểu cổ điển
+  String.raw`github_pat_[A-Za-z0-9_]{22,}`, // Token GitHub fine-grained (GitHub MCP server yêu cầu một token như vậy)
+  String.raw`AKIA[0-9A-Z]{16}(?![0-9A-Z])`, // ID access key của AWS
 ].map((p) => new RegExp(START + p))
 
 const PRIVATE_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----/

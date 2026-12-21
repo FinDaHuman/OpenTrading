@@ -1,18 +1,18 @@
 import type { Config } from "./config"
 
 /**
- * Idle compaction (todo 33d), after Claude Code 2.1.299: a long conversation left alone is
- * summarized before the next message, so that message does not resend all of it. Claude Code
- * waits ~54 minutes because its prompt cache lives an hour; Gemini's implicit cache and
- * OpenAI's in-memory one last minutes, so 15 is the default here.
+ * Nén khi rảnh (todo 33d), theo Claude Code 2.1.299: một cuộc hội thoại dài bị bỏ không sẽ được
+ * tóm tắt trước tin nhắn tiếp theo, để tin nhắn đó không phải gửi lại toàn bộ. Claude Code
+ * chờ ~54 phút vì prompt cache của nó sống một giờ; cache ngầm định của Gemini và
+ * cache trong bộ nhớ của OpenAI chỉ kéo dài vài phút, nên ở đây mặc định là 15.
  */
 export const IDLE_COMPACT_MINUTES = 15
 export const IDLE_COMPACT_MIN_TOKENS = 200_000
-/** What the /config row cycles through (0 = off). */
+/** Các giá trị mà dòng /config xoay vòng qua (0 = tắt). */
 export const IDLE_COMPACT_CHOICES = [15, 30, 54, 0] as const
 
 export interface IdleCompactSettings {
-  /** 0 = off. */
+  /** 0 = tắt. */
   minutes: number
   minTokens: number
 }
@@ -31,14 +31,14 @@ type Timers = { set: (fn: () => void, ms: number) => unknown; clear: (handle: un
 const realTimers: Timers = {
   set: (fn, ms) => {
     const handle = setTimeout(fn, ms)
-    // Waiting for the user never keeps the process alive.
+    // Việc chờ người dùng không bao giờ giữ tiến trình sống.
     ;(handle as { unref?: () => void }).unref?.()
     return handle
   },
   clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 }
 
-/** One pending "the user has been away this long" callback; the TUI decides what it does. */
+/** Một callback "người dùng đã vắng mặt lâu như thế này" đang chờ; TUI quyết định nó làm gì. */
 export class IdleTimer {
   private handle: unknown
   private ms = 0
@@ -50,7 +50,7 @@ export class IdleTimer {
     return this.handle !== undefined
   }
 
-  /** Call `fire` once after `ms` of no activity; replaces any pending one. */
+  /** Gọi `fire` một lần sau `ms` không có hoạt động; thay thế callback đang chờ nếu có. */
   arm(ms: number, fire: () => void) {
     this.disarm()
     if (!(ms > 0)) return
@@ -62,12 +62,12 @@ export class IdleTimer {
     }, ms)
   }
 
-  /** Activity (a key press): a pending timer starts over; none is started. */
+  /** Có hoạt động (một lần nhấn phím): timer đang chờ được bắt đầu lại; nếu không có thì không khởi tạo timer nào. */
   poke() {
     if (this.handle !== undefined && this.fire) this.arm(this.ms, this.fire)
   }
 
-  /** Run the pending callback now instead of waiting (tests); false when none is pending. */
+  /** Chạy callback đang chờ ngay thay vì đợi (cho test); false khi không có callback nào đang chờ. */
   fireNow(): boolean {
     const fire = this.fire
     if (this.handle === undefined || !fire) return false

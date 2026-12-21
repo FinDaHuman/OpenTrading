@@ -9,7 +9,7 @@ import { MAX_TOOL_NAME, toolName } from "../src/core/mcp/naming"
 import { ToolRegistry } from "../src/core/tools/registry"
 
 const DEMO = path.resolve(import.meta.dir, "../examples/mcp-demo/server.ts")
-// Spawn with the running Bun binary so the test never depends on PATH (Windows CI).
+// Spawn bằng binary Bun đang chạy để test không bao giờ phụ thuộc vào PATH (CI trên Windows).
 const demoConfig = { command: process.execPath, args: [DEMO] }
 
 const dirs: string[] = []
@@ -34,7 +34,7 @@ afterEach(async () => {
 
 const ctx = { signal: new AbortController().signal, callId: "c1" }
 
-/** Resolve to the rejection message (Bun's `.rejects` hung on SDK promises in practice). */
+/** Resolve thành thông điệp rejection (`.rejects` của Bun đã bị treo với promise của SDK trong thực tế). */
 async function errorOf(promise: Promise<unknown>) {
   try {
     await promise
@@ -115,7 +115,7 @@ test("connects to the demo server over stdio and calls its tools", async () => {
 
   const add = registry.get("mcp__demo__add")!
   expect(add.readOnly).toBe(true)
-  // Server instructions and _meta hints reach the harness.
+  // Instructions của server và các gợi ý _meta tới được harness.
   expect(manager.instructions()).toEqual([{ server: "demo", text: expect.stringContaining("echo để thử kết nối") }])
   expect(registry.get("mcp__demo__echo")!.searchHint).toBe("lap lai van ban | repeat ping")
   expect(registry.get("mcp__demo__echo")!.deferrable).toBe(true)
@@ -186,7 +186,7 @@ test("disabled servers are not started", async () => {
   expect(manager.status()[0]!.state).toBe("disabled")
 })
 
-// Regression tests for the QA reports of 27/10/2026.
+// Các test hồi quy cho báo cáo QA ngày 27/10/2026.
 const PAGED = path.resolve(import.meta.dir, "fixtures/mcp-paged-server.ts")
 const paged = (env: Record<string, string>) => ({ command: process.execPath, args: [PAGED], env })
 
@@ -225,9 +225,9 @@ test("a raw tool name equal to another tool's shortened name never makes them sh
   const long = "x".repeat(100)
   const shortened = toolName("paged", long)
   const raw = shortened.slice("mcp__paged__".length)
-  // The unit case: a shortened name that is taken gets a different hash.
+  // Trường hợp unit: một tên rút gọn đã bị chiếm sẽ nhận một hash khác.
   expect(toolName("paged", long, new Set([shortened]))).not.toBe(shortened)
-  // Through McpManager: the short raw name registers first and takes the name as is.
+  // Thông qua McpManager: tên gốc ngắn đăng ký trước và lấy nguyên tên đó.
   const { registry, manager } = await setup({ paged: paged({ NAME_CLASH: JSON.stringify([raw, long]) }) })
   await manager.start()
   const names = manager.status()[0]!.tools

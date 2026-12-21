@@ -1,23 +1,23 @@
 /**
- * Units for financial sources (financial-source.ts): a value is a number in base units plus the dimensions it carries
- * ({đồng: 1, "cổ phiếu": -1} for a price). Adding two values of different dimensions, or
- * converting into a unit of another dimension, is an error: that is the "lệch đơn vị" mistake
- * a model makes by hand (a price in nghìn đồng next to an EPS in đồng, tỷ next to nghìn tỷ).
+ * Đơn vị cho các nguồn tài chính (financial-source.ts): một giá trị là một số theo đơn vị cơ sở kèm các chiều (dimension) mà nó mang
+ * ({đồng: 1, "cổ phiếu": -1} cho một mức giá). Cộng hai giá trị khác chiều, hoặc
+ * quy đổi sang một đơn vị thuộc chiều khác, là lỗi: đó chính là lỗi "lệch đơn vị"
+ * mà model mắc phải khi tính tay (giá theo nghìn đồng đặt cạnh EPS theo đồng, tỷ đặt cạnh nghìn tỷ).
  *
- * Unit strings are the ones the data server publishes (`units` in the envelope, units.py):
- * "nghìn đồng/cổ phiếu (64,27 = 64.270 đ)", "đồng", "cổ phiếu", "điểm", "%". A bracketed note is
- * dropped; "A/B" divides; "A*B" or "A·B" multiplies; a leading magnitude word scales.
+ * Chuỗi đơn vị là các chuỗi do data server công bố (`units` trong envelope, units.py):
+ * "nghìn đồng/cổ phiếu (64,27 = 64.270 đ)", "đồng", "cổ phiếu", "điểm", "%". Phần ghi chú trong ngoặc bị
+ * bỏ đi; "A/B" là phép chia; "A*B" hoặc "A·B" là phép nhân; một từ chỉ độ lớn đứng đầu sẽ nhân hệ số.
  */
 
 export type Dims = Record<string, number>
 
 export interface Unit {
-  /** Base units per one of this unit: 1 tỷ đồng = 1e9 đồng. */
+  /** Số đơn vị cơ sở trong một đơn vị này: 1 tỷ đồng = 1e9 đồng. */
   factor: number
   dims: Dims
 }
 
-/** Longest first, so "nghìn tỷ" is not read as "nghìn". */
+/** Dài nhất đứng trước, để "nghìn tỷ" không bị đọc thành "nghìn". */
 const MAGNITUDES: [string, number][] = [
   ["nghìn tỷ", 1e12],
   ["ngàn tỷ", 1e12],
@@ -33,7 +33,7 @@ const MAGNITUDES: [string, number][] = [
   ["bn", 1e9],
 ]
 
-/** Names of one base unit, all read as the first. */
+/** Các tên của một đơn vị cơ sở, tất cả đều được đọc như tên đầu tiên. */
 const BASES: [string, string[]][] = [
   ["đồng", ["đồng", "đ", "₫", "vnd", "vnđ", "dong"]],
   ["cổ phiếu", ["cổ phiếu", "cp", "cổ", "share", "shares"]],
@@ -45,7 +45,7 @@ const BASES: [string, string[]][] = [
   ["tháng", ["tháng", "month", "months"]],
 ]
 
-/** Plain numbers: "lần" is a multiple (P/E 12 lần), "%" is a hundredth. */
+/** Số thuần: "lần" là bội số (P/E 12 lần), "%" là một phần trăm. */
 const DIMENSIONLESS: Record<string, number> = { "": 1, lần: 1, "tỷ lệ": 1, "tỉ lệ": 1, dimensionless: 1, unitless: 1, ratio: 1, fraction: 1, x: 1, "%": 0.01, "điểm %": 0.01, "điểm phần trăm": 0.01, "phần trăm": 0.01, bps: 0.0001 }
 
 const norm = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim()
@@ -55,7 +55,7 @@ function baseOf(word: string): string | undefined {
   return undefined
 }
 
-/** One factor of a unit: "tỷ đồng", "cổ phiếu", "%". */
+/** Một thừa số của đơn vị: "tỷ đồng", "cổ phiếu", "%". */
 function term(raw: string): Unit {
   const aliases: Record<string, string> = {
     vndbn: "tỷ đồng",
@@ -79,7 +79,7 @@ function term(raw: string): Unit {
   }
   const base = baseOf(text)
   if (base) return { factor: 1, dims: { [base]: 1 } }
-  // A unit this file does not know still has to match itself: "lượt", "hợp đồng".
+  // Một đơn vị mà file này không biết vẫn phải khớp với chính nó: "lượt", "hợp đồng".
   return { factor: 1, dims: { [text]: 1 } }
 }
 
@@ -94,7 +94,7 @@ const combine = (a: Dims, b: Dims, sign: 1 | -1): Dims => {
 
 export function parseUnit(raw: string | undefined): Unit {
   if (raw === undefined) return { factor: 1, dims: {} }
-  // "nghìn đồng/cổ phiếu (64,27 = 64.270 đ)": the note explains, it is not part of the unit.
+  // "nghìn đồng/cổ phiếu (64,27 = 64.270 đ)": phần ghi chú chỉ để giải thích, không thuộc về đơn vị.
   const text = raw.replace(/\([^)]*\)/g, " ").trim()
   const [top = "", ...below] = text.split("/")
   let unit: Unit = { factor: 1, dims: {} }
@@ -119,7 +119,7 @@ export const mulDims = (a: Dims, b: Dims) => combine(a, b, 1)
 export const divDims = (a: Dims, b: Dims) => combine(a, b, -1)
 export const powDims = (a: Dims, n: number): Dims => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v * n]))
 
-/** "đồng/cổ phiếu", "đồng·cổ phiếu", "" for a plain number. */
+/** "đồng/cổ phiếu", "đồng·cổ phiếu", "" cho số thuần. */
 export function describeDims(dims: Dims): string {
   const fmt = (k: string, v: number) => (Math.abs(v) === 1 ? k : `${k}^${Math.abs(v)}`)
   const top = Object.entries(dims).filter(([, v]) => v > 0).map(([k, v]) => fmt(k, v))
@@ -128,7 +128,7 @@ export function describeDims(dims: Dims): string {
   return `${top.join("·") || "1"}${bottom.length ? `/${bottom.join("/")}` : ""}`
 }
 
-/** Same dimensions once the per-share denominator is ignored ("nghìn đồng" vs "nghìn đồng/cổ phiếu" for a price). */
+/** Cùng chiều khi bỏ qua mẫu số theo cổ phiếu ("nghìn đồng" so với "nghìn đồng/cổ phiếu" cho một mức giá). */
 export const samePerShare = (a: Dims, b: Dims) => {
   const x = { ...a }, y = { ...b }
   delete x["cổ phiếu"]
@@ -136,21 +136,21 @@ export const samePerShare = (a: Dims, b: Dims) => {
   return sameDims(x, y)
 }
 
-/** A magnitude word alone ("k", "nghìn", "tỷ"): a scale with no unit. */
+/** Chỉ một từ chỉ độ lớn ("k", "nghìn", "tỷ"): một hệ số không có đơn vị. */
 export const isMagnitude = (raw: string) => MAGNITUDES.some(([word]) => word === norm(raw))
 
-/** Longest unit a chart shows (chart_render's `unit` schema). */
+/** Đơn vị dài nhất mà biểu đồ hiển thị (schema `unit` của chart_render). */
 const MAX_CHART_UNIT = 10
 
 /**
- * A server unit short enough for a chart title and summary (#329): "nghìn đồng/cổ phiếu
- * (64,27 = 64.270 đ)" → "nghìn đ", "cổ phiếu" → "cp". The per-share denominator goes (a chart of
- * prices needs no "/cp"). Undefined when it holds several units ("…; chỉ số (VNINDEX): điểm") or
- * stays too long: no unit is better than a cut one.
+ * Một đơn vị của server đủ ngắn cho tiêu đề và phần tóm tắt của biểu đồ (#329): "nghìn đồng/cổ phiếu
+ * (64,27 = 64.270 đ)" → "nghìn đ", "cổ phiếu" → "cp". Mẫu số theo cổ phiếu bị bỏ (biểu đồ
+ * giá không cần "/cp"). Là undefined khi chuỗi chứa nhiều đơn vị ("…; chỉ số (VNINDEX): điểm") hoặc
+ * vẫn quá dài: không có đơn vị còn tốt hơn một đơn vị bị cắt cụt.
  */
 export function shortUnit(raw: string): string | undefined {
   if (raw.includes(";")) return undefined
-  // Matched without case, shown with the server's capitals ("USD" stays "USD").
+  // So khớp không phân biệt hoa thường, hiển thị theo chữ hoa của server ("USD" vẫn là "USD").
   const text = raw
     .replace(/\([^)]*\)/g, " ")
     .normalize("NFC")

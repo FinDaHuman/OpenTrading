@@ -2,8 +2,8 @@ import path from "node:path"
 import { evalRouting, type Summary } from "../../test/helpers/routing-eval"
 
 /**
- * Per-case report of the offline routing eval (same numbers as test/routing-eval.test.ts).
- * Cách chạy: bun scripts/dev/routing-eval.ts [--all]   (--all prints passing cases too)
+ * Báo cáo theo từng ca của eval routing offline (cùng số liệu với test/routing-eval.test.ts).
+ * Cách chạy: bun scripts/dev/routing-eval.ts [--all]   (--all in cả các ca đạt)
  */
 
 const root = path.resolve(import.meta.dir, "../..")

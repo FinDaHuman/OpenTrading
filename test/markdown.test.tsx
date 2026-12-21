@@ -4,7 +4,7 @@ import { produce } from "solid-js/store"
 import { setState } from "../src/tui/state"
 import { Transcript } from "../src/tui/transcript"
 
-// Regression: assistant answers were drawn as plain text, so markdown markers (**, *) showed.
+// Hồi quy: câu trả lời của assistant từng được vẽ dưới dạng văn bản thuần, nên các ký hiệu markdown (**, *) bị hiện ra.
 const ANSWER = [
   "Với hồ sơ của bạn, tôi ghi nhận các ưu tiên sau:",
   "*   **Luôn nêu Bear Case trước Bull Case.**",
@@ -17,14 +17,14 @@ const ANSWER = [
 
 let setup: Awaited<ReturnType<typeof testRender>> | undefined
 
-// The TUI store is a module singleton and bun runs all test files in one process:
-// leave it empty, or the next file (tui.test.tsx) starts on a transcript instead of Home.
+// Store của TUI là một singleton cấp module và bun chạy mọi file test trong cùng một tiến trình:
+// để nó rỗng, nếu không file kế tiếp (tui.test.tsx) sẽ bắt đầu trên một transcript thay vì màn hình Home.
 afterAll(() => {
   setup?.renderer.destroy()
   setState("lines", [])
 })
 
-// A streamed answer with every kind of block the models write.
+// Một câu trả lời dạng stream có đủ mọi loại block mà các model viết ra.
 const STREAMED = [
   "## Kết luận chính",
   "",
@@ -47,14 +47,14 @@ const STREAMED = [
   "Đoạn cuối với *nghiêng* nữa, nguồn [vnstock](https://vnstock.site/ho-so) ngày 20/10.",
 ].join("\n")
 
-// Regression: while streaming, frames flipped between raw markers and formatted text.
+// Hồi quy: trong lúc streaming, các frame chuyển qua lại giữa ký hiệu thô và văn bản đã định dạng.
 test("a streaming answer never shows raw markdown markers, and never shrinks", async () => {
   setup?.renderer.destroy()
   setState("lines", [{ kind: "assistant", text: "", done: false }])
   setup = await testRender(() => <Transcript />, { width: 100, height: 40 })
   const bad: string[] = []
   let rows = 0
-  // Chunks of 3–7 characters, a frame after each without waiting for tree-sitter.
+  // Các mẩu 3–7 ký tự, mỗi mẩu một frame mà không chờ tree-sitter.
   for (let i = 0, step = 3; i < STREAMED.length; i += step, step = 3 + (step % 5)) {
     setState(produce((s) => void ((s.lines[0] as { text: string }).text = STREAMED.slice(0, i + step))))
     await setup.renderOnce()
@@ -62,7 +62,7 @@ test("a streaming answer never shows raw markdown markers, and never shrinks", a
     await setup.renderOnce()
     rows = check(`@${i + step}`, rows, 0)
   }
-  // The end of the stream re-renders the blocks unstreamed: no blink, no raw markers.
+  // Cuối stream render lại các block ở dạng không stream: không nhấp nháy, không có ký hiệu thô.
   setState(produce((s) => void ((s.lines[0] as { done: boolean }).done = true)))
   for (let i = 0; i < 5; i++) {
     await setup.renderOnce()
@@ -71,7 +71,7 @@ test("a streaming answer never shows raw markdown markers, and never shrinks", a
   if (process.env.SHOW_FRAME) console.log(setup.captureCharFrame())
   expect(bad).toEqual([])
 
-  /** Records raw markers, or the answer losing more than `slack` rows; returns the row count. */
+  /** Ghi lại các ký hiệu thô, hoặc việc câu trả lời mất nhiều hơn `slack` dòng; trả về số dòng. */
   function check(at: string, rows: number, slack: number) {
     const frame = setup!.captureCharFrame()
     const raw = frame.split("\n").filter((l) => /\*\*|^[●\s]*#|\| -{3}|^[●\s]*\||\]\(|\[vn/.test(l))
@@ -86,7 +86,7 @@ test("assistant answers render markdown instead of raw markers", async () => {
   setup?.renderer.destroy()
   setState("lines", [{ kind: "assistant", text: ANSWER, done: true }])
   setup = await testRender(() => <Transcript />, { width: 100, height: 20 })
-  // Text blocks are highlighted by tree-sitter in a worker: wait on the clock, not render passes.
+  // Các block văn bản được tree-sitter tô sáng trong một worker: chờ theo đồng hồ, không theo các lượt render.
   let frame = ""
   for (let i = 0; i < 50 && !frame.includes("Luôn nêu Bear Case"); i++) {
     await new Promise((r) => setTimeout(r, 100))
@@ -94,8 +94,8 @@ test("assistant answers render markdown instead of raw markers", async () => {
     frame = setup.captureCharFrame()
   }
   if (process.env.SHOW_FRAME) console.log(frame)
-  expect(frame).not.toContain("**") // emphasis markers are concealed; the text is styled bold
+  expect(frame).not.toContain("**") // các ký hiệu nhấn mạnh được ẩn đi; văn bản được định dạng in đậm
   expect(frame).toContain("Luôn nêu Bear Case trước Bull Case.")
-  expect(frame).toContain("┌") // tables are drawn as a grid…
-  expect(frame).not.toContain("| --- |") // …not as raw pipes
+  expect(frame).toContain("┌") // bảng được vẽ thành lưới…
+  expect(frame).not.toContain("| --- |") // …không phải dạng ký tự gạch đứng thô
 })

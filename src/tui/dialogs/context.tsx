@@ -53,7 +53,7 @@ export const LAYER_NAME: Record<string, string> = {
   input: "Tin nhắn bạn gõ",
 }
 
-/** A row's name: a layer, or a tool group (`tools:builtin`, `tools:mcp:<server>`). */
+/** Tên của một hàng: một lớp, hoặc một nhóm tool (`tools:builtin`, `tools:mcp:<server>`). */
 export function rowName(id: string): string {
   if (id === "tools:builtin") return "Tool có sẵn"
   if (id === "tools:memory") return "Tool memory"
@@ -69,17 +69,17 @@ const SECTION: Record<SectionKind, { title: string; fg: string }> = {
 }
 const MARK = ["①", "②", "③", "④"]
 
-/** Colours of the request's parts (Tổng quan and the section headers agree). */
+/** Màu của các phần trong request (Tổng quan và các tiêu đề mục khớp nhau). */
 const PART = { system: color.tang, tools: color.san, context: color.tran, history: color.tham, turn: color.tx2 }
 
 const tok = (n: number) => groupDigits(n)
 
-/** What the next request would carry, in the order it goes out (HarnessPlan §10.2 observability). */
+/** Những gì request kế tiếp sẽ mang theo, theo thứ tự được gửi đi (khả năng quan sát HarnessPlan §10.2). */
 export function ContextDialog(props: { runtime: Runtime }) {
   const [preview] = createResource(async () =>
     previewContext({
       input: "",
-      // The card guide as the next turn would send it (spec 007).
+      // Hướng dẫn thẻ như lượt kế tiếp sẽ gửi (spec 007).
       cards: props.runtime.memory.id === "notebook" && cardsSwitchOn(await loadConfig()),
       skills: state.skills,
       sticky: state.activeSkills,
@@ -87,8 +87,8 @@ export function ContextDialog(props: { runtime: Runtime }) {
       history: state.history,
       registry: props.runtime.registry,
       memory: props.runtime.memory,
-      // The constraints block as the next turn would send it; a source that fails to read is listed
-      // apart (the next turn would be held, not sent without it).
+      // Khối ràng buộc như lượt kế tiếp sẽ gửi; một nguồn đọc thất bại được liệt kê
+      // riêng (lượt kế tiếp sẽ bị giữ lại, không gửi khi thiếu nó).
       constraints: props.runtime.constraints,
       serverInstructions: () => props.runtime.mcp.instructions(),
       sessionId: currentSession().id,
@@ -119,12 +119,12 @@ function Loading(props: { text: string; fg?: string }) {
   )
 }
 
-/** One line of the Thứ tự gửi list: a section header, a block, or a detail under a block. */
+/** Một dòng của danh sách Thứ tự gửi: một tiêu đề mục, một khối, hoặc một chi tiết dưới một khối. */
 type OrderLine =
   | { kind: "header"; section: ContextSection; mark: string; note: string }
   | { kind: "row"; row: ContextRow; n: number; fg: string; max: number }
   | { kind: "sub"; text: string; fg: string }
-  /** The blank line between sections: a line of its own, so the list's height is what it counts. */
+  /** Dòng trống giữa các mục: một dòng riêng, để chiều cao danh sách đúng bằng số dòng nó đếm. */
   | { kind: "gap" }
 
 export function ContextView(props: { preview: ContextPreview }) {
@@ -134,13 +134,13 @@ export function ContextView(props: { preview: ContextPreview }) {
   const [top, setTop] = createSignal(0)
   const [open, setOpen] = createSignal<ContextRow>()
   const [scroll, setScroll] = createSignal(0)
-  /** First row shown in Tổng quan / Lịch sử. */
+  /** Hàng đầu tiên được hiển thị trong Tổng quan / Lịch sử. */
   const [offset, setOffset] = createSignal(0)
   const p = () => props.preview
 
-  /** Rows the frame can hold under the tab row (frame and hint take the rest; DialogFrame clips silently). */
+  /** Số hàng mà khung chứa được dưới hàng tab (khung và gợi ý chiếm phần còn lại; DialogFrame cắt bớt mà không báo). */
   const room = () => Math.max(6, dims().height - 12)
-  /** Columns inside the frame's padding. */
+  /** Số cột bên trong phần đệm của khung. */
   const cols = () => Math.max(40, dims().width - 4)
 
   const lines = createMemo(() => orderLines(p()))
@@ -148,10 +148,10 @@ export function ContextView(props: { preview: ContextPreview }) {
   const scrollRows = (n: number) => setOffset(Math.max(0, Math.min(n, Math.max(0, tabRows().length - room()))))
   const selectable = createMemo(() => lines().flatMap((l, i) => (l.kind === "row" ? [i] : [])))
 
-  // Keep the selected row in view when it moves.
+  // Giữ hàng đang chọn trong tầm nhìn khi nó di chuyển.
   const follow = (index: number) => {
     const line = selectable()[index] ?? 0
-    // Its section header too, when the row is the first of a section.
+    // Cả tiêu đề mục của nó nữa, khi hàng đó là hàng đầu tiên của một mục.
     const from = lines()[line - 1]?.kind === "header" ? line - 1 : line
     if (index === 0) return setTop(0)
     if (from < top()) setTop(from)
@@ -200,7 +200,7 @@ export function ContextView(props: { preview: ContextPreview }) {
       follow(next)
     } else if (evt.name === "return") {
       const line = lines()[selectable()[cursor()]!]
-      // The history has a tab of its own.
+      // Lịch sử có tab riêng.
       if (line?.kind === "row" && line.row.id === "history") {
         evt.preventDefault()
         setOffset(0)
@@ -262,7 +262,7 @@ export function ContextView(props: { preview: ContextPreview }) {
   )
 }
 
-/** Wrap to `cols` cells, grapheme by grapheme (JSON schemas are one long line). */
+/** Ngắt dòng theo `cols` ô, từng grapheme một (JSON schema là một dòng dài). */
 export function wrapText(text: string, cols: number): string[] {
   const out: string[] = []
   for (const raw of text.replace(/\t/g, "  ").split(/\r?\n/)) {
@@ -297,7 +297,7 @@ function sectionNote(section: ContextSection, preview: ContextPreview): string {
   return "ngữ cảnh → lịch sử → lượt mới"
 }
 
-/** The list as lines: each section's header, its blocks, and what sits under a block (servers, deferred tools). */
+/** Danh sách dưới dạng các dòng: tiêu đề mỗi mục, các khối của nó, và những gì nằm dưới một khối (server, tool trì hoãn). */
 export function orderLines(preview: ContextPreview): OrderLine[] {
   const out: OrderLine[] = []
   const max = Math.max(1, ...preview.sections.flatMap((s) => s.rows.map((r) => (r.dropped ? 0 : (r.tokens ?? 0)))))
@@ -332,14 +332,14 @@ function rowNote(row: ContextRow): { text: string; fg: string } {
 }
 
 function OrderList(props: { lines: OrderLine[]; selected: number; top: number; room: number; cols: number }) {
-  // Columns: cursor 2, number 3, name (the longest, so none is cut), tokens 8, bar, note.
+  // Các cột: con trỏ 2, số 3, tên (dài nhất, để không tên nào bị cắt), token 8, thanh, ghi chú.
   const nameCols = createMemo(() => {
     const longest = Math.max(...props.lines.map((l) => (l.kind === "row" ? width(rowName(l.row.id)) : 0)), 8)
     return Math.min(longest, Math.max(12, Math.floor(props.cols * 0.4)))
   })
   const barCols = () => (props.cols >= 110 ? 20 : props.cols >= 80 ? 12 : 6)
   const noteCols = () => Math.max(0, props.cols - 2 - 3 - nameCols() - 1 - 8 - 2 - barCols() - 2)
-  // A section gap at the top of the window would only push the list down.
+  // Một khoảng trống mục ở đầu cửa sổ chỉ đẩy danh sách xuống.
   const shown = () =>
     props.lines
       .slice(props.top, props.top + props.room)
@@ -396,11 +396,11 @@ function OrderList(props: { lines: OrderLine[]; selected: number; top: number; r
   )
 }
 
-/** One terminal row of a tab, as coloured pieces; [] is a blank row. Prebuilt rows let a tab scroll instead of being clipped. */
+/** Một hàng terminal của một tab, dưới dạng các mảnh có màu; [] là một hàng trống. Các hàng dựng sẵn cho phép tab cuộn thay vì bị cắt. */
 export type Seg = { text: string; fg: string; bold?: boolean }
 export type Row = Seg[]
 
-/** A text wrapped on word boundaries to `cols` cells, as rows of one colour. */
+/** Một đoạn text được ngắt theo ranh giới từ thành `cols` ô, dưới dạng các hàng một màu. */
 function textRows(text: string, fg: string, cols: number): Row[] {
   const rows: Row[] = []
   let line = ""
@@ -409,7 +409,7 @@ function textRows(text: string, fg: string, cols: number): Row[] {
     if (width(next) <= cols) line = next
     else {
       if (line) rows.push([{ text: line, fg }])
-      // A word longer than a row (a long path) is cut by cells.
+      // Một từ dài hơn một hàng (một đường dẫn dài) bị cắt theo ô.
       const parts = wrapText(word, cols)
       rows.push(...parts.slice(0, -1).map((p) => [{ text: p, fg }]))
       line = parts.at(-1) ?? ""
@@ -427,7 +427,7 @@ interface LegendItem {
   approx?: boolean
 }
 
-/** "■ name number · share" for each part, packed into rows of `cols` cells. */
+/** "■ name number · share" cho mỗi phần, xếp vào các hàng `cols` ô. */
 export function legendRows(items: LegendItem[], cols: number): Row[] {
   const rows: Row[] = []
   let row: Row = []
@@ -457,7 +457,7 @@ export function legendRows(items: LegendItem[], cols: number): Row[] {
 
 const title = (text: string, rest: Seg[] = []): Row => [{ text, fg: color.tx, bold: true }, ...rest]
 
-/** Tokens of the next request by part, estimated (chars/4). */
+/** Token của request kế tiếp theo từng phần, ước tính (chars/4). */
 export function composition(preview: ContextPreview) {
   const of = (kind: SectionKind) => preview.sections.find((s) => s.kind === kind)
   const messages = of("messages")?.rows ?? []
@@ -471,7 +471,7 @@ export function composition(preview: ContextPreview) {
   }
 }
 
-/** Tổng quan: the window, what the next request is made of, the provider's cache split. */
+/** Tổng quan: cửa sổ, request kế tiếp gồm những gì, phần chia cache của provider. */
 export function overviewRows(preview: ContextPreview, cols: number): Row[] {
   const rows: Row[] = []
   const bar = Math.min(cols, 120)
@@ -479,7 +479,7 @@ export function overviewRows(preview: ContextPreview, cols: number): Row[] {
   const estimate = Object.values(parts).reduce((n, v) => n + v, 0)
   rows.push([{ text: truncate(`${preview.model} · hạng ${preview.tier}`, cols), fg: color.tx2 }])
 
-  // The window: what the provider counted, the auto-compaction threshold, the answer reserve.
+  // Cửa sổ: những gì provider đã đếm, ngưỡng auto-compaction, phần dự trữ cho câu trả lời.
   const l = contextLimits()
   rows.push([])
   if (!l) rows.push(...textRows("Chưa biết cửa sổ context của model này (catalog không ghi), nên không vẽ thanh cửa sổ.", color.tx3, cols))
@@ -513,7 +513,7 @@ export function overviewRows(preview: ContextPreview, cols: number): Row[] {
     rows.push(...packRows(legend, cols))
   }
 
-  // What the next request is made of: the parts in send order.
+  // Request kế tiếp gồm những gì: các phần theo thứ tự gửi.
   rows.push([])
   rows.push(title("Lượt tới gồm ", [{ text: `~${tok(estimate)} token`, fg: color.tx2 }, { text: " · ước lượng chars/4, chưa gồm tin bạn sắp gõ", fg: color.tx3 }]))
   const items: (LegendItem & { show: boolean })[] = [
@@ -526,7 +526,7 @@ export function overviewRows(preview: ContextPreview, cols: number): Row[] {
   rows.push(stacked(items.map((i) => ({ value: i.value, fg: i.fg })), bar))
   rows.push(...legendRows(items.filter((i) => i.show), cols))
 
-  // The provider's prompt cache on the last request: what was read, written, and sent uncached.
+  // Prompt cache của provider ở request cuối: phần đã đọc, đã ghi, và gửi không cache.
   rows.push([])
   rows.push(title("Cache request trước", [{ text: " · provider đếm", fg: color.tx3 }]))
   const r = state.lastRequest
@@ -568,7 +568,7 @@ export function overviewRows(preview: ContextPreview, cols: number): Row[] {
       )
     }
   }
-  // Why the request cached its whole prompt again, when its tools differ from the previous request's.
+  // Vì sao request đã cache lại toàn bộ prompt của nó, khi các tool của nó khác với request trước.
   if (r?.toolChange) rows.push(...textRows(toolChangeText(r.toolChange), color.tham, cols))
 
   if (Object.keys(state.agents).length > 0) rows.push([], ...textRows(subagentLine(), color.tx2, cols))
@@ -577,7 +577,7 @@ export function overviewRows(preview: ContextPreview, cols: number): Row[] {
   return rows
 }
 
-/** Pieces of one legend packed into rows, 3 spaces apart. */
+/** Các mảnh của một chú giải xếp vào các hàng, cách nhau 3 dấu cách. */
 function packRows(pieces: Seg[][], cols: number): Row[] {
   const rows: Row[] = []
   let row: Row = []
@@ -600,7 +600,7 @@ function packRows(pieces: Seg[][], cols: number): Row[] {
   return rows
 }
 
-/** One part of the history: name, tokens, a mini bar against the largest part, a note. */
+/** Một phần của lịch sử: tên, token, một thanh nhỏ so với phần lớn nhất, một ghi chú. */
 function historyRow(label: string, tokens: number, max: number, fg: string, cols: number, note?: string, indent = false): Row {
   const nameCols = 24
   const barCols = cols >= 100 ? 24 : 12
@@ -612,7 +612,7 @@ function historyRow(label: string, tokens: number, max: number, fg: string, cols
   ]
 }
 
-/** Lịch sử: what the history is made of, tool results per tool. */
+/** Lịch sử: lịch sử gồm những gì, tool result theo từng tool. */
 export function historyRows(preview: ContextPreview, cols: number): Row[] {
   const h = preview.history
   if (h.messages === 0) return textRows("Chưa có lịch sử: lượt tới chỉ gồm system prompt, tool và tin bạn gõ.", color.tx2, cols)
@@ -657,7 +657,7 @@ export function historyRows(preview: ContextPreview, cols: number): Row[] {
   return rows
 }
 
-/** A window of prebuilt rows; never taller than `room` (+ the scroll line), so nothing is clipped. */
+/** Một cửa sổ các hàng dựng sẵn; không bao giờ cao hơn `room` (+ dòng cuộn), nên không gì bị cắt. */
 function Rows(props: { rows: Row[]; top: number; room: number }) {
   const overflow = () => props.rows.length > props.room
   const shown = () => props.rows.slice(props.top, props.top + (overflow() ? props.room : props.rows.length))
@@ -681,7 +681,7 @@ function Rows(props: { rows: Row[]; top: number; room: number }) {
   )
 }
 
-/** Subagents of this session: count and billed tokens (sum over their requests, not comparable to ctx %). */
+/** Các subagent của session này: số lượng và token bị tính phí (tổng qua các request của chúng, không so sánh được với ctx %). */
 function subagentLine() {
   const all = Object.values(state.agents)
   const tokens = all.reduce((n, a) => n + a.usage.input + a.usage.output, 0)

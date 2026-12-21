@@ -4,26 +4,26 @@ import { hashBytes } from "./file-state"
 import { samePathKey } from "./path-safety"
 
 /**
- * Copies of files before write_file / edit_file change them, so /undo can put them back
- * (Claude Code file history; opencode keeps a shadow git repo). An investor's folder is
- * rarely under git, so this is the only way back. One folder per run of OpenTrading:
- * `<data>/file-history/<run>/` with the copies and an `index.jsonl`; runs older than 30 days
- * are deleted at startup. Only changes made by these tools are covered, not the shell's.
+ * Bản sao của các file trước khi write_file / edit_file thay đổi chúng, để /undo có thể khôi phục lại
+ * (file history của Claude Code; opencode giữ một git repo bóng). Thư mục của nhà đầu tư
+ * hiếm khi nằm trong git, nên đây là cách duy nhất để quay lại. Mỗi lần chạy OpenTrading một thư mục:
+ * `<data>/file-history/<run>/` chứa các bản sao và một `index.jsonl`; các lần chạy cũ hơn 30 ngày
+ * bị xoá lúc khởi động. Chỉ các thay đổi do những tool này thực hiện được bao phủ, không gồm thay đổi của shell.
  */
 
 export interface Change {
-  /** 1 = first change of this run. */
+  /** 1 = thay đổi đầu tiên của lần chạy này. */
   n: number
   path: string
   tool: string
   at: string
-  /** The file did not exist: undo deletes it. */
+  /** File chưa tồn tại: undo sẽ xoá nó. */
   created: boolean
-  /** Copy of the file before the change (absent when `created`). */
+  /** Bản sao của file trước khi thay đổi (không có khi `created`). */
   backup?: string
-  /** sha1 of what the tool wrote: undo asks before overwriting a file changed since. */
+  /** sha1 của nội dung tool đã ghi: undo sẽ hỏi trước khi ghi đè một file đã thay đổi kể từ đó. */
   after: string
-  /** Already put back by /undo. */
+  /** Đã được /undo khôi phục. */
   undone?: boolean
 }
 
@@ -31,7 +31,7 @@ export const HISTORY_KEEP_DAYS = 30
 
 export class FileHistory {
   private changes: Change[] = []
-  /** Files this conversation created (auto mode treats them as the session's own). */
+  /** Các file mà cuộc hội thoại này đã tạo (auto mode coi chúng là của chính session). */
   private createdKeys = new Set<string>()
   readonly dir: string
 
@@ -40,9 +40,9 @@ export class FileHistory {
   }
 
   /**
-   * Call before writing `abs` (whose current bytes are `before`, or undefined when it does not
-   * exist), then `commit` with what was written. Copies the old bytes first, so a crash
-   * between the two still leaves the copy.
+   * Gọi trước khi ghi `abs` (có byte hiện tại là `before`, hoặc undefined khi nó chưa
+   * tồn tại), rồi gọi `commit` với nội dung đã ghi. Sao chép byte cũ trước, nên nếu crash
+   * giữa hai bước thì bản sao vẫn còn.
    */
   async before(abs: string, before: Uint8Array | undefined): Promise<{ commit: (after: Uint8Array, tool: string) => Promise<Change> }> {
     const n = this.changes.length + 1
@@ -64,27 +64,27 @@ export class FileHistory {
     }
   }
 
-  /** Newest first. */
+  /** Mới nhất trước. */
   list(): Change[] {
     return [...this.changes].reverse()
   }
 
   /**
-   * A new conversation (/new, /clear, resume): files an earlier conversation created are no
-   * longer "the session's own" for auto mode. /undo still has them.
+   * Một cuộc hội thoại mới (/new, /clear, resume): các file do cuộc hội thoại trước tạo không còn
+   * là "của chính session" đối với auto mode nữa. /undo vẫn giữ chúng.
    */
   newConversation() {
     this.createdKeys.clear()
   }
 
-  /** The file was created by write_file during this conversation. */
+  /** File được write_file tạo trong cuộc hội thoại này. */
   createdThisRun(abs: string) {
     return this.createdKeys.has(samePathKey(abs))
   }
 
   /**
-   * Put change `n` back: restore the copy, or delete a file the tool created. Refuses (unless
-   * `force`) when the file changed after the tool wrote it, so later edits are not lost.
+   * Khôi phục thay đổi `n`: phục hồi bản sao, hoặc xoá file mà tool đã tạo. Từ chối (trừ khi
+   * `force`) khi file đã thay đổi sau khi tool ghi nó, để các chỉnh sửa sau đó không bị mất.
    */
   async undo(n: number, force = false): Promise<{ ok: string } | { error: string }> {
     const change = this.changes.find((c) => c.n === n)
@@ -111,7 +111,7 @@ export class FileHistory {
   }
 }
 
-/** Delete entries (history folders, saved tool output) older than `days` (best effort, at startup). */
+/** Xoá các mục (thư mục history, output tool đã lưu) cũ hơn `days` (cố gắng hết mức, lúc khởi động). */
 export async function pruneHistory(root: string, days = HISTORY_KEEP_DAYS, now = Date.now()) {
   let entries: string[]
   try {
@@ -125,7 +125,7 @@ export async function pruneHistory(root: string, days = HISTORY_KEEP_DAYS, now =
       const info = await stat(dir)
       if (now - info.mtimeMs > days * 86_400_000) await rm(dir, { recursive: true, force: true })
     } catch {
-      // another process may be using it
+      // có thể một tiến trình khác đang dùng nó
     }
   }
 }

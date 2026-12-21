@@ -16,21 +16,21 @@ export interface DeskToolDeps {
   engine: DeskEngine
   approvals: DeskApprovals
   playbooks: () => Playbook[]
-  /** How the current request opted into desk runs; undefined = it did not. */
+  /** Cách request hiện tại chủ động bật chạy desk; undefined = không bật. */
   optIn: () => DeskOptIn | undefined
   mode: () => PermissionMode
   config?: () => Promise<Config>
-  /** The effort levels of the desk agents' model, for the approval card (runtime: deskEffortLevels over the catalog). */
+  /** Các mức effort của model mà agent desk dùng, cho thẻ phê duyệt (runtime: deskEffortLevels trên catalog). */
   effortLevels?: (config: Config) => Promise<Effort[] | undefined>
 }
 
-/** One key per playbook (sang-loc → sang_loc) holding its typed args, plus the size. */
+/** Mỗi playbook một key (sang-loc → sang_loc) chứa các args có kiểu của nó, cộng với size. */
 type Input = { size?: DeskSize } & Record<string, unknown>
 
-/** The input key of a playbook: its name with _ (sang-loc → sang_loc). */
+/** Key đầu vào của một playbook: tên của nó với dấu _ (sang-loc → sang_loc). */
 export const keyOf = (name: string) => name.replace(/-/g, "_")
 
-/** The playbook the call chose (exactly one key set) and its arguments. */
+/** Playbook mà lời gọi đã chọn (đúng một key được đặt) và các tham số của nó. */
 export function chosen(playbooks: Playbook[], input: Input): { playbook: Playbook; args: unknown } {
   const set = playbooks.filter((p) => input[keyOf(p.meta.name)] !== undefined && input[keyOf(p.meta.name)] !== null)
   if (set.length !== 1) {
@@ -49,22 +49,22 @@ function describe(playbooks: Playbook[]) {
   ].join("\n")
 }
 
-/** A one-line summary of the arguments for the approval card. */
+/** Tóm tắt một dòng của các tham số cho thẻ phê duyệt. */
 export function argsSummary(playbook: Playbook, args: unknown): string {
   if (playbook.meta.summarize) return cleanLabel(playbook.meta.summarize(args as never), 80)
   return cleanLabel(JSON.stringify(args ?? {}), 80)
 }
 
 /**
- * desk_run: the main agent starts a playbook. The approval card shows unless the request opted
- * in (keyword, session mode, /<playbook>) AND the playbook was approved with "không hỏi lại"
- * before. Without an opt-in it always shows, whatever the permission mode: the tool is only
- * declared then because history called it before, and the model must not spend the day's
- * quota on its own.
+ * desk_run: agent chính khởi động một playbook. Thẻ phê duyệt sẽ hiện trừ khi request đã chủ động
+ * bật (từ khóa, chế độ session, /<playbook>) VÀ playbook đã được phê duyệt với "không hỏi lại"
+ * từ trước. Không có chủ động bật thì thẻ luôn hiện, dù permission mode là gì: khi đó tool chỉ
+ * được khai báo vì lịch sử đã gọi nó trước đây, và model không được tự ý tiêu quota
+ * của cả ngày.
  */
 export function deskRunTool(deps: DeskToolDeps): ToolDef<Input> {
   const playbooks = deps.playbooks()
-  // Each playbook's args as a typed key: providers (Gemini) and the model see the real schema.
+  // Args của mỗi playbook là một key có kiểu: provider (Gemini) và model thấy được schema thật.
   const shape = Object.fromEntries(playbooks.map((p) => [keyOf(p.meta.name), p.meta.args.optional().describe(`Run ${p.meta.name}`)]))
   return {
     name: DESK_RUN,
@@ -76,14 +76,14 @@ export function deskRunTool(deps: DeskToolDeps): ToolDef<Input> {
     readOnly: true,
     unlocked: true,
     timeoutMs: 0,
-    // Only an opted-in request sees it (RunOptions.preload): never in tool_search results.
+    // Chỉ request đã chủ động bật mới thấy nó (RunOptions.preload): không bao giờ có trong kết quả tool_search.
     onDemand: true,
     summarize: (input) => `${DESK_RUN}(${playbooks.filter((p) => input[keyOf(p.meta.name)] !== undefined).map((p) => p.meta.name).join(", ")})`,
     async prepare(input, ctx): Promise<DeskDecision> {
       const config = await (deps.config ?? loadConfig)()
       const settings = deskSettings(config)
       const { playbook, args } = chosen(playbooks, input)
-      // Validates the arguments too: bad ones go back to the model before anyone is asked.
+      // Đồng thời kiểm tra các tham số: tham số sai được trả lại cho model trước khi hỏi bất kỳ ai.
       const estimates = {} as Record<DeskSize, Estimate>
       for (const size of DESK_SIZES) {
         const { agents, requests } = await deps.engine.estimate(playbook.meta.name, args, size)
@@ -112,7 +112,7 @@ export function deskRunTool(deps: DeskToolDeps): ToolDef<Input> {
         },
         ctx.signal,
       )
-      // ▸▸ auto with an opt-in asks once per playbook (Claude Code: first workflow launch only).
+      // ▸▸ auto với chủ động bật sẽ hỏi một lần cho mỗi playbook (Claude Code: chỉ ở lần khởi chạy workflow đầu tiên).
       return optIn && deps.mode() === "auto" && decision.run ? { ...decision, remember: true } : decision
     },
     async execute(input, ctx) {
@@ -123,8 +123,8 @@ export function deskRunTool(deps: DeskToolDeps): ToolDef<Input> {
       if (decision.remember) {
         await saveConfig((current) => ({ desk: { ...current.desk, approved: [...new Set([...(current.desk?.approved ?? []), name])] } }))
       }
-      // The card proposes desk.effort; only a level the user changed there belongs to this run
-      // (an inherited one follows desk.effort on resume).
+      // Thẻ đề xuất desk.effort; chỉ một mức mà người dùng đã đổi ở đó mới thuộc về lần chạy này
+      // (mức kế thừa sẽ đi theo desk.effort khi resume).
       const inherited = deskSettings(await (deps.config ?? loadConfig)()).effort
       const effort = decision.effort === inherited ? undefined : decision.effort
       const { id } = await deps.engine.start(name, args, { size: decision.size, effort })

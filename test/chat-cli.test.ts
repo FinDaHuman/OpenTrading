@@ -6,9 +6,9 @@ import os from "node:os"
 import path from "node:path"
 import { openMemoryStore } from "../src/core/memory/store/open"
 
-// The provider check without the TUI (`bun src/core/chat.ts "…"`): a source that fails to read must stop
-// it with an error before anything is sent. No provider is configured in the temp home, so a request
-// would first fail with "Chưa kết nối provider": the hold must come before that.
+// Kiểm tra provider không cần TUI (`bun src/core/chat.ts "…"`): một nguồn đọc thất bại phải dừng
+// nó bằng một lỗi trước khi gửi bất cứ thứ gì. Không có provider nào được cấu hình trong home tạm, nên một request
+// sẽ thất bại trước với "Chưa kết nối provider": việc chặn phải xảy ra trước đó.
 const repo = path.join(import.meta.dir, "..")
 let home = ""
 beforeEach(async () => {
@@ -20,7 +20,7 @@ afterEach(async () => {
 
 async function chat(question: string) {
   const env: Record<string, string | undefined> = { ...process.env, OPENTRADING_HOME: home, NO_COLOR: "1" }
-  // No key from the developer's environment may turn this into a real request.
+  // Không key nào từ môi trường của lập trình viên được biến việc này thành một request thật.
   for (const name of Object.keys(env)) if (/API_KEY$|_TOKEN$/.test(name)) delete env[name]
   const child = Bun.spawn([process.execPath, path.join(repo, "src", "core", "chat.ts"), question], {
     cwd: repo,

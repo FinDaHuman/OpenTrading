@@ -4,9 +4,9 @@ import { NPM_PACKAGE, checkForUpdate, detectInstall, removeOldBinaries, updateCh
 import { notify } from "./notify"
 
 /**
- * On TUI start (binary installs only): clear what a Windows update left behind, then look up the
- * latest release at most once a day and say so in a toast. Runs in the background; silent on
- * any failure.
+ * Khi TUI khởi động (chỉ với bản cài dạng binary): dọn những gì một lần cập nhật trên Windows để lại, rồi tra
+ * bản phát hành mới nhất tối đa một lần mỗi ngày và báo điều đó bằng một toast. Chạy ở nền; im lặng khi
+ * có bất kỳ lỗi nào.
  */
 export async function announceUpdate(config: Config, deps: { install?: Install; version?: string; fetch?: Fetch } = {}) {
   const install = deps.install ?? detectInstall()

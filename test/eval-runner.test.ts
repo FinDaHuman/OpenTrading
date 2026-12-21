@@ -8,7 +8,7 @@ import { chunkFor, sse } from "./helpers/chat"
 
 const temp = tempDirs()
 
-// Isolated state dir before core modules read it.
+// Thư mục state riêng biệt trước khi các module lõi đọc nó.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-eval-"))
 process.env.OPENTRADING_HOME = home
 process.env.OPENTRADING_RETRY_SCALE = "0"
@@ -37,15 +37,15 @@ const CATALOG = {
 
 type Body = { stream?: boolean; messages: { role: string; content?: unknown }[]; tools?: { function: { name: string } }[]; tool_choice?: unknown }
 const bodies: Body[] = []
-/** Streamed requests fail with this status instead of answering. */
+/** Các request dạng stream thất bại với status này thay vì trả lời. */
 let failStatus: number | undefined
-/** The first answer invents figures with no tool call, so the stop gate sends it back. */
+/** Câu trả lời đầu tiên bịa ra số liệu mà không có tool call, nên cổng dừng (stop gate) gửi nó trở lại. */
 let invent = false
-/** Requests get no answer until they are aborted. */
+/** Các request không nhận được câu trả lời cho đến khi bị hủy (abort). */
 let hang = false
-/** Streamed requests fail with 429 this many times, then work. */
+/** Các request dạng stream thất bại với 429 bấy nhiêu lần, sau đó mới chạy được. */
 let failFirst = 0
-/** Shell commands the model sends, one per request, before it answers. */
+/** Các lệnh shell mà model gửi, mỗi request một lệnh, trước khi nó trả lời. */
 let commands: string[] | undefined
 let failedSourceCalls = false
 
@@ -203,7 +203,7 @@ test("questions share nothing: refs restart and each repeat is traced on its own
   const { events } = await run([question("q1"), question("q2")], 2)
   expect(of(events, "answer").map((a) => `${a.q}#${a.rep}`)).toEqual(["q1#1", "q2#1", "q1#2", "q2#2"])
   expect(bodies.filter((b) => b.messages.filter((m) => m.role === "user").length > 2)).toEqual([])
-  // Stored by the last question's tool, under that question's session.
+  // Được lưu bởi tool của câu hỏi cuối cùng, dưới session của câu hỏi đó.
   expect(recallResult("r1")?.session).toBe("q2#2")
 })
 
@@ -273,7 +273,7 @@ test("the gate goes back to refusing when the run ends", async () => {
 
 test("a shell call's result line says what became of the command, and the metrics add it up (issue #268)", async () => {
   const math = process.platform === "win32" ? "(128.4/112-1)*100" : `awk 'BEGIN{printf "%.2f\\n", (128.4/112-1)*100}'`
-  // Arithmetic that runs unasked, arithmetic in a form the grammar refuses, a program nobody can approve.
+  // Phép tính chạy mà không cần hỏi, phép tính ở dạng mà grammar từ chối, một chương trình không ai có thể duyệt.
   commands = [math, 'python -c "print(128.4/112)"', "python tinh.py"]
   const asked = { id: "q1", group: "A" as const, question: "FPT từ 112 lên 128,4 là tăng bao nhiêu %?", now: "2026-03-10T10:00:00+07:00" }
   const { events } = await run(parseQuestions(JSON.stringify([asked])))
@@ -285,12 +285,12 @@ test("a shell call's result line says what became of the command, and the metric
   const m = shellMetrics(readTrace(events.map((e) => JSON.stringify(e)).join("\n")))
   expect(m).toMatchObject({ attempts: 1, commands: 3, attempts_with_shell: 1, attempts_with_run: 1, attempts_all_refused: 0, self_computed: 1 })
   expect(m.routes).toEqual({ math: 1, "read-only": 0, approved: 0, "near-miss": 1, denied: 1, error: 0 })
-  // The command that ran and the one refused as arithmetic each typed 128.4 and 112, both in the question (100 and 1 are constants).
+  // Lệnh đã chạy và lệnh bị từ chối vì là phép tính đều gõ 128.4 và 112, cả hai đều có trong câu hỏi (100 và 1 là hằng số).
   expect(m.operands).toEqual({ total: 4, traced: 4, untraced: [] })
 })
 
 test("a shell call with broken arguments is traced as an error and the question still ends with its answer", async () => {
-  // Issue #268 had shell calls whose arguments were not valid: measuring them must not end the question.
+  // Issue #268 có các shell call với đối số không hợp lệ: việc đo chúng không được làm kết thúc câu hỏi.
   commands = [undefined as unknown as string]
   const { events } = await run(parseQuestions(JSON.stringify([question("q1")])))
   expect(of(events, "tool_result").map((r) => r.shell?.route)).toEqual(["error"])
@@ -302,14 +302,14 @@ test("--yolo: a tool that would ask runs unanswered, and the header records the 
   for (const yolo of [false, true]) {
     const runtime = initRuntime({ home, cwd: home, skills: () => [] })
     let ran = 0
-    // Not read-only: without --yolo the unattended list refuses it.
+    // Không phải chỉ đọc: nếu không có --yolo thì danh sách chạy không giám sát từ chối nó.
     runtime.registry.register({ name: "fake_quote", description: "Giá giả", input: z.object({}), readOnly: false, permissionScope: "fake@1", execute: async () => (ran++, "64,27") })
     const events: TraceEvent[] = []
     const target = await resolveTarget({ provider: "groq", model: "tooly" })
     await runEval({ runtime, skills: [], target, questions: parseQuestions(JSON.stringify([question("q1")])), write: (e) => events.push(e), version: "0.0.0", yolo })
     expect(of(events, "run")[0]!.permission_mode).toBe(yolo ? "bypass" : "read-only")
     expect(ran).toBe(yolo ? 1 : 0)
-    // The gate goes back to refusing when the run ends, --yolo or not.
+    // Cổng duyệt quay lại từ chối khi lần chạy kết thúc, dù có --yolo hay không.
     expect(runtime.permissions.mode).toBe("read-only")
     runtime.permissions.setMode("bypass")
     expect(runtime.permissions.mode).toBe("read-only")
@@ -339,7 +339,7 @@ test("--memory notebook: each question gets an empty notebook (guide in the prom
     }
     expect(opened).toEqual([memory, memory])
   }
-  // The home is shared by this file's tests: no notebook left behind for the constraints reader.
+  // Thư mục home được dùng chung bởi các test của file này: không để lại notebook nào cho trình đọc constraints.
   for (const suffix of ["", "-wal", "-shm"]) await rm(path.join(home, `memory.db${suffix}`), { force: true })
 })
 
@@ -419,7 +419,7 @@ test("#338: --effort is written into the run's own config, for its model, and --
   expect(JSON.parse(await readFile(path.join(to, "config.json"), "utf8"))).toEqual({ provider: "groq", model: "tooly", efforts: { groq: { tooly: "high" } } })
   expect(await readFile(path.join(to, "INVESTOR.md"), "utf8")).toBe("Hồ sơ cố định: dài hạn, ngân hàng")
   expect(investorSha256).toBe(new Bun.CryptoHasher("sha256").update("Hồ sơ cố định: dài hạn, ngân hàng").digest("hex"))
-  // Without the flags: no effort, no profile, whatever the user's own config says.
+  // Không có các flag: không có effort, không có profile, bất kể config riêng của người dùng nói gì.
   expect(await prepareHome(from, to, { provider: "groq", model: "tooly" })).toEqual({})
   await rm(from, { recursive: true, force: true })
   await rm(to, { recursive: true, force: true })

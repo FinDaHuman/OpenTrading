@@ -23,16 +23,16 @@ test("cache lifetimes only where known: Anthropic, Gemini, OpenRouter by vendor;
 test("the expiry note: after the lifetime, for a provider that cached; never while busy or without evidence", () => {
   const base = { now: 7 * MIN, lastRequest: cached, ttl: 5 * MIN, busy: false, contextTokens: 41_036 }
   expect(cacheExpiryNotice(base)).toBe("Cache có thể đã hết hạn (7 phút không gửi, TTL 5 phút): lượt tới gửi ~41k token uncached · /compact để giảm")
-  // Still inside the lifetime.
+  // Vẫn còn trong thời gian sống.
   expect(cacheExpiryNotice({ ...base, now: 4 * MIN })).toBeUndefined()
-  // A turn running uses the cache right now.
+  // Một lượt đang chạy thì đang dùng cache ngay lúc này.
   expect(cacheExpiryNotice({ ...base, busy: true })).toBeUndefined()
-  // No known lifetime: no guess.
+  // Không biết thời gian sống: không đoán.
   expect(cacheExpiryNotice({ ...base, ttl: undefined })).toBeUndefined()
-  // The provider never read or wrote the cache (OpenRouter reports 0 when it says nothing).
+  // Provider chưa bao giờ đọc hay ghi cache (OpenRouter báo 0 khi nó không nói gì).
   expect(cacheExpiryNotice({ ...base, lastRequest: { at: 0, input: 41_036, cacheRead: 0, noCache: 41_036 } })).toBeUndefined()
   expect(cacheExpiryNotice({ ...base, lastRequest: undefined })).toBeUndefined()
-  // A cache write alone is evidence too; without a status-bar size the request's own input is used.
+  // Chỉ riêng một lần ghi cache cũng là bằng chứng; khi không có kích thước trên thanh trạng thái thì dùng chính input của request.
   expect(cacheExpiryNotice({ ...base, contextTokens: undefined, lastRequest: { at: 0, input: 9_000, cacheWrite: 8_000 } })).toContain("~9k token uncached")
 })
 

@@ -16,9 +16,9 @@ import {
 } from "./types"
 
 /**
- * The decision log: append-only, on this machine only. A decision records the thesis version the
- * user was looking at (given by the form, not looked up at write time) and the constraint-set
- * counter, both inside the same transaction as the insert. There is deliberately no update.
+ * Nhật ký quyết định: chỉ ghi thêm, chỉ trên máy này. Một quyết định ghi lại version thesis mà
+ * người dùng đang xem (do form đưa vào, không tra cứu lúc ghi) và bộ đếm tập ràng buộc,
+ * cả hai trong cùng transaction với lệnh insert. Cố ý không có update.
  */
 
 interface Row {
@@ -41,7 +41,7 @@ const row = (db: Database, id: number) => db.query("SELECT * FROM decisions WHER
 
 function toDecision(db: Database, r: Row): Decision | DeletedEntry {
   if (r.deleted_at) return { id: r.id, deleted: true, deletedAt: r.deleted_at }
-  // The basis is a reference only: when the thesis was deleted, it reads as deleted instead of keeping the text.
+  // Cơ sở chỉ là một tham chiếu: khi thesis đã bị xoá, nó hiện là đã xoá thay vì giữ văn bản.
   const basis =
     r.thesis_version === null
       ? ("none" as const)
@@ -67,7 +67,7 @@ function toDecision(db: Database, r: Row): Decision | DeletedEntry {
 export function decisionReads(ctx: StoreContext) {
   const { db } = ctx
   return {
-    /** Every decision, deleted ones as bare ids: the user's own log in /memory. Never for the model. */
+    /** Mọi quyết định, các quyết định đã xoá chỉ còn id: nhật ký riêng của người dùng trong /memory. Không bao giờ dành cho model. */
     decisions(): (Decision | DeletedEntry)[] {
       return ctx.read(() =>
         (db.query("SELECT * FROM decisions ORDER BY id").all() as Row[]).map((r) => toDecision(db, r)),
@@ -135,7 +135,7 @@ export function decisionWrites(ctx: StoreContext) {
       })
     },
 
-    /** Logical delete: the content goes, the id stays. Decisions have no versions, so no version mark. */
+    /** Xoá logic: nội dung bị xoá, id vẫn giữ. Quyết định không có version, nên không có dấu version. */
     deleteDecision(id: number): void {
       ctx.write(() => {
         const r = row(db, id)

@@ -4,20 +4,20 @@ import { readJson, updateJson } from "../store"
 import type { ServerConfig } from "./config"
 
 /**
- * A `.mcp.json` inside a repo can make us spawn arbitrary commands, so project servers
- * need a one-time approval. The approval is bound to the project path, the server name
- * and what it runs — editing the command or URL asks again.
+ * Một `.mcp.json` bên trong repo có thể khiến ta chạy lệnh tùy ý, nên các server của project
+ * cần được phê duyệt một lần. Phê duyệt gắn với đường dẫn project, tên server
+ * và thứ nó chạy — sửa lệnh hoặc URL sẽ hỏi lại.
  */
 type TrustFile = Record<string, { approvedAt: string }>
 
 /**
- * Everything that decides what code runs. `env` and `cwd` count too: NODE_OPTIONS,
- * PYTHONPATH or a different working directory can make the same command run other code.
- * Uses the raw (unexpanded) config, so rotating a secret in the environment does not re-ask.
+ * Mọi thứ quyết định code nào được chạy. `env` và `cwd` cũng tính: NODE_OPTIONS,
+ * PYTHONPATH hoặc một thư mục làm việc khác có thể khiến cùng một lệnh chạy code khác.
+ * Dùng config gốc (chưa expand), nên việc xoay vòng một secret trong môi trường không hỏi lại.
  */
 export function fingerprint(config: ServerConfig) {
-  // Headers (including `${VAR}` placeholders) count: a header can send a stored secret to
-  // the URL, so changing which secret goes where must ask again.
+  // Header (kể cả placeholder `${VAR}`) cũng tính: một header có thể gửi secret đã lưu tới
+  // URL, nên thay đổi secret nào đi đâu phải hỏi lại.
   const what =
     "url" in config
       ? {

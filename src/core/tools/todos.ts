@@ -4,21 +4,21 @@ import { compactCarry, isCompactMarker } from "../compact-marker"
 
 export const TODO_WRITE = "todo_write"
 /**
- * First words of every successful todo_write result; the TUI keys its one-line summary on it.
- * The result reads as an instruction, not as prose an answer could reuse: the old "Đã cập nhật
- * việc cần làm: 1/3 xong" was copied into answers, then became a whole answer (29/10).
+ * Những từ đầu tiên của mọi kết quả todo_write thành công; TUI dựa vào nó để hiển thị bản tóm tắt một dòng.
+ * Kết quả được đọc như một chỉ dẫn, không phải văn xuôi mà câu trả lời có thể dùng lại: câu cũ "Đã cập nhật
+ * việc cần làm: 1/3 xong" từng bị chép vào câu trả lời, rồi trở thành cả một câu trả lời (29/10).
  */
 export const TODO_PREFIX = "[todo_write] Saved"
-/** The prefix from 29/10 to 16/11/2026 (Vietnamese tool text), still in saved sessions. */
+/** Prefix từ 29/10 tới 16/11/2026 (văn bản tool tiếng Việt), vẫn còn trong các session đã lưu. */
 export const VI_TODO_PREFIX = "[todo_write] Đã lưu"
-/** The prefix before 29/10, still in saved sessions. */
+/** Prefix trước 29/10, vẫn còn trong các session đã lưu. */
 export const LEGACY_TODO_PREFIX = "Đã cập nhật việc cần làm"
 /**
- * Set on the turn's last assistant message when the model answered but left items of a list it
- * touched that turn open (retireLeftTodos). The harness retires the list — no longer recited
- * or pinned, so the next question is not answered against an old checklist — but never
- * marks an item done for the model: the items are recorded as unconfirmed, as they were.
- * A provider ignores a namespace it does not own, so the model never sees it (test/harness-marks.test.ts).
+ * Được đặt trên message assistant cuối cùng của lượt khi model đã trả lời nhưng để mở các mục của một danh sách
+ * mà nó đã động tới trong lượt đó (retireLeftTodos). Harness cho danh sách nghỉ — không còn được nhắc lại
+ * hay ghim, nên câu hỏi tiếp theo không bị trả lời theo một checklist cũ — nhưng không bao giờ
+ * đánh dấu một mục là xong thay cho model: các mục được ghi lại là chưa xác nhận, đúng như trạng thái của chúng.
+ * Provider bỏ qua một namespace mà nó không sở hữu, nên model không bao giờ thấy nó (test/harness-marks.test.ts).
  */
 export const HARNESS_OPTIONS = "opentrading"
 export type HarnessMarks = { retiredTodos?: Todo[] }
@@ -38,7 +38,7 @@ export const TodoWriteInput = z.object({
 })
 export type TodoWriteInput = z.infer<typeof TodoWriteInput>
 
-/** Rules the schema cannot express; each message tells the model how to fix the call. */
+/** Các luật mà schema không diễn đạt được; mỗi message nói cho model cách sửa lần gọi. */
 export function todoProblems(todos: readonly Todo[]): string[] {
   const problems: string[] = []
   const running = todos.filter((t) => t.status === "in_progress").length
@@ -58,7 +58,7 @@ export const todoMark = (status: TodoStatus) => MARK[status]
 
 export const renderTodos = (todos: readonly Todo[]) => todos.map((t) => `${MARK[t.status]} ${t.content}`).join("\n")
 
-/** Done out of the items still in scope (cancelled ones do not count). */
+/** Số mục đã xong trên số mục còn trong phạm vi (các mục đã hủy không tính). */
 export function todoProgress(todos: readonly Todo[]) {
   const scope = todos.filter((t) => t.status !== "cancelled")
   return { done: scope.filter((t) => t.status === "completed").length, total: scope.length }
@@ -69,15 +69,15 @@ export const hasOpenTodos = (todos: readonly Todo[]) => todos.some((t) => t.stat
 type Part = { type: string; toolCallId?: string; toolName?: string; input?: unknown; output?: { type?: string } }
 
 /**
- * A list the model has not touched for this many user turns belongs to an earlier question:
- * it is no longer recited or pinned, so it cannot pull a new question back to old work.
+ * Một danh sách mà model không động tới sau ngần ấy lượt người dùng thuộc về một câu hỏi trước đó:
+ * nó không còn được nhắc lại hay ghim, nên không thể kéo một câu hỏi mới quay về việc cũ.
  */
 export const TODO_STALE_TURNS = 2
 
 /**
- * The todo list as of the last successful todo_write call in history, or [] once it is
- * stale. Derived from history alone (like loadedTools), so it survives --resume and empties
- * with /new.
+ * Danh sách todo tính tới lần gọi todo_write thành công cuối cùng trong lịch sử, hoặc [] khi nó
+ * đã cũ. Chỉ suy ra từ lịch sử (giống loadedTools), nên nó tồn tại qua --resume và được làm rỗng
+ * bằng /new.
  */
 export function currentTodos(messages: readonly ModelMessage[]): Todo[] {
   const calls = new Map<string, unknown>()
@@ -86,7 +86,7 @@ export function currentTodos(messages: readonly ModelMessage[]): Todo[] {
   for (const message of messages) {
     if (message.role === "user") userTurnsSince++
     if (message.role === "assistant" && harnessMarks(message).retiredTodos) current = []
-    // The list in force when the history was compacted (its todo_write calls were summarized).
+    // Danh sách có hiệu lực khi lịch sử được compact (các lần gọi todo_write của nó đã được tóm tắt).
     if (isCompactMarker(message)) {
       const carried = z.array(Todo).safeParse(compactCarry(message).todos)
       if (carried.success) {
@@ -110,13 +110,13 @@ export function currentTodos(messages: readonly ModelMessage[]): Todo[] {
   return userTurnsSince >= TODO_STALE_TURNS ? [] : current
 }
 
-/** The harness's own marks on a message (never sent to a provider's model). */
+/** Các dấu riêng của harness trên một message (không bao giờ gửi tới model của provider). */
 export function harnessMarks(message: ModelMessage): HarnessMarks {
   const marks = (message.providerOptions as Record<string, unknown> | undefined)?.[HARNESS_OPTIONS]
   return marks && typeof marks === "object" ? (marks as HarnessMarks) : {}
 }
 
-/** Whether this turn's messages hold a successful todo_write (the model touched its list). */
+/** Các message của lượt này có chứa một todo_write thành công không (model đã động tới danh sách của nó). */
 export function touchedTodos(messages: readonly ModelMessage[]): boolean {
   return messages.some(
     (m) =>
@@ -127,9 +127,9 @@ export function touchedTodos(messages: readonly ModelMessage[]): boolean {
 }
 
 /**
- * The turn's messages with the list retired when the model answered but left items open in a
- * list it touched this turn; `left` is what it left (unconfirmed, not done). Untouched lists from
- * earlier turns are left alone (TODO_STALE_TURNS retires them).
+ * Các message của lượt với danh sách đã cho nghỉ khi model trả lời nhưng để mở các mục trong một
+ * danh sách mà nó đã động tới trong lượt này; `left` là những gì nó để lại (chưa xác nhận, chưa xong). Các danh sách
+ * không được động tới từ các lượt trước được để nguyên (TODO_STALE_TURNS cho chúng nghỉ).
  */
 export function retireLeftTodos(history: readonly ModelMessage[], turn: ModelMessage[]): { messages: ModelMessage[]; left: Todo[] } {
   if (!touchedTodos(turn)) return { messages: turn, left: [] }
@@ -141,7 +141,7 @@ export function retireLeftTodos(history: readonly ModelMessage[], turn: ModelMes
   return { messages: [...turn.slice(0, index), marked, ...turn.slice(index + 1)], left }
 }
 
-/** What the user is told about a retired list: the items stay unconfirmed, never done. */
+/** Những gì người dùng được báo về một danh sách đã cho nghỉ: các mục vẫn chưa xác nhận, không bao giờ là xong. */
 export function retiredNote(left: readonly Todo[]): string {
   const items = left.map((t) => `${MARK[t.status]} ${t.content}`).join("; ")
   return `Model trả lời nhưng chưa đóng ${left.length} việc trong danh sách: ${items}. Đã gỡ danh sách; các việc này CHƯA được xác nhận là xong.`

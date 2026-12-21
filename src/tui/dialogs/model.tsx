@@ -18,8 +18,8 @@ type Choice = ModelChoice | "manual"
 let saving = Promise.resolve()
 
 /**
- * Remember the preferences; a failed write is said, not thrown (the switch itself worked).
- * Writes go one after another: two renames onto model.json at once can fail on Windows.
+  * Ghi nhớ các tuỳ chọn; một lần ghi thất bại sẽ được báo, không ném lỗi (bản thân việc chuyển đã thành công).
+  * Các lần ghi đi lần lượt: hai lần rename vào model.json cùng lúc có thể thất bại trên Windows.
  */
 function persist() {
   saving = saving.then(async () => {
@@ -32,10 +32,10 @@ function persist() {
   return saving
 }
 
-/** Resolves once every preference write started so far has finished (tests clean up after it). */
+/** Resolve khi mọi lần ghi tuỳ chọn đã bắt đầu cho đến giờ đều xong (các test dọn dẹp sau đó). */
 export const modelPrefsSaved = () => saving
 
-/** A model as effort.ts needs it; undefined when its provider is not in the catalog. */
+/** Một model theo dạng effort.ts cần; undefined khi provider của nó không có trong catalog. */
 function targetOf(ref: ModelRef): { provider: CatalogProvider; model: string } | undefined {
   const provider = state.catalog[ref.provider] as CatalogProvider | undefined
   return provider ? { provider, model: ref.model } : undefined
@@ -43,7 +43,7 @@ function targetOf(ref: ModelRef): { provider: CatalogProvider; model: string } |
 
 type Level = Effort | "auto"
 
-/** 12:45 today, 14/12 12:45 another day. */
+/** 12:45 cho hôm nay, 14/12 12:45 cho ngày khác. */
 export function catalogTime(at: number, now = Date.now()) {
   const d = new Date(at)
   const two = (n: number) => String(n).padStart(2, "0")
@@ -51,7 +51,7 @@ export function catalogTime(at: number, now = Date.now()) {
   return new Date(now).toDateString() === d.toDateString() ? time : `${two(d.getDate())}/${two(d.getMonth() + 1)} ${time}`
 }
 
-/** The line under the model list: how old the catalog is, a download running, or why it failed. */
+/** Dòng dưới danh sách model: catalog đã cũ bao lâu, một lần tải đang chạy, hoặc vì sao nó thất bại. */
 export function catalogLine(status: CatalogStatus, loading: boolean) {
   const when = status.fetchedAt !== undefined ? catalogTime(status.fetchedAt) : undefined
   if (loading) return "Đang tải danh mục model từ models.dev…"
@@ -60,9 +60,9 @@ export function catalogLine(status: CatalogStatus, loading: boolean) {
 }
 
 /**
- * The effort step of /model: auto and the levels this model takes. The level saved for this
- * model is highlighted; enter on it before moving saves nothing (Claude Code's picker writes
- * only once the user moved).
+  * Bước effort của /model: auto và các mức mà model này nhận. Mức đã lưu cho model
+  * này được tô sáng; enter trên nó trước khi di chuyển sẽ không lưu gì (picker của Claude Code chỉ ghi
+  * khi người dùng đã di chuyển).
  */
 function EffortStep(props: { model: ModelRef; onPick: (effort?: { level: Effort | undefined }) => void }) {
   const target = targetOf(props.model)!
@@ -96,10 +96,10 @@ function EffortStep(props: { model: ModelRef; onPick: (effort?: { level: Effort 
 }
 
 /**
- * /model, after opencode's model dialog: ★ favourites, recent models, then each connected
- * provider under its own heading. ctrl+f stars the highlighted model, ←/→ jump between
- * groups, typing filters across all of them (shortcut groups hide meanwhile). Enter on a
- * model with effort levels goes on to {@link EffortStep}; esc there comes back to the list.
+  * /model, theo hộp thoại model của opencode: ★ yêu thích, model gần đây, rồi mỗi
+  * provider đã kết nối dưới tiêu đề riêng của nó. ctrl+f gắn sao cho model đang tô sáng, ←/→ nhảy giữa
+  * các nhóm, gõ phím để lọc trên tất cả các nhóm (trong lúc đó các nhóm lối tắt bị ẩn). Enter trên một
+  * model có các mức effort sẽ chuyển sang {@link EffortStep}; esc ở đó quay lại danh sách.
  */
 export function ModelDialog() {
   const [manual, setManual] = createSignal(false)
@@ -111,14 +111,14 @@ export function ModelDialog() {
   const current = () => (state.provider && state.model ? { provider: state.provider, model: state.model } : undefined)
   const items = createMemo(() => modelChoices({ prefs: state.modelPrefs, current: current() }))
 
-  // The list as it was when a model went on to the effort step: esc there comes back to it.
+  // Danh sách như lúc một model chuyển sang bước effort: esc ở đó quay lại nó.
   let listFilter = initialFilter
   let listKey: string | undefined
   const [effortFor, setEffortFor] = createSignal<ModelRef>()
 
   /**
-   * A model with more than one effort level goes on to the effort step first (Codex's
-   * reasoning popup; config `ui.askEffort` turns it off); nothing is saved until then.
+    * Một model có nhiều hơn một mức effort sẽ chuyển sang bước effort trước (giống popup
+    * reasoning của Codex; config `ui.askEffort` tắt nó đi); không gì được lưu cho đến lúc đó.
    */
   function choose(choice: Choice) {
     if (choice === "manual") return setManual(true)
@@ -133,13 +133,13 @@ export function ModelDialog() {
   }
 
   /**
-   * Switch to `ref`; `effort` only when the user picked a level (undefined = auto), saved for
-   * that model. Without one the model runs at the level it already has saved.
+    * Chuyển sang `ref`; `effort` chỉ khi người dùng đã chọn một mức (undefined = auto), được lưu cho
+    * model đó. Nếu không có, model chạy ở mức nó đã lưu sẵn.
    */
   async function apply(ref: ModelRef, effort?: { level: Effort | undefined }) {
     const target = targetOf(ref)
     const saved = await saveConfig((c) => ({ ...ref, ...(effort && target ? withEffort(c, target, effort.level) : {}) }))
-    // Another model caches nothing of this conversation yet.
+    // Một model khác chưa cache gì của cuộc hội thoại này.
     const changed = ref.provider !== state.provider || ref.model !== state.model
     setState({ provider: ref.provider, model: ref.model, modelPrefs: withRecent(state.modelPrefs, ref), ...(changed ? NO_CACHE_USAGE : {}) })
     syncEffort(saved)
@@ -151,12 +151,12 @@ export function ModelDialog() {
   }
 
   /**
-   * Bring the catalog up to date: on open only when the copy is an hour old (or another `ot`
-   * wrote a newer one), on ctrl+r always. The list follows through app.tsx's onCatalogChange;
-   * this says what came of it.
+    * Cập nhật catalog: khi mở chỉ khi bản sao đã cũ một giờ (hoặc một `ot` khác
+    * đã ghi bản mới hơn), khi bấm ctrl+r thì luôn luôn. Danh sách cập nhật theo qua onCatalogChange của app.tsx;
+    * phần này cho biết kết quả ra sao.
    */
   async function reloadCatalog(force: boolean) {
-    // On open most refreshes download nothing: "Đang tải…" only once one takes a moment.
+    // Khi mở, phần lớn các lần làm mới không tải gì: "Đang tải…" chỉ hiện khi một lần mất chút thời gian.
     const shown = setTimeout(() => setLoading(true), force ? 0 : 150)
     const result = await refreshCatalog({ force })
     clearTimeout(shown)
@@ -174,7 +174,7 @@ export function ModelDialog() {
     } else if (force) say(result.changed ? "Đã tải lại danh mục, không có model mới." : "Danh mục model đã mới nhất.", "success", 2500)
   }
   onMount(() => void reloadCatalog(false))
-  // A download a turn started may land while the list is open: the line says the new time.
+  // Một lần tải do một lượt khởi động có thể xong khi danh sách đang mở: dòng này hiển thị thời gian mới.
   onCleanup(onCatalogChange(() => setStatus(catalogStatus())))
 
   function star(ref: ModelRef) {
@@ -187,8 +187,8 @@ export function ModelDialog() {
   const [manualError, setManualError] = createSignal<string>()
 
   /**
-   * Manual entry is `provider/model-id`, or just `model-id` for the current provider. Input
-   * with no model id keeps the dialog open with the reason; nothing is saved.
+    * Nhập tay là `provider/model-id`, hoặc chỉ `model-id` cho provider hiện tại. Input
+    * không có model id giữ hộp thoại mở kèm lý do; không gì được lưu.
    */
   function chooseManual(text: string) {
     const value = text.trim()
@@ -197,7 +197,7 @@ export function ModelDialog() {
     const head = slash > 0 ? value.slice(0, slash).trim() : ""
     const connected = head && state.connected.includes(head)
     const model = (connected ? value.slice(slash + 1) : value).trim()
-    // "groq/", "/" or "a/": no model id left to save.
+    // "groq/", "/" hoặc "a/": không còn model id nào để lưu.
     if (!model || model.startsWith("/") || model.endsWith("/")) {
       return setManualError(`Thiếu model id${connected ? ` sau "${head}/"` : ""}. Dạng provider/model-id.`)
     }
@@ -266,7 +266,7 @@ export function ModelDialog() {
                 if (!loading()) void reloadCatalog(true)
                 return true
               }
-              // ctrl+f would move the filter's cursor (emacs forward-char): it stars instead.
+              // ctrl+f sẽ di chuyển con trỏ của bộ lọc (emacs forward-char): thay vào đó nó gắn sao.
               if (evt.name !== "f") return false
               evt.preventDefault()
               if (highlighted && highlighted !== "manual") star({ provider: highlighted.provider, model: highlighted.model })

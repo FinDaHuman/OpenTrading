@@ -1,9 +1,9 @@
 /**
- * Structured chart payload the TUI renders as a coloured chart box.
+ * Payload biểu đồ có cấu trúc mà TUI render thành một khung biểu đồ có màu.
  *
- * Core never imports UI code: this is plain JSON, consumed by
- * src/tui/ui/chart-box.tsx. The model only ever sees the text `output`
- * (see modelOutput in registry.ts), so carrying this costs zero tokens.
+ * Core không bao giờ import code UI: đây là JSON thuần, được dùng bởi
+ * src/tui/ui/chart-box.tsx. Model chỉ thấy văn bản `output`
+ * (xem modelOutput trong registry.ts), nên mang theo phần này tốn 0 token.
  */
 export type ChartBar = { o: number; h: number; l: number; c: number; v?: number }
 export type ChartPoint = { x: number; y: number }
@@ -22,8 +22,8 @@ export type ChartData =
   | { kind: "depth"; symbol?: string; bids: ChartLevel[]; asks: ChartLevel[]; depth?: number; unit?: string }
 
 /**
- * Change over a chart's period, in %: first close to last close, the same base for the
- * candle summary, the candle header and chart_compare. Undefined when the base is 0.
+ * Mức thay đổi trong kỳ của một biểu đồ, tính bằng %: từ giá đóng cửa đầu tiên đến giá đóng cửa cuối cùng, cùng gốc cho
+ * tóm tắt nến, tiêu đề nến và chart_compare. Undefined khi gốc bằng 0.
  */
 export function periodChange(from: number, to: number): number | undefined {
   return from === 0 ? undefined : ((to - from) / Math.abs(from)) * 100

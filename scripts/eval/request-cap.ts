@@ -2,10 +2,10 @@ import { guardModelRequests, onModelRequest } from "../../src/core/requests"
 import type { RequestLedger } from "./ledger"
 
 /**
- * A hard cap on the model requests one eval run sends, counted at the provider's fetch
- * (requests.ts): retries, side calls, subagents, desk agents and the judge all count, which
- * step events do not (#350). A request past the cap, or past the day's ledger cap, is refused
- * before it leaves the process.
+ * Trần cứng cho số request model mà một lần eval gửi đi, đếm ở fetch của provider
+ * (requests.ts): retry, lời gọi phụ, subagents, agent desk và judge đều được tính, điều mà
+ * các step event không làm được (#350). Một request vượt trần, hoặc vượt trần của sổ cái trong ngày, bị từ chối
+ * trước khi rời khỏi process.
  */
 export function requestCap(cap: number, ledger?: RequestLedger) {
   let sent = 0
@@ -32,7 +32,7 @@ export function requestCap(cap: number, ledger?: RequestLedger) {
     get refused() {
       return refused
     },
-    /** Runs `fn` and adds the requests it really sent to its result, replacing any estimate. */
+    /** Chạy `fn` và thêm số request nó thực sự đã gửi vào kết quả, thay thế mọi số ước tính. */
     async measure<T extends { requests: number }>(fn: () => Promise<T>): Promise<T> {
       const before = sent
       try {

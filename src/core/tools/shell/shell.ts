@@ -14,48 +14,48 @@ import { detectPython, detectShell, runShell, SPILL_CAP, type ShellInfo } from "
 import { probeSandbox, sandboxDescription, sandboxedArgv, type SandboxPlan, type SandboxStatus } from "./sandbox"
 
 /**
- * shell: run one command on the user's machine (a Python script that crunches a CSV, a
- * converter, git). Every call asks in ‖ and ▸ (the permission mode), with per-call scopes:
- * - `cmd:<prefix>` for one simple command: "this session" / "always" cover that prefix
- *   (`git status …`), and such a rule never matches a chained command;
- * - `cmd!<command>` for anything else (chains, pipes, interpreters): only that exact command;
- * - `outside:` (working folder outside the workspace) and `protected:` (names a key file,
- *   OpenTrading's config, login autostart): asked every time, nothing pre-approves them.
- * A recursive delete of a drive root, home, a system folder or the workspace root never runs.
- * A command that only computes numbers (math.ts) gets `math:` and runs without a prompt in
- * every mode, headless included: the model's arithmetic goes through the shell.
+ * shell: chạy một lệnh trên máy người dùng (một script Python xử lý file CSV, một
+ * công cụ chuyển đổi, git). Mọi lần gọi đều hỏi ở ‖ và ▸ (permission mode), với phạm vi theo từng lần gọi:
+ * - `cmd:<prefix>` cho một lệnh đơn: "this session" / "always" bao phủ prefix đó
+ *   (`git status …`), và luật như vậy không bao giờ khớp với một lệnh nối chuỗi;
+ * - `cmd!<command>` cho mọi trường hợp khác (chuỗi lệnh, pipe, interpreter): chỉ đúng lệnh đó;
+ * - `outside:` (thư mục làm việc nằm ngoài workspace) và `protected:` (nhắc tới một file key,
+ *   config của OpenTrading, autostart khi đăng nhập): hỏi mỗi lần, không gì phê duyệt trước được.
+ * Một lệnh xóa đệ quy gốc ổ đĩa, thư mục home, thư mục hệ thống hoặc gốc workspace không bao giờ chạy.
+ * Một lệnh chỉ tính số (math.ts) nhận `math:` và chạy không cần hỏi ở
+ * mọi mode, kể cả headless: phép tính số học của model đi qua shell.
  */
 
 export type ShellInput = { command: string; description?: string; timeout_ms?: number; workdir?: string }
 
-/** How the tool error for arithmetic in a form the grammar does not take starts (eval traces count it). */
+/** Phần mở đầu của tool error cho phép tính số học ở dạng ngữ pháp không chấp nhận (eval trace đếm nó). */
 export const MATH_NEAR_MISS_PREFIX = "This command is a calculation but not in the arithmetic-only form"
 
 export const DEFAULT_TIMEOUT_MS = 120_000
-/** A listing of the workspace runs unasked (read-only.ts), so it gets a short limit. */
+/** Một lần liệt kê workspace chạy không cần hỏi (read-only.ts), nên nó nhận giới hạn ngắn. */
 export const LISTING_TIMEOUT_MS = 20_000
 export const MAX_TIMEOUT_MS = 600_000
-/** Output beyond this goes to a file the model can page with read_file. */
+/** Output vượt quá mức này được đưa vào một file mà model có thể đọc từng trang bằng read_file. */
 export const SHELL_OUTPUT_CHARS = 30_000
 
-/** The tool error for arithmetic the grammar does not take: why, and the form that runs unasked. */
+/** Tool error cho phép tính số học mà ngữ pháp không chấp nhận: lý do, và dạng chạy được không cần hỏi. */
 function nearMiss(command: string, shell: ShellInfo, workdir: boolean): string | undefined {
   if (typeof command !== "string") return undefined
-  // The right form in another folder: arithmetic needs none.
+  // Dạng đúng ở một thư mục khác: phép tính số học không cần thư mục nào.
   if (workdir && mathOnlyCommand(command, shell)) return `${MATH_NEAR_MISS_PREFIX} because it has a workdir, so it did not run; a calculation needs no folder: call again without workdir and it runs at once, with no approval.`
   const miss = computeIntent(command, shell)
   if (!miss) return undefined
   return [`${MATH_NEAR_MISS_PREFIX}, so it did not run; rewritten in that form it runs at once, with no approval.`, rewriteAdvice(miss, shell), mathHint(shell)].filter(Boolean).join(" ")
 }
 
-/** The file tools the shell description sends the model to instead of a command. */
+/** Các file tool mà mô tả shell hướng model dùng thay cho một lệnh. */
 const FILE_TOOLS = ["read_file", "glob_files", "grep_files", "write_file", "edit_file"]
 
 /**
- * How to compute in ▸▸▸ bypass, for this machine. Python is named only when `detectPython` saw it run:
- * naming it "if the machine has it" sent the model to the Windows Store alias, then to a nested
- * `powershell -Command "…$x…"` whose variables the outer PowerShell erased (16/11: 22 of 33 commands
- * failed, 2.9 → 4.3 requests a turn). PowerShell already runs the command, so it is never wrapped again.
+ * Cách tính toán trong ▸▸▸ bypass, cho máy này. Python chỉ được nêu tên khi `detectPython` thấy nó chạy:
+ * nêu tên nó "nếu máy có" đã đưa model tới alias Windows Store, rồi tới một lệnh lồng
+ * `powershell -Command "…$x…"` có các biến bị PowerShell bên ngoài xóa mất (16/11: 22 trong 33 lệnh
+ * thất bại, 2.9 → 4.3 request mỗi lượt). PowerShell vốn đã chạy lệnh, nên nó không bao giờ bị bọc thêm lần nữa.
  */
 function bypassMath(ps: boolean, python: string | undefined): string {
   const short = ps
@@ -66,12 +66,12 @@ function bypassMath(ps: boolean, python: string | undefined): string {
 }
 
 /**
- * `present`: the tools the registry holds; the description names only those (a host that keeps the
- * shell but drops the file tools, like a benchmark runner, must not send the model to read_file).
- * Without it every file tool is named.
- * `mode`: with ▸▸▸ bypass (`--yolo`) nothing asks, so a command runs as written: the arithmetic
- * grammar and the rewrite hint for Python (they exist to spare the user a prompt) do not apply, and
- * saying they do kept the model off Python for series work (issue #309). Other modes: unchanged.
+ * `present`: các tool mà registry đang giữ; mô tả chỉ nêu tên những tool đó (một host giữ
+ * shell nhưng bỏ các file tool, như một benchmark runner, không được hướng model tới read_file).
+ * Khi không có nó, mọi file tool đều được nêu tên.
+ * `mode`: với ▸▸▸ bypass (`--yolo`) không có gì hỏi, nên lệnh chạy đúng như được viết: ngữ pháp
+ * số học và gợi ý viết lại cho Python (chúng tồn tại để người dùng khỏi bị hỏi) không áp dụng, và
+ * nói rằng chúng áp dụng đã khiến model tránh Python khi xử lý chuỗi số (issue #309). Các mode khác: không đổi.
  */
 function describe(shell: ShellInfo, present?: ReadonlySet<string>, mode?: PermissionMode, python: () => string | undefined = detectPython, sandboxNote = ""): string {
   const has = (name: string) => !present || present.has(name)
@@ -103,18 +103,18 @@ export function shellTool(
   opts: {
     shell?: ShellInfo
     python?: () => string | undefined
-    /** The OS sandbox (sandbox.ts): on for the whole session (`--sandbox` or config `shell.sandbox`). */
+    /** Sandbox hệ điều hành (sandbox.ts): bật cho cả session (`--sandbox` hoặc config `shell.sandbox`). */
     sandbox?: boolean
-    /** Replaces the trial run (tests). */
+    /** Thay cho lần chạy thử (test). */
     sandboxStatus?: () => SandboxStatus
   } = {},
 ): ToolDef<ShellInput> {
   const shell = opts.shell ?? detectShell()
   const sandboxStatus = opts.sandboxStatus ?? probeSandbox
   /**
-   * Writable: the workspace folders and the temp folder (the session's scratchpad is in it).
-   * Read-only on top: OpenTrading's data folder (config, sessions, memory), so a command can
-   * never turn the sandbox off or rewrite permission rules, wherever the workspace is opened.
+   * Ghi được: các thư mục workspace và thư mục temp (scratchpad của session nằm trong đó).
+   * Chỉ đọc ở lớp trên: thư mục dữ liệu của OpenTrading (config, session, memory), nên một lệnh
+   * không bao giờ tắt được sandbox hay viết lại permission rule, dù workspace được mở ở đâu.
    */
   const plan = (): SandboxPlan => ({
     writable: [...workspace.roots(), os.tmpdir(), ...(process.env.OPENTRADING_TMPDIR ? [process.env.OPENTRADING_TMPDIR] : []), ...(workspace.scratch?.dir() ? [workspace.scratch.dir()!] : [])],
@@ -122,20 +122,20 @@ export function shellTool(
   })
   const python = opts.python ?? detectPython
   const cwdOf = (input: ShellInput) => (input.workdir ? workspace.resolve(input.workdir) : workspace.primary)
-  // A network workdir (\\host\share, or //host/share on Windows): refused by string alone. Resolving it
-  // (realpath in workspace.contains) or stat-ing it is already the SMB lookup that can leak the NTLM hash.
+  // Thư mục làm việc trên mạng (\\host\share, hoặc //host/share trên Windows): bị từ chối chỉ dựa trên chuỗi. Phân giải nó
+  // (realpath trong workspace.contains) hoặc stat nó đã là lần tra cứu SMB có thể làm lộ hash NTLM.
   const networkDir = (input: ShellInput) => {
     const raw = input.workdir
     if (typeof raw !== "string" || !raw) return undefined
     const abs = cwdOf(input)
     const windows = process.platform === "win32"
-    // `\\?\UNC\host\share` and `\\.\…` too: isUncPath leaves those prefixes out on purpose.
+    // Cả `\\?\UNC\host\share` và `\\.\…` nữa: isUncPath cố ý bỏ qua các prefix đó.
     const device = (p: string) => /^[\\/]{2}[?.][\\/]/.test(p)
     return [raw, abs].find((p) => device(p) || (isUncPath(p) && (windows || p.startsWith("\\\\"))))
   }
-  // The same answer read_file gives for a path: inside the workspace or the temp folder, and not
-  // a key file, a network path or an odd Windows spelling, symlinks and junctions followed.
-  // readScope first: its string checks refuse a network path before anything resolves it.
+  // Cùng câu trả lời mà read_file đưa ra cho một đường dẫn: nằm trong workspace hoặc thư mục temp, và không
+  // phải file key, đường dẫn mạng hay cách viết Windows lạ, đã đi theo symlink và junction.
+  // readScope trước: các kiểm tra chuỗi của nó từ chối đường dẫn mạng trước khi có gì phân giải nó.
   const readable = (abs: string) => readScope(abs, workspace.env(), realish) === undefined && (workspace.contains(abs) || workspace.inScratch(abs))
   const lists = (command: string, cwd: string) => listingCommand(command, { shell, readable, resolve: (raw) => path.resolve(cwd, raw) })
   const critical = (input: ShellInput) => criticalDelete(input.command, { roots: [os.homedir(), ...workspace.roots()] })
@@ -152,9 +152,9 @@ export function shellTool(
     readOnly: false,
     effect: "shell",
     approvalGroup: "shell",
-    // Always declared: the model's arithmetic goes through it (no tool_search request first).
+    // Luôn được khai báo: phép tính số học của model đi qua nó (không cần request tool_search trước).
     source: LOCAL_SOURCE,
-    // The tool keeps its own time: the timeout kills the whole process tree, not just the wait.
+    // Tool tự giữ thời gian: timeout kill toàn bộ cây process, không chỉ việc chờ.
     timeoutMs: MAX_TIMEOUT_MS + 15_000,
     maxOutputChars: SHELL_OUTPUT_CHARS + 2_000,
     blockFor: (input) => {
@@ -166,26 +166,26 @@ export function shellTool(
     askFor: (input) => {
       const { command } = input as ShellInput
       if (typeof command !== "string") return undefined
-      // Arithmetic only, in the workspace: runs in every mode (permission/index.ts `math:`).
+      // Chỉ số học, trong workspace: chạy ở mọi mode (permission/index.ts `math:`).
       if (!(input as ShellInput).workdir && mathOnlyCommand(command, shell)) return `math:${command.trim()}`
-      // Before anything resolves the folder (the gate asks askFor before blockFor refuses).
+      // Trước khi có gì phân giải thư mục (cổng hỏi askFor trước khi blockFor từ chối).
       const network = networkDir(input as ShellInput)
       if (network) return `outside:${network}`
       const cwd = cwdOf(input as ShellInput)
-      // The session's temp folder is a fine place to run a script; the command still asks.
+      // Thư mục temp của session là nơi phù hợp để chạy script; lệnh vẫn phải hỏi.
       if (!workspace.contains(cwd) && !workspace.inScratch(cwd)) return `outside:${cwd}`
       if (mentionsSensitive(command)) return `protected:${command.trim()}`
-      // Lists a folder of the workspace and nothing else (read-only.ts): every mode, like `math:`.
+      // Liệt kê một thư mục của workspace và không gì khác (read-only.ts): mọi mode, giống `math:`.
       if (lists(command, cwd)) return `read:${command.trim()}`
       const prefix = commandPrefix(command)
       return prefix && !startsInterpreter(command) ? `cmd:${prefix}` : `cmd!${command.trim()}`
     },
     subject: (input) => input.command,
-    // ▸▸: a command that only lists or prints state needs no classifier request.
+    // ▸▸: một lệnh chỉ liệt kê hoặc in state không cần request tới classifier.
     autoSafe: async (input) => typeof input.command === "string" && readOnlyCommand(input.command),
-    // Arithmetic in a form the grammar does not take: say the right form (a tool error the model
-    // fixes) instead of a prompt, or of a denial that tells it to stop. Only where the call would
-    // have asked: a command the user already allowed (a rule, ▸▸▸) runs as written.
+    // Phép tính số học ở dạng ngữ pháp không chấp nhận: nói dạng đúng (một tool error mà model
+    // sửa được) thay vì hỏi, hoặc thay vì một lần từ chối bảo nó dừng lại. Chỉ ở nơi lần gọi lẽ ra
+    // phải hỏi: một lệnh người dùng đã cho phép (một rule, ▸▸▸) chạy đúng như được viết.
     rewrite: (input) => nearMiss(input.command, shell, !!input.workdir),
     async validate(input) {
       const cwd = cwdOf(input)
@@ -204,15 +204,15 @@ export function shellTool(
     summarize: (input) => `shell ${input.description ? `${input.description} · ` : ""}${input.command.replace(/\s+/g, " ")}`,
     async execute(input, ctx) {
       const cwd = cwdOf(input)
-      // A listing that ran unasked gets a short limit: it never needs long, and nobody approved it.
+      // Một lần liệt kê chạy không cần hỏi nhận giới hạn ngắn: nó không bao giờ cần dài, và không ai đã phê duyệt nó.
       const timeoutMs = lists(input.command, cwd) ? LISTING_TIMEOUT_MS : Math.min(MAX_TIMEOUT_MS, input.timeout_ms ?? DEFAULT_TIMEOUT_MS)
-      // Long output goes to this file as it streams, before the memory cap drops its middle.
+      // Output dài được đưa vào file này khi đang stream, trước khi giới hạn bộ nhớ bỏ phần giữa.
       const file = path.join(workspace.env().data!, "tool-output", `${ctx.callId.replace(/[^\w-]/g, "_")}.txt`)
       let wrap: ((argv: string[]) => string[]) | undefined
       if (opts.sandbox) {
         const sandbox = sandboxStatus()
         const sandboxPlan = plan()
-        // Fails closed: the error is thrown before anything is spawned.
+        // Thất bại theo hướng đóng: lỗi được ném ra trước khi có gì được spawn.
         const probe = sandboxedArgv(sandbox, sandboxPlan, [], cwd)
         if (!Array.isArray(probe)) throw new Error(probe.error)
         wrap = (argv) => sandboxedArgv(sandbox, sandboxPlan, argv, cwd) as string[]
@@ -226,7 +226,7 @@ export function shellTool(
       const meta = `[${status} · ${(result.ms / 1000).toFixed(1)}s · ${cwd}]`
       const output = result.output.trimEnd()
       if (output.length <= SHELL_OUTPUT_CHARS && !result.dropped) return `${meta}\n${output || "(no output)"}`
-      // Long output: in the file as it came, head and tail here (wrap.ts cuts the middle).
+      // Output dài: nằm trong file đúng như khi đến, phần đầu và phần đuôi ở đây (wrap.ts cắt phần giữa).
       const saved = result.saved
       const where = !saved
         ? `could not be saved to a file${result.dropped ? `; the middle (${result.dropped} characters) is lost` : ""}`
@@ -240,11 +240,11 @@ export function shellTool(
 }
 
 /**
- * shell for agents limited to read-only tools (`@chi-doc` subagents, ultradesk): arithmetic
- * only (math.ts), in the workspace. Anything else is refused at once, never put to the user.
+ * shell cho các agent bị giới hạn ở tool chỉ đọc (subagent `@chi-doc`, ultradesk): chỉ
+ * số học (math.ts), trong workspace. Mọi thứ khác bị từ chối ngay, không bao giờ đưa tới người dùng.
  */
 function mathShellTool(full: ToolDef<ShellInput>, shell: ShellInfo): ToolDef<ShellInput> {
-  // A tool error, not a permission denial: the model should retry as arithmetic, not stop.
+  // Một tool error, không phải permission denial: model nên retry dưới dạng số học, không dừng lại.
   const refusal = `This command is not pure arithmetic, so it did not run (this agent uses the shell only to compute numbers). Rewrite it as a numeric expression. ${mathHint(shell)}`
   return {
     name: "shell",
@@ -260,8 +260,8 @@ function mathShellTool(full: ToolDef<ShellInput>, shell: ShellInfo): ToolDef<She
     source: LOCAL_SOURCE,
     timeoutMs: 30_000,
     maxOutputChars: 4_000,
-    // Arithmetic goes through the gate as `math:` (deny/ask rules apply); anything else never
-    // reaches the user: execute refuses it.
+    // Phép tính số học đi qua cổng dưới dạng `math:` (luật deny/ask áp dụng); mọi thứ khác không bao giờ
+    // tới được người dùng: execute từ chối nó.
     askFor: (input) => {
       const { command } = input as ShellInput
       return typeof command === "string" && mathOnlyCommand(command, shell) ? `math:${command.trim()}` : undefined
@@ -269,7 +269,7 @@ function mathShellTool(full: ToolDef<ShellInput>, shell: ShellInfo): ToolDef<She
     subject: (input) => input.command,
     summarize: full.summarize,
     async execute(input, ctx) {
-      // Also without a gate (tests, scripts): never run anything but arithmetic.
+      // Cả khi không có cổng (test, script): không bao giờ chạy gì ngoài số học.
       if (!mathOnlyCommand(input.command, shell)) throw new Error(nearMiss(input.command, shell, false) ?? refusal)
       return full.execute({ command: input.command, ...(input.description ? { description: input.description } : {}), timeout_ms: 20_000 }, ctx)
     },
@@ -277,9 +277,9 @@ function mathShellTool(full: ToolDef<ShellInput>, shell: ShellInfo): ToolDef<She
 }
 
 /**
- * A program caller (`--profile machine`) with nobody to approve anything: the shell becomes the
- * read-only agents' calculator (arithmetic only, a short description). Any other command would be
- * refused anyway; its longer description is only input tokens. Returns how to put it back.
+ * Một chương trình gọi (`--profile machine`) không có ai phê duyệt gì: shell trở thành
+ * máy tính của các agent chỉ đọc (chỉ số học, mô tả ngắn). Mọi lệnh khác vốn đã bị
+ * từ chối; mô tả dài hơn của nó chỉ tốn input token. Trả về cách khôi phục lại.
  */
 export function useCalculatorShell(registry: { get(name: string): ToolDef | undefined; register(def: ToolDef): void }): () => void {
   const full = registry.get("shell")

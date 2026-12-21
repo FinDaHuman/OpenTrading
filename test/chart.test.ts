@@ -7,7 +7,7 @@ import type { ToolResult } from "../src/core/tools/types"
 const ctx = () => ({ signal: new AbortController().signal, callId: "c1" })
 const ESC = String.fromCharCode(27)
 
-/** The plain-text rendering (headless/debug); the model now gets a short summary instead. */
+/** Bản render dạng văn bản thuần (headless/debug); model giờ nhận một bản tóm tắt ngắn thay vào đó. */
 const text = (input: ChartRenderInput) => chartText(input)
 
 const bars = [
@@ -50,7 +50,7 @@ test("chart output is plain text: no ANSI codes reach the model or the transcrip
     { kind: "bar", series, labels: ["Vật liệu", "Tài chính", "BĐS"] },
     { kind: "histogram", series },
     { kind: "heatmap", matrix: [[1, 0.5], [0.5, 1]] },
-    // The library colours these two unconditionally.
+    // Thư viện tô màu hai thứ này vô điều kiện.
     { kind: "gauge", value: 72, max: 100 },
     { kind: "donut", value: 35, max: 100 },
     { kind: "winloss", series },
@@ -79,9 +79,9 @@ test("chart_render returns structured chart data for the TUI, text only for the 
   expect(res.chart).toEqual({ kind: "candlestick", symbol: "VCB", bars })
   expect(res.output).toContain("Drew candles VCB 5 sessions")
   expect(res.output).toContain("last close 58,4")
-  // No ASCII art for the model: it cost 1-3k tokens and differed from the TUI picture.
+  // Không có ASCII art cho model: nó tốn 1-3k token và khác với hình trên TUI.
   expect(res.output).not.toMatch(/[│┤╭╮╰╯]/)
-  // The model sees the text only: chart data costs zero tokens.
+  // Model chỉ thấy văn bản: dữ liệu biểu đồ tốn 0 token.
   const forModel = modelOutput(res, false)
   expect(forModel).toEqual({ type: "text", value: res.output })
   expect(JSON.stringify(forModel)).not.toContain('"o":')
@@ -99,7 +99,7 @@ test("chart_compare puts each series on its own row, on one shared % scale", asy
   expect(lines[0]).toBe("VCB vs HPG · % change from the first point, one scale -10.0% … +10.0%:")
   expect(lines[1]).toMatch(/^VCB .+ \+10\.0%$/)
   expect(lines[2]).toMatch(/^HPG .+ -10\.0%$/)
-  // The shorter series is right-aligned, so the last points line up.
+  // Chuỗi ngắn hơn được căn phải, để các điểm cuối thẳng hàng.
   expect(lines[1]!.lastIndexOf(" ")).toBe(lines[2]!.lastIndexOf(" "))
   expect(out).not.toContain(ESC)
   expect(res.chart).toEqual({
@@ -161,7 +161,7 @@ test("chart_render multiline: distinct markers per series on one axes, legend af
   expect(out).toContain("◆ HPG")
   expect(out).toContain("└")
   expect(out).toContain("┤")
-  // The two series sit on one grid, so both markers appear in the plot rows.
+  // Hai chuỗi nằm trên cùng một lưới, nên cả hai ký hiệu đều xuất hiện trong các hàng vẽ.
   const plotRows = out.split("\n").filter((l) => l.includes("●") || l.includes("◆"))
   expect(plotRows.length).toBeGreaterThan(2)
   await expect(tool.execute({ kind: "multiline", matrix: [[1, 2]] }, ctx())).rejects.toThrow("at least 2 rows")
@@ -245,7 +245,7 @@ test("chart_render folds compare and depth in: same chart data as the old tools"
 
 test("chart_render compare by hand: symbols name the rows, % series are accepted with percent: true, a 0 start says what to pass (#331)", async () => {
   const tool = chartRenderTool()
-  // The 15/11 call: symbols instead of labels, and % changes the model computed itself.
+  // Lời gọi ngày 15/11: mã cổ phiếu thay cho nhãn, và % thay đổi do model tự tính.
   const call = { kind: "compare" as const, symbols: ["FPT", "MWG"], matrix: [[0, 2.5, 5], [0, -1, -4]] }
   const refused = await tool.execute(call, ctx()).then(() => "", (e: Error) => e.message)
   expect(refused).toContain("Series FPT starts at 0")
@@ -257,16 +257,16 @@ test("chart_render compare by hand: symbols name the rows, % series are accepted
   expect(res.output).toContain("MWG -4%")
   expect(res.chart).toMatchObject({ kind: "compare", series: [{ label: "FPT", values: [100, 102.5, 105] }, { label: "MWG", values: [100, 99, 96] }] })
 
-  // Raw prices with symbols as names: labeled, not #1/#2.
+  // Giá thô với mã cổ phiếu làm tên: có nhãn, không phải #1/#2.
   const prices = (await tool.execute({ kind: "compare", symbols: ["VCB", "HPG"], matrix: [[50, 55], [20, 18]] }, ctx())) as ToolResult
   expect(prices.output).toContain("VCB +10%")
   expect(prices.output).toContain("HPG -10%")
   expect(prices.output).not.toContain("#1")
-  // labels win over symbols when both are given.
+  // labels được ưu tiên hơn symbols khi có cả hai.
   const both = (await tool.execute({ kind: "compare", labels: ["A", "B"], symbols: ["X", "Y"], matrix: [[1, 2], [2, 1]] }, ctx())) as ToolResult
   expect(both.output).toContain("A +100%")
 
-  // Prices sent with percent: true are refused, never drawn as a wrong %; and an impossible change.
+  // Giá gửi kèm percent: true bị từ chối, không bao giờ được vẽ thành một % sai; và một mức thay đổi không thể có.
   await expect(chartCompareTool().execute({ percent: true, series: [{ label: "VCB", values: [50, 55] }, { label: "B", values: [0, 5] }] }, ctx())).rejects.toThrow("must start at 0")
   await expect(chartCompareTool().execute({ percent: true, series: [{ label: "A", values: [0, -100] }, { label: "B", values: [0, 5] }] }, ctx())).rejects.toThrow("-100%")
 })

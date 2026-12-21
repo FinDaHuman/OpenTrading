@@ -146,7 +146,7 @@ describe("createConstraintReader", () => {
     const before = readFileSync(t.file())
     await createConstraintReader(t.file()).read("main_agent")
     expect(Buffer.compare(readFileSync(t.file()), before)).toBe(0)
-    // A second window (or the notebook) can take the write lock at once.
+    // Một cửa sổ thứ hai (hoặc notebook) có thể lấy khoá ghi ngay lập tức.
     t.open().writer.addConstraint({ kind: "constraint", text: "Thêm" })
     expect((await createConstraintReader(t.file()).read("subagent")).state).toBe("loaded")
   })
@@ -338,7 +338,7 @@ describe("bindTurn, bindLenient, checkFits", () => {
     }
     throw new Error("not held")
   }
-  /** A store whose schema is newer than this build: a lasting failure. */
+  /** Một store có schema mới hơn bản build này: một lỗi kéo dài. */
   const newerStore = () => {
     seeded()
     t.raw().run("PRAGMA user_version = 99")
@@ -450,7 +450,7 @@ describe("bindTurn, bindLenient, checkFits", () => {
   test("bindLenient never throws: a failed source is just left out", async () => {
     newerStore()
     mkdirSync(profilePath())
-    // Left out of the request, but said: /context tells the user the next turn will be held.
+    // Bị bỏ ra khỏi request, nhưng có nói: /context báo cho người dùng biết lượt tiếp theo sẽ bị giữ lại.
     expect(await bindLenient({ role: "main", constraints: reader() })).toEqual({
       unreadable: [
         "Không đọc được hồ sơ nhà đầu tư (đường dẫn là thư mục, không phải file); lượt sau sẽ bị hoãn.",

@@ -8,35 +8,35 @@ import { readFileAt } from "./tools/fs/read"
 import type { ToolResult } from "./tools/types"
 
 /**
- * `@path` in a message: the file is read for the model before the turn, so it never has to
- * be asked to (Claude Code's at-mentions, opencode's file parts). Like both, the content goes
- * as text — "harness đã đọc sẵn bằng read_file" — not as a fake tool call: Gemini 3 checks
- * the thought signatures of function calls in history.
+ * `@path` trong một message: file được đọc sẵn cho model trước lượt, để nó không bao giờ phải
+ * được yêu cầu làm việc đó (at-mention của Claude Code, file part của opencode). Giống cả hai, nội dung được gửi
+ * dưới dạng văn bản — "harness đã đọc sẵn bằng read_file" — chứ không phải một tool call giả: Gemini 3 kiểm tra
+ * thought signature của các function call trong lịch sử.
  *
- * Every later request resends the history, so (what the user chose, after Claude Code):
- * - a file is cut at MENTION_FILE_CHARS, a message at MENTION_TOTAL_CHARS; past that the
- *   model gets a note to read on with read_file;
- * - a file attached again unchanged (same path, lines and mtime, its content still in the
- *   history) sends one line instead of the content;
- * - old attachments are cleared in batches (compact.ts pruneAttachments).
+ * Mọi request sau đều gửi lại lịch sử, nên (điều người dùng đã chọn, theo Claude Code):
+ * - một file bị cắt ở MENTION_FILE_CHARS, một message ở MENTION_TOTAL_CHARS; quá mức đó
+ *   model nhận một ghi chú để đọc tiếp bằng read_file;
+ * - một file được đính kèm lại mà không đổi (cùng đường dẫn, dòng và mtime, nội dung vẫn còn trong
+ *   lịch sử) gửi một dòng thay cho nội dung;
+ * - các tệp đính kèm cũ được xoá theo từng đợt (compact.ts pruneAttachments).
  */
 
 export const MENTION_TAG = "tep_dinh_kem"
 export const MAX_MENTIONS = 10
 export const MENTION_FILE_CHARS = 20_000
 export const MENTION_TOTAL_CHARS = 50_000
-/** Less room than this left in the message: the file is named, not sent. */
+/** Chỗ còn lại trong message ít hơn mức này: file chỉ được nêu tên, không được gửi. */
 const MIN_ROOM = 1_000
 
 export interface Mention {
   path: string
-  /** `#L10-20` (or `#10-20`): 1-based lines; `to` absent = to the end. */
+  /** `#L10-20` (hoặc `#10-20`): các dòng đánh số từ 1; không có `to` = tới cuối. */
   from?: number
   to?: number
 }
 
-// `@` at the start or after a space (never inside an e-mail address), then `"a path"` (its
-// line range may follow the closing quote: `@"báo cáo.md"#L3-4`) or a word.
+// `@` ở đầu hoặc sau một dấu cách (không bao giờ ở trong địa chỉ e-mail), rồi `"a path"` (khoảng
+// dòng của nó có thể theo sau dấu ngoặc kép đóng: `@"báo cáo.md"#L3-4`) hoặc một từ.
 const MENTION = /(^|\s)@(?:"([^"\n]+)"(#L?\d+(?:-\d+)?)?|([^\s"]+))/g
 const RANGE = /#L?(\d+)(?:-(\d+))?$/
 const TRAILING = /[,.;:!?)\]}'»]+$/
@@ -50,8 +50,8 @@ function withRange(raw: string): Mention {
 }
 
 /**
- * The `@` mentions of a message, each with the readings to try in order: a bare word may end
- * in the sentence's punctuation ("xem @ghi-chu.md, rồi…").
+ * Các `@` mention của một message, mỗi cái kèm các cách đọc cần thử theo thứ tự: một từ trần có thể kết thúc
+ * bằng dấu câu của câu ("xem @ghi-chu.md, rồi…").
  */
 export function parseMentions(text: string): Mention[][] {
   const out: Mention[][] = []
@@ -70,13 +70,13 @@ export function parseMentions(text: string): Mention[][] {
   return out
 }
 
-/** How the prompt writes a picked path: quoted when it has a space. */
+/** Cách prompt viết một đường dẫn đã chọn: đặt trong ngoặc kép khi có dấu cách. */
 export const mentionText = (rel: string) => (/\s/.test(rel) ? `@"${rel}"` : `@${rel}`)
 
 const escapeAttr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
 const unescapeAttr = (v: string) => v.replace(/&lt;/g, "<").replace(/&quot;/g, '"').replace(/&amp;/g, "&")
 
-/** `<tep_dinh_kem k="v" …>body</tep_dinh_kem>`; the body cannot close the tag early. */
+/** `<tep_dinh_kem k="v" …>body</tep_dinh_kem>`; phần body không thể đóng tag sớm. */
 export function attachmentTag(attrs: Record<string, string | undefined>, body: string) {
   const head = Object.entries(attrs)
     .filter(([, v]) => v !== undefined)
@@ -87,25 +87,25 @@ export function attachmentTag(attrs: Record<string, string | undefined>, body: s
 
 export const isAttachmentText = (text: string) => text.startsWith(`<${MENTION_TAG} `)
 
-/** The attributes of an attachment part, or undefined for any other text. */
+/** Các thuộc tính của một attachment part, hoặc undefined với bất kỳ văn bản nào khác. */
 export function attachmentAttrs(text: string): Record<string, string> | undefined {
   if (!isAttachmentText(text)) return undefined
   const head = /^<\S+([^>]*)>/.exec(text)?.[1] ?? ""
   return Object.fromEntries([...head.matchAll(/(\w+)="([^"]*)"/g)].map((m) => [m[1]!, unescapeAttr(m[2]!)]))
 }
 
-/** An attachment that carries the file's content (not a stub, a note or a cleared one). */
+/** Tệp đính kèm mang nội dung của file (không phải stub, ghi chú hay tệp đã bị xoá). */
 const carriesContent = (a: Record<string, string>) => !a.da_gui && !a.da_don && !a.loi && !a.bo_qua && !a.tham_chieu
 
 const keyOf = (a: { path?: string; mtime?: string; dong?: string }) => `${a.path}|${a.mtime}|${a.dong ?? ""}`
 
-/** Same file, same lines, same version: what dedup and pruning compare. */
+/** Cùng file, cùng dòng, cùng version: thứ mà dedup và pruning so sánh. */
 export function attachmentKey(text: string) {
   const a = attachmentAttrs(text)
   return a ? keyOf(a) : undefined
 }
 
-/** Keys of attachments whose content is still in `messages`. */
+/** Khoá của các tệp đính kèm có nội dung vẫn còn trong `messages`. */
 function sentBefore(messages: readonly ModelMessage[]) {
   const keys = new Set<string>()
   for (const m of messages) {
@@ -118,7 +118,7 @@ function sentBefore(messages: readonly ModelMessage[]) {
   return keys
 }
 
-/** One line under the user's message in the transcript. */
+/** Một dòng dưới message của người dùng trong transcript. */
 export interface AttachedFile {
   path: string
   ok: boolean
@@ -126,7 +126,7 @@ export interface AttachedFile {
 }
 
 export interface Attachments {
-  /** Text parts for the model, after what the user typed. */
+  /** Các text part cho model, sau những gì người dùng gõ. */
   parts: string[]
   images: { data: string; mediaType: string }[]
   files: AttachedFile[]
@@ -134,7 +134,7 @@ export interface Attachments {
 
 const fmt = (n: number) => n.toLocaleString("vi-VN")
 
-/** "120 dòng", "dòng 1–410/1.400" from read_file's header. */
+/** "120 dòng", "dòng 1–410/1.400" lấy từ header của read_file. */
 function linesNote(output: string) {
   const total = /· (\d+) (?:lines|pages|dòng|trang)/.exec(output)?.[1]
   const shown = /(?:showing (?:lines|page)|đang hiện (?:dòng|trang)) (\d+)–(\d+)/.exec(output)
@@ -142,7 +142,7 @@ function linesNote(output: string) {
   return total ? `${fmt(Number(total))} dòng` : undefined
 }
 
-/** Cut at a line break under `max` characters, saying where the rest is. */
+/** Cắt tại một dấu xuống dòng dưới `max` ký tự, cho biết phần còn lại ở đâu. */
 function capped(output: string, max: number, display: string) {
   if (output.length <= max + 2_000) return { text: output, cut: false }
   const at = output.lastIndexOf("\n", max)
@@ -154,15 +154,15 @@ function capped(output: string, max: number, display: string) {
 
 export interface AttachOptions {
   workspace: Workspace
-  /** Read state for edit_file: an attached file counts as read. */
+  /** State đọc cho edit_file: file đã đính kèm được tính là đã đọc. */
   files?: FileState
-  /** What the model already has: unchanged files attached again are not resent. */
+  /** Những gì model đã có: file không đổi được đính kèm lại sẽ không gửi lại. */
   history: readonly ModelMessage[]
-  /** The model reads images. */
+  /** Model đọc được hình ảnh. */
   images: boolean
 }
 
-/** Read the files `text` mentions (inside the workspace, existing) for the model. */
+/** Đọc các file mà `text` nhắc tới (trong workspace, có tồn tại) cho model. */
 export async function attachMentions(text: string, opts: AttachOptions): Promise<Attachments> {
   const out: Attachments = { parts: [], images: [], files: [] }
   const ws = opts.workspace
@@ -172,7 +172,7 @@ export async function attachMentions(text: string, opts: AttachOptions): Promise
 
   for (const tries of parseMentions(text)) {
     if (out.files.length >= MAX_MENTIONS) break
-    // The first reading that names something in the workspace.
+    // Cách đọc đầu tiên trỏ tới một thứ có trong workspace.
     let found: { mention: Mention; abs: string; dir: boolean; mtime: number } | undefined
     for (const mention of tries) {
       if (!mention.path) continue
@@ -183,7 +183,7 @@ export async function attachMentions(text: string, opts: AttachOptions): Promise
         found = { mention, abs, dir: info.isDirectory(), mtime: Math.floor(info.mtimeMs) }
         break
       } catch {
-        // not there: a word that only looks like a path
+        // không có ở đó: một từ chỉ trông giống đường dẫn
       }
     }
     if (!found) continue
@@ -196,7 +196,7 @@ export async function attachMentions(text: string, opts: AttachOptions): Promise
     if (seen.has(key)) continue
     seen.add(key)
 
-    // Key files, credential folders, network paths: read_file asks first; so does this.
+    // File key, thư mục credential, đường dẫn mạng: read_file hỏi trước; ở đây cũng vậy.
     if (readScope(abs, ws.env(), realish)) {
       out.parts.push(attachmentTag({ ...attrs, bo_qua: "1" }, `The user attached @${display}, but it is a sensitive file (keys, passwords or a network path), so the harness did not read it. If it is really needed, call read_file: the user will be asked.`))
       out.files.push({ path: display, ok: false, note: `Không tự đọc ${display}: file nhạy cảm` })
@@ -225,7 +225,7 @@ export async function attachMentions(text: string, opts: AttachOptions): Promise
       continue
     }
     if (typeof result !== "string") {
-      // An image: it goes with the message when the model can see it.
+      // Hình ảnh: nó đi kèm message khi model có thể nhìn thấy nó.
       if (opts.images && result.images?.length) {
         out.images.push(...result.images)
         out.parts.push(attachmentTag(attrs, `The user attached the image @${display}; it comes with this message. ${result.output}`))
@@ -245,7 +245,7 @@ export async function attachMentions(text: string, opts: AttachOptions): Promise
   return out
 }
 
-/** The transcript line of an attachment rebuilt from its tag (resumed sessions). */
+/** Dòng transcript của một tệp đính kèm được dựng lại từ tag của nó (session được tiếp tục). */
 export function attachedFromTag(text: string): AttachedFile | undefined {
   const a = attachmentAttrs(text)
   if (!a?.path) return undefined
@@ -254,15 +254,15 @@ export function attachedFromTag(text: string): AttachedFile | undefined {
   return { path: a.path, ok: true, note: `Đã gắn ${a.path}` }
 }
 
-/** The text parts of a user message that are attachments. */
+/** Các text part của một message người dùng là tệp đính kèm. */
 export function attachmentsOf(message: ModelMessage): string[] {
   if (message.role !== "user" || typeof message.content === "string") return []
   return message.content.flatMap((p) => (p.type === "text" && isAttachmentText(p.text) ? [p.text] : []))
 }
 
 /**
- * "Unchanged, see above" stubs whose content is no longer above (compaction summarized it
- * away): they become a cleared attachment, which tells the model to read the file again.
+ * Các stub "Unchanged, see above" có nội dung không còn ở phía trên (compaction đã tóm tắt
+ * mất nó): chúng trở thành tệp đính kèm đã bị xoá, báo cho model đọc lại file.
  */
 export function withoutOrphanStubs(messages: readonly ModelMessage[]): ModelMessage[] {
   const present = new Set<string>()
@@ -281,7 +281,7 @@ export function withoutOrphanStubs(messages: readonly ModelMessage[]): ModelMess
   })
 }
 
-/** An attachment whose content was cleared from history (pruneAttachments). */
+/** Tệp đính kèm có nội dung đã bị xoá khỏi lịch sử (pruneAttachments). */
 export function clearedAttachment(text: string): string | undefined {
   const a = attachmentAttrs(text)
   if (!a || !carriesContent(a)) return undefined

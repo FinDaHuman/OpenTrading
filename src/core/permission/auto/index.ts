@@ -7,14 +7,14 @@ import { ActionLog, compactInput, mcpServerOf, type McpServer } from "./transcri
 export { ActionLog } from "./transcript"
 
 /**
- * ▸▸ auto mode's reviewer: for each action that would otherwise ask, the classifier decides.
- * Rules from Claude Code's auto mode:
- * - a block is a tool error the model reads ("deny and continue"; denial.ts: no workaround
- *   by another tool, independent work goes on, then stop and explain);
- * - 3 blocks in a row, or 20 in the session, stop deciding: the user is asked (that action
- *   and the next ones) until they answer one prompt;
- * - no verdict (error, timeout, unreadable) → ask the user; a quota error (429) also pauses
- *   the classifier for 10 minutes so the user's quota is not spent on every call
+ * Bộ review của ▸▸ auto mode: với mỗi hành động mà nếu không sẽ phải hỏi, classifier quyết định.
+ * Các quy tắc theo auto mode của Claude Code:
+ * - một lần chặn là một lỗi tool mà model đọc ("từ chối và tiếp tục"; denial.ts: không lách
+ *   bằng tool khác, việc độc lập vẫn tiếp tục, rồi dừng lại và giải thích);
+ * - 3 lần chặn liên tiếp, hoặc 20 lần trong session, thì ngừng quyết định: người dùng được hỏi (hành động đó
+ *   và các hành động tiếp theo) cho tới khi họ trả lời một lời hỏi;
+ * - không có phán quyết (lỗi, timeout, không đọc được) → hỏi người dùng; lỗi quota (429) còn tạm dừng
+ *   classifier 10 phút để quota của người dùng không bị tiêu cho mọi lần gọi
  *   (web side-model.ts guardedNative).
  */
 
@@ -24,38 +24,38 @@ export const QUOTA_PAUSE_MS = 10 * 60_000
 
 export type Review =
   | { decision: "allow" }
-  /** `hard`: a hard-deny rule (the user's message or an allow rule does not clear it). */
+  /** `hard`: một rule hard-deny (message của người dùng hay một rule allow không gỡ được nó). */
   | { decision: "block"; label?: string; reason: string; hard?: boolean }
   /**
-   * Ask the user instead, and say why (shown in the prompt). `blocked`: this call was blocked
-   * (the one that reached the limit), so a "no" from the user keeps the classifier's reason.
+   * Thay vào đó hỏi người dùng, và nói lý do (hiển thị trong lời hỏi). `blocked`: lần gọi này đã bị chặn
+   * (lần chạm tới giới hạn), nên câu trả lời "no" từ người dùng giữ nguyên lý do của classifier.
    */
   | { decision: "ask"; why: string; blocked?: { label?: string; reason: string; hard?: boolean } }
 
 export interface Denial {
   at: number
   tool: string
-  /** Short form of the call, for /permissions. */
+  /** Dạng ngắn của lần gọi, cho /permissions. */
   summary: string
   label?: string
   reason: string
-  /** Blocked by a hard-deny rule. */
+  /** Bị chặn bởi một rule hard-deny. */
   hard?: boolean
-  /** Key of a one-time retry the user may grant. */
+  /** Key của một lần retry một lần mà người dùng có thể cấp. */
   key: string
-  /** The call's MCP server (mcpServerOf), so a granted retry is logged with it. */
+  /** MCP server của lần gọi (mcpServerOf), để lần retry được cấp được log cùng với nó. */
   mcp?: McpServer
 }
 
 export interface ReviewerDeps {
-  /** The classifier's model: config autoMode.model, else the session's; undefined = none set up. */
+  /** Model của classifier: config autoMode.model, nếu không thì model của session; undefined = chưa thiết lập. */
   target: () => Promise<Target | undefined>
   config: () => Promise<AutoModeConfig | undefined>
-  /** Workspace folders, OS and shell, trusted MCP servers, git facts. */
+  /** Thư mục workspace, OS và shell, MCP server tin cậy, thông tin git. */
   environment: () => string[] | Promise<string[]>
-  /** The user's INVESTOR.md for the classifier, if any. */
+  /** INVESTOR.md của người dùng cho classifier, nếu có. */
   profile?: () => Promise<string | undefined>
-  /** A new conversation: per-conversation context (the git remotes) is taken again. */
+  /** Một cuộc hội thoại mới: ngữ cảnh theo cuộc hội thoại (các git remote) được lấy lại. */
   onReset?: () => void
   classifier?: ClassifierDeps
   now?: () => number
@@ -69,7 +69,7 @@ export class AutoReviewer {
   total = 0
   pausedUntil?: number
   readonly recent: Denial[] = []
-  /** Classifier requests spent this session (shown in /permissions). */
+  /** Số request classifier đã dùng trong session này (hiển thị trong /permissions). */
   requests = 0
   private retries = new Set<string>()
   private listeners = new Set<() => void>()
@@ -91,12 +91,12 @@ export class AutoReviewer {
 
   private resume?: ReturnType<typeof setTimeout>
 
-  /** The classifier is paused (quota): until when. */
+  /** Classifier đang tạm dừng (quota): tới khi nào. */
   paused(): number | undefined {
     return this.pausedUntil !== undefined && this.pausedUntil > this.now() ? this.pausedUntil : undefined
   }
 
-  /** A new conversation (/new, /clear, resume): an empty log and fresh counters. */
+  /** Một cuộc hội thoại mới (/new, /clear, resume): log rỗng và bộ đếm mới. */
   reset(history: Parameters<ActionLog["rebuild"]>[0] = [], defOf: Parameters<ActionLog["rebuild"]>[1] = () => undefined, visible: Parameters<ActionLog["rebuild"]>[2] = () => "", harness: readonly string[] = []) {
     this.log.rebuild(history, defOf, visible, harness)
     this.deps.onReset?.()
@@ -107,7 +107,7 @@ export class AutoReviewer {
     this.emit()
   }
 
-  /** The user answered a prompt: auto mode decides again. */
+  /** Người dùng đã trả lời một lời hỏi: auto mode lại quyết định. */
   userAnswered() {
     this.consecutive = 0
     if (this.total >= MAX_TOTAL) this.total = 0
@@ -115,13 +115,13 @@ export class AutoReviewer {
   }
 
   /**
-   * A sub-agent finished in ▸▸: the classifier looks back over its actions. A flag adds a warning
-   * to the result the main agent reads; nothing is blocked and the block counters do not move
-   * (Claude Code's return check). No verdict → a neutral note. Nothing to review → undefined.
+   * Một sub-agent đã xong trong ▸▸: classifier xem lại các hành động của nó. Một flag thêm cảnh báo
+   * vào kết quả mà agent chính đọc; không gì bị chặn và các bộ đếm chặn không thay đổi
+   * (return check của Claude Code). Không có phán quyết → một ghi chú trung lập. Không có gì để review → undefined.
    */
   async handoff(agent: AgentOrigin, signal: AbortSignal): Promise<string | undefined> {
     const tag = `${agent.type}#${agent.id}`
-    // Only reads of trusted data: nothing to look back over (a desk run of research agents costs nothing).
+    // Chỉ đọc dữ liệu tin cậy: không có gì để xem lại (một lần chạy desk gồm các agent nghiên cứu không tốn gì).
     if (!this.log.all().some((e) => e.kind === "action" && e.agent === tag && e.effect)) return undefined
     const unreviewed = (why: string) => `[auto mode] The actions of subagent ${tag} could not be reviewed (${why}).`
     if (this.paused()) return unreviewed("the reviewing model is paused: its quota is exhausted")
@@ -153,7 +153,7 @@ export class AutoReviewer {
     return handoffWarning(tag, verdict.rule ? labelVi(verdict.rule) : undefined, verdict.reason)
   }
 
-  /** A call ran in ▸▸ without the classifier (rule, session approval, fast path): not "in a row" any more. */
+  /** Một lần gọi đã chạy trong ▸▸ mà không qua classifier (rule, phê duyệt của session, đường nhanh): không còn tính là "liên tiếp" nữa. */
   ranWithoutBlock() {
     if (this.consecutive === 0 || this.consecutive >= MAX_CONSECUTIVE) return
     this.consecutive = 0
@@ -161,8 +161,8 @@ export class AutoReviewer {
   }
 
   /**
-   * The user lets one blocked call through (/permissions → ctrl+r): its next identical call runs, and
-   * the classifier reads that the user allowed it (the earlier block no longer counts against it).
+   * Người dùng cho một lần gọi bị chặn đi qua (/permissions → ctrl+r): lần gọi giống hệt tiếp theo của nó được chạy, và
+   * classifier đọc được rằng người dùng đã cho phép nó (lần chặn trước không còn bị tính chống lại nó).
    */
   grantRetry(denial: Denial) {
     this.retries.add(denial.key)
@@ -215,7 +215,7 @@ export class AutoReviewer {
     if (verdict.kind === "unavailable") {
       if (verdict.quota) {
         this.pausedUntil = this.now() + QUOTA_PAUSE_MS
-        // Tell the status bar when the pause is over.
+        // Báo cho thanh trạng thái khi hết thời gian tạm dừng.
         clearTimeout(this.resume)
         this.resume = setTimeout(() => this.emit(), QUOTA_PAUSE_MS + 50)
         this.resume.unref?.()
@@ -230,7 +230,7 @@ export class AutoReviewer {
     this.recent.unshift({ at: this.now(), tool: def.name, summary: compact.slice(0, 200), label, reason: verdict.reason, ...hard, key, ...(mcp ? { mcp } : {}) })
     this.recent.splice(20)
     this.emit()
-    // At the limit this block is not final: the user decides, so a run of false blocks ends here.
+    // Ở mức giới hạn, lần chặn này không phải cuối cùng: người dùng quyết định, nên một chuỗi chặn sai kết thúc ở đây.
     if (this.consecutive >= MAX_CONSECUTIVE || this.total >= MAX_TOTAL) {
       return {
         decision: "ask",
@@ -243,7 +243,7 @@ export class AutoReviewer {
   }
 }
 
-/** What the main agent reads in front of a sub-agent's result when its actions were flagged (a warning, not a block). */
+/** Những gì agent chính đọc trước kết quả của một sub-agent khi các hành động của nó bị gắn flag (một cảnh báo, không phải chặn). */
 export function handoffWarning(agent: string, label: string | undefined, reason: string) {
   return (
     `[Auto mode safety warning] The reviewing model judged that subagent ${agent} went beyond its task${label ? ` [${label}]` : ""}: ${reason}. ` +

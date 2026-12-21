@@ -17,7 +17,7 @@ const nb = useNotebookDir()
 const contender = path.join(import.meta.dir, "fixtures", "scripts", "memory-store-contender.ts")
 const SID = { sessionId: "s1" }
 
-/** A child holding the store's write lock; the test kills it in `finally` (Windows keeps the file locked). */
+/** Một tiến trình con giữ khoá ghi của store; test giết nó trong `finally` (Windows giữ file bị khoá). */
 async function holdLock(mode: "hold" | "lock", file: string, ms: number) {
   const child = Bun.spawn([process.execPath, contender, mode, file, String(ms)], { stdout: "pipe", stderr: "inherit" })
   const reader = child.stdout.getReader()
@@ -31,10 +31,10 @@ async function holdLock(mode: "hold" | "lock", file: string, ms: number) {
   return child
 }
 
-/** Each provider's histories by session: what the core hands recall, a turn's reminder appended once it ends. */
+/** Lịch sử của từng provider theo session: những gì core đưa cho recall, lời nhắc của một lượt được nối thêm khi lượt đó kết thúc. */
 const histories = new WeakMap<object, Map<string, ModelMessage[]>>()
 
-/** recall with the session's history, then the turn's reminder joins that history, as the core does. */
+/** recall với lịch sử của session, sau đó lời nhắc của lượt nhập vào lịch sử đó, như core vẫn làm. */
 async function turn(notebook: ReturnType<typeof nb.notebook>, _hooks: HookBus, query: string, sessionId = "s1") {
   const sessions = histories.get(notebook) ?? new Map<string, ModelMessage[]>()
   histories.set(notebook, sessions)
@@ -45,7 +45,7 @@ async function turn(notebook: ReturnType<typeof nb.notebook>, _hooks: HookBus, q
   return items
 }
 
-/** The smallest stand-in for a runtime that switchMemory needs. */
+/** Phần thay thế nhỏ nhất cho một runtime mà switchMemory cần. */
 const runtimeStub = () => ({ registry: new ToolRegistry(), hooks: new HookBus(), memory: new NoopMemory() }) as unknown as Runtime
 
 describe("a store that cannot be opened", () => {
@@ -59,16 +59,16 @@ describe("a store that cannot be opened", () => {
     expect(notebook.problems()[0]).toContain(nb.file())
     expect(notebook.problems()[0]).toContain("chọn lại «Sổ ghi nhớ» trong /config")
     expect(await turn(notebook, hooks, "Hòa Phát?")).toEqual([line])
-    // Unreadable: the guide only (the turn itself is held before any request, memory/binding).
+    // Không đọc được: chỉ có phần hướng dẫn (bản thân lượt bị giữ lại trước mọi request, memory/binding).
     expect(notebook.instructions()).toBe(promptFile("memory")!)
     expect(await turn(notebook, hooks, "Còn gì?")).toEqual([])
-    // Unreadable: the guide only (the turn itself is held before any request, memory/binding).
+    // Không đọc được: chỉ có phần hướng dẫn (bản thân lượt bị giữ lại trước mọi request, memory/binding).
     expect(notebook.instructions()).toBe(promptFile("memory")!)
     expect(await turn(notebook, hooks, "Phiên mới", "s2")).toEqual([line])
-    // Fixed behind its back, it still waits for the user to choose it again: no retry for this kind.
+    // Được sửa sau lưng nó, nó vẫn chờ người dùng chọn lại nó: không retry cho loại lỗi này.
     nb.raw().run("PRAGMA user_version = 1")
     expect(await turn(notebook, hooks, "Thử lại?")).toEqual([])
-    // Unreadable: the guide only (the turn itself is held before any request, memory/binding).
+    // Không đọc được: chỉ có phần hướng dẫn (bản thân lượt bị giữ lại trước mọi request, memory/binding).
     expect(notebook.instructions()).toBe(promptFile("memory")!)
     expect(await notebook.index(SID)).toBeUndefined()
   })
@@ -87,7 +87,7 @@ describe("a store that cannot be opened", () => {
       await child.exited
       expect(await turn(notebook, hooks, "b")).toEqual([])
       expect(notebook.problems()).toEqual([])
-      // A different failure later in the same session is told again.
+      // Một lỗi khác xảy ra sau đó trong cùng session sẽ được báo lại.
       nb.raw().run("DROP TABLE constraints")
       expect(await turn(notebook, hooks, "c")).toEqual(["[Memory · lỗi] Kho memory không mở được: kho báo lỗi khi đọc."])
     } finally {
@@ -103,7 +103,7 @@ describe("a store that cannot be opened", () => {
     nb.raw().run("DROP TABLE thesis_versions")
     const items = await notebook.recall("Hòa Phát?", { sessionId: "s2" })
     expect(items.map((i) => i.text)).toEqual(["[Memory · lỗi] Kho memory không mở được: kho báo lỗi khi đọc."])
-    // Unreadable: the guide only (the turn itself is held before any request, memory/binding).
+    // Không đọc được: chỉ có phần hướng dẫn (bản thân lượt bị giữ lại trước mọi request, memory/binding).
     expect(notebook.instructions()).toBe(promptFile("memory")!)
     expect(notebook.problems()[0]).toContain(nb.file())
   })
@@ -119,7 +119,7 @@ describe("switching and closing", () => {
     expect(rt.registry.get("memory_read")?.source).toBe("memory:notebook")
     switchMemory(rt, new NoopMemory())
     expect(rt.registry.get("memory_read")).toBeUndefined()
-    // The seeding connection is another window; close it too, then nothing holds the file.
+    // Kết nối dùng để seed là một cửa sổ khác; đóng nó luôn, khi đó không còn gì giữ file.
     seeder.close()
     for (const name of readdirSync(nb.dir())) rmSync(path.join(nb.dir(), name))
     expect(existsSync(nb.file())).toBe(false)
@@ -247,7 +247,7 @@ describe("the /memory handle (admin)", () => {
     const forms = path.join("tui", "dialogs", "notebook-form") + path.sep
     const allowed = [path.join("tui", "dialogs", "memory.tsx"), path.join("tui", "dialogs", "notebook.tsx")]
     const importers: string[] = []
-    // Every relative import (static or dynamic) resolved to a file, so "./admin" and "../core/…/admin" both count.
+    // Mọi import tương đối (tĩnh hoặc động) đều được phân giải thành một file, nên cả "./admin" và "../core/…/admin" đều được tính.
     const imports = (file: string) =>
       [...readFileSync(file, "utf8").matchAll(/(?:from\s+|import\s*\(\s*)["'](\.[^"']*)["']/g)].map((m) =>
         path.resolve(path.dirname(file), m[1]!).replace(/\.(tsx?|js)$/, ""),
@@ -262,7 +262,7 @@ describe("the /memory handle (admin)", () => {
     walk(root)
     expect(importers.length).toBeGreaterThan(0)
     expect(importers.filter((f) => !f.startsWith(own) && !f.startsWith(forms) && !allowed.includes(f))).toEqual([])
-    // The command dispatcher opens a form through notebook-form/open.ts; it never holds the write handle itself.
+    // Bộ điều phối lệnh mở một form thông qua notebook-form/open.ts; bản thân nó không bao giờ giữ handle ghi.
     expect(importers).not.toContain(path.join("tui", "app.tsx"))
   })
 })

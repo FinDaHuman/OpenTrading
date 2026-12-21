@@ -10,134 +10,134 @@ export interface Config {
   provider?: ProviderId
   model?: string
   /**
-   * Memory: "none" (default) or "notebook" (memory v5.1, memory.db). "file" is the removed legacy memory, read
-   * as "notebook" (memoryChoiceOf) and written back by the TUI at startup. `cards`: suggestion cards (spec 007),
-   * on unless false; only with the notebook.
+   * Bộ nhớ: "none" (mặc định) hoặc "notebook" (memory v5.1, memory.db). "file" là bộ nhớ cũ đã bị gỡ bỏ, được đọc
+   * thành "notebook" (memoryChoiceOf) và được TUI ghi lại lúc khởi động. `cards`: thẻ gợi ý (spec 007),
+   * bật trừ khi là false; chỉ dùng với notebook.
    */
   memory?: { provider?: "none" | "file" | "notebook"; cards?: boolean; cardsAutoSave?: boolean }
-  /** `exportDir`: folder inside the workspace for data results as `<ref>.json` (default: the session's temp folder). */
+  /** `exportDir`: thư mục trong workspace chứa kết quả dữ liệu dạng `<ref>.json` (mặc định: thư mục tạm của session). */
   results?: { exportDir?: string }
   /**
-   * Permissions (core/permission): `allow` = "always allow" answers; `deny` / `ask` = rules the
-   * user writes by hand (tool name with `*`, optional `pattern` on the path or command);
-   * `defaultMode` = the mode a session starts in (default "read-only").
+   * Quyền (core/permission): `allow` = các câu trả lời "luôn cho phép"; `deny` / `ask` = các luật
+   * người dùng tự viết tay (tên tool có `*`, `pattern` tùy chọn trên đường dẫn hoặc lệnh);
+   * `defaultMode` = chế độ mà một session bắt đầu (mặc định "read-only").
    */
   permissions?: {
     allow?: { tool: string; scope: string; pattern?: string }[]
     deny?: { tool: string; pattern?: string }[]
     ask?: { tool: string; pattern?: string }[]
     defaultMode?: "read-only" | "ask" | "auto"
-    /** The one-time explanation of ▸▸ auto mode was shown. */
+    /** Lời giải thích một lần về ▸▸ auto mode đã được hiện. */
     autoAcknowledged?: boolean
   }
   /**
-   * ▸▸ auto mode's classifier (core/permission/auto): its model (unset = the session's) and
-   * the rule lists (environment / allow / soft_deny / hard_deny; "$defaults" keeps the built-in
-   * ones). Read only from here, never from a project folder.
+   * Bộ phân loại của ▸▸ auto mode (core/permission/auto): model của nó (không đặt = model của session) và
+   * các danh sách luật (environment / allow / soft_deny / hard_deny; "$defaults" giữ các luật
+   * có sẵn). Chỉ đọc từ đây, không bao giờ từ thư mục dự án.
    */
   autoMode?: AutoModeConfig
   /**
-   * Deferred tool loading. "auto" (default): deferrable tools (MCP and the optional built-in
-   * ones: charts, web, watchlist…) are sent by name only, and loaded with
-   * tool_search, once they would cost over 10% of the context or there are more than
-   * `toolSearchMinTools` of them. "on": always defer. "off": send everything (capped at 128).
+   * Nạp tool trì hoãn. "auto" (mặc định): các tool có thể trì hoãn (MCP và các tool có sẵn
+   * tùy chọn: biểu đồ, web, watchlist…) chỉ được gửi tên, và được nạp bằng
+   * tool_search, khi chúng chiếm hơn 10% context hoặc số lượng nhiều hơn
+   * `toolSearchMinTools`. "on": luôn trì hoãn. "off": gửi tất cả (tối đa 128).
    */
   toolSearch?: "auto" | "on" | "off"
-  /** Deferrable tool count above which "auto" defers. Default 40. */
+  /** Số tool có thể trì hoãn mà vượt quá thì "auto" sẽ trì hoãn. Mặc định 40. */
   toolSearchMinTools?: number
   /**
-   * "auto" (default): before a turn that would pass the threshold (`autoCompactPercent`), prune
-   * old tool results and, if still needed, summarize the start of the conversation (1 request).
-   * "off": only /compact does it.
+   * "auto" (mặc định): trước một lượt sẽ vượt ngưỡng (`autoCompactPercent`), cắt bớt
+   * các tool result cũ và, nếu vẫn cần, tóm tắt phần đầu cuộc hội thoại (1 request).
+   * "off": chỉ /compact làm việc đó.
    */
   autoCompact?: "auto" | "off"
   /**
-   * Auto-compaction threshold, in % of the window minus a reserve for the answer
-   * (min(output limit, 20k)). 50–95, default 95: about 93% of a 1M window.
+   * Ngưỡng tự động nén, tính bằng % của cửa sổ context trừ phần dự trữ cho câu trả lời
+   * (min(giới hạn đầu ra, 20k)). 50–95, mặc định 95: khoảng 93% của cửa sổ 1M.
    */
   autoCompactPercent?: number
   /**
-   * Compaction while you are away (Claude Code's idle compaction): a conversation of at least
-   * `minTokens` (default 200 000) left idle for `minutes` (default 15, 0 = off) is summarized in
-   * the background (1 request), so the next message does not send it all again once the
-   * provider's prompt cache has expired. Off when `autoCompact` is "off".
+   * Nén khi bạn vắng mặt (idle compaction của Claude Code): một cuộc hội thoại có ít nhất
+   * `minTokens` (mặc định 200 000) bị bỏ không trong `minutes` (mặc định 15, 0 = tắt) sẽ được tóm tắt ở
+   * nền (1 request), để tin nhắn tiếp theo không phải gửi lại toàn bộ khi
+   * prompt cache của provider đã hết hạn. Tắt khi `autoCompact` là "off".
    */
   idleCompact?: { minutes?: number; minTokens?: number }
   /**
-   * TUI details (default on): `tips`, a tip under the working row during long turns;
-   * `terminalNotify`, a desktop notification when a turn ends or waits for you while the
-   * terminal is in the background, and the tab progress ring. `scrollSpeed`: chat rows per
-   * mouse-wheel notch (default 5); `scrollAcceleration`: speed up while the wheel spins fast
-   * (1 row per slow notch, up to 6×) instead. `askEffort`: after a model with more than one
-   * effort level is picked in /model, ask for the level before switching (default on).
-   * `pasteBurst` (default off, #353): for a terminal without bracketed paste, an Enter that comes
-   * inside keys typed faster than anyone types (a paste typed out by the terminal) adds a line
-   * instead of sending, when more keys follow within 30 ms. Off by default until it is checked on
-   * real terminals and with Telex/VNI input methods.
+   * Chi tiết TUI (mặc định bật): `tips`, một mẹo dưới dòng đang làm việc trong các lượt dài;
+   * `terminalNotify`, thông báo trên desktop khi một lượt kết thúc hoặc chờ bạn trong lúc
+   * terminal ở nền, và vòng tiến trình trên tab. `scrollSpeed`: số dòng chat mỗi
+   * nấc con lăn chuột (mặc định 5); `scrollAcceleration`: thay vào đó tăng tốc khi con lăn quay nhanh
+   * (1 dòng mỗi nấc chậm, tới 6×). `askEffort`: sau khi chọn trong /model một model có nhiều hơn một
+   * mức effort, hỏi mức trước khi chuyển (mặc định bật).
+   * `pasteBurst` (mặc định tắt, #353): với terminal không có bracketed paste, một phím Enter xuất hiện
+   * giữa các phím được gõ nhanh hơn mức người nào gõ được (một lần dán do terminal gõ ra) sẽ thêm một dòng
+   * thay vì gửi, khi có thêm phím theo sau trong vòng 30 ms. Mặc định tắt cho tới khi được kiểm tra trên
+   * terminal thật và với bộ gõ Telex/VNI.
    */
   ui?: { tips?: boolean; terminalNotify?: boolean; scrollSpeed?: number; scrollAcceleration?: boolean; askEffort?: boolean; pasteBurst?: boolean }
   /**
-   * New versions (binary installs only): `check` (default on) looks up the latest release at most
-   * once a day when the TUI opens and shows a toast to run `opentrading update`.
-   * OPENTRADING_DISABLE_UPDATE_CHECK=1 turns it off too.
+   * Phiên bản mới (chỉ với bản cài binary): `check` (mặc định bật) tra bản phát hành mới nhất tối đa
+   * mỗi ngày một lần khi TUI mở và hiện một toast nhắc chạy `opentrading update`.
+   * OPENTRADING_DISABLE_UPDATE_CHECK=1 cũng tắt nó.
    */
   update?: { check?: boolean }
   /**
-   * Saved sessions. `images` (default on): the images you attach are kept beside the session file
-   * (`<session>.images/`, readable by you only where the OS has file modes), so `--resume` gives
-   * them back to the model; off, the session keeps a placeholder in their place, as before (#344).
+   * Session đã lưu. `images` (mặc định bật): ảnh bạn đính kèm được giữ cạnh file session
+   * (`<session>.images/`, chỉ bạn đọc được ở nơi hệ điều hành có quyền file), để `--resume` trả
+   * chúng lại cho model; khi tắt, session giữ một chỗ giữ chỗ thay cho chúng, như trước đây (#344).
    */
   sessions?: { images?: boolean }
   /**
-   * Cap, in tokens, on the context window used for the threshold and ctx %. Unset (default):
-   * the model's whole window (models.dev `limit.input`, else `limit.context`). Gemini's free
-   * tier takes at most 250k input tokens a minute, so a larger request always fails there:
-   * set about 200000.
+   * Giới hạn, tính bằng token, của cửa sổ context dùng cho ngưỡng và ctx %. Không đặt (mặc định):
+   * toàn bộ cửa sổ của model (models.dev `limit.input`, nếu không thì `limit.context`). Gói miễn phí
+   * của Gemini nhận tối đa 250k token đầu vào mỗi phút, nên request lớn hơn luôn thất bại ở đó:
+   * đặt khoảng 200000.
    */
   compactWindow?: number
   /**
-   * Subagents (spawn_subagent). `maxConcurrent`: how many run at once, foreground and
-   * background together (default 10, no upper cap); more wait for a slot. `provider` +
-   * `model`: their model; unset = the session's. `"auto"` = the harness picks a small,
-   * cheap tool-capable model among the connected providers (see model-pick.ts). `idleMs`:
-   * a run with no progress (no events, not waiting on the user) for this long is stopped;
-   * default 300000 (5 minutes), values below 1000 are ignored. `effort`: their reasoning
-   * effort when the agent type sets none; unset = `effort` below.
+   * Subagent (spawn_subagent). `maxConcurrent`: số subagent chạy cùng lúc, tính cả tiền cảnh và
+   * nền (mặc định 10, không có trần); số dư ra chờ tới lượt. `provider` +
+   * `model`: model của chúng; không đặt = model của session. `"auto"` = harness chọn một model nhỏ,
+   * rẻ, dùng được tool trong các provider đã kết nối (xem model-pick.ts). `idleMs`:
+   * một lần chạy không có tiến triển (không có sự kiện, không chờ người dùng) trong khoảng này thì bị dừng;
+   * mặc định 300000 (5 phút), giá trị dưới 1000 bị bỏ qua. `effort`: mức effort suy luận
+   * của chúng khi loại agent không đặt; không đặt = `effort` bên dưới.
    */
   subagents?: { maxConcurrent?: number; idleMs?: number; provider?: string; model?: string; effort?: Effort }
   /**
-   * Reasoning effort per model (effort.ts savedEffort): provider id → model id → off | low |
-   * medium | high | xhigh | max | "auto". Only levels the model takes are saved; a model with no
-   * entry runs auto (or `effort` below when it has exactly that level).
+   * Effort suy luận theo từng model (effort.ts savedEffort): provider id → model id → off | low |
+   * medium | high | xhigh | max | "auto". Chỉ lưu các mức mà model nhận; model không có
+   * mục nào chạy auto (hoặc `effort` bên dưới khi nó có đúng mức đó).
    */
   efforts?: SavedEfforts
   /**
-   * The older single effort for every model. Still read, for a model without its own entry in
-   * `efforts`, but only where the model has exactly this level: it is never stepped down.
+   * Mức effort chung kiểu cũ cho mọi model. Vẫn được đọc, cho model không có mục riêng trong
+   * `efforts`, nhưng chỉ khi model có đúng mức này: nó không bao giờ bị hạ xuống.
    */
   effort?: Effort
   /**
-   * Model for side calls: provider-native search (web_search), reading a page against a
-   * prompt (web_fetch) and the session title. Unset: the session's model. A cheap model saves quota.
+   * Model cho các lời gọi phụ: tìm kiếm gốc của provider (web_search), đọc một trang theo một
+   * prompt (web_fetch) và tiêu đề session. Không đặt: model của session. Model rẻ giúp tiết kiệm quota.
    */
   webModel?: { provider?: string; model?: string }
-  /** Off unless true: send search queries to the hosted Exa and Parallel MCP servers (third parties). */
+  /** Tắt trừ khi là true: gửi truy vấn tìm kiếm tới các MCP server Exa và Parallel được host sẵn (bên thứ ba). */
   webSearchHostedMcp?: boolean
   /**
-   * Model steps per turn (each step = one model call that may run several tools in
-   * parallel). Default: unlimited — the turn ends when the model stops calling tools.
-   * Set a number to cap it; the last step is then forced to answer. Subagents keep
-   * their own per-type cap (`agents/*.md` maxSteps, default 8).
+   * Số bước model mỗi lượt (mỗi bước = một lời gọi model có thể chạy nhiều tool
+   * song song). Mặc định: không giới hạn — lượt kết thúc khi model ngừng gọi tool.
+   * Đặt một số để giới hạn; khi đó bước cuối bị buộc phải trả lời. Subagent giữ
+   * giới hạn riêng theo loại (`agents/*.md` maxSteps, mặc định 8).
    */
   maxSteps?: number
   /**
-   * Ultradesk (docs/desk.md): `size` small | medium | large | unrestricted (default small);
-   * `maxAgents` hard cap per run (100); `maxConcurrent` agents of one run at once (3);
-   * `maxRequests` hard cap of model requests per run (none); `warnRequests` warn above (150);
-   * `effort` / `provider` + `model` for desk agents (default: as subagents); `keyword`
-   * false turns the ultradesk keyword off; `alwaysOn` starts sessions in desk mode;
-   * `staggerMs` cache stagger (3000, 0 = off); `approved` playbooks that run without the
-   * approval card when the request opted in.
+   * Ultradesk (docs/desk.md): `size` small | medium | large | unrestricted (mặc định small);
+   * `maxAgents` trần cứng mỗi lần chạy (100); `maxConcurrent` số agent của một lần chạy cùng lúc (3);
+   * `maxRequests` trần cứng số request model mỗi lần chạy (không có); `warnRequests` cảnh báo khi vượt (150);
+   * `effort` / `provider` + `model` cho các desk agent (mặc định: như subagent); `keyword`
+   * false tắt từ khóa ultradesk; `alwaysOn` khởi động session ở chế độ desk;
+   * `staggerMs` giãn cách cache (3000, 0 = tắt); `approved` các playbook chạy không cần
+   * thẻ phê duyệt khi request đã chọn tham gia.
    */
   desk?: {
     size?: DeskSize
@@ -151,36 +151,36 @@ export interface Config {
     keyword?: boolean
     alwaysOn?: boolean
     staggerMs?: number
-    /** Playbooks approved with "không hỏi lại": an opted-in request runs them without the card. */
+    /** Các playbook được duyệt bằng "không hỏi lại": request đã chọn tham gia chạy chúng mà không cần thẻ. */
     approved?: string[]
   }
   /**
-   * OpenRouter provider routing (openrouter-routing.ts): `routing` maps a model id to OpenRouter's
-   * `provider` block (`order`, `allow_fallbacks`, `quantizations`, …); `"*"` applies to every
-   * OpenRouter model and a model's own block wins key by key. Sent on every request to that
-   * model: main agent, subagents, compaction, title, web side calls and the auto-mode reviewer.
+   * Định tuyến provider của OpenRouter (openrouter-routing.ts): `routing` ánh xạ một model id sang khối
+   * `provider` của OpenRouter (`order`, `allow_fallbacks`, `quantizations`, …); `"*"` áp dụng cho mọi
+   * model OpenRouter và khối riêng của một model thắng theo từng key. Được gửi kèm mọi request tới
+   * model đó: agent chính, subagent, nén, tiêu đề, lời gọi web phụ và bộ duyệt auto mode.
    */
   openrouter?: {
     routing?: OpenRouterRoutingConfig
     /**
-     * Claude models (`anthropic/…`) through OpenRouter's Anthropic Messages API, which carries native tool
-     * deferral (tools/native-deferral.ts); on unless `false`, which goes back to Chat Completions.
+     * Các model Claude (`anthropic/…`) qua Anthropic Messages API của OpenRouter, vốn hỗ trợ trì hoãn tool
+     * gốc (tools/native-deferral.ts); bật trừ khi là `false`, khi đó quay về Chat Completions.
      */
     messagesApi?: boolean
   }
-  /** Extra workspace folders kept across sessions (`/add-dir <thư mục> --luu`). */
+  /** Các thư mục workspace bổ sung được giữ qua các session (`/add-dir <thư mục> --luu`). */
   workspace?: { dirs?: string[] }
   /**
-   * The session's temp folder in %TEMP% (core/fs/scratch.ts); on unless `enabled: false`.
-   * `warnMB`: the size warning under an answer (default 1024, 0 = never); `keepDays`: session
-   * folders untouched this long are deleted at startup (default 30, 0 = never).
+   * Thư mục tạm của session trong %TEMP% (core/fs/scratch.ts); bật trừ khi `enabled: false`.
+   * `warnMB`: cảnh báo dung lượng dưới câu trả lời (mặc định 1024, 0 = không bao giờ); `keepDays`: thư mục
+   * session không được động tới trong khoảng này bị xóa lúc khởi động (mặc định 30, 0 = không bao giờ).
    */
   scratchpad?: { enabled?: boolean; warnMB?: number; keepDays?: number }
   /**
-   * Shell tool. `sandbox` (default off, #352): every shell command runs in the OS sandbox with no
-   * network, writing only in the workspace and the temp folder (bubblewrap on Linux, sandbox-exec on
-   * macOS; Windows: not isolated, a warning only). Recommended with `--yolo`. Off by default because
-   * it breaks commands that download or install, and on Linux it needs bubblewrap. Same as `--sandbox`.
+   * Shell tool. `sandbox` (mặc định tắt, #352): mọi lệnh shell chạy trong sandbox của hệ điều hành, không có
+   * mạng, chỉ ghi trong workspace và thư mục tạm (bubblewrap trên Linux, sandbox-exec trên
+   * macOS; Windows: không cô lập, chỉ cảnh báo). Khuyên dùng với `--yolo`. Mặc định tắt vì
+   * nó làm hỏng các lệnh tải về hoặc cài đặt, và trên Linux cần bubblewrap. Giống `--sandbox`.
    */
   shell?: { sandbox?: boolean }
 }
@@ -188,36 +188,36 @@ export interface Config {
 export const loadConfig = () => readJson<Config>(configFile(), {})
 
 /**
- * Merges `patch` into config.json. Read-modify-write runs in order within this process and
- * under a lock file across processes (file-lock.ts): concurrent saves of different keys all
- * land; the atomic rename in writeJson alone only prevents a half-written file.
- * A function patch is computed from the config as it is inside the lock: use it to change
- * part of a nested object (`(c) => ({ desk: { ...c.desk, approved } })`) without losing a
- * change saved since the caller last read the file.
+ * Gộp `patch` vào config.json. Đọc-sửa-ghi chạy tuần tự trong tiến trình này và
+ * dưới một file khóa giữa các tiến trình (file-lock.ts): các lần lưu đồng thời của các key khác nhau đều
+ * được ghi; riêng lệnh đổi tên nguyên tử trong writeJson chỉ ngăn được file ghi dở.
+ * Một patch dạng hàm được tính từ config như nó đang có bên trong khóa: dùng nó để đổi
+ * một phần của object lồng nhau (`(c) => ({ desk: { ...c.desk, approved } })`) mà không làm mất
+ * thay đổi đã lưu kể từ lần cuối nơi gọi đọc file.
  */
 export function saveConfig(patch: Partial<Config> | ((current: Config) => Partial<Config>)): Promise<Config> {
-  // A config.json that exists but cannot be read is refused, not replaced by the patch alone.
+  // Một config.json tồn tại nhưng không đọc được thì bị từ chối, không bị thay bằng riêng patch.
   return updateJson<Config>(configFile(), {}, (current) => ({ ...current, ...(typeof patch === "function" ? patch(current) : patch) }))
 }
 
-/** The memory the config names. The removed legacy memory ("file") is read as the notebook; anything else is off. */
+/** Bộ nhớ mà config chỉ định. Bộ nhớ cũ đã gỡ ("file") được đọc thành notebook; mọi giá trị khác là tắt. */
 export function memoryChoiceOf(config: Config): "none" | "notebook" {
   const provider = config.memory?.provider
   return provider === "notebook" || provider === "file" ? "notebook" : "none"
 }
 
-/** The suggestion-card switch of the notebook (spec 007): on unless set off. */
+/** Công tắc thẻ gợi ý của notebook (spec 007): bật trừ khi được đặt tắt. */
 export const cardsSwitchOn = (config: Config) => config.memory?.cards !== false
 
 /**
- * `memory.cardsAutoSave` (off unless true; issue #307, #309 C2): a constraint or style card whose rule is
- * itself the user's own words of this turn, verbatim (cards/check.ts `verbatim`), is saved at once instead of
- * waiting for the form. A rule the model reworded, and every lesson card, still waits for the user.
+ * `memory.cardsAutoSave` (tắt trừ khi là true; issue #307, #309 C2): một thẻ ràng buộc hoặc phong cách mà luật của nó
+ * chính là lời của người dùng trong lượt này, nguyên văn (cards/check.ts `verbatim`), được lưu ngay thay vì
+ * chờ form. Luật mà model đã diễn đạt lại, và mọi thẻ bài học, vẫn chờ người dùng.
  */
 export const cardsAutoSave = (config: Config) => config.memory?.cardsAutoSave === true
 
-/** Suggestion cards are on: the notebook is chosen and its switch is not off. */
+/** Thẻ gợi ý đang bật: notebook được chọn và công tắc của nó không tắt. */
 export const cardsEnabled = (config: Config) => memoryChoiceOf(config) === "notebook" && cardsSwitchOn(config)
 
-/** The shell sandbox for this session: the `--sandbox` flag, or `shell.sandbox: true` in config. */
+/** Sandbox shell cho session này: flag `--sandbox`, hoặc `shell.sandbox: true` trong config. */
 export const shellSandboxOn = (config: Config, flag?: boolean) => flag === true || config.shell?.sandbox === true

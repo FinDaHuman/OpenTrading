@@ -10,8 +10,8 @@ export interface AgentRoot {
 }
 
 /**
- * Highest precedence first: project overrides user overrides bundled (same name).
- * `project: false` leaves out the folder's own agents (folder not trusted, src/core/folder-trust.ts).
+ * Độ ưu tiên cao nhất trước: project ghi đè user, user ghi đè bundled (cùng tên).
+ * `project: false` bỏ qua các agent riêng của thư mục (thư mục chưa được tin cậy, src/core/folder-trust.ts).
  */
 export function agentRoots(cwd = process.cwd(), opts: { project?: boolean } = {}): AgentRoot[] {
   return [
@@ -26,7 +26,7 @@ export interface AgentSet {
   problems: AgentProblem[]
 }
 
-/** Load every `<root>/<name>.md`. Broken files are reported, never thrown. */
+/** Nạp mọi `<root>/<name>.md`. File hỏng được báo lại, không bao giờ throw. */
 export async function loadAgents(roots: AgentRoot[] = agentRoots()): Promise<AgentSet> {
   const byName = new Map<string, AgentDefinition>()
   const problems: AgentProblem[] = []

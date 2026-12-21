@@ -1,19 +1,19 @@
 import type { JSONSchema7 } from "@ai-sdk/provider"
 
 /**
- * Make an MCP tool's input schema acceptable to every provider we talk to.
+ * Làm cho input schema của một MCP tool được mọi provider mà ta làm việc chấp nhận.
  *
- * MCP servers send whatever JSON Schema their framework emits (Pydantic, zod, hand-written);
- * providers accept different subsets. Lessons from opencode (`provider/transform.ts`) and
+ * MCP server gửi bất kỳ JSON Schema nào mà framework của chúng sinh ra (Pydantic, zod, viết tay);
+ * các provider chấp nhận những tập con khác nhau. Bài học từ opencode (`provider/transform.ts`) và
  * Codex (`tools/src/json_schema.rs`):
- * - `$ref`/`$defs` must be inlined: @ai-sdk/google silently drops them, leaving `{}`.
- * - Arrays need `items`, `required` may only name declared properties, `const` → `enum`.
- * - Gemini only takes string enums and a couple of string formats.
- * - Very large schemas eat the context window; compact them.
+ * - `$ref`/`$defs` phải được inline: @ai-sdk/google âm thầm bỏ chúng, để lại `{}`.
+ * - Mảng cần `items`, `required` chỉ được nêu các thuộc tính đã khai báo, `const` → `enum`.
+ * - Gemini chỉ nhận enum kiểu chuỗi và vài format chuỗi.
+ * - Schema quá lớn ăn mất context window; cần nén lại.
  *
- * The walker only treats keys in *schema positions* as keywords. Keys inside a
- * `properties` map are parameter names — a parameter called `pattern`, `title` or
- * `description` must survive untouched.
+ * Bộ duyệt chỉ coi các khóa ở *vị trí schema* là từ khóa. Các khóa bên trong một
+ * map `properties` là tên tham số — một tham số tên `pattern`, `title` hay
+ * `description` phải được giữ nguyên.
  */
 
 export type SchemaFlavor = "default" | "gemini"
@@ -22,21 +22,21 @@ type Node = Record<string, unknown>
 
 const isObj = (v: unknown): v is Node => typeof v === "object" && v !== null && !Array.isArray(v)
 
-/** Keys whose value is a single sub-schema. */
+/** Các khóa có giá trị là một sub-schema. */
 const ONE = ["items", "additionalProperties", "not", "contains", "propertyNames", "if", "then", "else", "additionalItems", "unevaluatedProperties", "unevaluatedItems"]
-/** Keys whose value is a list of sub-schemas. */
+/** Các khóa có giá trị là một danh sách sub-schema. */
 const MANY = ["anyOf", "oneOf", "allOf", "prefixItems"]
-/** Keys whose value is a name → sub-schema map (the names are data, not keywords). */
+/** Các khóa có giá trị là một map tên → sub-schema (các tên là dữ liệu, không phải từ khóa). */
 const MAP = ["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"]
 
-/** Keywords that only cost tokens: dropped everywhere. */
+/** Các từ khóa chỉ tốn token: bị bỏ ở mọi nơi. */
 const NOISE = new Set(["$schema", "$id", "$anchor", "$comment", "title", "examples", "$defs", "definitions"])
-/** Keywords Gemini rejects or that @ai-sdk/google would mangle. */
+/** Các từ khóa Gemini từ chối hoặc @ai-sdk/google sẽ làm hỏng. */
 const GEMINI_DROP = new Set(["not", "if", "then", "else", "patternProperties", "propertyNames", "dependentSchemas", "contains", "unevaluatedProperties", "unevaluatedItems", "additionalItems"])
-/** The only string formats Gemini accepts. */
+/** Các format chuỗi duy nhất Gemini chấp nhận. */
 const GEMINI_FORMATS = new Set(["enum", "date-time"])
 
-/** Apply `fn` to every sub-schema of `node` (one level), returning a new node. */
+/** Áp dụng `fn` cho mọi sub-schema của `node` (một cấp), trả về một node mới. */
 function mapChildren(node: Node, fn: (child: unknown) => unknown): Node {
   const out: Node = { ...node }
   for (const key of ONE) {
@@ -52,7 +52,7 @@ function mapChildren(node: Node, fn: (child: unknown) => unknown): Node {
   return out
 }
 
-/** Resolve local refs (`#/$defs/X`, `#/definitions/X`, `#`). External refs become `{}`. */
+/** Giải các ref cục bộ (`#/$defs/X`, `#/definitions/X`, `#`). Ref bên ngoài thành `{}`. */
 function inlineRefs(root: Node): Node {
   const defs: Record<string, unknown> = {
     ...(isObj(root.definitions) ? root.definitions : {}),
@@ -69,7 +69,7 @@ function inlineRefs(root: Node): Node {
       const ref = node.$ref
       const { $ref: _, ...siblings } = node
       const target = lookup(ref)
-      // A cycle (or an external ref) cannot be inlined: leave an open object with a hint.
+      // Vòng lặp (hoặc ref bên ngoài) không thể inline: để lại một object mở kèm gợi ý.
       if (!isObj(target) || stack.includes(ref)) {
         const description = [siblings.description, `(type ${ref.split("/").pop()})`].filter(Boolean).join(" ")
         return { type: "object", description }
@@ -95,9 +95,9 @@ function inferType(node: Node): string | undefined {
 
 const hasType = (node: Node, t: string) => node.type === t || (Array.isArray(node.type) && node.type.includes(t))
 
-/** Per-node clean-up; children are already clean. */
+/** Dọn dẹp từng node; các node con đã được dọn sạch. */
 function cleanNode(input: unknown, flavor: SchemaFlavor): unknown {
-  // `true` / `{}` = anything; `false` cannot be expressed usefully — treat as anything too.
+  // `true` / `{}` = bất kỳ; `false` không thể biểu diễn hữu ích — cũng coi là bất kỳ.
   if (typeof input === "boolean") return {}
   if (!isObj(input)) return {}
   const node: Node = {}
@@ -130,14 +130,14 @@ function cleanNode(input: unknown, flavor: SchemaFlavor): unknown {
   }
 
   if (flavor === "gemini") {
-    // Tuples: Gemini wants one items schema.
+    // Tuple: Gemini muốn một schema items duy nhất.
     if (Array.isArray(node.items)) node.items = node.items[0] ?? { type: "string" }
     if (Array.isArray(node.prefixItems)) {
       node.items ??= node.prefixItems[0] ?? { type: "string" }
       delete node.prefixItems
     }
-    // Gemini only takes string enums. Changing the type would make the model send "5"
-    // where the server expects 5 — so drop the enum and say the allowed values instead.
+    // Gemini chỉ nhận enum kiểu chuỗi. Đổi kiểu sẽ khiến model gửi "5"
+    // trong khi server mong đợi 5 — nên bỏ enum và ghi rõ các giá trị được phép.
     if (Array.isArray(node.enum) && node.enum.some((v) => typeof v !== "string")) {
       const values = node.enum.map((v) => JSON.stringify(v)).join(", ")
       node.description = [node.description, `One of: ${values}.`].filter(Boolean).join(" ")
@@ -153,13 +153,13 @@ function clean(node: unknown, flavor: SchemaFlavor): unknown {
   return isObj(cleaned) ? mapChildren(cleaned, (child) => clean(child, flavor)) : cleaned
 }
 
-/** Remove a keyword from every sub-schema (never from the root, never from `properties` names). */
+/** Xóa một từ khóa khỏi mọi sub-schema (không bao giờ ở root, không bao giờ ở tên trong `properties`). */
 function stripNested(node: Node, keys: string[], depth = 0): Node {
   const out = depth > 0 ? Object.fromEntries(Object.entries(node).filter(([k]) => !keys.includes(k))) : { ...node }
   return mapChildren(out, (child) => (isObj(child) ? stripNested(child, keys, depth + 1) : child))
 }
 
-/** Replace sub-schemas deeper than `max` with an open schema. */
+/** Thay các sub-schema sâu hơn `max` bằng một schema mở. */
 function cutDepth(node: Node, max: number, flavor: SchemaFlavor, depth = 0): Node {
   return mapChildren(node, (child) => {
     if (!isObj(child)) return child
@@ -171,16 +171,16 @@ function cutDepth(node: Node, max: number, flavor: SchemaFlavor, depth = 0): Nod
   })
 }
 
-/** Above this many characters a tool schema gets compacted. */
+/** Vượt quá số ký tự này thì schema của tool được nén lại. */
 export const COMPACT_OVER_CHARS = 6000
 
 export function sanitizeSchema(schema: unknown, flavor: SchemaFlavor = "default", compactOver = COMPACT_OVER_CHARS): JSONSchema7 {
   const root = isObj(schema) ? schema : {}
   let out = clean(inlineRefs(root), flavor) as Node
-  // The root must be a plain object schema: several providers reject root
-  // `additionalProperties` and combinators. A root union ("give path OR url") is flattened:
-  // every variant's parameters become optional root parameters, so none is lost; `allOf`
-  // parts all apply, so their `required` lists are kept too.
+  // Root phải là một schema object thuần: vài provider từ chối `additionalProperties`
+  // và các combinator ở root. Một union ở root ("đưa path HOẶC url") được làm phẳng:
+  // tham số của mọi biến thể trở thành tham số root tùy chọn, nên không mất cái nào; các phần
+  // `allOf` đều áp dụng, nên danh sách `required` của chúng cũng được giữ.
   delete out.additionalProperties
   for (const key of ["allOf", "anyOf", "oneOf"] as const) {
     const variants = out[key]
@@ -209,7 +209,7 @@ export function sanitizeSchema(schema: unknown, flavor: SchemaFlavor = "default"
   return out as JSONSchema7
 }
 
-/** Every property path in a schema (`a`, `a.b`, `a[].c`) — used to prove nothing was lost. */
+/** Mọi đường dẫn thuộc tính trong schema (`a`, `a.b`, `a[].c`) — dùng để chứng minh không mất gì. */
 export function propertyPaths(schema: unknown, prefix = ""): string[] {
   if (!isObj(schema)) return []
   const paths: string[] = []

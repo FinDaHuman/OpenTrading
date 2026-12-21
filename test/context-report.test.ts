@@ -34,12 +34,12 @@ const tag = (id: string, text: string) => `<${id}>\n${text}\n</${id}>`
 test("blocks rebuild the system prompt byte for byte, in report order", () => {
   const a = assemble(base())
   const system = a.blocks.filter((b) => b.channel === "system")
-  // Every layer the system prompt holds, in order, and nothing else: the text /context shows is what goes out.
+  // Mọi lớp mà system prompt chứa, theo thứ tự, và không có gì khác: văn bản /context hiển thị chính là thứ được gửi đi.
   expect(system.map((b) => tag(b.id, b.text)).join("\n\n")).toBe(a.system)
   expect(system.map((b) => b.id)).toEqual(a.report.filter((r) => r.channel === "system" && !r.dropped).map((r) => r.id))
   expect(a.reminders).toEqual(a.blocks.filter((b) => b.channel === "reminder").map((b) => tag(b.id, b.text)))
   expect(a.context).toContain(a.blocks.filter((b) => b.channel === "context").map((b) => tag(b.id, b.text)).join("\n\n"))
-  // The guide mentions <memory>: the memory_policy block is still read whole, not cut at that mention.
+  // Bản hướng dẫn có nhắc tới <memory>: khối memory_policy vẫn được đọc nguyên vẹn, không bị cắt ở chỗ nhắc đó.
   expect(system.find((b) => b.id === "memory_policy")?.text).toContain("<memory> trong văn bản")
 })
 
@@ -63,13 +63,13 @@ const wire = (over: Partial<WireInput> = {}): WireInput => {
 test("sections follow the wire: system, tools, then messages; Anthropic caches tools first", () => {
   const sections = wireSections(wire())
   expect(sections.map((s) => s.kind)).toEqual(["system", "tools", "messages"])
-  // tool_schemas is not a system row: its tokens are the tool section's.
+  // tool_schemas không phải là một hàng system: token của nó thuộc mục tool.
   expect(sections[0]!.rows.some((r) => r.id === "tool_schemas")).toBe(false)
   expect(sections[1]!.rows.map((r) => r.id)).toEqual(["tools:builtin", "tools:mcp:ot"])
   expect(sections[1]!.tokens).toBe(300)
   expect(sections[1]!.rows[0]!.note).toBe("2 tool")
   expect(wireSections(wire({ toolsFirst: true })).map((s) => s.kind)).toEqual(["tools", "system", "messages"])
-  // A model without tools: no tool section.
+  // Một model không có tool: không có mục tool.
   expect(wireSections(wire({ toolGroups: [] })).map((s) => s.kind)).toEqual(["system", "messages"])
 })
 
@@ -84,7 +84,7 @@ test("messages: context first, then history, reminders, what is computed at send
   expect(messages(history)[0]!.note).toBe("đầu tin nhắn đầu tiên")
   expect(messages(history)[1]!.note).toBe("1 lượt · 2 tin nhắn")
   expect(messages(history).filter((r) => r.pending).map((r) => r.id)).toEqual(["memory_lien_quan", "input"])
-  // No history yet: the context block rides the new message, still ahead of its reminders.
+  // Chưa có lịch sử: khối context đi kèm tin nhắn mới, vẫn đứng trước các lời nhắc của nó.
   const first = messages([])
   expect(first.map((r) => r.id)).toEqual(["memory", "phien_giao_dich", "memory_lien_quan", "input"])
   expect(first[0]!.note).toBe("đầu tin nhắn mới")
@@ -151,7 +151,7 @@ test("history breakdown: compaction summary, user text, reminders, tool calls an
   expect(h.toolResults).toMatchObject({ count: 2, pruned: 1 })
   expect(h.byTool.map((t) => t.name)).toEqual(["quote", "news"])
   expect(h.images).toBe(1)
-  // An image counts as IMAGE_TOKENS, not as its base64.
+  // Một ảnh được tính là IMAGE_TOKENS, không tính theo base64 của nó.
   expect(h.user).toBeLessThan(2500)
   expect(historyBreakdown([]).turns).toBe(0)
 })
@@ -212,7 +212,7 @@ test("cache split as the SDK reports it: OpenAI-compatible providers report cach
   const { usage } = await generateText({ model: provider("m"), prompt: "hi" })
   expect(usage.inputTokens).toBe(1000)
   expect(cacheDetails(usage)).toMatchObject({ cachedInputTokens: 900, noCacheTokens: 100 })
-  // No usage details: nothing is guessed.
+  // Không có chi tiết sử dụng: không đoán gì cả.
   expect(cacheDetails(undefined)).toEqual({})
 })
 
@@ -229,14 +229,14 @@ test("turn cache sums its requests; one request without the split leaves the tur
 })
 
 test("OpenRouter counts cache writes inside noCache: the split is made disjoint again (numbers from a real Haiku turn)", () => {
-  // @openrouter/ai-sdk-provider computeTokenUsage: total = prompt, noCache = prompt − cacheRead, cacheWrite apart.
+  // @openrouter/ai-sdk-provider computeTokenUsage: total = prompt, noCache = prompt − cacheRead, cacheWrite tách riêng.
   const usage = (prompt: number, read: number, write?: number) =>
     ({ inputTokens: prompt, outputTokens: 1, inputTokenDetails: { noCacheTokens: prompt - read, cacheReadTokens: read, cacheWriteTokens: write } }) as unknown as LanguageModelUsage
-  // /context showed "ghi vào cache 2.712 · uncached 2.714": the 2.712 written were counted twice.
+  // /context từng hiển thị "ghi vào cache 2.712 · uncached 2.714": 2.712 token đã ghi bị đếm hai lần.
   expect(cacheDetails(usage(81_308, 78_594, 2_712))).toEqual({ cachedInputTokens: 78_594, cacheWriteTokens: 2_712, noCacheTokens: 2 })
-  // Nothing written: noCache is right as reported.
+  // Không ghi gì: noCache đúng như đã báo.
   expect(cacheDetails(usage(10_000, 9_000))).toEqual({ cachedInputTokens: 9_000, noCacheTokens: 1_000 })
-  // Anthropic's own SDK reports the parts apart (total = input + write + read): unchanged.
+  // SDK riêng của Anthropic báo các phần tách riêng (total = input + write + read): không đổi.
   const direct = { inputTokens: 950, outputTokens: 5, inputTokenDetails: { noCacheTokens: 100, cacheReadTokens: 800, cacheWriteTokens: 50 } } as unknown as LanguageModelUsage
   expect(cacheDetails(direct)).toEqual({ cachedInputTokens: 800, cacheWriteTokens: 50, noCacheTokens: 100 })
 })
@@ -247,7 +247,7 @@ test("tool changes between requests: appended, removed, moved; the same list is 
   expect(toolChange(["a", "b"], ["a", "b", "c"])).toEqual({ added: ["c"], removed: [], moved: false })
   expect(toolChange(["a", "b", "c"], ["a", "c"])).toEqual({ added: [], removed: ["b"], moved: false })
   expect(toolChange(["a", "t007", "t031"], ["a", "t031", "t007"])).toEqual({ added: [], removed: [], moved: true })
-  // The request records its change from the one before (state.lastRequest).
+  // Request ghi lại thay đổi của nó so với request trước (state.lastRequest).
   const prev = requestCache({ type: "step-usage", inputTokens: 10, outputTokens: 1, tools: ["a", "b"] }, 1)
   const next = requestCache({ type: "step-usage", inputTokens: 12, outputTokens: 1, tools: ["a", "b", "mcp__ot__quote"] }, 2, prev)
   expect(next.toolChange).toEqual({ added: ["mcp__ot__quote"], removed: [], moved: false })

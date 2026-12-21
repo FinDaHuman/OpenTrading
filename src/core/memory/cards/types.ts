@@ -1,25 +1,25 @@
 /**
- * Suggestion cards (spec 007): the model proposes saving a constraint, a presentation style or a lesson in a
- * block at the end of its answer; the harness strips the block before history and shows a card. Nothing is
- * stored until the user confirms the spec-003 form the card opens.
+ * Thẻ gợi ý (spec 007): model đề xuất lưu một ràng buộc, một phong cách trình bày hoặc một bài học trong một
+ * khối ở cuối câu trả lời; harness bỏ khối đó trước khi vào lịch sử và hiển thị một thẻ. Không gì được
+ * lưu cho tới khi người dùng xác nhận form spec-003 mà thẻ mở ra.
  */
 
 export type CardKind = "constraint" | "style" | "lesson"
 
-/** A card's content, checked by the core; the TUI gives it an id and the turn it belongs to. */
+/** Nội dung của một thẻ, được core kiểm tra; TUI gán cho nó một id và lượt mà nó thuộc về. */
 export interface CardDraft {
   kind: CardKind
-  /** constraint, style: the rule as the model proposes it. */
+  /** ràng buộc, phong cách: quy tắc đúng như model đề xuất. */
   text?: string
-  /** constraint, style: the user's own words this turn, shown next to the proposal. */
+  /** ràng buộc, phong cách: lời của chính người dùng trong lượt này, hiển thị cạnh đề xuất. */
   quote?: string
   /**
-   * constraint, style: the rule itself is a run of the user's typed words this turn (cards/check.ts). Only such
-   * a card may be saved without the form (config `memory.cardsAutoSave`): the quote proves the user typed
-   * something, not that a rule the model wrote is theirs.
+   * ràng buộc, phong cách: bản thân quy tắc là một chuỗi từ người dùng đã gõ trong lượt này (cards/check.ts). Chỉ thẻ như vậy
+   * mới được lưu mà không qua form (config `memory.cardsAutoSave`): trích dẫn chứng minh người dùng đã gõ
+   * gì đó, chứ không chứng minh quy tắc do model viết là của họ.
    */
   verbatim?: boolean
-  /** lesson. */
+  /** bài học. */
   title?: string
   summary?: string
 }
@@ -31,11 +31,11 @@ export interface Card extends CardDraft {
 
 export type CardState = "pending" | "saved" | "dismissed"
 
-/** Where a card stands, for the notebook's notes to the model. */
+/** Trạng thái của một thẻ, cho các ghi chú của notebook gửi model. */
 export interface CardOutcome {
   id: string
   kind: CardKind
   state: CardState
-  /** What the user saved it as (the form may turn a constraint into a style). */
+  /** Thứ mà người dùng đã lưu nó thành (form có thể đổi ràng buộc thành phong cách). */
   saved?: { group: CardKind; id: number }
 }

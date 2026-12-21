@@ -14,7 +14,7 @@ import { Picker } from "./picker"
 const SOURCE: Record<string, string> = { bundled: "Có sẵn", user: "Người dùng", project: "Dự án" }
 const ORDER = ["bundled", "user", "project"]
 
-/** Load agent types and re-register spawn_subagent so its description lists them. */
+/** Nạp các loại agent và đăng ký lại spawn_subagent để mô tả của nó liệt kê chúng. */
 export async function reloadAgents(runtime: Runtime) {
   const { agents, problems } = await loadAgents(agentRoots(runtime.mcp.cwd, { project: state.projectAllowed }))
   setState({ agentDefs: agents, agentProblems: problems })
@@ -22,14 +22,14 @@ export async function reloadAgents(runtime: Runtime) {
   return agents.length
 }
 
-/** Tools this type would get right now: the same check childRegistry makes, then the type's own list. */
+/** Các tool mà loại này sẽ nhận ngay lúc này: cùng phép kiểm tra mà childRegistry làm, rồi đến danh sách riêng của loại. */
 export function resolvedTools(runtime: Runtime, def: AgentDefinition) {
   const all = runtime.registry.list()
-  // A read-only version (shell for arithmetic) is not in the registry itself.
+  // Phiên bản chỉ đọc (shell cho số học) không nằm trong chính registry.
   return childTools(all, toolFilter(def)).map((t) => (all.includes(t) ? t.name : `${t.name} (chỉ tính toán)`))
 }
 
-/** Why the type's own model would not be used (the run falls back to the session's), if so. */
+/** Vì sao model riêng của loại này sẽ không được dùng (run sẽ fallback về model của session), nếu có. */
 function modelProblem(def: AgentDefinition) {
   if (!def.model) return undefined
   const provider = def.provider ?? state.provider
@@ -44,8 +44,8 @@ const modelOf = (def: AgentDefinition) =>
   def.model ? `${def.provider ? `${providerName(def.provider)} · ` : ""}${def.model}` : def.provider ? providerName(def.provider) : "model mặc định"
 
 /**
- * /agents (Claude Code's agent list): types by source, which wins on a name clash, and
- * a detail view with the tools the type resolves to now. Files are edited by hand.
+  * /agents (danh sách agent của Claude Code): các loại theo nguồn, nguồn nào thắng khi trùng tên, và
+  * một view chi tiết với các tool mà loại đó hiện được phân giải thành. File được sửa bằng tay.
  */
 export function AgentsDialog(props: { runtime: Runtime }) {
   const [open, setOpen] = createSignal<string>()

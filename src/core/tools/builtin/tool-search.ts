@@ -8,14 +8,14 @@ const DEFAULT_RESULTS = 5
 const MAX_RESULTS = 20
 
 /**
- * Loads deferred tools on demand. The result starts with `Đã nạp tool: …`, which the agent
- * loop reads back from history to make those tools callable (from the next step on, and in
- * later turns and resumed sessions).
+ * Nạp các tool hoãn nạp khi cần. Kết quả bắt đầu bằng `Đã nạp tool: …`, thứ mà agent
+ * loop đọc lại từ lịch sử để làm cho các tool đó gọi được (từ bước tiếp theo trở đi, và trong
+ * các lượt sau và các session được resume).
  */
 export function toolSearchTool(
   registry: ToolRegistry,
   pending: () => string[] = () => [],
-  /** Names load_skill takes: a model that puts one in select: is sent there (#418). */
+  /** Các tên mà load_skill nhận: một model đặt một tên như vậy vào select: sẽ được chuyển sang đó (#418). */
   skills: () => string[] = () => [],
 ): ToolDef<{ query: string; max_results?: number }> {
   return {
@@ -51,8 +51,8 @@ export function toolSearchTool(
         const prefix = q.endsWith("__") ? q : `${q}__`
         found = candidates.filter((d) => d.name.startsWith(prefix)).slice(0, limit)
       } else {
-        // Loading is permanent for the session: keep only hits close to the best one, so a
-        // search does not drag in every tool that merely mentions a word.
+        // Việc nạp là vĩnh viễn trong session: chỉ giữ các kết quả gần với kết quả tốt nhất, để một
+        // lần tìm kiếm không kéo theo mọi tool chỉ vì có nhắc đến một từ.
         const hits = scoreTools(registry, candidates, q)
         const floor = (hits[0]?.score ?? 0) / 2
         found = hits

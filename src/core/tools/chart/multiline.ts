@@ -1,15 +1,15 @@
 import type { ChartRenderInput } from "./render"
 
-/** One distinct marker per series; series drawn in order, later ones overwrite. */
+/** Mỗi chuỗi một ký hiệu riêng; các chuỗi được vẽ theo thứ tự, chuỗi sau đè lên chuỗi trước. */
 const MULTI_CHARS = ["●", "◆", "▲", "■", "★"]
 
 const fmt = (v: number) => `${Number(v.toFixed(1))}`
 
 /**
- * Text twin of the TUI's coloured multiline (headless/tests): several series on one axes,
- * each a different marker char (no colour in plain text), segments filled between
- * consecutive points, legend after.
- * Input convention: matrix rows = series, labels = series names.
+ * Bản sao văn bản của biểu đồ nhiều đường có màu của TUI (headless/test): nhiều chuỗi trên một hệ trục,
+ * mỗi chuỗi một ký tự đánh dấu khác nhau (văn bản thuần không có màu), các đoạn được tô giữa
+ * các điểm liên tiếp, chú thích ở sau.
+ * Quy ước input: các hàng của matrix = các chuỗi, labels = tên chuỗi.
  */
 export function renderMultiline(input: ChartRenderInput): { subtitle: string; body: string } {
   const matrix = input.matrix ?? []

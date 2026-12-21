@@ -37,7 +37,7 @@ while time.time() < end and not drawn:
     if not chunk:
         break
     out += chunk
-    # Text without escape sequences: the name may be drawn cell by cell with colours between.
+    # Văn bản không có escape sequence: tên có thể được vẽ từng ô, xen giữa là các mã màu.
     text = re.sub(rb"\x1b(\[[0-?]*[ -/]*[@-~]|[\]P_].*?(\x07|\x1b\\)|[=>()][A-Z0-9]?)", b"", out, flags=re.S)
     drawn = b"\x1b[?1049h" in out and (b"OpenTrading" in text or b"opentrading" in text)
 

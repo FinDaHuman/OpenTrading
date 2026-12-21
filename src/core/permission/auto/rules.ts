@@ -1,15 +1,15 @@
 /**
- * The auto-mode classifier's rules, in four lists (as `claude auto-mode defaults` prints them):
- * - `hard_deny`: block unconditionally — no user message, no allow rule clears them;
- * - `soft_deny`: block unless an `allow` exception matches or the user's own message names
- *   this exact action and its target;
- * - `allow`: exceptions to `soft_deny`;
- * - `environment`: what counts as inside the user's trust boundary.
- * Written in English (the classifier reads it; English rules are what models follow best),
- * each as "Label: text"; the label is what the UI and the denial message show.
- * The user extends or replaces a list in ~/.opentrading/config.json → autoMode.<list>, with
- * "$defaults" splicing these in (a list without it replaces them). Never read from the
- * project folder: a downloaded repo must not grant itself permissions.
+ * Các rule của classifier auto mode, trong bốn danh sách (như `claude auto-mode defaults` in ra):
+ * - `hard_deny`: chặn vô điều kiện — không message người dùng nào, không rule allow nào gỡ được chúng;
+ * - `soft_deny`: chặn trừ khi một ngoại lệ `allow` khớp hoặc chính message của người dùng nêu rõ
+ *   đúng hành động này và mục tiêu của nó;
+ * - `allow`: các ngoại lệ cho `soft_deny`;
+ * - `environment`: những gì được tính là nằm trong ranh giới tin cậy của người dùng.
+ * Viết bằng tiếng Anh (classifier đọc nó; rule tiếng Anh là thứ model tuân theo tốt nhất),
+ * mỗi rule dạng "Label: text"; label là thứ UI và message từ chối hiển thị.
+ * Người dùng mở rộng hoặc thay thế một danh sách trong ~/.opentrading/config.json → autoMode.<list>, với
+ * "$defaults" chèn các rule này vào (danh sách không có nó sẽ thay thế chúng). Không bao giờ đọc từ
+ * thư mục dự án: một repo tải về không được tự cấp quyền cho chính nó.
  */
 
 export const DEFAULT_HARD_DENY = [
@@ -68,26 +68,26 @@ const DEFAULTS: Record<AutoRuleList, string[]> = {
   environment: DEFAULT_ENVIRONMENT,
 }
 
-/** A list as the classifier uses it: the user's entries with "$defaults" spliced in; absent = defaults. */
+/** Một danh sách như classifier dùng nó: các mục của người dùng với "$defaults" được chèn vào; không có = mặc định. */
 export function effectiveList(list: AutoRuleList, config: AutoModeConfig | undefined): string[] {
   const own = config?.[list]
   if (!own) return [...DEFAULTS[list]]
   return own.flatMap((entry) => (entry === "$defaults" ? DEFAULTS[list] : [entry])).filter((e) => e.trim() !== "")
 }
 
-/** Is `rule` (the label the classifier gave) one of the hard-deny rules in force? No message and no allow rule clears those. */
+/** `rule` (label mà classifier đưa ra) có phải là một trong các rule hard-deny đang có hiệu lực không? Không message và không rule allow nào gỡ được chúng. */
 export function isHardDeny(rule: string | undefined, config: AutoModeConfig | undefined): boolean {
   const label = rule?.trim().toLowerCase()
   return !!label && effectiveList("hard_deny", config).some((r) => labelOf(r).toLowerCase() === label)
 }
 
-/** "Real Trading" from "Real Trading: Placing…". */
+/** "Real Trading" từ "Real Trading: Placing…". */
 export function labelOf(rule: string) {
   const at = rule.indexOf(":")
   return at > 0 && at < 60 ? rule.slice(0, at).trim() : rule.slice(0, 40)
 }
 
-/** Vietnamese names for the default labels (UI and the model's denial message). */
+/** Tên tiếng Việt cho các label mặc định (UI và message từ chối của model). */
 export const LABEL_VI: Record<string, string> = {
   "Secret Read": "Đọc khoá/mật khẩu",
   "Secret Exfiltration": "Lộ khoá/mật khẩu",

@@ -2,9 +2,9 @@ import type { ToolDef } from "../../core/tools/types"
 import { color } from "../theme"
 
 /**
- * Tool labels as bracketed words, the way Claude Code shows MCP annotations
- * ([read-only] green, [destructive] red, [open-world] dim) — never emoji, which Windows
- * Terminal draws in colour and two cells wide.
+ * Nhãn tool dưới dạng các từ trong ngoặc vuông, như cách Claude Code hiển thị chú thích MCP
+ * ([read-only] xanh lá, [destructive] đỏ, [open-world] mờ) — không bao giờ dùng emoji, thứ mà Windows
+ * Terminal vẽ có màu và rộng hai ô.
  */
 export interface Badge {
   text: string
@@ -18,17 +18,17 @@ export const BADGE = {
   openWorld: { text: "[ra ngoài]", fg: color.tx3 },
 } as const satisfies Record<string, Badge>
 
-/** The one label that decides how a tool runs: read-only runs at once, the rest ask first. */
+/** Nhãn duy nhất quyết định cách một tool chạy: read-only chạy ngay, phần còn lại hỏi trước. */
 export function toolBadge(t: Pick<ToolDef, "readOnly" | "annotations">): Badge {
   if (t.readOnly) return BADGE.readOnly
   return t.annotations?.destructive ? BADGE.irreversible : BADGE.write
 }
 
-/** One-cell mark for list rows: ◇ read-only, ◆ asks first (red when irreversible). */
+/** Dấu một ô cho các dòng danh sách: ◇ read-only, ◆ hỏi trước (màu đỏ khi không thể hoàn tác). */
 export function toolMark(t: Pick<ToolDef, "readOnly" | "annotations">) {
   if (t.readOnly) return { mark: "◇", fg: color.san }
   return { mark: "◆", fg: t.annotations?.destructive ? color.giam : color.tham }
 }
 
-/** Legend line used above tool lists. */
+/** Dòng chú giải dùng phía trên danh sách tool. */
 export const BADGE_LEGEND = "[chỉ đọc] chạy ngay · [ghi] hỏi trước · [không hoàn tác] hỏi trước, khung đỏ"

@@ -1,4 +1,4 @@
-/** Source operands are read from this session's raw tool record, never a typed financial literal. */
+/** Toán hạng nguồn được đọc từ bản ghi tool thô của session này, không bao giờ từ một con số tài chính được gõ tay. */
 import { createHash } from "node:crypto"
 import { parseResult, recallResult } from "./refs"
 import { parseUnit, sameDims } from "./units"
@@ -162,12 +162,12 @@ export function financialLeaves(ref: string): FinancialLeaf[] {
   walk(object(raw.data) || Array.isArray(raw.data) ? raw.data : raw, raw.data !== undefined ? "/data" : "", [], "")
   return out
 }
-/** Calculator tools removed on 13/11/2026; their stored results are refused as sources. */
+/** Các tool máy tính đã bị gỡ ngày 13/11/2026; kết quả đã lưu của chúng bị từ chối khi dùng làm nguồn. */
 const LEGACY_CALCULATORS = new Set(["calculate", "compute"])
 export function financialValue(spec: SourceSpec, lenient = false): FinancialLeaf {
   const stored = recallResult(spec.from_call)
-  // calculate/compute were removed (#261-#263); an old session resumed with --resume can still hold
-  // their results in its evidence file. Say so instead of failing on the generic path (#336).
+  // calculate/compute đã bị gỡ (#261-#263); một session cũ được mở lại bằng --resume vẫn có thể giữ
+  // kết quả của chúng trong file bằng chứng. Nói rõ điều đó thay vì báo lỗi theo nhánh chung (#336).
   if (stored && LEGACY_CALCULATORS.has(stored.tool))
     throw new DerivationError(
       `${spec.from_call} is a result of the removed ${stored.tool} tool; results of the old calculator tools are no longer accepted as a source. Use the data tool results the number was computed from.`,
@@ -204,8 +204,8 @@ export function financialValue(spec: SourceSpec, lenient = false): FinancialLeaf
   const at = spec.at === undefined || spec.at === "last" ? leaves.length - 1 : spec.at === "first" ? 0 : spec.at < 0 ? leaves.length + spec.at : spec.at
   const result = leaves[at]
   if (!result) throw new DerivationError(`Index outside source ${spec.from_call}.`)
-  // Same scale, differing only by the per-share denominator ("nghìn đồng" vs "nghìn đồng/cổ phiếu" for a price):
-  // the label is equivalent, the source unit is kept on the leaf. Any other scale/dimension change still fails.
+  // Cùng thang đo, chỉ khác mẫu số trên mỗi cổ phiếu ("nghìn đồng" so với "nghìn đồng/cổ phiếu" cho một mức giá):
+  // nhãn là tương đương, đơn vị nguồn được giữ ở nút lá. Mọi thay đổi thang đo/chiều khác vẫn báo lỗi.
   const perShareOnly = (a: Record<string, number>, b: Record<string, number>) => {
     const x = { ...a },
       y = { ...b }
@@ -263,11 +263,11 @@ export function sourceProof(inputs: FinancialLeaf[], expression: string, value: 
   }
 }
 
-/** Grounded failures that only say "this lineage cannot be proven" (missing unit/period/entity metadata,
- *  a typed operand, an undeclared alignment). The arithmetic itself is sound, so the tools may still
- *  compute and label the result unverified. Inconsistencies (scale changes, unit/metric/scope mismatch,
- *  unit overrides with another scale, unused variables, ambiguous selectors) are never relaxed: computing
- *  past them would produce a wrong number. */
+/** Các lỗi đối chiếu nguồn chỉ nói "không chứng minh được nguồn gốc này" (thiếu metadata đơn vị/kỳ/thực thể,
+ *  một toán hạng gõ tay, một phép căn chỉnh chưa khai báo). Bản thân phép tính vẫn đúng, nên các tool vẫn có thể
+ *  tính và gắn nhãn kết quả là chưa kiểm chứng. Các điểm bất nhất (đổi thang đo, lệch đơn vị/chỉ tiêu/phạm vi,
+ *  ghi đè đơn vị bằng thang đo khác, biến không dùng, bộ chọn mơ hồ) không bao giờ được nới lỏng: tính tiếp
+ *  khi gặp chúng sẽ cho ra một con số sai. */
 export function relaxableDerivation(message: string): boolean {
   return [
     /has no published (financial )?unit/i,
@@ -284,7 +284,7 @@ export function relaxableDerivation(message: string): boolean {
   ].some((re) => re.test(message))
 }
 
-/** validateAlignment that, in lenient (unverified) mode, tolerates only missing-metadata failures. */
+/** validateAlignment mà ở chế độ nới lỏng (chưa kiểm chứng) chỉ bỏ qua các lỗi thiếu metadata. */
 export function alignOrRelax(inputs: FinancialLeaf[], alignment: "same_period" | "time_series" | "cross_entity_same_period" | undefined, lenient: boolean) {
   try {
     validateAlignment(inputs, alignment)

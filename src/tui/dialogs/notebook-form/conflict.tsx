@@ -4,9 +4,9 @@ import { color } from "../../theme"
 import type { FormStep } from "./frame"
 
 /**
- * Field-by-field differences, shown before an edit is saved (against the version the form read) and on a
- * conflict (the version saved elsewhere against the user's). Only fields that differ are listed; nothing
- * the user typed is lost while these screens are up, the draft stays in the form.
+  * Khác biệt theo từng trường, hiển thị trước khi một chỉnh sửa được lưu (so với phiên bản mà form đã đọc) và khi có
+  * xung đột (phiên bản được lưu ở nơi khác so với phiên bản của người dùng). Chỉ các trường khác nhau được liệt kê; không gì
+  * người dùng đã gõ bị mất khi các màn hình này đang hiện, bản nháp vẫn nằm trong form.
  */
 
 const LABEL_WIDTH = 14
@@ -30,7 +30,7 @@ export function ChangeList(props: { changes: readonly FieldChange[]; before: str
   )
 }
 
-/** Before an edit is saved: what changes against the version the form opened on. */
+/** Trước khi một chỉnh sửa được lưu: những gì thay đổi so với phiên bản mà form đã mở. */
 export function reviewStep(version: number, changes: readonly FieldChange[], save: () => void): FormStep {
   return {
     title: `Chỗ khác nhau so với bản ${version}:`,
@@ -39,7 +39,7 @@ export function reviewStep(version: number, changes: readonly FieldChange[], sav
   }
 }
 
-/** The store refused the edit: someone saved version `version` meanwhile. Nothing was written. */
+/** Store đã từ chối chỉnh sửa: trong lúc đó ai đó đã lưu phiên bản `version`. Không có gì được ghi. */
 export function conflictStep(
   version: number,
   changes: readonly FieldChange[],
@@ -57,7 +57,7 @@ export function conflictStep(
   }
 }
 
-/** The entry was deleted elsewhere while the form was open. */
+/** Mục đã bị xoá ở nơi khác trong khi form đang mở. */
 export function deletedStep(what: string, saveNew: () => void): FormStep {
   return {
     title: "Mục này đã bị xoá ở nơi khác.",

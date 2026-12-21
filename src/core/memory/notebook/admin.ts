@@ -32,28 +32,28 @@ import { renderNotebookFolder, renderNotebookMarkdown, writeNotebookExport, writ
 import { formatDate, THESIS_STATE_LABEL } from "./render"
 
 /**
- * The user's handle on the notebook, for the /memory screen and the notebook forms: the user's own read
- * (every kind, decisions included), the reads that fill a form, and every write, each checked against the
- * version on screen. It is an object capability: the provider handed to the agent loop holds no reference
- * to it, and only code that imports this module can look it up (a test checks that only the /memory dialogs
- * and the forms do, outside this folder). Store errors become what the screen says here, and only here.
+ * Handle của người dùng trên notebook, cho màn hình /memory và các form notebook: việc đọc của chính người dùng
+ * (mọi loại, kể cả quyết định), các lần đọc điền vào một form, và mọi lần ghi, mỗi lần đều được kiểm tra với
+ * phiên bản trên màn hình. Đây là một object capability: provider được trao cho agent loop không giữ tham chiếu nào
+ * tới nó, và chỉ code import module này mới tra cứu được nó (một test kiểm tra rằng chỉ các dialog /memory
+ * và các form làm vậy, bên ngoài thư mục này). Lỗi store trở thành những gì màn hình hiển thị ở đây, và chỉ ở đây.
  */
 
 export type NotebookGroup = "constraint" | "style" | "thesis" | "lesson" | "decision"
 
 export interface NotebookEntry {
   group: NotebookGroup
-  /** Thesis: the subject's id. */
+  /** Luận điểm: id của đối tượng. */
   id: number
-  /** Absent for decisions (they are appended, never revised). */
+  /** Không có với quyết định (chúng được thêm vào cuối, không bao giờ được sửa đổi). */
   version?: number
-  /** One line for the list. */
+  /** Một dòng cho danh sách. */
   title: string
-  /** Everything stored, for the detail view (plain text: a screen, not a prompt). */
+  /** Mọi thứ được lưu, cho màn hình chi tiết (văn bản thuần: một màn hình, không phải một prompt). */
   detail: string
   state?: string
   createdAt: string
-  /** What duplicates are checked on: a constraint's or style's whole text, a lesson's title. */
+  /** Thứ dùng để kiểm tra trùng lặp: toàn bộ văn bản của một ràng buộc hay phong cách, tiêu đề của một bài học. */
   text?: string
 }
 
@@ -61,35 +61,35 @@ export type RemoveResult =
   | { ok: true; message: string }
   | { ok: false; reason: "conflict" | "busy" | "deleted" | "failed"; message: string; currentVersion?: number }
 
-/** A read that fills a form: a failed read says why, it never comes back empty ("nothing there yet"). */
+/** Một lần đọc điền vào một form: một lần đọc thất bại nói rõ lý do, nó không bao giờ trả về rỗng ("chưa có gì"). */
 export type Read<T> = { ok: true; value: T } | { ok: false; message: string }
 
 export interface SubjectLookup {
   found?: Subject
-  /** The current thesis of `found`, if it has one. */
+  /** Luận điểm hiện tại của `found`, nếu nó có. */
   thesis?: ThesisVersion
-  /** `found` had a thesis that was deleted: its last version number, so the rewrite says "bản trước đã xoá". */
+  /** `found` đã có một luận điểm bị xóa: số phiên bản cuối của nó, để lần viết lại ghi "bản trước đã xoá". */
   deletedUpTo?: number
-  /** Not found, but the code was once an alias of this subject (a renamed ticker). */
+  /** Không tìm thấy, nhưng mã này từng là một bí danh của đối tượng này (một mã cổ phiếu đã đổi tên). */
   retired?: { subjectId: number; display: string; retiredAt: string }
 }
 
-/** A subject made during one save, before a later step of that save failed. */
+/** Một đối tượng được tạo trong một lần lưu, trước khi một bước sau của lần lưu đó thất bại. */
 export interface CreatedSubject {
-  /** Which field of the form asked for it: the main subject, its new sector, or one "áp dụng cho" entry. */
+  /** Trường nào của form đã yêu cầu nó: đối tượng chính, ngành mới của nó, hoặc một mục "áp dụng cho". */
   role: "subject" | "sector" | "applies_to"
-  /** For "applies_to": the index of the entry in LessonDraft.appliesTo. */
+  /** Với "applies_to": chỉ số của mục trong LessonDraft.appliesTo. */
   index?: number
   id: number
   display: string
   /**
-   * For "subject": every alias it must end up with, the main code last (the store names a subject by its
-   * newest alias). A later step may have failed before all were added; sending them back adds the missing ones.
+   * Với "subject": mọi bí danh nó phải có cuối cùng, mã chính đứng cuối (store gọi tên một đối tượng theo
+   * bí danh mới nhất của nó). Một bước sau có thể đã thất bại trước khi thêm đủ; gửi chúng lại sẽ thêm những cái còn thiếu.
    */
   aliases?: string[]
 }
 
-/** An existing subject; `aliases` (from a partial result) are added if missing. */
+/** Một đối tượng đã tồn tại; `aliases` (từ một kết quả dở dang) được thêm vào nếu còn thiếu. */
 export type SubjectTarget = { id: number; aliases?: readonly string[] }
 
 export type SaveFailure = "deleted" | "busy" | "invalid" | "limit" | "secret" | "alias_taken" | "failed"
@@ -101,9 +101,9 @@ export type SaveResult =
       ok: false
       reason: SaveFailure
       message: string
-      /** The field the store named, when it named one. */
+      /** Trường mà store đã nêu tên, khi nó có nêu. */
       field?: string
-      /** Some subjects were created before the failing step: the form now treats them as existing ones. */
+      /** Một số đối tượng đã được tạo trước bước thất bại: form giờ coi chúng là các đối tượng đã tồn tại. */
       partial?: { message: string; created: CreatedSubject[] }
     }
 
@@ -111,7 +111,7 @@ export type ThesisStateChoice = "watching" | "refuted" | "closed"
 
 export interface NotebookAdmin {
   readonly path: string
-  /** Why the notebook cannot be read or changed now, if it cannot. */
+  /** Lý do notebook hiện không đọc hay sửa được, nếu không được. */
   problem(): string | undefined
   entries(): NotebookEntry[]
   remove(group: NotebookGroup, key: { id: number; version?: number }): RemoveResult
@@ -121,24 +121,24 @@ export interface NotebookAdmin {
   sectors(): Read<{ id: number; display: string }[]>
   constraintDraft(id: number): Read<{ id: number; version: number; kind: ConstraintKind; text: string }>
   lessonDraft(id: number): Read<LessonDraft & { id: number; version: number }>
-  /** Characters of a kind's active entries, leaving out the one being edited. */
+  /** Số ký tự các mục đang hoạt động của một loại, loại ra mục đang được sửa. */
   activeConstraintChars(kind: ConstraintKind, except?: number): Read<number>
 
-  /** `from.card`: saved from a suggestion card (spec 007), stored with source "card". */
+  /** `from.card`: được lưu từ một thẻ gợi ý (spec 007), lưu với nguồn "card". */
   saveConstraint(draft: ConstraintDraft, edit?: { id: number; expected: number }, from?: { card?: boolean }): SaveResult
-  /** `expected`: the thesis version the form opened on, null when it opened on "no thesis". */
+  /** `expected`: phiên bản luận điểm mà form đã mở, null khi nó mở ở trạng thái "chưa có luận điểm". */
   saveThesis(subject: SubjectTarget | NewSubjectDraft, expected: number | null, draft: ThesisDraft): SaveResult
   saveLesson(draft: LessonDraft, edit?: { id: number; expected: number }, from?: { card?: boolean }): SaveResult
   saveDecision(subject: SubjectTarget | NewSubjectDraft, draft: DecisionDraft): SaveResult
   setThesisState(subjectId: number, expected: number, state: ThesisStateChoice): SaveResult
   /**
-   * A Markdown copy of the notebook in the exports folder; decisions only when asked for this once.
-   * `folder`: a folder per group with one file per entry and an index (#346); `file` is the path of that folder.
+   * Một bản sao Markdown của notebook trong thư mục exports; quyết định chỉ khi được yêu cầu cho riêng lần này.
+   * `folder`: mỗi nhóm một thư mục với mỗi mục một file và một trang mục lục (#346); `file` là đường dẫn của thư mục đó.
    */
   exportMarkdown(opts: { decisions: boolean; folder?: boolean }): Promise<{ ok: true; file: string } | { ok: false; message: string }>
 }
 
-/** What lifecycle.ts hands over: the store's user side, while it is open. */
+/** Những gì lifecycle.ts trao lại: phía người dùng của store, trong lúc nó đang mở. */
 export interface AdminSide {
   readonly path: string
   reader(): MemoryReader | undefined
@@ -149,13 +149,13 @@ export interface AdminSide {
 
 const admins = new WeakMap<object, NotebookAdmin>()
 
-/** Called by lifecycle.ts when it opens a notebook; once per provider. */
+/** Được lifecycle.ts gọi khi nó mở một notebook; mỗi provider một lần. */
 export function grantNotebookAdmin(provider: MemoryProvider, admin: NotebookAdmin): void {
   if (admins.has(provider)) throw new Error("This notebook already has an admin handle")
   admins.set(provider, admin)
 }
 
-/** The handle for a notebook provider; undefined for any other memory (off). */
+/** Handle cho một notebook provider; undefined với mọi memory khác (tắt). */
 export function notebookAdmin(memory: MemoryProvider): NotebookAdmin | undefined {
   return admins.get(memory)
 }
@@ -257,12 +257,12 @@ function readEntries(r: MemoryReader): NotebookEntry[] {
 }
 
 /**
- * What a delete of an item that can sit in a session's history says. Its blocks are masked in the open
- * conversation and on every read of a session; nothing is promised about the disk or the provider's copy.
+ * Thông điệp của một lần xóa một mục có thể nằm trong lịch sử của một session. Các khối của nó bị che trong
+ * cuộc hội thoại đang mở và trên mọi lần đọc một session; không hứa hẹn gì về đĩa hay bản sao của provider.
  */
 const deletedFromHistory = (what: string) =>
   `Đã xoá ${what} khỏi ứng dụng. Từ lượt sau, model không còn nhận nội dung này, kể cả trong lịch sử hội thoại và khi mở lại phiên cũ. Câu trả lời trước đó của model có thể đã nhắc lại nội dung này. Bản đã gửi provider không thu hồi được.`
-/** Constraints and style only go in the system part, never in the history. */
+/** Ràng buộc và phong cách chỉ nằm trong phần system, không bao giờ trong lịch sử. */
 const deletedFromSystem = (what: string, kind: string) =>
   `Đã xoá ${what} khỏi ứng dụng. Từ lượt sau, model không còn nhận ${kind} này. Bản đã gửi provider không thu hồi được.`
 
@@ -285,7 +285,7 @@ export function createNotebookAdmin(side: AdminSide): NotebookAdmin {
       return { ok: false, message: error.message }
     }
   }
-  // Writes run only on a confirm key press, never while a screen is drawn or a request is built.
+  // Việc ghi chỉ chạy khi nhấn phím xác nhận, không bao giờ trong lúc một màn hình đang được vẽ hay một request đang được dựng.
   const writing = (fn: (w: MemoryWriter, r: MemoryReader) => SaveResult): SaveResult => {
     const writer = side.closed() ? undefined : side.writer()
     const reader = side.closed() ? undefined : side.reader()
@@ -321,7 +321,7 @@ export function createNotebookAdmin(side: AdminSide): NotebookAdmin {
         return { ok: false, reason: "failed", message: unavailable() ?? "Sổ ghi nhớ chưa mở được." }
       }
       try {
-        // Decisions have no version: they are appended, never revised.
+        // Quyết định không có phiên bản: chúng được thêm vào cuối, không bao giờ được sửa đổi.
         const version = key.version ?? 0
         let message: string
         switch (group) {
@@ -350,7 +350,7 @@ export function createNotebookAdmin(side: AdminSide): NotebookAdmin {
         }
         return { ok: true, message }
       } catch (error) {
-        // The one place store errors become what the screen says.
+        // Nơi duy nhất mà lỗi store trở thành những gì màn hình hiển thị.
         if (!(error instanceof MemoryStoreError)) throw error
         const current = (error.current as { version?: number } | undefined)?.version
         if (error.kind === "conflict" && current !== undefined) {
@@ -361,7 +361,7 @@ export function createNotebookAdmin(side: AdminSide): NotebookAdmin {
             message: `Mục này vừa được sửa ở nơi khác (đang là bản ${current}). Mở lại để xem bản mới.`,
           }
         }
-        // A thesis deleted elsewhere shows up as a conflict with nothing current.
+        // Một luận điểm bị xóa ở nơi khác hiện ra như một xung đột không có bản hiện tại nào.
         if (error.kind === "conflict" || error.kind === "deleted" || error.kind === "not_found") {
           return { ok: false, reason: "deleted", message: "Mục này đã bị xoá ở nơi khác. Mở lại để xem danh sách mới." }
         }
@@ -482,7 +482,7 @@ export function createNotebookAdmin(side: AdminSide): NotebookAdmin {
         try {
           const input = lessonInput(draft)
           checkAppliesTo(r, draft)
-          // The same new name twice is one subject, created once.
+          // Cùng một tên mới hai lần là một đối tượng, được tạo một lần.
           const made = new Map<string, number>()
           const appliesTo = draft.appliesTo.map((ref, index) => {
             if ("id" in ref) return ref.id
@@ -526,7 +526,7 @@ export function createNotebookAdmin(side: AdminSide): NotebookAdmin {
           const rest = basis === undefined ? "không có luận điểm" : `luận điểm ${display} bản ${basis}`
           return { ok: true, message: `Đã ghi quyết định D${saved.id} (căn cứ: ${rest}).`, saved }
         } catch (error) {
-          // The thesis version the form showed went away: say which, and offer the no-thesis choice.
+          // Phiên bản luận điểm mà form đã hiển thị đã mất: nói rõ phiên bản nào, và đưa ra lựa chọn chưa có luận điểm.
           if (
             error instanceof MemoryStoreError &&
             basis !== undefined &&
@@ -557,8 +557,8 @@ export function createNotebookAdmin(side: AdminSide): NotebookAdmin {
         return { ok: false as const, message: error.message }
       }
       const at = new Date()
-      // Next to the store: in the app that is the data folder (the same exports/ as /export), never a
-      // workspace; in tests, the temp folder.
+      // Cạnh store: trong ứng dụng đó là thư mục dữ liệu (cùng exports/ như /export), không bao giờ là một
+      // workspace; trong test, là thư mục tạm.
       const dir = path.join(path.dirname(side.path), "exports")
       try {
         const file = opts.folder
@@ -603,7 +603,7 @@ function describe(r: MemoryReader, found: Subject): SubjectLookup {
   return found.lastVersion > 0 ? { found, deletedUpTo: found.lastVersion } : { found }
 }
 
-// A ticker's code is stored as the store keys aliases: NFC, trimmed, capitals ("hpg" is HPG).
+// Mã của một mã cổ phiếu được lưu theo cách store đặt key cho bí danh: NFC, đã trim, viết hoa ("hpg" là HPG).
 const refAlias = (ref: { newName: string; kind: "ticker" | "sector" }) =>
   ref.kind === "ticker" ? aliasKey(ref.newName) : ref.newName.trim()
 
@@ -614,10 +614,10 @@ function day(label: string, text: string | undefined) {
 }
 
 /*
- * The content checks below are the store's own functions, run before any subject is created: a save that
- * creates a subject and then its content is several transactions, so the content must not fail on input
- * once the subject exists. What can still fail after that (the store busy, an alias taken meanwhile) is
- * reported as `partial`.
+ * Các bước kiểm tra nội dung bên dưới là các hàm của chính store, chạy trước khi tạo bất kỳ đối tượng nào: một lần lưu
+ * tạo một đối tượng rồi tới nội dung của nó là nhiều transaction, nên nội dung không được thất bại do đầu vào
+ * một khi đối tượng đã tồn tại. Những gì vẫn có thể thất bại sau đó (store bận, một bí danh bị lấy trong lúc đó) được
+ * báo là `partial`.
  */
 
 function thesisInput(d: ThesisDraft): ThesisInput {
@@ -651,7 +651,7 @@ function decisionInput(d: DecisionDraft): Omit<DecisionInput, "subjectId" | "the
   }
 }
 
-/** Refused before anything is created; the alias is quoted only after it passed the store's text checks. */
+/** Bị từ chối trước khi tạo bất cứ thứ gì; bí danh chỉ được trích dẫn sau khi nó qua các bước kiểm tra văn bản của store. */
 function checkFreeAlias(r: MemoryReader, alias: string) {
   const text = requiredText("bí danh", alias, "alias")
   const owner = r.subjectByAlias(text)
@@ -660,7 +660,7 @@ function checkFreeAlias(r: MemoryReader, alias: string) {
 
 const mainAlias = (s: NewSubjectDraft) => (s.kind === "ticker" ? aliasKey(s.alias) : s.alias.trim())
 
-/** What the store would refuse in a lesson's subjects, refused before a new one is created. */
+/** Những gì store sẽ từ chối trong các đối tượng của một bài học, bị từ chối trước khi tạo một đối tượng mới. */
 function checkAppliesTo(r: MemoryReader, d: LessonDraft) {
   for (const ref of d.appliesTo) {
     if ("newName" in ref) {
@@ -675,7 +675,7 @@ function checkAppliesTo(r: MemoryReader, d: LessonDraft) {
   }
 }
 
-/** Adds the aliases a partial save left out; one already on this subject is a no-op in the store. */
+/** Thêm các bí danh mà một lần lưu dở dang đã bỏ sót; một bí danh đã có trên đối tượng này là no-op trong store. */
 function ensureAliases(w: MemoryWriter, target: SubjectTarget): number {
   for (const alias of target.aliases ?? []) w.addAlias(target.id, alias)
   return target.id
@@ -688,9 +688,9 @@ function checkNewSubject(r: MemoryReader, s: NewSubjectDraft) {
 }
 
 /**
- * The subject (and its new sector) for a save; each step is one store transaction and is recorded in
- * `created` as soon as it commits. The main alias is added last: the store shows a subject by the alias
- * added last, so "FPT" (not "FPT Corp") is its name.
+ * Đối tượng (và ngành mới của nó) cho một lần lưu; mỗi bước là một transaction của store và được ghi vào
+ * `created` ngay khi nó commit. Bí danh chính được thêm cuối cùng: store hiển thị một đối tượng theo bí danh
+ * được thêm cuối cùng, nên "FPT" (không phải "FPT Corp") là tên của nó.
  */
 function createSubject(w: MemoryWriter, s: NewSubjectDraft, created: CreatedSubject[]): number {
   let sectorId = s.sector && "id" in s.sector ? s.sector.id : undefined
@@ -714,24 +714,24 @@ function createSubject(w: MemoryWriter, s: NewSubjectDraft, created: CreatedSubj
 }
 
 interface FailureContext {
-  /** The store's current record on a conflict, as a draft. */
+  /** Bản ghi hiện tại của store khi có xung đột, dưới dạng một bản nháp. */
   current?: (record: unknown) => AnyDraft & { version: number; id?: number }
   created?: CreatedSubject[]
   reader?: MemoryReader
-  /** "luận điểm chưa lưu": what the partial message says is missing. */
+  /** "luận điểm chưa lưu": thứ mà thông điệp dở dang nói là còn thiếu. */
   unsaved?: string
 }
 
 /**
- * The one place a store error becomes a form's result. Messages are the store's (which name the field and
- * never quote unchecked text) or fixed ones here; nothing the user typed is added.
+ * Nơi duy nhất mà một lỗi store trở thành kết quả của một form. Các thông điệp là của store (vốn nêu tên trường và
+ * không bao giờ trích dẫn văn bản chưa kiểm tra) hoặc các thông điệp cố định ở đây; không thêm gì người dùng đã gõ.
  */
 function failure(error: unknown, ctx: FailureContext): SaveResult {
   if (!(error instanceof MemoryStoreError)) throw error
   let result: SaveResult
   switch (error.kind) {
     case "conflict": {
-      // A thesis deleted elsewhere shows up as a conflict with nothing current.
+      // Một luận điểm bị xóa ở nơi khác hiện ra như một xung đột không có bản hiện tại nào.
       const current = error.current === undefined ? undefined : ctx.current?.(error.current)
       result = current
         ? {
@@ -763,7 +763,7 @@ function failure(error: unknown, ctx: FailureContext): SaveResult {
   }
   const created = ctx.created ?? []
   if (created.length === 0) return result
-  // The subjects stay (they hold nothing private beyond an alias); the form switches to them by id.
+  // Các đối tượng được giữ lại (chúng không chứa gì riêng tư ngoài một bí danh); form chuyển sang chúng theo id.
   const shown = created.map((c) => ({ ...c, display: ctx.reader?.subject(c.id)?.display || c.display }))
   return {
     ok: false,

@@ -1,6 +1,6 @@
 import type { ToolRegistry } from "../registry"
 
-/** One row of the /watchlist panel. Fields the server did not send stay undefined. */
+/** Một dòng của panel /watchlist. Các trường server không gửi thì để undefined. */
 export interface QuoteRow {
   symbol: string
   price?: number
@@ -36,8 +36,8 @@ function pickText(row: Record<string, unknown>, keys: string[]) {
 }
 
 /**
- * Read the MCP envelope of `vn_equity_quote_batch` ({data:{quotes|rows}|[...], provenance}).
- * Field names differ between upstreams, so each value is looked up under several names.
+ * Đọc envelope MCP của `vn_equity_quote_batch` ({data:{quotes|rows}|[...], provenance}).
+ * Tên trường khác nhau giữa các nguồn upstream, nên mỗi giá trị được tra theo nhiều tên.
  */
 export function parseQuotes(text: string, asked: string[]): QuoteResult {
   let parsed: unknown
@@ -70,14 +70,14 @@ export function parseQuotes(text: string, asked: string[]): QuoteResult {
   }
 }
 
-/** The MCP quote tool, whatever the server is named (`mcp__<server>__vn_equity_quote_batch`). */
+/** Tool báo giá MCP, bất kể server tên là gì (`mcp__<server>__vn_equity_quote_batch`). */
 export function quoteTool(registry: ToolRegistry) {
   return registry.list().find((t) => t.source?.startsWith("mcp:") && t.name.endsWith("__vn_equity_quote_batch"))
 }
 
 /**
- * Quotes for the /watchlist panel: the user's own read, not the model's, so it calls the
- * registered MCP tool directly (same connection, retries and waits as a model call).
+ * Báo giá cho panel /watchlist: lượt đọc của chính người dùng, không phải của model, nên nó gọi
+ * thẳng tool MCP đã đăng ký (cùng kết nối, retry và thời gian chờ như một lời gọi của model).
  */
 export async function fetchQuotes(registry: ToolRegistry, symbols: string[], signal: AbortSignal): Promise<QuoteResult> {
   if (symbols.length === 0) return { rows: [], missing: [] }
@@ -87,7 +87,7 @@ export async function fetchQuotes(registry: ToolRegistry, symbols: string[], sig
     const out = await tool.execute({ symbols }, { signal, callId: "watchlist-panel" })
     return parseQuotes(typeof out === "string" ? out : out.output, symbols)
   } catch (error) {
-    // What follows the `;` in a tool error tells the model what to do next.
+    // Phần sau dấu `;` trong lỗi tool cho model biết phải làm gì tiếp theo.
     return { rows: [], missing: symbols, error: (error instanceof Error ? error.message : String(error)).split(";", 1)[0] }
   }
 }

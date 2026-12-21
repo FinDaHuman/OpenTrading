@@ -1,13 +1,13 @@
 /**
- * Waits that hold up on a busy machine.
+ * Các lần chờ chịu được trên một máy đang bận.
  *
- * OpenTUI's `waitFor` / `waitForFrame` give up after 20 frames (about 0.33 s at 60 fps), whatever
- * `--timeout` says. With every CPU busy (bun test --parallel), file reads such as loading the skills
- * at startup take seconds, so a step that waits for disk or network work there fails on a correct
- * app. Wait for that work in real time with `until`, then read the screen.
+ * `waitFor` / `waitForFrame` của OpenTUI bỏ cuộc sau 20 frame (khoảng 0.33 s ở 60 fps), bất kể
+ * `--timeout` là bao nhiêu. Khi mọi CPU đều bận (bun test --parallel), các lần đọc file như nạp skill
+ * lúc khởi động mất vài giây, nên một bước chờ công việc đĩa hoặc mạng ở đó sẽ thất bại dù
+ * app đúng. Hãy chờ công việc đó theo thời gian thực bằng `until`, rồi mới đọc màn hình.
  */
 
-/** Resolves once `check` holds; throws after `ms` of real time. */
+/** Resolve khi `check` thoả; throw sau `ms` thời gian thực. */
 export async function until(check: () => boolean | Promise<boolean>, ms = 10_000, what = "the condition") {
   const end = Date.now() + ms
   while (!(await check())) {
@@ -26,10 +26,10 @@ interface Renders extends Capturable {
 }
 
 /**
- * The first frame, rendered after this call, that shows `text` (or passes the check), within `ms` of
- * real time; throws with the last frame otherwise. Rendering first means a check such as "no longer
- * shows X" cannot pass on the frame from before the change, and a wait that never succeeds fails
- * there instead of handing the next assertion a stale frame.
+ * Frame đầu tiên, được render sau lời gọi này, hiển thị `text` (hoặc vượt qua check), trong vòng `ms`
+ * thời gian thực; nếu không thì throw kèm frame cuối cùng. Render trước nghĩa là một check như "không còn
+ * hiển thị X" không thể qua được trên frame từ trước khi thay đổi, và một lần chờ không bao giờ thành công sẽ thất bại
+ * ngay tại đó thay vì đưa cho assertion kế tiếp một frame cũ.
  */
 export async function renderedFrame(setup: Renders, text: string | ((frame: string) => boolean), ms = 5_000) {
   const ok = typeof text === "string" ? (f: string) => f.includes(text) : text
@@ -45,8 +45,8 @@ export async function renderedFrame(setup: Renders, text: string | ((frame: stri
 }
 
 /**
- * The current frame, read once no render is running: reading the buffer while a render holds it
- * fails with the native error `OutputBusy` (a spinner's own render request can start at any time).
+ * Frame hiện tại, được đọc khi không có lượt render nào đang chạy: đọc buffer trong lúc một lượt render đang giữ nó
+ * sẽ thất bại với lỗi native `OutputBusy` (request render riêng của một spinner có thể bắt đầu bất cứ lúc nào).
  */
 export async function captureIdle(setup: Capturable, ms = 5_000) {
   await until(() => !setup.renderer.getSchedulerState().isRendering, ms, "the renderer to finish a frame")

@@ -41,7 +41,7 @@ done
 mkdir -p "$dir"
 dir=$(cd "$dir" && pwd)
 
-# Shell startup files that may carry our PATH line.
+# Các file khởi động của shell có thể chứa dòng PATH của chúng ta.
 rc_files() {
   local zdot="${ZDOTDIR:-$HOME}"
   printf '%s\n' "$zdot/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile" "${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish"
@@ -51,7 +51,7 @@ remove_path_lines() {
   local file
   while IFS= read -r file; do
     [ -f "$file" ] && grep -qF "$MARK" "$file" || continue
-    # The marked line and the line after it (the PATH line itself).
+    # Dòng được đánh dấu và dòng ngay sau nó (chính là dòng PATH).
     awk -v mark="$MARK" '$0 == mark { skip = 2 } skip > 0 { skip--; next } { print }' "$file" > "$file.ot-tmp" && cat "$file.ot-tmp" > "$file" && rm -f "$file.ot-tmp"
     step "removed the PATH line from $file"
   done < <(rc_files)
@@ -77,7 +77,7 @@ target() {
     arm64|aarch64) arch=arm64 ;;
     *) fail "unsupported CPU $(uname -m) (OpenTrading ships x64 and arm64)" ;;
   esac
-  # An x64 shell under Rosetta on Apple silicon: the native build is the right one.
+  # Một shell x64 chạy dưới Rosetta trên Apple silicon: bản build native mới là bản đúng.
   if [ "$os" = darwin ] && [ "$arch" = x64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
     arch=arm64
   fi
@@ -121,7 +121,7 @@ else
   if [ "${name%%-*}" = linux ]; then asset="opentrading-$name.tar.gz"; else asset="opentrading-$name.zip"; fi
   version="${version#v}"
   if [ -n "$version" ]; then base="https://github.com/$REPO/releases/download/v$version"; else base="https://github.com/$REPO/releases/latest/download"; fi
-  # Tests point this at a local server holding the archives and SHA256SUMS.
+  # Các test trỏ biến này tới một server cục bộ chứa các archive và SHA256SUMS.
   base="${OPENTRADING_RELEASE_BASE:-$base}"
   step "downloading $asset (${version:-latest})"
   download "$base/$asset" "$work/$asset" || fail "download failed from $base. Check the version at https://github.com/$REPO/releases"
@@ -140,7 +140,7 @@ else
 fi
 
 chmod 755 "$work/opentrading"
-# Same folder as the target, then rename: a running opentrading keeps its old file.
+# Cùng thư mục với đích, rồi đổi tên: một opentrading đang chạy vẫn giữ file cũ của nó.
 cp "$work/opentrading" "$dir/.opentrading.new"
 mv -f "$dir/.opentrading.new" "$dir/opentrading"
 ln -sf opentrading "$dir/ot"
@@ -168,7 +168,7 @@ if [ "$modify_path" = true ]; then
   esac
 fi
 
-# An older `bun run install:global` launcher (~/.local/bin/ot) earlier on PATH would win.
+# Một launcher `bun run install:global` cũ hơn (~/.local/bin/ot) đứng trước trên PATH sẽ được ưu tiên.
 current=$(command -v ot 2>/dev/null || true)
 if [ -n "$current" ] && [ "$current" != "$dir/ot" ]; then
   printf "\033[33mnote: 'ot' currently runs %s. Remove it (in the repo: bun run uninstall:global) or put %s first on PATH.\033[0m\n" "$current" "$dir"

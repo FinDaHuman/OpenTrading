@@ -27,7 +27,7 @@ const ACTION: Record<string, string> = {
   watchlist_local_delete: "delete",
 }
 
-/** The old per-action tool names, now `action` values of the one `watchlist_local` tool. */
+/** Các tên tool cũ theo từng hành động, nay là các giá trị `action` của tool duy nhất `watchlist_local`. */
 function tool(name: string) {
   const [t] = localWatchlistTools(home)
   expect(t!.name).toBe("watchlist_local")
@@ -60,7 +60,7 @@ test("one deferrable watchlist tool: list/get never ask, writes ask, delete on i
   expect(t!.askFor!({ action: "get", name: "core" })).toBeUndefined()
   expect(t!.askFor!({ action: "add", name: "core", symbols: ["FPT"] })).toBe("ghi")
   expect(t!.askFor!({ action: "delete", name: "core" })).toBe("xoa")
-  // Read-only agents get the same name with only list/get.
+  // Agent chỉ đọc nhận cùng tên đó nhưng chỉ có list/get.
   const ro = t!.readOnlyVariant!
   expect(ro.name).toBe("watchlist_local")
   expect(ro.readOnly).toBe(true)
@@ -73,7 +73,7 @@ test("a corrupted watchlists.json is refused, never overwritten with an empty st
   await writeFile(file, '{"CORE": {"name": "CORE", "symbols": ["VCB"]', "utf8")
   await expect(tool("watchlist_local_create").execute({ name: "new" }, ctx())).rejects.toThrow("is damaged")
   await expect(tool("watchlist_local_list").execute({}, ctx())).rejects.toThrow("is damaged")
-  // The user's data is still there to repair.
+  // Dữ liệu của người dùng vẫn còn đó để sửa chữa.
   expect(await Bun.file(file).text()).toContain('"VCB"')
   await writeFile(file, '["not", "a", "store"]', "utf8")
   await expect(tool("watchlist_local_add").execute({ name: "core", symbols: ["FPT"] }, ctx())).rejects.toThrow("wrong structure")
@@ -120,7 +120,7 @@ test("three processes adding at once lose no symbol (the lock spans processes)",
 test("a lock left by a dead process is taken over; a live one makes the writer wait, then fail clearly", async () => {
   const { withFileLock } = await import("../src/core/file-lock")
   const file = path.join(home, "x.json")
-  // pid 2^22+1 is not running anywhere we test.
+  // pid 2^22+1 không chạy ở bất kỳ nơi nào ta test.
   await writeFile(`${file}.lock`, JSON.stringify({ pid: 4194305, at: Date.now() }))
   expect(await withFileLock(file, async () => "ok")).toBe("ok")
   await writeFile(`${file}.lock`, JSON.stringify({ pid: process.ppid, at: Date.now() }))

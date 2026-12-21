@@ -1,20 +1,20 @@
 #!/usr/bin/env bun
 /**
- * Minimal MCP server (stdio) — a template for OpenTrading data servers.
+ * MCP server (stdio) tối giản — mẫu cho các data server của OpenTrading.
  *
  *   bun examples/mcp-demo/server.ts
  *
- * Conventions worth copying:
- * - Describe each tool for the model, in Vietnamese if the model should answer in Vietnamese.
- * - Mark data lookups `readOnlyHint: true` so OpenTrading may run them in parallel.
- * - Report failures with `isError: true` and a readable message; the model sees the message.
- * - Never write to stdout except through the transport (stdout is the protocol channel);
- *   use console.error for logs.
- * - `instructions` tell the model how to use the server as a whole (OpenTrading puts them in
- *   the system prompt, capped at 2048 characters).
- * - `_meta["anthropic/searchHint"]` adds words tool search matches on (e.g. Vietnamese terms
- *   for an English description); `_meta["anthropic/alwaysLoad"]: true` keeps a core tool out
- *   of deferral.
+ * Các quy ước nên làm theo:
+ * - Mô tả từng tool cho model, bằng tiếng Việt nếu model cần trả lời bằng tiếng Việt.
+ * - Đánh dấu các tool tra cứu dữ liệu `readOnlyHint: true` để OpenTrading có thể chạy chúng song song.
+ * - Báo lỗi bằng `isError: true` kèm thông điệp dễ đọc; model sẽ thấy thông điệp đó.
+ * - Không bao giờ ghi ra stdout ngoài đường transport (stdout là kênh giao thức);
+ *   dùng console.error để ghi log.
+ * - `instructions` cho model biết cách dùng server nói chung (OpenTrading đưa chúng vào
+ *   system prompt, giới hạn 2048 ký tự).
+ * - `_meta["anthropic/searchHint"]` thêm các từ mà tool search sẽ khớp (ví dụ thuật ngữ tiếng Việt
+ *   cho một mô tả tiếng Anh); `_meta["anthropic/alwaysLoad"]: true` giữ một tool cốt lõi không
+ *   bị hoãn nạp (deferral).
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
@@ -56,7 +56,7 @@ server.registerTool(
   async () => ({ isError: true, content: [{ type: "text", text: "Nguồn dữ liệu demo đang lỗi (cố ý)." }] }),
 )
 
-// A tool that changes something (no readOnlyHint): OpenTrading asks the user before it runs.
+// Một tool làm thay đổi gì đó (không có readOnlyHint): OpenTrading hỏi người dùng trước khi chạy.
 const notes: string[] = []
 server.registerTool(
   "ghi_chu",
@@ -70,8 +70,8 @@ server.registerTool(
   },
 )
 
-// Prompts are ready-made workflows: OpenTrading shows them as slash commands
-// (`/demo:phan_tich VCB`) and sends the text below as the user's message.
+// Prompts là các quy trình làm sẵn: OpenTrading hiển thị chúng dưới dạng slash command
+// (`/demo:phan_tich VCB`) và gửi đoạn text bên dưới như tin nhắn của người dùng.
 server.registerPrompt(
   "phan_tich",
   {

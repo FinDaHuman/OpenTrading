@@ -6,10 +6,10 @@ import { color } from "../theme"
 import type { PickerItem } from "./picker"
 
 /**
- * Model lists grouped like opencode's model dialog: ★ Yêu thích, then Gần đây (minus the
- * favourites), then one group per connected provider (the current one first, the rest by
- * name). The two shortcut groups disappear while filtering, so a search lists each model
- * once with its provider beside it.
+  * Danh sách model được nhóm giống hộp thoại model của opencode: ★ Yêu thích, rồi Gần đây (trừ các
+  * model yêu thích), rồi mỗi provider đã kết nối một nhóm (provider hiện tại trước, phần còn lại theo
+  * tên). Hai nhóm lối tắt biến mất khi đang lọc, nên một lần tìm kiếm liệt kê mỗi model
+  * một lần với provider của nó bên cạnh.
  */
 
 export const FAVORITES = "★ Yêu thích"
@@ -22,7 +22,7 @@ export function contextLabel(tokens?: number) {
   return tokens >= 1_000_000 ? `${Math.round(tokens / 100_000) / 10}M` : `${Math.round(tokens / 1000)}k`
 }
 
-/** Why a saved model cannot be used now, or undefined when it can. */
+/** Vì sao một model đã lưu không dùng được lúc này, hoặc undefined khi dùng được. */
 export function unavailable(ref: ModelRef): string | undefined {
   if (!state.connected.includes(ref.provider)) return "provider chưa kết nối"
   if (!state.catalog[ref.provider]?.models[ref.model]) return "không còn trong danh mục"
@@ -34,8 +34,8 @@ const providerLabel = (id: string) => state.catalog[id]?.name ?? id
 const context = (ref: ModelRef) => contextLabel(state.catalog[ref.provider]?.models[ref.model]?.limit?.context)
 
 /**
- * Of the models a new catalog added, those /model lists: a connected provider's chat models.
- * A raw count over every provider on models.dev would mostly name models the user cannot pick.
+  * Trong số các model mà một catalog mới đã thêm, những model mà /model liệt kê: các chat model của một provider đã kết nối.
+  * Một con số thô trên mọi provider của models.dev phần lớn sẽ nêu tên các model mà người dùng không chọn được.
  */
 export function pickableAdded(added: AddedModel[]): AddedModel[] {
   const lists = new Map<string, Set<string>>()
@@ -51,7 +51,7 @@ export function pickableAdded(added: AddedModel[]): AddedModel[] {
   return added.filter((a) => listed(a.provider).has(a.model))
 }
 
-/** Stable row identity (the same model sits in a shortcut group and in its provider's). */
+/** Định danh hàng ổn định (cùng một model nằm trong một nhóm lối tắt và trong nhóm của provider của nó). */
 export const choiceKey = (item: PickerItem<ModelChoice>) => `${item.group ?? ""}|${item.value.provider}/${item.value.model}`
 
 export function modelChoices(opts: { prefs: ModelPrefs; current?: ModelRef; keep?: (ModelRef | undefined)[] }): PickerItem<ModelChoice>[] {
@@ -79,7 +79,7 @@ export function modelChoices(opts: { prefs: ModelPrefs; current?: ModelRef; keep
   const byProvider = providers.flatMap((id) => {
     const provider = state.catalog[id]
     if (!provider) return []
-    // Chosen, favourite and recent models stay listed whatever the chat filters say.
+    // Các model đã chọn, yêu thích và gần đây vẫn được liệt kê bất kể bộ lọc chat nói gì.
     const keep = [...(opts.keep ?? []), current, ...prefs.favorite, ...prefs.recent].filter((r): r is ModelRef => r?.provider === id).map((r) => r.model)
     return chatModels(provider, keep).map((m): PickerItem<ModelChoice> => {
       const ref = { provider: id, model: m.id }

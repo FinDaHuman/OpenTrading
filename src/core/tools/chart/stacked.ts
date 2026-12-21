@@ -1,12 +1,12 @@
 import type { ChartRenderInput } from "./render"
 
-/** One shade per stack component, cycling: rows use █ ▓ ▒ ░ in that order. */
+/** Mỗi thành phần của cột chồng một sắc độ, xoay vòng: các hàng dùng █ ▓ ▒ ░ theo thứ tự đó. */
 const SHADES = ["█", "▓", "▒", "░"]
 
 /**
- * Stacked bars: matrix rows = groups (one row each), columns = components summed
- * into the bar; in this text twin shades tell the components apart. Input convention
- * matches kind=heatmap: labels = row names then column names.
+ * Cột chồng: các hàng của matrix = các nhóm (mỗi nhóm một hàng), các cột = các thành phần được cộng
+ * vào thanh; trong bản sao văn bản này, sắc độ giúp phân biệt các thành phần. Quy ước input
+ * giống kind=heatmap: labels = tên các hàng rồi đến tên các cột.
  */
 export function renderStacked(input: ChartRenderInput): { subtitle: string; body: string } {
   const matrix = input.matrix ?? []

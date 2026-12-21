@@ -1,27 +1,27 @@
 import type { Effort } from "../effort"
 import type { DeskSize, Estimate } from "./types"
 
-/** What the approval card shows before a run, and lets the user adjust. */
+/** Những gì thẻ phê duyệt hiện trước một lần chạy, và cho người dùng điều chỉnh. */
 export interface DeskApprovalRequest {
   id: number
   playbook: string
   description: string
   phases: string[]
-  /** One line about the arguments, e.g. "8 mã: FPT, MWG, … (+4)". */
+  /** Một dòng mô tả các đối số, ví dụ "8 mã: FPT, MWG, … (+4)". */
   summary: string
   args: unknown
-  /** Proposed size and effort; the user may change both. */
+  /** Kích cỡ và effort đề xuất; người dùng có thể đổi cả hai. */
   size: DeskSize
   effort?: Effort
-  /** Cost per size, so the card updates as the size changes. */
+  /** Chi phí theo từng kích cỡ, để thẻ cập nhật khi kích cỡ thay đổi. */
   estimates: Record<DeskSize, Estimate>
   warnRequests: number
   maxRequests?: number
-  /** "Provider · model" desk agents will use. */
+  /** "Provider · model" mà các desk agent sẽ dùng. */
   model: string
-  /** The levels that model takes (settings.ts deskEffortLevels); undefined = unknown until run time. */
+  /** Các mức mà model đó nhận (settings.ts deskEffortLevels); undefined = chưa biết cho tới lúc chạy. */
   levels?: Effort[]
-  /** Why the card shows: the run was not opted into, or this playbook was never approved. */
+  /** Lý do thẻ hiện ra: lần chạy chưa được chọn tham gia, hoặc playbook này chưa từng được duyệt. */
   reason: "no-opt-in" | "first-time"
 }
 
@@ -29,13 +29,13 @@ export interface DeskDecision {
   run: boolean
   size: DeskSize
   effort?: Effort
-  /** "Chạy, không hỏi lại <playbook>". */
+  /** Nhãn "Chạy, không hỏi lại <playbook>". */
   remember: boolean
 }
 
 type Pending = { request: DeskApprovalRequest; resolve: (d: DeskDecision) => void; reject: (e: unknown) => void }
 
-/** Queue of desk approval cards (one shows at a time); the TUI answers them. */
+/** Queue các thẻ phê duyệt desk (mỗi lúc hiện một thẻ); TUI trả lời chúng. */
 export class DeskApprovals {
   private queue: Pending[] = []
   private listeners = new Set<(head: DeskApprovalRequest | undefined) => void>()

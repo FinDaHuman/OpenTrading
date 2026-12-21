@@ -7,7 +7,7 @@ import type { ModelMessage } from "ai"
 import { seedExample, useNotebookDir } from "./helpers/memory-notebook"
 import { chunkFor, sse } from "./helpers/chat"
 
-// Isolated state dir before core modules read it; no retry waits.
+// Thư mục state được cô lập trước khi các module core đọc nó; không chờ retry.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-binding-agent-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -21,16 +21,16 @@ const CATALOG = {
     name: "Groq",
     env: ["GROQ_API_KEY"],
     npm: "@ai-sdk/groq",
-    // "tiny" cannot hold the identity layer, the constraints and room to answer.
+    // "tiny" không chứa nổi lớp danh tính, các ràng buộc và chỗ để trả lời.
     models: { big: model("big", 300_000), tiny: model("tiny", 3_000) },
   },
 }
 
 type Body = { messages: { role: string; content?: unknown }[]; tools?: { function?: { name?: string } }[]; stream?: boolean }
 const bodies: Body[] = []
-/** Tool calls the fake model makes, one per request, before it answers in text. */
+/** Các tool call mà model giả thực hiện, mỗi request một cái, trước khi nó trả lời bằng văn bản. */
 let calls: { tool: string; args: object }[] = []
-/** Answers left to send empty (the stop gate then runs the turn again). */
+/** Số câu trả lời còn lại sẽ được gửi rỗng (khi đó stop gate chạy lại lượt). */
 let emptyAnswers = 0
 
 const chunk = chunkFor("m")
@@ -42,7 +42,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (!url.endsWith("/chat/completions")) throw new Error(`unexpected fetch ${url}`)
   const body = JSON.parse(String(init?.body)) as Body
   bodies.push(body)
-  // generateText (the compaction summary) does not stream.
+  // generateText (bản tóm tắt khi nén) không stream.
   if (!body.stream) {
     return Response.json({
       id: "c",
@@ -103,7 +103,7 @@ beforeEach(async () => {
   calls = []
   emptyAnswers = 0
   rmSync(profilePath, { recursive: true, force: true })
-  // saveConfig merges: the sub-agent model one test sets must not leak into the next.
+  // saveConfig gộp: model sub-agent mà một test đặt không được rò sang test kế tiếp.
   await saveConfig({ provider: "groq", model: "big", subagents: undefined })
 })
 
@@ -122,7 +122,7 @@ const count = (haystack: string, needle: string) => haystack.split(needle).lengt
 
 type Choice = "none" | "notebook"
 
-/** A runAgent turn the way the UI wires one, with the memory choice of /config. */
+/** Một lượt runAgent theo cách UI nối dây, với lựa chọn memory của /config. */
 function setup(choice: Choice) {
   const registry = new ToolRegistry()
   registry.register(currentTimeTool(() => new Date("2026-11-03T02:30:00Z")))
@@ -151,7 +151,7 @@ function setup(choice: Choice) {
     history = [...history, ...done.messages]
     return { events, requests: bodies.slice(from) }
   }
-  /** The turn, expected to be held before anything is sent. */
+  /** Lượt, được kỳ vọng là bị giữ lại trước khi bất cứ thứ gì được gửi đi. */
   const heldTurn = async (input: string, waive?: Waiver) => {
     const from = bodies.length
     let caught: unknown
@@ -167,14 +167,14 @@ function setup(choice: Choice) {
   return { registry, constraints, memory, turn, heldTurn, prompts: () => prompts, history: () => history }
 }
 
-/** memory.db with the spec's example: constraints #1 (v2), #4; style #2; theses, lessons, a decision. */
+/** memory.db với ví dụ của spec: ràng buộc #1 (v2), #4; style #2; các thesis, lesson, một decision. */
 function seed() {
   const store = nb.store()
   seedExample(store)
   store.close()
 }
 
-/** The example store, then marked as made by a newer build; the connection closed so the file can move. */
+/** Store ví dụ, sau đó được đánh dấu là do một bản build mới hơn tạo ra; kết nối đã đóng để file có thể di chuyển. */
 function seedNewer() {
   seed()
   const raw = nb.raw()
@@ -302,7 +302,7 @@ describe("main agent: a source that cannot be read holds the turn", () => {
       expect(error.message).toContain("OpenTrading không tự xoá hay sửa file này.")
       await heldTurn("Lại lần nữa")
       expect(Buffer.compare(readFileSync(nb.file()), before)).toBe(0)
-      if (choice === "notebook") return // the notebook keeps its own handle on the file: nothing to move
+      if (choice === "notebook") return // notebook giữ handle riêng của nó trên file: không có gì để di chuyển
       renameSync(nb.file(), path.join(nb.dir(), "memory-cu.db"))
       const { requests } = await turn("Giờ thì sao?")
       expect(requests).toHaveLength(1)
@@ -349,7 +349,7 @@ describe("compaction reads leniently", () => {
     expect(turnSystem).toContain(C1)
     await summarizeConversation({ head, prompt: "TÓM-TẮT", skills: [], registry, constraints, memory: nb.notebook() })
     const summarySystem = systemOf(bodies.at(-1)!)
-    // Saved constraints are sent with every turn: the summary never holds a copy an edit cannot reach.
+    // Các ràng buộc đã lưu được gửi kèm mọi lượt: bản tóm tắt không bao giờ giữ một bản sao mà một lần sửa không thể chạm tới.
     expect(summarySystem).not.toContain(C1)
     expect(summarySystem).not.toContain(HEADING)
     expect(summarySystem).not.toContain("<memory_policy>")
@@ -359,7 +359,7 @@ describe("compaction reads leniently", () => {
 })
 
 describe("sub-agents: the host sends every agent the constraints", () => {
-  /** The requests a sub-agent sent (its system part opens with <subagent>). */
+  /** Các request mà một sub-agent đã gửi (phần system của nó mở đầu bằng <subagent>). */
   const childBodies = () => bodies.filter((b) => systemOf(b).startsWith("<subagent>"))
   const MARKERS = [
     "MARKER-ho-so-5c1d",
@@ -450,7 +450,7 @@ describe("sub-agents: the host sends every agent the constraints", () => {
       },
       run: async (ctx: DeskContext) => {
         await ctx.agent("BƯỚC-1 HPG", { type: "nghien-cuu" })
-        // Step 2 starts only after the main turn that launched the run has ended.
+        // Bước 2 chỉ bắt đầu sau khi lượt chính đã khởi chạy lần chạy này kết thúc.
         await turnEnded
         return ctx.agent("BƯỚC-2 tổng hợp", { type: "nghien-cuu" })
       },
@@ -463,7 +463,7 @@ describe("sub-agents: the host sends every agent the constraints", () => {
       waiver: () => waiver,
     })
     const { done } = await engine.start("p2", {})
-    // The main turn ends: the UI clears its waiver.
+    // Lượt chính kết thúc: UI xoá miễn trừ của nó.
     waiver = undefined
     setWaiver(undefined)
     release()
@@ -553,9 +553,9 @@ describe("sub-agents: the host sends every agent the constraints", () => {
     seedNewer()
     const { manager, setWaiver } = managerSetup()
     setWaiver({ constraints: true })
-    // The fake model answers in prose, never calling tra_ket_qua: a reminder turn follows the first one.
+    // Model giả trả lời bằng văn xuôi, không bao giờ gọi tra_ket_qua: một lượt nhắc nhở theo sau lượt đầu tiên.
     const run = manager.start({ description: "HPG", prompt: "Phân tích HPG", background: true, schema: z.object({ ketLuan: z.string() }) })
-    // The main turn ends right away: its waiver is gone before the reminder turn starts.
+    // Lượt chính kết thúc ngay lập tức: miễn trừ của nó đã mất trước khi lượt nhắc nhở bắt đầu.
     setWaiver(undefined)
     const result = await run.done
     const children = childBodies()

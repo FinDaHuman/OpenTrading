@@ -1,15 +1,15 @@
 /**
- * Terminal width helpers. Widths come from Bun.stringWidth, which counts what the
- * terminal draws: Vietnamese in NFD form (base letter + combining marks) is one cell per
- * letter, CJK/emoji two.
+ * Các hàm hỗ trợ về độ rộng terminal. Độ rộng lấy từ Bun.stringWidth, hàm này đếm đúng những gì
+ * terminal vẽ: tiếng Việt ở dạng NFD (chữ cái gốc + dấu kết hợp) là một ô cho mỗi
+ * chữ cái, CJK/emoji là hai ô.
  */
 
 export const width = (text: string) => Bun.stringWidth(text)
 
 /**
- * Cut to `max` cells, ending with "…" when something was dropped. Whitespace runs collapse
- * to one space, unless `keepSpaces` (column-aligned text such as tables and charts), where
- * only tabs and line breaks are replaced.
+ * Cắt còn `max` ô, kết thúc bằng "…" khi có phần bị bỏ đi. Các chuỗi khoảng trắng liên tiếp gộp lại
+ * thành một dấu cách, trừ khi có `keepSpaces` (văn bản căn cột như bảng và biểu đồ), khi đó
+ * chỉ tab và ký tự xuống dòng bị thay thế.
  */
 export function truncate(text: string, max: number, keepSpaces = false): string {
   if (max <= 0) return ""
@@ -17,7 +17,7 @@ export function truncate(text: string, max: number, keepSpaces = false): string 
   if (width(flat) <= max) return flat
   let out = ""
   let used = 0
-  // Iterate by grapheme so a letter never loses its combining accent.
+  // Duyệt theo grapheme để một chữ cái không bao giờ bị mất dấu kết hợp của nó.
   for (const { segment } of new Intl.Segmenter().segment(flat)) {
     const w = width(segment)
     if (used + w > max - 1) break
@@ -27,16 +27,16 @@ export function truncate(text: string, max: number, keepSpaces = false): string 
   return out.trimEnd() + "…"
 }
 
-/** Pad with spaces to exactly `cells` (after truncating if longer). */
+/** Đệm thêm dấu cách cho đúng `cells` ô (sau khi cắt bớt nếu dài hơn). */
 export function pad(text: string, cells: number): string {
   const cut = truncate(text, cells)
   return cut + " ".repeat(Math.max(0, cells - width(cut)))
 }
 
 /**
- * Rank items for a typed query (Claude Code / Codex order): exact name, prefix (shorter
- * first), substring, in-order characters, then words of the description. Accent-
- * insensitive. Returns only matches; an empty query keeps the original order.
+ * Xếp hạng các mục theo chuỗi truy vấn đã gõ (thứ tự của Claude Code / Codex): trùng tên chính xác, tiền tố (ngắn hơn
+ * trước), chuỗi con, các ký tự theo đúng thứ tự, rồi đến các từ trong mô tả. Không phân biệt
+ * dấu. Chỉ trả về các mục khớp; truy vấn rỗng giữ nguyên thứ tự ban đầu.
  */
 export function rank<T>(
   items: T[],
@@ -56,8 +56,8 @@ export function rank<T>(
     else if (n.startsWith(q)) score = 800 - n.length
     else if (n.includes(q)) score = 600 - n.indexOf(q)
     else if (subsequence(n, q)) score = 400 - n.length
-    // Another name: typed in full it ranks just under an exact name; partly typed, under every match on a name
-    // (so "/q" still picks /quyetdinh, not /exit by "quit") and over the descriptions. No in-order characters.
+    // Một tên khác (tên phụ): gõ đủ thì xếp ngay dưới tên trùng chính xác; gõ một phần thì xếp dưới mọi mục khớp theo tên
+    // (để "/q" vẫn chọn /quyetdinh, không phải /exit qua "quit") và trên các mô tả. Không xét ký tự theo thứ tự.
     for (const alias of aliases(item).map(fold)) {
       if (alias === q) score = Math.max(score, 999)
       else if (alias.startsWith(q)) score = Math.max(score, 300 - alias.length)
@@ -70,7 +70,7 @@ export function rank<T>(
   return scored.sort((a, b) => b.score - a.score || a.index - b.index).map((s) => s.item)
 }
 
-/** Lowercase without Vietnamese accents (đ → d), so "phan tich" finds "phân tích". */
+/** Chuyển thành chữ thường và bỏ dấu tiếng Việt (đ → d), để "phan tich" tìm được "phân tích". */
 export function fold(text: string) {
   return text
     .normalize("NFD")

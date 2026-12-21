@@ -4,10 +4,10 @@ import { DeskNoData, type DeskContext, type DeskSize, type Playbook } from "../t
 import { capList, cardFor, listSummary, num, table, Ticker, tierOf } from "./common"
 
 /**
- * sang-loc: screen and rank several tickers. Every ticker gets a fundamentals scorecard
- * (pipeline, no barrier); code ranks them (rules for a few, z-scores for many); the top ones
- * are challenged by independent refuters; a referee writes the table, the scenarios
- * and, when asked, which of the top tickers to buy.
+ * sang-loc: sàng lọc và xếp hạng nhiều mã. Mỗi mã được một scorecard cơ bản
+ * (pipeline, không có barrier); code xếp hạng chúng (dùng quy tắc khi ít mã, z-score khi nhiều mã); các mã đứng đầu
+ * bị thách thức bởi các agent phản bác độc lập; một trọng tài viết bảng, các kịch bản
+ * và, khi được hỏi, nên mua mã nào trong nhóm đầu.
  */
 
 const Args = z.object({
@@ -48,7 +48,7 @@ export const VERDICT = z.object({
 })
 type Verdict = z.infer<typeof VERDICT>
 
-/** Tickers, refuted top ranks and votes per size (estimates and the run use the same table). */
+/** Số mã, số hạng đầu bị phản bác và số phiếu theo từng kích thước (ước tính và lần chạy dùng cùng một bảng). */
 const TIERS = {
   small: { tickers: 5, top: 0, votes: 0 },
   medium: { tickers: 10, top: 3, votes: 1 },
@@ -66,7 +66,7 @@ function plan(args: Args, size: DeskSize) {
   return { tier, n, top: Math.min(tier.top, n) }
 }
 
-/** Weights of the four scores from the user's criteria (accent-insensitive). */
+/** Trọng số của bốn điểm số theo tiêu chí của người dùng (không phân biệt dấu). */
 export function weights(tieuChi = "") {
   const t = tieuChi.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").toLowerCase()
   return {
@@ -84,8 +84,8 @@ export interface Ranked {
 }
 
 /**
- * Ranking in code: the weighted scorecard; with more than 10 tickers it is blended with
- * z-scores of the raw ratios (a handful of tickers makes z-scores noise).
+ * Xếp hạng trong code: scorecard có trọng số; với hơn 10 mã thì nó được trộn với
+ * z-score của các tỷ số thô (chỉ vài mã thì z-score chỉ là nhiễu).
  */
 export function rank(cards: Scorecard[], tieuChi?: string): Ranked[] {
   const w = weights(tieuChi)
@@ -93,7 +93,7 @@ export function rank(cards: Scorecard[], tieuChi?: string): Ranked[] {
   const base = (c: Scorecard) => (c.diem.chat_luong * w.chat_luong + c.diem.dinh_gia * w.dinh_gia + c.diem.tang_truong * w.tang_truong + c.diem.suc_khoe * w.suc_khoe) / total
   let scored = cards.map((card) => ({ card, score: base(card) }))
   if (cards.length > 10) {
-    // Higher is better for these; P/E (positive only), P/B and leverage are better lower.
+    // Với các chỉ số này thì cao hơn là tốt hơn; P/E (chỉ khi dương), P/B và đòn bẩy thì thấp hơn là tốt hơn.
     const keys: [keyof Scorecard["chi_so"], 1 | -1][] = [
       ["roe", 1],
       ["tang_truong_lnst", 1],
@@ -168,7 +168,7 @@ function refereePrompt(rows: Ranked[], tieuChi: string | undefined, missing: str
   ].join("\n")
 }
 
-/** The ranking as a table from code: kept under the referee's text, and the whole result when it fails. */
+/** Bảng xếp hạng do code tạo: được giữ bên dưới văn bản của trọng tài, và là toàn bộ kết quả khi trọng tài thất bại. */
 export function rankingTable(rows: Ranked[]) {
   return table(
     ["Hạng", "Mã", "Điểm", "P/E", "P/B", "ROE %", "Tăng trưởng LNST %", "Dữ liệu", "Ghi chú"],

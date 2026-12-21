@@ -23,7 +23,7 @@ function setup() {
 
 const busy = () => new MemoryStoreError("busy", "Kho memory đang bận (một cửa sổ OpenTrading khác đang ghi). Thử lại.")
 
-/** The same store with one write failing as busy: a step after the subjects were created. */
+/** Cùng store đó với một lần ghi thất bại vì bận: một bước sau khi các chủ đề đã được tạo. */
 function failingAdmin(store: MemoryStore, op: keyof MemoryWriter): NotebookAdmin {
   const writer = {
     ...store.writer,
@@ -472,7 +472,7 @@ describe("saveDecision", () => {
 })
 
 describe("export to Markdown", () => {
-  // 15:04:05 on 03/11/2026 in Vietnam.
+  // 15:04:05 ngày 03/11/2026 theo giờ Việt Nam.
   const AT = new Date("2026-11-03T08:04:05.000Z")
 
   test("four groups, each entry with id or code, version, absolute date, source; no deleted entry; no decision", () => {
@@ -542,7 +542,7 @@ describe("export to Markdown", () => {
     expect(index).toContain("Xuất lúc 15:04 ngày 03/11/2026 (giờ Việt Nam).")
     expect(index).toContain("## Luận điểm")
     expect(index).not.toContain("## Quyết định")
-    // Every entry file is listed in the index, and every listed file exists.
+    // Mọi file mục đều được liệt kê trong index, và mọi file được liệt kê đều tồn tại.
     const listed = [...index.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]!)
     expect(listed.sort()).toEqual(files.filter((f) => f.path !== "README.md").map((f) => f.path).sort())
     const constraint = byPath.get("rang-buoc/001-khong-dung-margin-ke-ca-t-0.md")!

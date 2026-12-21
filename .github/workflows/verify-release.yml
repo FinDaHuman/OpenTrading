@@ -1,9 +1,9 @@
 name: Verify release
 
-# The published release on real machines, the way users get it: install.sh / install.ps1 from main,
-# `ot update` from the release before, npm (fresh and upgrade), and on macOS and Linux the TUI in a
-# real terminal. One runner per OS and CPU; the release builds cross-compile most of them.
-# release.yml calls it after publishing; a manual run checks the latest release.
+# Release đã phát hành trên máy thật, theo cách người dùng nhận nó: install.sh / install.ps1 từ main,
+# `ot update` từ release trước, npm (cài mới và nâng cấp), và trên macOS và Linux là TUI trong một
+# terminal thật. Một runner cho mỗi hệ điều hành và CPU; bản build release biên dịch chéo phần lớn trong số đó.
+# release.yml gọi nó sau khi phát hành; một lần chạy thủ công kiểm tra release mới nhất.
 
 on:
   workflow_call:
@@ -61,7 +61,7 @@ jobs:
       VERSION: ${{ needs.versions.outputs.version }}
       PREVIOUS: ${{ needs.versions.outputs.previous }}
       TARGET: ${{ matrix.target }}
-      # What users run, except on a pull request: there, the installers it changes.
+      # Thứ người dùng chạy, trừ trên pull request: khi đó là các trình cài đặt mà pull request thay đổi.
       INSTALLER: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.pull_request.head.sha || 'main' }}/install
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,8 +75,8 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/lib.sh" <<'EOF'
           set -euo pipefail
-          # "opentrading 0.5.0 (e5d44a8, linux-x64)": this version, built for this machine. An x64
-          # runner without AVX2 rightly gets the baseline build.
+          # "opentrading 0.5.0 (e5d44a8, linux-x64)": đúng phiên bản này, build cho máy này. Một runner x64
+          # không có AVX2 nhận bản build baseline là đúng.
           is() {
             local line; line=$("$1" --version | head -n 1); echo "$1: $line"
             case "$line" in "opentrading $2 ("*", $TARGET)" | "opentrading $2 ("*", $TARGET-baseline)") ;; *) echo "expected opentrading $2 for $TARGET"; return 1 ;; esac
@@ -101,8 +101,8 @@ jobs:
           is "$RUNNER_TEMP/script/opentrading" "$VERSION"
           "$RUNNER_TEMP/script/ot" --self-check
       - name: Install script, latest, from PowerShell itself (Windows)
-        # The step above starts PowerShell from Git Bash, an x64 process: on Windows on ARM it runs
-        # emulated there and natively here, and both must install the ARM64 build.
+        # Bước ở trên khởi động PowerShell từ Git Bash, một tiến trình x64: trên Windows on ARM nó chạy
+        # giả lập ở đó và chạy native ở đây, và cả hai đều phải cài bản build ARM64.
         if: runner.os == 'Windows'
         shell: powershell
         run: |
@@ -120,7 +120,7 @@ jobs:
           . "$RUNNER_TEMP/lib.sh"
           script_install "$RUNNER_TEMP/old" "$PREVIOUS"
           is "$RUNNER_TEMP/old/ot" "$PREVIOUS"
-          # The version is given because "latest" asks api.github.com, which rate-limits shared runners.
+          # Truyền phiên bản vì "latest" phải hỏi api.github.com, nơi giới hạn tần suất các runner dùng chung.
           "$RUNNER_TEMP/old/ot" update "$VERSION"
           is "$RUNNER_TEMP/old/ot" "$VERSION"
           "$RUNNER_TEMP/old/ot" --self-check

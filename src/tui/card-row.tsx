@@ -3,9 +3,9 @@ import type { Line } from "./state"
 import { color } from "./theme"
 
 /**
- * A suggestion card under the answer it came with (spec 007). It never takes the keys: it is saved or dismissed
- * on the Gợi ý tab of /memory, where Enter opens the form (nothing is stored until the user confirms it) and
- * x dismisses. Sending a new message is never a yes (design-v5 §6).
+  * Một thẻ gợi ý dưới câu trả lời đi kèm nó (spec 007). Nó không bao giờ chiếm phím: nó được lưu hoặc bỏ qua
+  * ở tab Gợi ý của /memory, nơi Enter mở form (không gì được lưu cho đến khi người dùng xác nhận) và
+  * x để bỏ qua. Gửi một tin nhắn mới không bao giờ là đồng ý (design-v5 §6).
  *
  *   ┌ Gợi ý lưu · ràng buộc ─────────────────────────────┐
  *   │ Không gợi ý cổ phiếu penny                          │

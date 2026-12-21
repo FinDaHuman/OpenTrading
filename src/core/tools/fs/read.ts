@@ -9,20 +9,20 @@ import type { ToolDef, ToolResult } from "../types"
 import { maxLength, readDocx, readXlsx, toCsvRow } from "../../fs/office"
 
 /**
- * read_file: what the user hands over by path (a broker's PDF report, an Excel export saved
- * as CSV, notes, a screenshot), and later the agent's own artifacts before editing them.
- * Text comes back numbered like `cat -n` (Claude Code's Read tool), a folder comes back as
- * a listing (opencode read.ts), PDFs page by page, images as images.
+ * read_file: những gì người dùng đưa qua đường dẫn (báo cáo PDF của công ty chứng khoán, file Excel xuất
+ * ra dạng CSV, ghi chú, ảnh chụp màn hình), và sau đó là các sản phẩm của chính agent trước khi sửa chúng.
+ * Văn bản trả về có đánh số dòng như `cat -n` (tool Read của Claude Code), thư mục trả về dạng
+ * danh sách (opencode read.ts), PDF theo từng trang, ảnh trả về dạng ảnh.
  */
 
 export type ReadFileInput = { path: string; offset?: number; limit?: number; pages?: string; sheet?: string }
-/** Internal only (not in the tool schema): a smaller character cap, for files the user @-attached. */
+/** Chỉ dùng nội bộ (không có trong schema của tool): giới hạn ký tự nhỏ hơn, cho các file người dùng đính kèm bằng @. */
 type ReadOptions = Omit<ReadFileInput, "path"> & { maxChars?: number }
 
 export const MAX_LINES = 2000
 export const MAX_LINE_CHARS = 2000
 export const MAX_TEXT_CHARS = 60_000
-/** Larger text files are refused whole: grep_files finds the part to read with offset/limit. */
+/** File văn bản lớn hơn bị từ chối đọc nguyên cả file: grep_files tìm phần cần đọc rồi dùng offset/limit. */
 export const MAX_TEXT_BYTES = 20 * 1024 * 1024
 export const MAX_IMAGE_BYTES = 3_750_000
 export const MAX_DIR_ENTRIES = 500
@@ -32,7 +32,7 @@ const MAX_PDF_BYTES = 100 * 1024 * 1024
 
 const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" }
 
-/** `"3"`, `"1-5"`, `"2,4-6"` → sorted unique 1-based page numbers, or an error. */
+/** `"3"`, `"1-5"`, `"2,4-6"` → các số trang (đếm từ 1) đã sắp xếp và không trùng, hoặc một lỗi. */
 export function parsePages(spec: string, total: number): number[] | string {
   const pages = new Set<number>()
   for (const part of spec.split(",").map((s) => s.trim()).filter(Boolean)) {
@@ -92,7 +92,7 @@ function editDistance(a: string, b: string): number {
   return prev[b.length]!
 }
 
-/** Up to three names in the same folder that look like the missing one (typo, other extension). */
+/** Tối đa ba tên trong cùng thư mục trông giống tên bị thiếu (gõ nhầm, khác phần mở rộng). */
 async function nearNames(abs: string): Promise<string[]> {
   try {
     const stemOf = (n: string) => n.toLowerCase().replace(/\.[^.]+$/, "")
@@ -101,7 +101,7 @@ async function nearNames(abs: string): Promise<string[]> {
     return names
       .map((n) => {
         const stem = stemOf(n)
-        // ".gitignore" has an empty stem: it would "contain" every name.
+        // ".gitignore" có phần tên gốc rỗng: nó sẽ "chứa" mọi tên.
         const d = stem && want && (stem.includes(want) || want.includes(stem)) ? 0 : editDistance(stem, want)
         return { n, d }
       })
@@ -114,8 +114,8 @@ async function nearNames(abs: string): Promise<string[]> {
   }
 }
 
-/** Numbered lines from `offset` (1-based), at most `limit` lines and `maxChars` characters. */
-/** `cut`: some line shown was longer than MAX_LINE_CHARS and lost its end. */
+/** Các dòng có đánh số từ `offset` (đếm từ 1), tối đa `limit` dòng và `maxChars` ký tự. */
+/** `cut`: có dòng được hiển thị dài hơn MAX_LINE_CHARS và bị mất phần cuối. */
 export function numberLines(
   lines: string[],
   offset: number,
@@ -140,7 +140,7 @@ export function numberLines(
   return { body: out.join("\n"), first: offset, last, cut }
 }
 
-/** Numbered rows from `offset`, with the same paging note as text files. */
+/** Các hàng có đánh số từ `offset`, kèm cùng ghi chú phân trang như file văn bản. */
 function paged(label: string, lines: string[], input: ReadOptions, unit: string) {
   if (lines.length === 0) return `${label} · empty.`
   const offset = Math.max(1, input.offset ?? 1)
@@ -150,7 +150,7 @@ function paged(label: string, lines: string[], input: ReadOptions, unit: string)
   return `${label} · ${lines.length} ${unit}${first === 1 && last === lines.length ? "" : ` · showing ${unit} ${first}–${last}`}\n${body}${footer}`
 }
 
-/** One sheet of a workbook as CSV rows numbered like Excel rows; the other sheets are listed. */
+/** Một sheet của workbook dưới dạng các hàng CSV đánh số như hàng Excel; các sheet khác được liệt kê. */
 function readSheet(abs: string, bytes: Uint8Array, input: ReadOptions) {
   let book
   try {
@@ -221,7 +221,7 @@ export async function readFileAt(abs: string, input: ReadOptions, state?: FileSt
   if (offset > lines.length) throw new Error(`offset ${offset} is past the file's line count (${lines.length}).`)
   const { body, first, last, cut } = numberLines(lines, offset, limit, input.maxChars)
   const whole = first === 1 && last === lines.length
-  // A cut line hid part of the file: it was not fully read, however the pages add up.
+  // Một dòng bị cắt đã che mất một phần file: file chưa được đọc hết, dù số trang cộng lại thế nào.
   state?.record(abs, { mtimeMs: info.mtimeMs, size: info.size, hash: hashBytes(bytes), full: whole && !cut }, cut ? undefined : { first, last, lines: lines.length })
   const header = `${abs} · ${lines.length} lines${whole ? "" : ` · showing lines ${first}–${last}`}`
   const footer = last < lines.length ? `\n\n(${lines.length - last} lines left; continue with offset=${last + 1})` : ""
@@ -245,8 +245,8 @@ export function readFileTool(workspace: Workspace, state?: FileState): ToolDef<R
     readOnly: true,
     timeoutMs: 60_000,
     maxOutputChars: MAX_TEXT_CHARS + 2_000,
-    // Secrets would reach the LLM provider once read; UNC paths leak the user's NTLM hash
-    // to that host. Both ask first, per exact path (no "always").
+    // Bí mật sẽ đến tay LLM provider một khi đã đọc; đường dẫn UNC làm lộ NTLM hash của người dùng
+    // cho host đó. Cả hai đều hỏi trước, theo từng đường dẫn chính xác (không có "luôn cho phép").
     askFor: (input) => {
       const raw = (input as ReadFileInput).path
       return typeof raw === "string" ? readScope(workspace.resolve(raw), workspace.env(), realish) : undefined

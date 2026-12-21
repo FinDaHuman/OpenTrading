@@ -7,7 +7,7 @@ import { clearFetchCache, runFetch, webFetchTool, type FetchDeps } from "../src/
 import { checkUrl, fetchPublic, isPrivateAddress, isPrivateHost } from "../src/core/tools/web/net"
 import { clearSearchCache, filterHits, freshnessBucket, keyedBackends, parseDuckDuckGo, planSearch, runSearch, webSearchTool } from "../src/core/tools/web/search"
 
-// runSearch reads the config (hosted search is opt-in): never the real home, whatever it has on.
+// runSearch đọc config (tìm kiếm hosted là tùy chọn bật): không bao giờ dùng home thật, bất kể nó đang bật gì.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-web-tools-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -25,7 +25,7 @@ beforeEach(() => {
   clearSearchCache()
 })
 
-/** A fake web: path → response. */
+/** Một web giả: đường dẫn → response. */
 function site(routes: Record<string, () => Response>) {
   const sent: string[] = []
   const fetchImpl = (async (input: URL) => {
@@ -136,7 +136,7 @@ test("web_fetch asks per domain: Vietnamese sources are exempt, other hosts need
   expect(fetchTool.askFor!({ url: "https://evil.example/x?q=secret" })).toBe("domain:evil.example")
   const gate = new PermissionGate({ load: async () => [], save: async () => {} })
   expect((await gate.check(fetchTool, { url: "https://cafef.vn/x" }, signal())).allow).toBe(true)
-  // No UI attached: an unknown domain is denied, never fetched silently.
+  // Không gắn UI: một domain lạ bị từ chối, không bao giờ được fetch âm thầm.
   expect(await gate.check(fetchTool, { url: "https://evil.example/x" }, signal())).toEqual({ allow: false, reason: "headless" })
   const always = new PermissionGate({ load: async () => [{ tool: "web_fetch", scope: "native#domain:evil.example" }], save: async () => {} })
   expect((await always.check(fetchTool, { url: "https://evil.example/y" }, signal())).allow).toBe(true)
@@ -244,7 +244,7 @@ test("blocked_domains: a provider search whose every source is blocked falls bac
   expect(out).not.toContain("NỘI DUNG TỪ BLOCKED")
   expect(out).not.toContain("blocked.test")
 
-  // Some sources blocked: the kept ones stay, the summary (which may quote the others) goes.
+  // Một số nguồn bị chặn: các nguồn được giữ vẫn ở lại, bản tóm tắt (có thể trích dẫn các nguồn kia) bị bỏ.
   const mixed = await runSearch({ query: "tin trộn", blocked_domains: ["blocked.test"] }, signal(), {
     native: async () => ({ backend: "gemini-grounding", text: "TÓM TẮT TRỘN", sources: [{ url: "https://blocked.test/a", title: "Bị chặn" }, { url: "https://cafef.vn/b", title: "CafeF" }] }),
     backends: () => [],
@@ -309,7 +309,7 @@ test("hosted MCP failures leave DuckDuckGo available", async () => {
   expect(result).toContain("example.com/news")
 })
 
-/** Runs a search on a fake clock: how long each backend takes (ms, cut at its budget) before it answers or fails. */
+/** Chạy một lần tìm kiếm trên đồng hồ giả: mỗi backend mất bao lâu (ms, cắt theo ngân sách của nó) trước khi trả lời hoặc thất bại. */
 async function timedSearch(query: string, backends: Record<string, { takes: number; hits?: boolean }>, keyed: string[] = []) {
   const start = Date.now()
   let now = start
@@ -354,7 +354,7 @@ test("both hosted searches timing out still leave DuckDuckGo its reserve, even a
   const none = { exa: { takes: 60_000 }, parallel: { takes: 60_000 }, duckduckgo: { takes: 1_000, hits: true } }
   const plain = await timedSearch("both hosted time out", none)
   expect(plain.calls.map((c) => [c.name, c.at])).toEqual([["exa", 0], ["parallel", 12_500], ["duckduckgo", 25_000]])
-  // The hosted clock starts at the first hosted call (30 s in) and ends 5 s before the search's own limit.
+  // Đồng hồ hosted bắt đầu ở lời gọi hosted đầu tiên (sau 30 s) và kết thúc 5 s trước giới hạn riêng của lần tìm kiếm.
   const late = await timedSearch("slow keyed backend first", { ...none, tavily: { takes: 30_000 } }, ["tavily"])
   expect(late.calls).toEqual([
     { name: "tavily", at: 0 },
@@ -363,7 +363,7 @@ test("both hosted searches timing out still leave DuckDuckGo its reserve, even a
     { name: "duckduckgo", at: 40_000 },
   ])
   expect(late.result).toContain("example.com/duckduckgo")
-  // Nothing left for the hosted pair: neither is called.
+  // Không còn gì cho cặp hosted: không cái nào được gọi.
   const spent = await timedSearch("keyed backend uses it all", { ...none, tavily: { takes: 41_000 } }, ["tavily"])
   expect(spent.calls.map((c) => c.name)).toEqual(["tavily", "duckduckgo"])
 })
@@ -386,7 +386,7 @@ test("cancelling a hosted search does not start another backend", async () => {
   expect(calls).toEqual(["exa"])
 })
 
-// --- web_fetch's side model: its own limit, and the page instead of an error (30/10) ---
+// --- side model của web_fetch: giới hạn riêng của nó, và trả trang thay vì lỗi (30/10) ---
 
 const article = () => {
   const text = "VCB công bố lợi nhuận quý 3 đạt 10.000 tỷ đồng. ".repeat(20)
@@ -453,7 +453,7 @@ test("a safety filter never falls back to the page, even with partial text", asy
     expect(out).toContain("finishReason=content-filter")
     expect(out).toContain("BLOCKED:")
     expect(out).toContain("provider reason: SAFETY")
-    // A statement of what happened, with no instruction to the model.
+    // Một mô tả những gì đã xảy ra, không có chỉ dẫn nào cho model.
     expect(out).not.toContain("Không tự động")
     expect(out).toContain("provider blocked")
     expect(out).not.toContain("10.000 tỷ đồng")
@@ -471,7 +471,7 @@ test("a RECITATION block still says so, then gives the page (what web_fetch with
   expect(out).toContain("BLOCKED:")
   expect(out).toContain("provider reason: RECITATION")
   expect(out.indexOf("BLOCKED:")).toBeLessThan(out.indexOf("10.000 tỷ đồng"))
-  // The cut partial answer is still dropped: only the page itself comes back.
+  // Câu trả lời dở dang bị cắt vẫn bị bỏ: chỉ có chính trang được trả về.
   expect(out).not.toContain("Trả lời dở")
 })
 
@@ -507,7 +507,7 @@ test("the side model's limit fits in what the download left of the call's 125s",
   const { deps } = article()
   let t = 0
   let called = false
-  // The download took 115s: less than 10s would be left, so the side model is skipped.
+  // Việc tải mất 115s: sẽ còn lại ít hơn 10s, nên side model bị bỏ qua.
   const out = await runFetch({ url: "https://cafef.vn/vcb", prompt: "lợi nhuận quý 3?" }, signal(), {
     ...deps,
     now: () => (t += 115_000) - 115_000,

@@ -1,9 +1,9 @@
 /**
- * Running one shell command: which shell, how output comes back, how a timeout or Esc stops
- * it. Windows uses PowerShell (pwsh, else Windows PowerShell 5.1, which every machine has);
- * elsewhere bash, else sh (opencode core/src/shell.ts, codex shell_detect.rs). The command
- * goes to PowerShell as -EncodedCommand (UTF-16 base64), so quotes and Vietnamese text reach
- * it unchanged, and console output is switched to UTF-8 first.
+ * Chạy một lệnh shell: shell nào, output trả về thế nào, timeout hoặc Esc dừng nó
+ * ra sao. Windows dùng PowerShell (pwsh, nếu không thì Windows PowerShell 5.1, máy nào cũng có);
+ * nơi khác dùng bash, nếu không thì sh (opencode core/src/shell.ts, codex shell_detect.rs). Lệnh
+ * được gửi tới PowerShell dưới dạng -EncodedCommand (UTF-16 base64), nên dấu nháy và văn bản tiếng Việt tới
+ * nơi nguyên vẹn, và output console được chuyển sang UTF-8 trước.
  */
 
 import { awkWithPrecision, mathOnlyCommand } from "./math"
@@ -21,18 +21,18 @@ let pythonChecked = false
 let pythonCached: string | undefined
 
 /**
- * The Python command that really runs on this machine (`python3`, then `python`), or undefined.
- * Found on PATH is not enough: Windows ships `python3`/`python` aliases that only open the Microsoft
- * Store and exit 9009/49, so each candidate must print the answer to a tiny script (16/11 measurement:
- * 10 of 33 commands hit that alias). Checked once per process, only when a description asks.
- * `OPENTRADING_PYTHON` (a command name, or "none") replaces the check for a host whose commands run in
- * another environment than OT itself.
+ * Lệnh Python thực sự chạy được trên máy này (`python3`, rồi `python`), hoặc undefined.
+ * Có trên PATH là chưa đủ: Windows kèm sẵn alias `python3`/`python` chỉ mở Microsoft
+ * Store và thoát với 9009/49, nên mỗi ứng viên phải in ra đáp án của một script nhỏ (đo ngày 16/11:
+ * 10 trong 33 lệnh dính alias đó). Chỉ kiểm tra một lần mỗi process, chỉ khi một mô tả cần đến.
+ * `OPENTRADING_PYTHON` (một tên lệnh, hoặc "none") thay cho việc kiểm tra, dành cho host mà lệnh chạy trong
+ * một môi trường khác với chính OT.
  */
 export function detectPython(): string | undefined {
   if (pythonChecked) return pythonCached
   pythonChecked = true
-  // A host whose commands run elsewhere (a benchmark's Docker sandbox) says what is there: a command
-  // name, or "none". The machine OT itself runs on may differ.
+  // Một host mà lệnh chạy ở nơi khác (Docker sandbox của một benchmark) cho biết ở đó có gì: một tên
+  // lệnh, hoặc "none". Máy mà chính OT chạy có thể khác.
   const told = process.env.OPENTRADING_PYTHON?.trim()
   if (told) return (pythonCached = told === "none" ? undefined : told)
   for (const cmd of ["python3", "python"]) {
@@ -41,7 +41,7 @@ export function detectPython(): string | undefined {
       const run = Bun.spawnSync([cmd, "-c", "print(6*7)"], { stdout: "pipe", stderr: "ignore", stdin: "ignore", timeout: 5_000 })
       if (run.exitCode === 0 && run.stdout.toString().trim() === "42") return (pythonCached = cmd)
     } catch {
-      // not runnable: try the next one
+      // không chạy được: thử cái tiếp theo
     }
   }
   return undefined
@@ -62,15 +62,15 @@ export function detectShell(platform: NodeJS.Platform = process.platform): Shell
 }
 
 /**
- * The PowerShell wrapper. With a redirected stderr, Windows PowerShell writes errors (and
- * progress) as CLIXML, so the command runs in a script block with its error stream merged
- * into stdout and each error record printed as one "ERROR: …" line; progress is off; tables
- * become text at 200 columns. Exit code: the last native program's, else 1 after an error.
+ * Wrapper PowerShell. Khi stderr bị redirect, Windows PowerShell ghi lỗi (và
+ * tiến trình) dưới dạng CLIXML, nên lệnh chạy trong một script block với error stream được gộp
+ * vào stdout và mỗi bản ghi lỗi in thành một dòng "ERROR: …"; tắt hiển thị tiến trình; bảng
+ * trở thành văn bản rộng 200 cột. Exit code: của chương trình native cuối cùng, nếu không thì 1 sau khi có lỗi.
  */
 function psScript(command: string) {
   return [
     "$ProgressPreference='SilentlyContinue';$ErrorActionPreference='Continue'",
-    // Arithmetic prints 1.5, not the user's culture (vi-VN: 1,5 reads as a thousands separator).
+    // Phép tính in ra 1.5, không theo culture của người dùng (vi-VN: 1,5 bị đọc là dấu phân cách hàng nghìn).
     ...(mathOnlyCommand(command, { kind: "powershell" }) ? ["[System.Threading.Thread]::CurrentThread.CurrentCulture=[cultureinfo]::InvariantCulture"] : []),
     "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;$OutputEncoding=[System.Text.Encoding]::UTF8",
     "$__otErr = $false",
@@ -86,51 +86,51 @@ export function shellArgs(shell: ShellInfo, command: string): string[] {
     const encoded = Buffer.from(psScript(command), "utf16le").toString("base64")
     return [shell.path, "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
   }
-  // awk's printf may follow LC_NUMERIC (a comma locale prints 1,50): arithmetic runs in the C locale,
-  // and `print` keeps a value's digits.
+  // printf của awk có thể theo LC_NUMERIC (locale dùng dấu phẩy in ra 1,50): phép tính chạy với locale C,
+  // và `print` giữ đủ chữ số của một giá trị.
   return [shell.path, "-c", mathOnlyCommand(command, shell) ? `LC_ALL=C ${awkWithPrecision(command)}` : command]
 }
 
 export interface RunResult {
-  /** stdout and stderr in the order they arrived. */
+  /** stdout và stderr theo thứ tự đến. */
   output: string
   exitCode: number | null
   timedOut: boolean
   aborted: boolean
   ms: number
-  /** Characters dropped from the middle of `output` (memory cap). */
+  /** Số ký tự bị bỏ ở giữa `output` (giới hạn bộ nhớ). */
   dropped: number
-  /** The spill file, when output passed `spill.after`: every character as it came, unless `cut`. */
+  /** File spill, khi output vượt `spill.after`: mọi ký tự đúng như khi đến, trừ khi `cut`. */
   saved?: { file: string; chars: number; cut: boolean }
 }
 
-/** Kill the process and everything it started. */
+/** Kill process và mọi thứ nó đã khởi chạy. */
 async function killTree(pid: number) {
   if (process.platform === "win32") {
     try {
       await Bun.spawn(["taskkill", "/pid", String(pid), "/T", "/F"], { stdout: "ignore", stderr: "ignore" }).exited
     } catch {
-      // already gone
+      // đã kết thúc rồi
     }
     return
   }
   try {
     process.kill(-pid, "SIGTERM")
   } catch {
-    // not a group leader or already gone
+    // không phải trưởng nhóm process hoặc đã kết thúc rồi
   }
   await new Promise((r) => setTimeout(r, 1500))
   try {
     process.kill(-pid, "SIGKILL")
   } catch {
-    // gone
+    // đã kết thúc
   }
 }
 
-/** Names that hold keys and tokens (GOOGLE_GENERATIVE_AI_API_KEY, GITHUB_TOKEN, AWS_SECRET_ACCESS_KEY…). */
+/** Các tên chứa key và token (GOOGLE_GENERATIVE_AI_API_KEY, GITHUB_TOKEN, AWS_SECRET_ACCESS_KEY…). */
 const SECRET_ENV = /(API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)(_|$)|^OPENTRADING_/i
 
-/** The parent's environment without secrets. */
+/** Biến môi trường của process cha, đã bỏ các bí mật. */
 export function childEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   const out: Record<string, string> = {}
   for (const [k, v] of Object.entries(env)) if (v !== undefined && !SECRET_ENV.test(k)) out[k] = v
@@ -138,20 +138,20 @@ export function childEnv(env: NodeJS.ProcessEnv): Record<string, string> {
 }
 
 /**
- * POSIX PATH without empty or relative entries (`PATH=:/usr/bin`, `.`, `bin`): those make the
- * shell look in the working directory, so a bare `ls` or `awk` (which run unasked: read-only.ts,
- * math.ts) would run an `ls` file of a freshly cloned repo. Review of #290.
+ * PATH POSIX không có mục rỗng hay tương đối (`PATH=:/usr/bin`, `.`, `bin`): những mục đó khiến
+ * shell tìm trong thư mục làm việc, nên một `ls` hay `awk` trần (vốn chạy không cần hỏi: read-only.ts,
+ * math.ts) sẽ chạy một file `ls` của một repo vừa clone. Review của #290.
  */
 export function absolutePathOnly(value: string): string {
   return value.split(":").filter((entry) => entry.startsWith("/")).join(":")
 }
 
-/** Collected output is capped in memory: past this, the middle is dropped. */
+/** Output thu được bị giới hạn trong bộ nhớ: vượt quá mức này, phần giữa bị bỏ. */
 const MEMORY_CAP = 4 * 1024 * 1024
-/** A runaway command must not fill the disk: the spill file stops here. */
+/** Một lệnh chạy mất kiểm soát không được làm đầy ổ đĩa: file spill dừng ở đây. */
 export const SPILL_CAP = 64 * 1024 * 1024
 
-/** The child's PATH on POSIX: absolute entries only (Windows PowerShell never searches the current folder). */
+/** PATH của process con trên POSIX: chỉ các mục tuyệt đối (Windows PowerShell không bao giờ tìm trong thư mục hiện tại). */
 function posixPath(env: Record<string, string>): Record<string, string> {
   if (process.platform === "win32" || env.PATH === undefined) return env
   return { ...env, PATH: absolutePathOnly(env.PATH) }
@@ -165,9 +165,9 @@ export async function runShell(
     signal: AbortSignal
     shell?: ShellInfo
     env?: Record<string, string>
-    /** Past `after` characters, stream everything (from the first byte) to `file`, before the memory cap cuts the middle. */
+    /** Vượt quá `after` ký tự, stream mọi thứ (từ byte đầu tiên) vào `file`, trước khi giới hạn bộ nhớ cắt phần giữa. */
     spill?: { file: string; after: number }
-    /** Turns the shell's argv into the one spawned (the OS sandbox, sandbox.ts). */
+    /** Biến argv của shell thành argv được spawn (sandbox của hệ điều hành, sandbox.ts). */
     wrap?: (argv: string[]) => string[]
   },
 ): Promise<RunResult> {
@@ -179,21 +179,21 @@ export async function runShell(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    // Python prints Vietnamese as UTF-8 even on a Windows console code page. Provider keys
-    // set as environment variables stay out of the child: `printenv` would put them in the
-    // transcript the model provider receives.
+    // Python in tiếng Việt dạng UTF-8 ngay cả trên code page của console Windows. Các key của provider
+    // đặt dưới dạng biến môi trường được giữ ngoài process con: `printenv` sẽ đưa chúng vào
+    // transcript mà provider của model nhận được.
     env: posixPath({ ...childEnv(process.env), PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1", ...opts.env }),
     windowsHide: true,
-    // POSIX: its own process group, so a timeout kills the children too.
+    // POSIX: process group riêng, nên timeout cũng kill cả các process con.
     detached: process.platform !== "win32",
   })
-  // The first half of the cap is kept as it came, then a rolling tail: a long build log keeps
-  // its start and its end, and memory stays bounded.
+  // Nửa đầu của giới hạn được giữ nguyên như khi đến, sau đó là một phần đuôi cuộn: log build dài giữ được
+  // phần đầu và phần cuối, và bộ nhớ luôn có giới hạn.
   let head = ""
   let tail = ""
   let dropped = 0
-  // The spill file opens once output passes `spill.after` (well under MEMORY_CAP / 2, so
-  // nothing is dropped yet) with all that came so far, then takes every chunk.
+  // File spill mở ra một lần khi output vượt `spill.after` (thấp hơn nhiều so với MEMORY_CAP / 2, nên
+  // chưa có gì bị bỏ) với tất cả những gì đã đến, sau đó nhận mọi chunk.
   let total = 0
   let sink: FileSink | undefined
   let spillTried = false
@@ -269,6 +269,6 @@ export async function runShell(
     }
   }
   const output = dropped > 0 ? `${head}\n[... ${dropped} characters dropped from the middle ...]\n${tail}` : head + tail
-  // Chunks are normalised as they come; a \r\n split across two chunks is joined here.
+  // Các chunk được chuẩn hóa khi đến; một \r\n bị tách qua hai chunk được nối lại ở đây.
   return { output: output.replace(/\r\n/g, "\n"), exitCode: proc.exitCode, timedOut, aborted, ms: Date.now() - started, dropped, ...(saved ? { saved } : {}) }
 }

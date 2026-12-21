@@ -8,17 +8,17 @@ import type { Skill } from "../../src/core/skills/schema"
 import { matchToolPattern } from "../../src/core/tools/patterns"
 
 /**
- * Checks for the bundled skills (test/skill-lint.test.ts; `bun scripts/dev/skill-scan.ts`
- * prints the same report). Each rule comes from a real bug in teammate skills:
- * - tools a skill names must exist (MCP fixture + local tools), or the model calls nothing;
- * - trigger keywords must not fold (diacritics stripped) onto everyday words — "nến"
- *   matched "nên", so "VCB có nên mua" loaded the chart skill;
- * - a catalog line over 250 characters is cut with "…";
- * - headings are Vietnamese (the 06/10 convention);
- * - write tools are never preloaded by a skill.
+ * Các kiểm tra cho các skill đi kèm (test/skill-lint.test.ts; `bun scripts/dev/skill-scan.ts`
+ * in ra cùng báo cáo). Mỗi rule đến từ một bug thật trong skill của đồng đội:
+ * - các tool mà skill nêu tên phải tồn tại (fixture MCP + tool cục bộ), nếu không model chẳng gọi được gì;
+ * - từ khóa kích hoạt không được gập (bỏ dấu) trùng với từ thông dụng — "nến"
+ *   khớp với "nên", nên "VCB có nên mua" đã nạp skill biểu đồ;
+ * - một dòng catalog dài quá 250 ký tự bị cắt bằng "…";
+ * - tiêu đề là tiếng Việt (quy ước 06/10);
+ * - các tool ghi không bao giờ được skill nạp sẵn.
  */
 
-/** Folded forms that are everyday words, or so generic they fire on most questions. */
+/** Các dạng đã gập trùng với từ thông dụng, hoặc chung chung đến mức kích hoạt với hầu hết câu hỏi. */
 export const BANNED_TRIGGERS = new Set([
   "nen", // nến / nên
   "cot", // cột / cốt
@@ -38,19 +38,19 @@ export const BANNED_TRIGGERS = new Set([
   "dan dat",
 ])
 
-/** Short folded keywords that are fine: tickers, acronyms, terms with no everyday twin. */
+/** Các từ khóa ngắn đã gập nhưng vẫn ổn: mã cổ phiếu, từ viết tắt, thuật ngữ không có từ thông dụng trùng. */
 const SHORT_OK = new Set([
   ...["fed", "sjc", "btc", "eth", "cpi", "gdp", "pmi", "eps", "roe", "roa", "pe", "pb", "per", "ma", "rsi", "macd", "fomc", "etf", "ipo"],
   ...["vni", "usd", "fdi", "ctck", "bctc", "kqkd", "dhcd", "rrg", "nber", "sbv", "xnk", "dcf", "odds", "bb", "adx", "ema", "sma", "fomo", "ato", "atc", "pie"],
 ])
 
-/** Backticked names in a tool family that are tables or fields, not tools. */
+/** Các tên trong backtick thuộc một họ tool nhưng là bảng hoặc trường, không phải tool. */
 const NOT_TOOLS = new Set(["cycle_meta", "cycle_month_stats", "cycle_ohlcv", "vn_asset_ohlcv", "vn_asset_monthly", "g_asset_monthly"])
 
-/** `mcp__<server>__name` → `name` (skills may name a tool with its server prefix). */
+/** `mcp__<server>__name` → `name` (skill có thể nêu tên tool kèm tiền tố server của nó). */
 const bare = (t: string) => t.replace(/^mcp__.+?__/, "")
 
-/** `home`: the state folder for the runtime; a fresh temp folder (left behind) when not given. */
+/** `home`: thư mục state cho runtime; một thư mục tạm mới (để lại sau khi chạy) khi không được truyền vào. */
 export async function toolNames(root: string, home?: string) {
   const fixture = JSON.parse(await readFile(path.join(root, "test/fixtures/mcp-tool-names.json"), "utf8")) as { tools: string[] }
   home ??= await mkdtemp(path.join(os.tmpdir(), "ot-lint-"))
@@ -80,7 +80,7 @@ const COPIED_RESULT_RULES: { name: string; res: RegExp[] }[] = [
       /(mạnh nhất|cao nhất|hit cao nhất|dẫn đầu)[^\n]{0,40}(bảng|nhóm|cả hai|tuyệt đối|thứ \d)/i,
       // "top 3 cả hai", "top cả 2 đáy" — nhưng "top 3 ở mọi đáy" là tiêu chí, không bắt
       /\btop\s+(?:cả\s+)?\d+\s*(?:đáy|bảng|nhóm|cả)/i,
-      // English references: "strongest in the whole table", "highest hit in the group", "led both troughs"
+      // Tham chiếu tiếng Anh: "strongest in the whole table", "highest hit in the group", "led both troughs"
       /\b(strongest|highest|top hit|leads?|led)\b[^\n]{0,40}\b(table|group|both|overall|absolute|rank(?:ed)? \d)/i,
       /\btop\s+\d+\s*(?:in\s+)?(?:both|troughs?|table|groups?)/i,
     ],
@@ -96,7 +96,7 @@ const COPIED_RESULT_RULES: { name: string; res: RegExp[] }[] = [
 ]
 const ALLOW_RESULT = /<!--\s*lint:allow-result\s*-->/
 
-/** A ticker with an amount on one line: a real figure that would leak into answers as fact. */
+/** Một mã cổ phiếu kèm một số tiền trên cùng một dòng: một con số thật có thể lọt vào câu trả lời như sự thật. */
 export const issuerFigure = (line: string) =>
   !ALLOW_RESULT.test(line) && /\b[A-Z]{3}\b[^\n]{0,200}?\d[\d.,]*\s*(?:nghìn tỷ|tỷ|triệu|trillion|billion|million|bn\b|tn\b)/.test(line)
 
@@ -107,7 +107,7 @@ export function copiedResultHit(line: string): string | null {
   return null
 }
 
-/** Check only the sector decision-tree section, leaving unrelated prose/trees alone. */
+/** Chỉ kiểm tra phần cây quyết định của ngành, để yên các đoạn văn/cây không liên quan. */
 export function decisionTreeIssues(body: string): string[] {
   const section = body.match(/^## Cây quyết định[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1]
   if (!section) return []
@@ -145,8 +145,8 @@ export async function lintSkills(root: string, home?: string) {
   const skillNames = new Set(skills.map((s) => s.name))
   const report: Record<string, string[]> = { unknownTools: [], triggers: [], catalogLength: [], englishHeadings: [], preloadedWrites: [], copiedResults: [], decisionTrees: [] }
   const known = (t: string) => all.has(bare(t)) || matchToolPattern(bare(t), all).length > 0
-  // Only words in a tool family (vn_, vs_, cycle_, chart_…) are checked in bodies; the
-  // rest of the snake_case there is field names.
+  // Chỉ các từ thuộc một họ tool (vn_, vs_, cycle_, chart_…) mới được kiểm tra trong phần thân; phần
+  // snake_case còn lại ở đó là tên trường.
   const families = new Set([...all].map((t) => t.split("_")[0]!))
   for (const skill of skills) {
     for (const t of [...(skill.requires_tools ?? []), ...(skill.uses_tools ?? [])]) {
@@ -185,7 +185,7 @@ export async function lintSkills(root: string, home?: string) {
   return report
 }
 
-/** The `references/` files of one skill, with their path relative to the skill dir. */
+/** Các file `references/` của một skill, với đường dẫn tương đối so với thư mục skill. */
 async function referenceFiles(skill: Skill) {
   const glob = new Bun.Glob("references/**/*.md")
   const out: { file: string; text: string }[] = []

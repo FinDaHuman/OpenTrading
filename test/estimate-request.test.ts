@@ -4,7 +4,7 @@ import { estimateRequest } from "../src/core/agent"
 import { IMAGE_TOKENS } from "../src/core/compact"
 
 test("#332: without provider usage, a large image counts as one image, not as its base64", () => {
-  const base64 = "A".repeat(1_400_000) // ~1 MB screenshot
+  const base64 = "A".repeat(1_400_000) // ảnh chụp màn hình ~1 MB
   const messages: ModelMessage[] = [
     { role: "user", content: [{ type: "text", text: "Xem biểu đồ này" }, { type: "image", image: base64, mediaType: "image/png" }] },
   ]

@@ -9,39 +9,39 @@ import { now, useNow } from "./ui/clock"
 import { truncate } from "./ui/text"
 
 /**
- * The working row above the prompt, after Claude Code's spinner:
+ * Dòng trạng thái làm việc phía trên prompt, theo spinner của Claude Code:
  *
  *   ✶ Đang gọi signals_technical… (1m 23s · ↓ 4,2k token)
  *     ⎿ Tiếp: So sánh P/E với ngành
  *
- * The verb says only what the harness knows (activityVerb): the todo item in progress, the tool
- * running, the model reasoning or writing, else "Đang làm việc". It never picks a verb at random:
- * a random "Đang đọc BCTC" during a technical analysis was a false claim. With no output for 3 s
- * (and no tool running) the glyph turns red over 2 s. While a model request waits to be
- * retried the row says so with a live countdown; once anything arrives the row is back to
- * normal and nothing is left in the transcript (codex's status header, not a history cell).
+ * Động từ chỉ nói điều harness biết (activityVerb): mục todo đang làm, tool
+ * đang chạy, model đang suy luận hoặc đang viết, nếu không thì "Đang làm việc". Nó không bao giờ chọn động từ ngẫu nhiên:
+ * một câu "Đang đọc BCTC" ngẫu nhiên trong lúc phân tích kỹ thuật là một khẳng định sai. Không có output trong 3 s
+ * (và không có tool nào đang chạy) thì biểu tượng chuyển dần sang đỏ trong 2 s. Khi một request tới model đang chờ
+ * retry, dòng này báo điều đó kèm đồng hồ đếm ngược trực tiếp; khi có bất cứ thứ gì đến, dòng trở lại
+ * bình thường và không để lại gì trong transcript (giống status header của codex, không phải một ô lịch sử).
  */
 
-/** Claude Code's frames without the macOS-only one, played forwards then back. */
+/** Các khung hình của Claude Code bỏ đi khung chỉ có trên macOS, chạy xuôi rồi chạy ngược. */
 export const FRAMES = ["·", "✢", "*", "✶", "✻", "✽"]
 const PINGPONG = [...FRAMES, ...FRAMES.slice(1, -1).reverse()]
 const FRAME_MS = 120
-/** No output for this long (and no tool running): the glyph starts turning red… */
+/** Không có output trong khoảng thời gian này (và không có tool nào đang chạy): biểu tượng bắt đầu chuyển đỏ… */
 export const STALL_AFTER_MS = 3000
-/** …and is fully red this much later. */
+/** …và đỏ hoàn toàn sau thêm khoảng thời gian này. */
 export const STALL_RAMP_MS = 2000
-/** Output below this is not shown. */
+/** Output dưới mức này không được hiển thị. */
 const MIN_TOKENS_SHOWN = 100
-/** The tip line waits this long, so a quick answer never shows one. */
+/** Dòng mẹo (tip) chờ khoảng thời gian này, để một câu trả lời nhanh không bao giờ hiện mẹo. */
 export const TIP_AFTER_MS = 10_000
 
-/** The row's words when the harness knows nothing more specific (no todo, tool or phase). */
+/** Chữ của dòng khi harness không biết gì cụ thể hơn (không có todo, tool hay giai đoạn). */
 export const IDLE_VERB = "Đang làm việc"
 export const COMPACT_VERB = "Đang nén hội thoại"
 export const REASONING_VERB = "Đang suy luận"
 export const WRITING_VERB = "Đang viết câu trả lời"
 
-/** A fresh working state for a turn (or a compaction). `random` picks the tip. */
+/** Một state làm việc mới cho một lượt (hoặc một lần compaction). `random` chọn mẹo. */
 export function startActivity(opts: { compacting?: boolean; random?: () => number } = {}): Activity {
   const random = opts.random ?? Math.random
   const t = now()
@@ -57,19 +57,19 @@ export function startActivity(opts: { compacting?: boolean; random?: () => numbe
   }
 }
 
-/** "valuation_run" for "mcp__opentrading__valuation_run": the server is not news on one line. */
+/** "valuation_run" cho "mcp__opentrading__valuation_run": tên server không phải thông tin đáng hiện trên một dòng. */
 export function shortToolName(name: string): string {
   const m = /^mcp__.+?__(.+)$/.exec(name)
   return m ? m[1]! : name
 }
 
-/** How many tool calls are running. */
+/** Số tool call đang chạy. */
 export const toolsRunning = (a: Pick<Activity, "tools">) => Object.keys(a.tools).length
 
 /**
- * What the row says, from what the harness knows for sure, never a guess: the compaction; the
- * todo in progress; the tool running ("Đang gọi signals_technical +1" with two); the model
- * reasoning or writing; else a neutral verb.
+ * Điều dòng này nói, dựa trên những gì harness biết chắc, không bao giờ đoán: việc compaction; mục
+ * todo đang làm; tool đang chạy ("Đang gọi signals_technical +1" khi có hai tool); model đang
+ * suy luận hoặc đang viết; nếu không thì một động từ trung tính.
  */
 export function activityVerb(a: Pick<Activity, "tools" | "phase" | "compacting">, doing?: string): string {
   if (a.compacting) return COMPACT_VERB
@@ -81,27 +81,27 @@ export function activityVerb(a: Pick<Activity, "tools" | "phase" | "compacting">
   return IDLE_VERB
 }
 
-/** Time spent working, without the time the turn waited for the user. */
+/** Thời gian đã làm việc, không tính thời gian lượt chờ người dùng. */
 export function activeMs(a: Pick<Activity, "startedAt" | "pausedMs" | "pausedAt">, t: number): number {
   return Math.max(0, t - a.startedAt - a.pausedMs - (a.pausedAt !== undefined ? t - a.pausedAt : 0))
 }
 
-/** "12s", "1m 05s", "1h 02m" (codex's fmt_elapsed_compact). */
+/** "12s", "1m 05s", "1h 02m" (fmt_elapsed_compact của codex). */
 export function fmtElapsed(ms: number): string {
-  // A shared ticker can be up to one interval older than a start time taken just now.
+  // Một ticker dùng chung có thể cũ hơn tối đa một chu kỳ so với thời điểm bắt đầu vừa lấy.
   const s = Math.max(0, Math.floor(ms / 1000))
   if (s < 60) return `${s}s`
   if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`
   return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}m`
 }
 
-/** 0 while output flows, rising to 1 once nothing has come for STALL_AFTER_MS + STALL_RAMP_MS. */
+/** 0 khi output đang chảy, tăng lên 1 khi không có gì đến trong STALL_AFTER_MS + STALL_RAMP_MS. */
 export function stallShare(a: Activity, t: number): number {
   if (toolsRunning(a) > 0 || a.retry || a.pausedAt !== undefined) return 0
   return Math.min(1, Math.max(0, (t - a.lastProgressAt - STALL_AFTER_MS) / STALL_RAMP_MS))
 }
 
-/** Output tokens so far: what the provider billed for finished steps plus the step streaming now. */
+/** Số token output cho đến giờ: phần provider đã tính tiền cho các bước đã xong cộng với bước đang stream. */
 export const outTokens = (a: Activity) => Math.round(a.billedOut + a.streamedOut)
 
 /** "Provider lỗi tạm thời (503) · thử lại sau 7s (lần 3/4) · esc dừng" */
@@ -135,7 +135,7 @@ export function ActivityRow(props: { tips: boolean }) {
   const stats = () => {
     const parts = [fmtElapsed(activeMs(a(), t()))]
     const out = outTokens(a())
-    // A handful of tokens at the start of a turn is noise, not progress.
+    // Vài token ở đầu lượt là nhiễu, không phải tiến triển.
     if (out >= MIN_TOKENS_SHOWN) parts.push(`↓ ${fmtTokens(out)} token`)
     return ` (${parts.join(" · ")})`
   }

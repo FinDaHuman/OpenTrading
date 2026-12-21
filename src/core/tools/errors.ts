@@ -1,14 +1,14 @@
 import type { ModelMessage } from "ai"
 
 /**
- * Tool errors as the model and the user read them. The AI SDK builds them with
- * `Error.toString()`, so they reach both as "AI_ToolCallRepairError: Error repairing tool
- * call: Error: …" and "AI_InvalidToolInputError: … Value: {the whole input} … [zod JSON]".
- * Like Claude Code and opencode, keep only what helps the next
- * call: one line per wrong parameter, never the input echoed back.
+ * Lỗi tool theo cách model và người dùng đọc chúng. AI SDK tạo chúng bằng
+ * `Error.toString()`, nên chúng đến cả hai dưới dạng "AI_ToolCallRepairError: Error repairing tool
+ * call: Error: …" và "AI_InvalidToolInputError: … Value: {the whole input} … [zod JSON]".
+ * Giống Claude Code và opencode, chỉ giữ những gì giúp ích cho lời gọi
+ * tiếp theo: mỗi tham số sai một dòng, không bao giờ lặp lại input.
  */
 
-/** Same cap as a thrown tool error (wrap.ts MAX_ERROR_CHARS). */
+/** Cùng giới hạn như một lỗi tool bị throw (wrap.ts MAX_ERROR_CHARS). */
 const MAX_CHARS = 2000
 
 const PREFIX = /^(?:AI_\w+Error: |Error repairing tool call: |\w*Error: )/
@@ -64,7 +64,7 @@ function describeIssue(issue: Issue): string {
   }
 }
 
-/** The zod issues the SDK printed after "Error message: ", if they parse. */
+/** Các issue của zod mà SDK in ra sau "Error message: ", nếu parse được. */
 function issuesOf(text: string): Issue[] | undefined {
   const at = text.lastIndexOf("Error message: ")
   if (at < 0) return undefined
@@ -91,7 +91,7 @@ function stripPrefixes(text: string) {
   return out
 }
 
-/** A tool error (an Error or the SDK's string) as one clean message. */
+/** Một lỗi tool (một Error hoặc chuỗi của SDK) thành một message gọn gàng. */
 export function toolErrorText(error: unknown): string {
   const raw = typeof error === "string" ? error : error instanceof Error ? error.message : String(error)
   const text = stripPrefixes(raw)
@@ -103,9 +103,9 @@ export function toolErrorText(error: unknown): string {
 }
 
 /**
- * The same messages with every `error-text` tool result cleaned, so the model never reads the
- * SDK's raw strings (in later steps, and in saved history for later turns). Unchanged
- * messages are returned as they are.
+ * Cùng các message đó nhưng mọi tool result `error-text` đã được làm sạch, để model không bao giờ đọc
+ * chuỗi thô của SDK (ở các bước sau, và trong lịch sử đã lưu cho các lượt sau). Các message
+ * không thay đổi được trả về nguyên như cũ.
  */
 export function cleanToolErrors(messages: ModelMessage[]): ModelMessage[] {
   let changed = false

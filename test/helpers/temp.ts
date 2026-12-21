@@ -5,13 +5,13 @@ import os from "node:os"
 import path from "node:path"
 
 /**
- * Temp folders removed when the calling test file ends. Each full run used to leave 14 folders in
- * the system temp dir (thousands after a few weeks).
+ * Các thư mục tạm được xóa khi file test gọi nó kết thúc. Trước đây mỗi lần chạy đầy đủ để lại 14 thư mục trong
+ * thư mục temp của hệ thống (hàng nghìn sau vài tuần).
  *
- * Call it at the top of the file: that registers the cleanup for this file. (A hook registered in
- * this module's own top level would belong only to the first file that loads it when `bun test`
- * runs without --parallel, since files then share one module registry.) Folders still open
- * elsewhere (a SQLite file on Windows) are left, not fatal.
+ * Gọi nó ở đầu file: điều đó đăng ký việc dọn dẹp cho file này. (Một hook được đăng ký ở
+ * cấp top level của chính module này sẽ chỉ thuộc về file đầu tiên nạp nó khi `bun test`
+ * chạy không có --parallel, vì khi đó các file dùng chung một module registry.) Các thư mục vẫn còn đang mở
+ * ở nơi khác (một file SQLite trên Windows) được để lại, không gây lỗi.
  */
 export function tempDirs() {
   const made: string[] = []
@@ -19,7 +19,7 @@ export function tempDirs() {
     await Promise.all(made.splice(0).map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})))
   })
   return {
-    /** A new folder under the system temp dir, named `<prefix>XXXXXX`. */
+    /** Một thư mục mới dưới thư mục temp của hệ thống, có tên `<prefix>XXXXXX`. */
     async make(prefix: string) {
       const dir = await mkdtemp(path.join(os.tmpdir(), prefix))
       made.push(dir)
@@ -34,9 +34,9 @@ export function tempDirs() {
 }
 
 /**
- * Removes a temp folder a test made, and nothing else: "" or a path outside the system temp dir is
- * left alone. Bun's `rm("", { recursive: true })` empties the current directory, the checkout under
- * test: what an after hook did when `mkdtemp` in its before hook had failed (TEMP pointing nowhere).
+ * Xóa một thư mục tạm mà test đã tạo, và không gì khác: "" hoặc một đường dẫn ngoài thư mục temp của hệ thống
+ * được để yên. `rm("", { recursive: true })` của Bun làm rỗng thư mục hiện tại, tức bản checkout đang được
+ * test: đó là điều một after hook đã làm khi `mkdtemp` trong before hook của nó thất bại (TEMP trỏ vào hư không).
  */
 export async function removeTempDir(dir: string, opts: { maxRetries?: number; retryDelay?: number } = {}) {
   const root = path.resolve(os.tmpdir()) + path.sep

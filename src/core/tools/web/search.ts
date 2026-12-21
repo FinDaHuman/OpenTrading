@@ -8,13 +8,13 @@ import { loadConfig } from "../../config"
 import { hostedSearch } from "./hosted-search"
 
 /**
- * web_search at the level of Claude Code's WebSearch and Codex's web.run:
- * - the provider's own search first (Gemini grounding, Anthropic web_search, OpenAI
- *   Responses web_search) in a side call, then keyed APIs (Exa, Parallel, Tavily, Brave),
- *   then DuckDuckGo's HTML page;
- * - domain allow/block lists and Vietnamese presets, a recency window;
- * - numbered results with domain and date, and a reminder to cite sources next to claims
- *   (Codex) with a closing source list (Claude Code).
+ * web_search ở mức của WebSearch trong Claude Code và web.run của Codex:
+ * - tìm kiếm riêng của provider trước (Gemini grounding, Anthropic web_search, OpenAI
+ *   Responses web_search) trong một lời gọi phụ, sau đó là các API cần key (Exa, Parallel, Tavily, Brave),
+ *   rồi đến trang HTML của DuckDuckGo;
+ * - danh sách cho phép/chặn domain và các preset Việt Nam, một khoảng thời gian gần đây;
+ * - kết quả được đánh số kèm domain và ngày, và một lời nhắc trích dẫn nguồn ngay cạnh các nhận định
+ *   (Codex) cùng danh sách nguồn ở cuối (Claude Code).
  */
 
 export type WebSearchInput = {
@@ -52,9 +52,9 @@ export interface SearchPlan {
   n: number
   allowed: string[]
   blocked: string[]
-  /** ISO date: results published on or after it. */
+  /** Ngày ISO: các kết quả được đăng vào hoặc sau ngày này. */
   since?: string
-  /** The window asked for (recency_days), for backends that take a number of days or a bucket. */
+  /** Khoảng thời gian được yêu cầu (recency_days), cho các backend nhận số ngày hoặc một mức (bucket). */
   days?: number
 }
 
@@ -67,20 +67,20 @@ export function planSearch(input: WebSearchInput, now = new Date()): SearchPlan 
   return { query: input.query.trim(), n: input.num_results ?? 8, allowed, blocked: cleanDomains(input.blocked_domains), since, ...(since ? { days: input.recency_days } : {}) }
 }
 
-/** `site:` operators for backends without a domain filter (Brave, DuckDuckGo, Gemini). */
+/** Toán tử `site:` cho các backend không có bộ lọc domain (Brave, DuckDuckGo, Gemini). */
 export function withSiteOperators(plan: SearchPlan) {
   const allow = plan.allowed.length > 0 ? ` (${plan.allowed.map((d) => `site:${d}`).join(" OR ")})` : ""
   const block = plan.blocked.map((d) => ` -site:${d}`).join("")
   return `${plan.query}${allow}${block}`
 }
 
-/** A hit's publication day when it is a real date ("2026-10-01…"); Brave's "2 days ago" is not. */
+/** Ngày đăng của một kết quả khi đó là ngày thật ("2026-10-01…"); "2 days ago" của Brave thì không phải. */
 const hitDay = (h: Hit) => (h.date && /^\d{4}-\d{2}-\d{2}/.test(h.date) ? h.date.slice(0, 10) : undefined)
 
 /**
- * Drop hits outside the allow list, inside the block list, or dated before the recency window
- * (backends do not all honour them, and some only round the window to a week/month/year).
- * An undated hit is kept: formatResults says the date is unknown.
+ * Loại các kết quả nằm ngoài danh sách cho phép, nằm trong danh sách chặn, hoặc có ngày trước khoảng thời gian gần đây
+ * (không phải backend nào cũng tuân theo chúng, và một số chỉ làm tròn khoảng thời gian thành tuần/tháng/năm).
+ * Kết quả không có ngày vẫn được giữ: formatResults ghi rõ là không biết ngày.
  */
 export function filterHits(hits: Hit[], plan: SearchPlan) {
   return hits.filter((h) => {
@@ -93,7 +93,7 @@ export function filterHits(hits: Hit[], plan: SearchPlan) {
   })
 }
 
-/** A recency window in days as the coarse buckets DuckDuckGo (df) and Brave (freshness) take, rounded up. */
+/** Khoảng thời gian gần đây tính theo ngày, quy về các mức thô mà DuckDuckGo (df) và Brave (freshness) nhận, làm tròn lên. */
 export function freshnessBucket(days: number | undefined): "d" | "w" | "m" | "y" | undefined {
   if (!days) return undefined
   return days <= 1 ? "d" : days <= 7 ? "w" : days <= 31 ? "m" : days <= 366 ? "y" : undefined
@@ -194,7 +194,7 @@ export const BACKENDS: Record<string, (key: string) => Backend> = {
   brave: (key) => ({
     name: "brave",
     async run(plan, signal) {
-      // Longer than a year has no bucket: the post-filter on dates does the rest.
+      // Dài hơn một năm thì không có mức nào: bộ lọc theo ngày ở bước sau sẽ lo phần còn lại.
       const bucket = freshnessBucket(plan.days)
       const freshness = bucket ? `&freshness=p${bucket}` : ""
       const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(withSiteOperators(plan))}&count=${Math.min(plan.n, 20)}${freshness}`
@@ -213,7 +213,7 @@ export const BACKENDS: Record<string, (key: string) => Backend> = {
 
 const RESULT = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi
 
-/** Parse DuckDuckGo's HTML results page (exported for tests). */
+/** Parse trang kết quả HTML của DuckDuckGo (được export cho test). */
 export function parseDuckDuckGo(html: string, n: number): Hit[] {
   const clean = (s: string) =>
     s
@@ -232,7 +232,7 @@ export function parseDuckDuckGo(html: string, n: number): Hit[] {
       try {
         url = decodeURIComponent(redirect[1]!)
       } catch {
-        // keep the redirect URL
+        // giữ lại URL redirect
       }
     }
     items.push({ title: clean(m[2] ?? ""), url, snippet: clean(m[3] ?? "") })
@@ -255,7 +255,7 @@ const duckduckgo: Backend = {
   },
 }
 
-/** Keyed backends whose key is set, in order, then DuckDuckGo. */
+/** Các backend cần key mà key đã được đặt, theo thứ tự, sau đó là DuckDuckGo. */
 export function keyedBackends(env: Record<string, string | undefined> = process.env): Backend[] {
   const list: Backend[] = []
   if (env.EXA_API_KEY) list.push(BACKENDS.exa!(env.EXA_API_KEY))
@@ -272,7 +272,7 @@ const CITE =
 export function formatResults(query: string, backend: string, hits: Hit[], summary?: string, notes: string[] = [], since?: string) {
   const day = vnDay()
   const lines = hits.map((h, i) => {
-    // With a recency window, an undated hit says so: it passed the date filter unchecked.
+    // Khi có khoảng thời gian gần đây, kết quả không có ngày sẽ ghi rõ điều đó: nó đã qua bộ lọc ngày mà không được kiểm tra.
     const date = h.date ?? (since ? "date unknown" : undefined)
     const meta = [hostOf(h.url), date].filter(Boolean).join(" — ")
     const snippet = h.snippet ? `\n    ${h.snippet.replace(/\s+/g, " ").slice(0, 300)}` : ""
@@ -298,11 +298,11 @@ export interface SearchDeps {
 const defaultNative: NonNullable<SearchDeps["native"]> = async (query, plan, signal) => {
   const target = await webTarget()
   if (!target) return undefined
-  // Not every native search filters domains or dates: the query carries `site:` / `after:`
-  // operators too, and the sources are filtered again afterwards.
+  // Không phải tìm kiếm native nào cũng lọc domain hay ngày: truy vấn cũng mang theo các toán tử `site:` / `after:`,
+  // và các nguồn được lọc lại một lần nữa sau đó.
   const base = plan.allowed.length || plan.blocked.length ? withSiteOperators(plan) : query
   const q = plan.since ? `${base} after:${plan.since}` : base
-  // Keyed by model: one that ran out of quota is skipped for a while, another is not.
+  // Theo từng model: model nào hết quota sẽ bị bỏ qua một lúc, model khác thì không.
   return guardedNative(`${target.provider.id}/${target.model}`, () => nativeSearch(q, target, { allowed: plan.allowed, blocked: plan.blocked }, signal))
 }
 
@@ -314,7 +314,7 @@ export async function runSearch(input: WebSearchInput, signal: AbortSignal, deps
   const cached = cache.get(key)
   if (cached) return `${cached}\n(cached result, up to 5 minutes old)`
   const failures: string[] = []
-  // Its own budget: a slow or throttled provider search must leave time for the fallbacks.
+  // Ngân sách thời gian riêng: một lần tìm kiếm của provider chậm hoặc bị giới hạn tốc độ phải chừa thời gian cho các fallback.
   const nativeSignal = AbortSignal.any([signal, AbortSignal.timeout(NATIVE_TIMEOUT_MS)])
   const native = await (deps.native ?? defaultNative)(plan.query, plan, nativeSignal).catch((error: unknown) => {
     failures.push(`model search: ${error instanceof Error ? error.message.slice(0, 120) : String(error)}`)
@@ -323,8 +323,8 @@ export async function runSearch(input: WebSearchInput, signal: AbortSignal, deps
   if (native && native.sources.length > 0) {
     const kept = filterHits(native.sources.map((s) => ({ title: s.title, url: s.url })), plan)
     if (kept.length > 0) {
-      // The provider's summary may quote any source it used: once one is filtered out (a
-      // blocked or off-list domain), the summary goes too and only the kept sources remain.
+      // Bản tóm tắt của provider có thể trích bất kỳ nguồn nào nó đã dùng: một khi có nguồn bị lọc bỏ (một
+      // domain bị chặn hoặc ngoài danh sách), bản tóm tắt cũng bị bỏ và chỉ còn lại các nguồn được giữ.
       const filtered = kept.length < native.sources.length
       const notes = filtered ? ["(Sources outside the domain filter were dropped, and so was the search engine summary, since it may quote them.)"] : []
       const out = formatResults(plan.query, native.backend, kept.slice(0, plan.n), filtered ? undefined : native.text, notes, plan.since)
@@ -343,7 +343,7 @@ export async function runSearch(input: WebSearchInput, signal: AbortSignal, deps
         hostedDeadline ??= Math.min(started + TIMEOUT_MS - DUCKDUCKGO_RESERVE_MS, now + HOSTED_TIMEOUT_MS)
         const remaining = hostedDeadline - now
         if (remaining <= 0) throw new Error("hosted MCP search time budget exhausted")
-        // Let Parallel use any time that Exa leaves, even if Exa times out.
+        // Cho Parallel dùng bất kỳ thời gian nào Exa để lại, kể cả khi Exa bị timeout.
         const budget = provider === "exa" ? Math.ceil(remaining / 2) : remaining
         return (deps.hosted ?? hostedSearch)(provider, search, AbortSignal.any([parentSignal, AbortSignal.timeout(budget)]))
       },
@@ -388,7 +388,7 @@ export function webSearchTool(deps: SearchDeps = {}): ToolDef<WebSearchInput> {
     }),
     readOnly: true,
     deferrable: true,
-    // tool_search: "tin tức" must find web_search, not send_message ("thông tin"), on a score tie (#316).
+    // tool_search: "tin tức" phải tìm ra web_search, không phải send_message ("thông tin"), khi điểm bằng nhau (#316).
     searchHint: "tin tức thời sự báo chí sự kiện news headlines",
     source: LOCAL_SOURCE,
     timeoutMs: 60_000,
@@ -397,5 +397,5 @@ export function webSearchTool(deps: SearchDeps = {}): ToolDef<WebSearchInput> {
   }
 }
 
-/** Tests only. */
+/** Chỉ dùng cho test. */
 export const clearSearchCache = () => cache.clear()

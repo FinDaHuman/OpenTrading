@@ -3,34 +3,34 @@ import { catalogCacheFile } from "./paths"
 import { readJson, writeJson } from "./store"
 
 /**
- * Provider/model catalog from models.dev — the same source opencode uses.
- * Cached on disk and refreshed once an hour: a cache past that is still used at once while a
- * fresh copy downloads in the background (about 6 MB), so a start never waits on the network
- * unless there is no cache at all. Usable offline from the cache.
+ * Catalog provider/model lấy từ models.dev — cùng nguồn mà opencode dùng.
+ * Được cache trên đĩa và làm mới mỗi giờ một lần: cache quá hạn vẫn được dùng ngay trong khi
+ * một bản mới tải về ở nền (khoảng 6 MB), nên lúc khởi động không bao giờ phải chờ mạng
+ * trừ khi hoàn toàn chưa có cache. Dùng được khi offline nhờ cache.
  *
- * A long session stays current too: a call to {@link loadCatalog} once the copy in memory is an
- * hour old starts another background download, and {@link refreshCatalog} (/model, ctrl+r there)
- * asks for one. Each new copy goes to {@link onCatalogChange} listeners: the TUI read the catalog
- * once at start and showed that list until a restart (15/12: a model out the day before was
- * missing from /model although the cache on disk already had it).
+ * Một session dài cũng luôn cập nhật: gọi {@link loadCatalog} khi bản trong bộ nhớ đã cũ
+ * một giờ sẽ bắt đầu một lần tải nền nữa, và {@link refreshCatalog} (/model, ctrl+r ở đó)
+ * yêu cầu tải một bản. Mỗi bản mới được gửi tới các listener của {@link onCatalogChange}: trước đây TUI
+ * đọc catalog một lần lúc khởi động và hiện danh sách đó tới khi khởi động lại (15/12: một model ra
+ * hôm trước bị thiếu trong /model dù cache trên đĩa đã có nó).
  */
 
 export interface CatalogModel {
   id: string
   name: string
   family?: string
-  /** models.dev release date (YYYY-MM-DD or YYYY-MM). */
+  /** Ngày phát hành theo models.dev (YYYY-MM-DD hoặc YYYY-MM). */
   release_date?: string
   reasoning?: boolean
   /**
-   * How the model's reasoning can be set (models.dev): effort levels, an on/off toggle, a token
-   * budget. Shapes as cached on 30/10: `{type:"effort", values}` (4560 models), `{type:"toggle"}`
+   * Cách đặt chế độ suy luận của model (models.dev): các mức effort, một công tắc bật/tắt, một ngân sách
+   * token. Các dạng theo cache ngày 30/10: `{type:"effort", values}` (4560 model), `{type:"toggle"}`
    * (1426), `{type:"budget_tokens", min?, max?}` (606).
    */
   reasoning_options?: ReasoningOption[]
   tool_call?: boolean
   status?: "alpha" | "beta" | "deprecated"
-  /** `input`: some models accept less input than their context (GPT-5: 400k context, 272k input). */
+  /** `input`: một số model nhận đầu vào ít hơn context của chúng (GPT-5: context 400k, đầu vào 272k). */
   limit?: { context?: number; input?: number; output?: number }
   modalities?: { input?: string[]; output?: string[] }
   provider?: { npm?: string; api?: string }
@@ -55,10 +55,10 @@ export type Catalog = Record<string, CatalogProvider>
 
 export const CATALOG_URL = process.env.OPENTRADING_MODELS_URL ?? "https://models.opencode.ai/api.json"
 const TTL_MS = 60 * 60 * 1000
-/** After a failed background download, calls of loadCatalog wait this long before trying again. */
+/** Sau một lần tải nền thất bại, các lần gọi loadCatalog chờ khoảng này trước khi thử lại. */
 const RETRY_MS = 5 * 60 * 1000
 
-/** Used only when the catalog has never been fetched and the network is down. */
+/** Chỉ dùng khi catalog chưa từng được tải và mạng đang mất. */
 const FALLBACK: Catalog = {
   groq: { id: "groq", name: "Groq", env: ["GROQ_API_KEY"], npm: "@ai-sdk/groq", models: {} },
   google: {
@@ -78,7 +78,7 @@ const FALLBACK: Catalog = {
   },
 }
 
-/** A model that a new copy of the catalog has and the one before it had not. */
+/** Một model mà bản catalog mới có còn bản trước đó thì không. */
 export type AddedModel = { provider: string; model: string }
 
 export type RefreshResult =
@@ -86,18 +86,18 @@ export type RefreshResult =
   | { ok: false; reason: string }
 
 export interface CatalogStatus {
-  /** When the copy in use was downloaded (the cache file's time for a copy read from disk). */
+  /** Thời điểm bản đang dùng được tải về (thời gian của file cache với bản đọc từ đĩa). */
   fetchedAt?: number
   refreshing: boolean
-  /** Why the last download failed, until one succeeds. */
+  /** Lý do lần tải gần nhất thất bại, cho tới khi có một lần thành công. */
   lastError?: string
 }
 
-/** One cache file's catalog in this process. */
+/** Catalog của một file cache trong tiến trình này. */
 interface Entry {
-  /** What loadCatalog answers with. */
+  /** Thứ mà loadCatalog trả về. */
   memo: Promise<Catalog>
-  /** The copy in use, once one was read or downloaded (never FALLBACK). */
+  /** Bản đang dùng, một khi đã đọc hoặc tải được một bản (không bao giờ là FALLBACK). */
   catalog?: Catalog
   fetchedAt?: number
   inflight?: Promise<RefreshResult>
@@ -106,8 +106,8 @@ interface Entry {
 }
 
 /**
- * One entry per cache file, so a process only fetches once an hour — but a different state dir
- * (another OPENTRADING_HOME) gets its own catalog instead of a stale shared one.
+ * Mỗi file cache một mục, nên một tiến trình chỉ tải mỗi giờ một lần — nhưng thư mục state khác
+ * (OPENTRADING_HOME khác) có catalog riêng thay vì dùng chung một bản cũ.
  */
 const entries = new Map<string, Entry>()
 const listeners = new Set<(catalog: Catalog, added: AddedModel[]) => void>()
@@ -115,23 +115,23 @@ const listeners = new Set<(catalog: Catalog, added: AddedModel[]) => void>()
 export function loadCatalog(): Promise<Catalog> {
   const file = catalogCacheFile()
   const entry = entries.get(file)
-  // Offline fallback is not kept: the next call tries the network again.
+  // Fallback offline không được giữ: lần gọi kế tiếp sẽ thử lại mạng.
   if (!entry || (!entry.catalog && !entry.inflight)) return start(file)
   if (due(entry)) void refresh(file, entry, false)
   return entry.memo
 }
 
 /**
- * Bring the catalog up to date. Without `force` nothing is downloaded while the copy in use is
- * younger than an hour (a newer cache file another `ot` wrote is still picked up); with it the
- * catalog is always downloaded. Joins a download already running.
+ * Cập nhật catalog. Không có `force` thì không tải gì khi bản đang dùng còn
+ * chưa tới một giờ (file cache mới hơn do một `ot` khác ghi vẫn được nhận); có nó thì
+ * catalog luôn được tải. Nhập vào lần tải đang chạy nếu có.
  */
 export async function refreshCatalog(opts: { force?: boolean } = {}): Promise<RefreshResult> {
   const file = catalogCacheFile()
   const had = entries.get(file)?.catalog !== undefined
   await loadCatalog()
   const entry = entries.get(file)!
-  // No copy before this call: loadCatalog just read or tried to download one; a second try now would only repeat it.
+  // Chưa có bản nào trước lần gọi này: loadCatalog vừa đọc hoặc thử tải một bản; thử lần nữa bây giờ chỉ lặp lại việc đó.
   if (!had) {
     if (!entry.catalog) return { ok: false, reason: entry.lastError ?? "không tải được danh mục" }
     return { ok: true, catalog: entry.catalog, fetchedAt: entry.fetchedAt!, added: [], changed: false }
@@ -139,7 +139,7 @@ export async function refreshCatalog(opts: { force?: boolean } = {}): Promise<Re
   return refresh(file, entry, opts.force === true)
 }
 
-/** Called with each new copy of the catalog and the models it added; returns the unsubscribe. */
+/** Được gọi với mỗi bản catalog mới và các model nó thêm vào; trả về hàm hủy đăng ký. */
 export function onCatalogChange(listener: (catalog: Catalog, added: AddedModel[]) => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
@@ -150,12 +150,12 @@ export function catalogStatus(): CatalogStatus {
   return { fetchedAt: entry?.fetchedAt, refreshing: entry?.inflight !== undefined, lastError: entry?.lastError }
 }
 
-/** The copy in use now, without waiting; undefined before the first one is read. */
+/** Bản đang dùng lúc này, không chờ; undefined trước khi đọc được bản đầu tiên. */
 export function currentCatalog(): Catalog | undefined {
   return entries.get(catalogCacheFile())?.catalog
 }
 
-/** Past the hour, nothing running, and not right after a failure. */
+/** Đã quá một giờ, không có gì đang chạy, và không phải ngay sau một lần thất bại. */
 function due(entry: Entry): boolean {
   if (!entry.catalog || entry.inflight || entry.fetchedAt === undefined) return false
   if (entry.failedAt !== undefined && Date.now() - entry.failedAt < RETRY_MS) return false
@@ -176,7 +176,7 @@ async function first(file: string, entry: Entry): Promise<Catalog> {
   const cached = await readJson<Catalog | undefined>(file, undefined)
   if (cached && mtime !== undefined) {
     use(entry, cached, mtime)
-    // Stale: answer with it now; later calls get the fresh copy once it lands.
+    // Đã cũ: trả về nó ngay; các lần gọi sau nhận bản mới khi bản đó về tới.
     if (Date.now() - mtime >= TTL_MS) void refresh(file, entry, false, false)
     return cached
   }
@@ -190,16 +190,16 @@ function use(entry: Entry, catalog: Catalog, fetchedAt: number) {
   entry.memo = Promise.resolve(catalog)
 }
 
-/** `disk`: false right after the cache file was read, so the download starts at once. */
+/** `disk`: false ngay sau khi file cache được đọc, để việc tải bắt đầu ngay. */
 function refresh(file: string, entry: Entry, force: boolean, disk = true): Promise<RefreshResult> {
   if (entry.inflight) return entry.inflight
   const fresh = entry.fetchedAt !== undefined && Date.now() - entry.fetchedAt < TTL_MS
   const work = (async (): Promise<RefreshResult> => {
     const before = entry.catalog
-    // Another `ot` may have downloaded since: its file is as good as a download, and free.
+    // Một `ot` khác có thể đã tải từ lúc đó: file của nó tốt ngang một lần tải, lại miễn phí.
     let next = disk ? await newerOnDisk(file, entry.fetchedAt) : undefined
     if (!next) {
-      // Right after a failure only a forced refresh tries again (calls of loadCatalog wait too).
+      // Ngay sau một lần thất bại chỉ có làm mới bắt buộc mới thử lại (các lần gọi loadCatalog cũng chờ).
       if (!force && before && entry.failedAt !== undefined && Date.now() - entry.failedAt < RETRY_MS)
         return { ok: false, reason: entry.lastError ?? "không tải được danh mục" }
       if (!force && fresh && before) return { ok: true, catalog: before, fetchedAt: entry.fetchedAt!, added: [], changed: false }
@@ -213,7 +213,7 @@ function refresh(file: string, entry: Entry, force: boolean, disk = true): Promi
     }
     entry.failedAt = undefined
     entry.lastError = undefined
-    // Another home took this file's place meanwhile (tests switch OPENTRADING_HOME): leave it be.
+    // Trong lúc đó một home khác đã chiếm chỗ file này (các test đổi OPENTRADING_HOME): để yên nó.
     if (entries.get(file) !== entry) return { ok: true, catalog: next.catalog, fetchedAt: next.at, added: [], changed: false }
     use(entry, next.catalog, next.at)
     const added = before ? addedModels(before, next.catalog) : []
@@ -221,7 +221,7 @@ function refresh(file: string, entry: Entry, force: boolean, disk = true): Promi
       try {
         listener(next.catalog, added)
       } catch {
-        // A listener's failure is its own; the catalog is updated either way.
+        // Lỗi của một listener là chuyện của riêng nó; catalog vẫn được cập nhật dù thế nào.
       }
     }
     return { ok: true, catalog: next.catalog, fetchedAt: next.at, added, changed: true }
@@ -231,7 +231,7 @@ function refresh(file: string, entry: Entry, force: boolean, disk = true): Promi
   return work
 }
 
-/** The models `next` has that `before` had not, provider by provider. */
+/** Các model mà `next` có còn `before` thì không, theo từng provider. */
 export function addedModels(before: Catalog, next: Catalog): AddedModel[] {
   const out: AddedModel[] = []
   for (const [provider, p] of Object.entries(next)) {
@@ -241,13 +241,13 @@ export function addedModels(before: Catalog, next: Catalog): AddedModel[] {
   return out
 }
 
-/** The cache file, when it is newer than the copy in use (written by another `ot`). */
+/** File cache, khi nó mới hơn bản đang dùng (do một `ot` khác ghi). */
 async function newerOnDisk(file: string, since: number | undefined): Promise<{ catalog: Catalog; at: number } | undefined> {
   if (since === undefined) return undefined
   const mtime = await stat(file)
     .then((s) => s.mtimeMs)
     .catch(() => undefined)
-  // A second of slack: our own write lands just before fetchedAt is taken.
+  // Chừa một giây: lần ghi của chính ta diễn ra ngay trước khi lấy fetchedAt.
   if (mtime === undefined || mtime <= since + 1000) return undefined
   const catalog = await readJson<Catalog | undefined>(file, undefined)
   return isCatalog(catalog) ? { catalog, at: mtime } : undefined
@@ -255,7 +255,7 @@ async function newerOnDisk(file: string, since: number | undefined): Promise<{ c
 
 const isCatalog = (value: unknown): value is Catalog => typeof value === "object" && value !== null && !Array.isArray(value)
 
-/** The catalog from the network, written to the cache; why not when it could not be fetched. */
+/** Catalog lấy từ mạng, được ghi vào cache; lý do nếu không tải được. */
 async function download(file: string): Promise<{ catalog: Catalog; at: number } | { error: string }> {
   try {
     const res = await fetch(CATALOG_URL, { signal: AbortSignal.timeout(15_000) })

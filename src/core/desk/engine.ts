@@ -14,13 +14,13 @@ import { cleanLabel } from "./sanitize"
 import { deskSettings, type DeskSettings } from "./settings"
 import type { AgentOpts, DeskAgentView, DeskContext, DeskRunView, DeskSize, Estimate, Playbook } from "./types"
 
-/** Agent type when a call names none: read-only data lookup. */
+/** Loại agent khi lời gọi không nêu loại nào: tra cứu dữ liệu chỉ đọc. */
 export const DEFAULT_DESK_TYPE = "tra-cuu"
-/** Items one parallel()/pipeline() call takes (Claude Code: 4096); more is an error, not a silent cut. */
+/** Số item một lời gọi parallel()/pipeline() nhận (Claude Code: 4096); vượt quá là lỗi, không bị cắt ngầm. */
 export const MAX_ITEMS = 4096
 const MAX_LOGS = 200
 
-/** What the engine needs from SubagentManager (tests pass a fake). */
+/** Những gì engine cần từ SubagentManager (test truyền vào một bản giả). */
 export interface AgentStarter {
   start(spec: StartSpec): { id: string; done: Promise<SubagentResult> }
   onChange?(listener: (view: SubagentView) => void): () => void
@@ -31,11 +31,11 @@ export interface DeskDeps {
   agents: () => AgentDefinition[]
   playbooks: () => Playbook[]
   config?: () => Promise<Config>
-  /** The waiver of the main turn now running (runtime.turnWaiver): a run keeps the one it started under. */
+  /** Waiver của lượt chính đang chạy (runtime.turnWaiver): một lần chạy giữ waiver mà nó đã được khởi động cùng. */
   waiver?: () => Waiver | undefined
 }
 
-/** An agent() call that failed (shown in the run's agent list already, so not logged again). */
+/** Một lời gọi agent() đã thất bại (đã hiện trong danh sách agent của lần chạy, nên không log lại). */
 export class DeskAgentError extends Error {
   constructor(message: string) {
     super(message)
@@ -43,7 +43,7 @@ export class DeskAgentError extends Error {
   }
 }
 
-/** A run ended early on purpose (quota, a cap, a stop): agent() throws it, parallel() turns it into null. */
+/** Một lần chạy kết thúc sớm có chủ đích (hết quota, chạm giới hạn, bị dừng): agent() ném lỗi này, parallel() biến nó thành null. */
 export class DeskCut extends Error {
   constructor(readonly cut: NonNullable<DeskRunView["cut"]>) {
     super(CUT_TEXT[cut])
@@ -56,9 +56,9 @@ interface RunState {
   view: DeskRunView
   playbook: Playbook
   settings: DeskSettings
-  /** Agents of this run at once: settings.maxConcurrent, down to 1 after a rate limit. */
+  /** Số agent của lần chạy này chạy cùng lúc: settings.maxConcurrent, giảm xuống 1 sau một lần bị rate limit. */
   concurrency: number
-  /** Rate-limit failures so far (the first is retried, the second cuts the run). */
+  /** Số lần thất bại do rate limit đến giờ (lần đầu được retry, lần thứ hai cắt lần chạy). */
   rateLimited: number
   controller: AbortController
   limiter: Limiter
@@ -67,11 +67,11 @@ interface RunState {
   occurrences: Map<string, number>
   phase: string
   paused?: { promise: Promise<void>; release: () => void }
-  /** The effort was chosen for this run (not inherited from desk.effort): resume keeps it. */
+  /** Effort được chọn riêng cho lần chạy này (không kế thừa từ desk.effort): khi resume vẫn giữ nó. */
   effortOverride: boolean
-  /** Per prompt prefix: released once the first agent of that prefix has a response. */
+  /** Theo từng tiền tố prompt: được mở khi agent đầu tiên của tiền tố đó có response. */
   stagger: Map<string, { promise: Promise<void>; release: () => void }>
-  /** The user's "run without …" choice of the turn that launched the run, for every agent it starts. */
+  /** Lựa chọn "chạy mà không …" của người dùng ở lượt đã khởi chạy lần chạy, áp cho mọi agent nó khởi động. */
   waiver?: Waiver
   done: Promise<DeskRunView>
 }
@@ -84,15 +84,15 @@ export interface DeskStart {
 }
 
 /**
- * Runs playbooks: each agent() becomes a subagent (foreground, read-only tools, tagged with
- * the run), results land in the journal, and one view per run is what UIs show.
+ * Chạy các playbook: mỗi agent() trở thành một subagent (foreground, tool chỉ đọc, được gắn nhãn
+ * lần chạy), kết quả được ghi vào journal, và mỗi lần chạy có một view để UI hiển thị.
  */
 export class DeskEngine {
   private runs = new Map<string, RunState>()
   private listeners = new Set<(view: DeskRunView) => void>()
   private finished = new Set<(view: DeskRunView) => void>()
   private session?: { id: string; dir: string }
-  /** Resumes being set up, by run id: a second resume of the same run gets the same handle. */
+  /** Các lần resume đang được thiết lập, theo run id: lần resume thứ hai của cùng lần chạy nhận cùng handle. */
   private resuming = new Map<string, Promise<{ id: string; done: Promise<DeskRunView> }>>()
   onPersistError?: (error: unknown) => void
 
@@ -107,7 +107,7 @@ export class DeskEngine {
     return () => this.listeners.delete(listener)
   }
 
-  /** Fires once per run when it ends: the one notice the main agent gets. */
+  /** Kích hoạt một lần cho mỗi lần chạy khi nó kết thúc: thông báo duy nhất mà agent chính nhận được. */
   onFinished(listener: (view: DeskRunView) => void) {
     this.finished.add(listener)
     return () => this.finished.delete(listener)
@@ -126,7 +126,7 @@ export class DeskEngine {
     return state && snapshot(state.view)
   }
 
-  /** Projected cost of a run, and whether the approval card should warn. */
+  /** Chi phí dự kiến của một lần chạy, và thẻ phê duyệt có nên cảnh báo hay không. */
   async estimate(name: string, args: unknown, size?: DeskSize): Promise<Estimate & { size: DeskSize; warn: boolean }> {
     const playbook = this.require(name)
     const settings = deskSettings(await this.config())
@@ -136,9 +136,9 @@ export class DeskEngine {
     return { ...estimate, size: chosen, warn: estimate.requests > settings.warnRequests || estimate.agents > settings.maxAgents }
   }
 
-  /** Starts a run in the background; `done` resolves with its final view. Bad args throw here. */
+  /** Khởi động một lần chạy ở nền; `done` resolve với view cuối cùng của nó. Tham số sai sẽ ném lỗi ngay tại đây. */
   async start(name: string, args: unknown, opts: DeskStart = {}): Promise<{ id: string; done: Promise<DeskRunView> }> {
-    // Read once, now, inside the turn's desk_run call: later phases start after that turn has ended.
+    // Đọc một lần, ngay bây giờ, bên trong lời gọi desk_run của lượt: các phase sau bắt đầu khi lượt đó đã kết thúc.
     const waiver = this.deps.waiver?.()
     const playbook = this.require(name)
     const parsed = parseArgs(playbook, args)
@@ -146,9 +146,9 @@ export class DeskEngine {
   }
 
   /**
-   * Runs a stopped or cut run again: answered agents come back from its journal.
-   * Idempotent while it sets up: the check below and launch() are separated by file reads, so
-   * two resumes of one run (a double r, the model and the user at once) share one launch.
+   * Chạy lại một lần chạy đã dừng hoặc bị cắt: các agent đã có câu trả lời được lấy lại từ journal của nó.
+   * Idempotent trong lúc thiết lập: phần kiểm tra bên dưới và launch() cách nhau bởi các lần đọc file, nên
+   * hai lần resume của cùng một lần chạy (bấm r hai lần, model và người dùng cùng lúc) dùng chung một lần launch.
    */
   resume(id: string): Promise<{ id: string; done: Promise<DeskRunView> }> {
     const pending = this.resuming.get(id)
@@ -159,7 +159,7 @@ export class DeskEngine {
   }
 
   private async resumeOnce(id: string): Promise<{ id: string; done: Promise<DeskRunView> }> {
-    // A resumed run takes the choice of the turn resuming it (none when the user resumes from /desk).
+    // Lần chạy được resume nhận lựa chọn của lượt đang resume nó (không có khi người dùng resume từ /desk).
     const waiver = this.deps.waiver?.()
     const live = this.runs.get(id)
     if (live && (live.view.status === "running" || live.view.status === "paused")) throw new Error(`Run ${id} vẫn đang chạy.`)
@@ -169,8 +169,8 @@ export class DeskEngine {
     if (!meta) throw new Error(`Không tìm thấy run ${id} trong phiên này.`)
     const playbook = this.require(meta.playbook)
     const cache = await journal.load()
-    // An effort inherited from desk.effort follows the config as it is now (the user may have
-    // raised it after the quota ran out); only one chosen for this run is kept.
+    // Effort kế thừa từ desk.effort đi theo config ở thời điểm hiện tại (người dùng có thể đã
+    // tăng nó sau khi hết quota); chỉ effort được chọn riêng cho lần chạy này mới được giữ.
     const effort = meta.effortOverride ? meta.effort : undefined
     const handle = await this.launch(id, playbook, parseArgs(playbook, meta.args), { size: meta.size, effort }, cache, meta, waiver)
     if (meta.version !== playbook.meta.version) this.log(this.runs.get(id)!, `Playbook đã đổi phiên bản (${meta.version} → ${playbook.meta.version}): mọi agent chạy lại.`)
@@ -186,14 +186,14 @@ export class DeskEngine {
     return true
   }
 
-  /** Stop every live run (/clear, /new, exit): each is cut as stopped, so no new agent starts. */
+  /** Dừng mọi lần chạy đang sống (/clear, /new, exit): mỗi lần chạy bị cắt với trạng thái stopped, nên không agent mới nào bắt đầu. */
   stopAll() {
     let n = 0
     for (const state of this.runs.values()) if (this.stop(state.view.id)) n++
     return n
   }
 
-  /** Paused: agents already running finish; no new one starts until resumed. */
+  /** Tạm dừng: các agent đang chạy sẽ chạy xong; không agent mới nào bắt đầu cho đến khi tiếp tục. */
   pause(id: string) {
     const state = this.runs.get(id)
     if (!state || state.view.status !== "running") return false
@@ -365,8 +365,8 @@ export class DeskEngine {
     if (!playbook.meta.agentTypes.includes(type)) throw new Error(`Playbook ${playbook.meta.name} does not declare the agent type "${type}".`)
     const effort = opts.effort ?? settings.effort
     const model = opts.model ?? settings.model
-    // The key holds what the playbook asked for, not the settings: a user who switches
-    // desk.model after the quota ran out still gets the answered agents back on resume.
+    // Key giữ những gì playbook yêu cầu, không phải settings: người dùng đổi
+    // desk.model sau khi hết quota vẫn nhận lại các agent đã có câu trả lời khi resume.
     const identity = { type, schema: schemaKey(opts.schema), effort: opts.effort, model: opts.model, maxSteps: opts.maxSteps }
     const hash = callHash(playbook.meta.version, prompt, identity)
     const occurrence = state.occurrences.get(hash) ?? 0
@@ -386,7 +386,7 @@ export class DeskEngine {
     phaseOf(view, phase).total++
 
     const cached = state.cache.get(key)
-    // A journal answer the playbook no longer accepts (written before the check existed) runs again.
+    // Câu trả lời trong journal mà playbook không còn chấp nhận (được ghi trước khi có phần kiểm tra) sẽ chạy lại.
     if (cached && opts.accept?.(cached.value) === undefined) {
       entry.status = "cached"
       entry.agentId = cached.agentId
@@ -406,8 +406,8 @@ export class DeskEngine {
       if (state.paused) await state.paused.promise
       release = await state.limiter.acquire(state.controller.signal)
       release = await this.holdWhilePaused(state, release)
-      // Caps are checked when the agent would actually start (cached ones cost nothing). This
-      // early check only spares a capped agent the stagger wait; claimAgent below decides.
+      // Các giới hạn được kiểm tra khi agent thực sự sắp bắt đầu (agent lấy từ cache không tốn gì). Lần
+      // kiểm tra sớm này chỉ giúp agent đã chạm giới hạn khỏi phải chờ stagger; claimAgent bên dưới mới quyết định.
       this.checkCaps(state)
       leads = await this.staggered(state, prefix)
       release = await this.holdWhilePaused(state, release)
@@ -423,7 +423,7 @@ export class DeskEngine {
         type,
         description: entry.label,
         prompt,
-        // Desk agents only read: a playbook can never widen what the user allowed (ADR 0005).
+        // Agent của desk chỉ đọc: playbook không bao giờ có thể nới rộng những gì người dùng đã cho phép (ADR 0005).
         toolFilter: (def) => def.readOnly && (!narrowed || narrowed(def)),
         ...(opts.schema ? { schema: opts.schema } : {}),
         ...(effort ? { effort } : {}),
@@ -440,13 +440,13 @@ export class DeskEngine {
       leads = false
       this.emit(state)
       let result = await run.done
-      // A per-minute limit that outlasted the request retries: slow the whole run down to one
-      // agent at a time and try this agent once more; a second one, the retry's included,
-      // stops the run (resumable).
+      // Giới hạn theo phút kéo dài quá request thì retry: làm chậm toàn bộ lần chạy xuống một
+      // agent mỗi lúc và thử agent này thêm một lần; lần thứ hai, tính cả lần của retry,
+      // dừng lần chạy (có thể resume).
       if (this.rateLimited(state, result)) {
         this.log(state, "Bị giới hạn tốc độ (429): chạy từng agent một và thử lại agent này.")
         this.addRequests(view, entry, result)
-        // The retry is one more agent start: it counts against desk.maxAgents like any other.
+        // Retry là thêm một lần khởi động agent: nó được tính vào desk.maxAgents như mọi lần khác.
         this.claimAgent(state)
         run = this.deps.starter.start(startSpec)
         entry.agentId = run.id
@@ -488,9 +488,9 @@ export class DeskEngine {
       if (result.status === "stopped" && view.cut) throw new DeskCut(view.cut)
       throw new Error(result.error ?? (result.status === "stopped" ? "The agent was stopped." : "The agent failed."))
     } catch (error) {
-      // A first agent that never started must not keep its siblings waiting.
+      // Agent đầu tiên chưa bao giờ bắt đầu thì không được bắt các agent anh em phải chờ.
       if (leads) state.stagger.get(prefix)?.release()
-      // Not started because the run was cut (cap, quota, stop — the slot wait is aborted too).
+      // Không bắt đầu vì lần chạy đã bị cắt (giới hạn, quota, dừng — việc chờ slot cũng bị hủy).
       const cut = error instanceof DeskCut ? error.cut : entry.status === "queued" ? view.cut : undefined
       if (entry.status === "queued" || entry.status === "running") {
         if (cut) {
@@ -511,7 +511,7 @@ export class DeskEngine {
     }
   }
 
-  /** Cuts the run once it has reached desk.maxAgents or desk.maxRequests; throws if it is cut. */
+  /** Cắt lần chạy khi nó đã chạm desk.maxAgents hoặc desk.maxRequests; ném lỗi nếu nó đã bị cắt. */
   private checkCaps(state: RunState) {
     const { view, settings } = state
     if (!view.cut) {
@@ -522,10 +522,10 @@ export class DeskEngine {
   }
 
   /**
-   * Checks the caps and counts one agent start, with no await in between: siblings that passed
-   * an earlier check while they waited (for a slot, the stagger or a pause) must not all start.
-   * The run's own caps only (desk.*): subagents.maxConcurrent, shared with spawn_subagent, may
-   * queue the agent after this, but it is counted here, when the run asks for it.
+   * Kiểm tra các giới hạn và đếm một lần khởi động agent, không có await ở giữa: các agent anh em đã qua
+   * một lần kiểm tra trước đó trong lúc chờ (slot, stagger hoặc tạm dừng) không được bắt đầu tất cả cùng lúc.
+   * Chỉ các giới hạn riêng của lần chạy (desk.*): subagents.maxConcurrent, dùng chung với spawn_subagent, có thể
+   * xếp agent vào queue sau bước này, nhưng nó được đếm ở đây, khi lần chạy yêu cầu nó.
    */
   private claimAgent(state: RunState) {
     this.checkCaps(state)
@@ -533,8 +533,8 @@ export class DeskEngine {
   }
 
   /**
-   * Counts a rate-limit failure: the first slows the run to one agent at a time and says
-   * "retry" (true); any later one, a retry's included, cuts the run.
+   * Đếm một lần thất bại do rate limit: lần đầu làm chậm lần chạy xuống một agent mỗi lúc và báo
+   * "retry" (true); bất kỳ lần nào sau đó, tính cả lần của retry, sẽ cắt lần chạy.
    */
   private rateLimited(state: RunState, result: SubagentResult): boolean {
     if (result.failure !== "rate-limit" || state.view.cut) return false
@@ -548,8 +548,8 @@ export class DeskEngine {
   }
 
   /**
-   * A pause that came while this agent waited for its slot (or its stagger) holds it too:
-   * the slot goes back while paused, so a stop or unpause never waits on it.
+   * Lệnh tạm dừng đến trong lúc agent này chờ slot (hoặc stagger) cũng giữ nó lại:
+   * slot được trả lại trong lúc tạm dừng, nên lệnh dừng hay tiếp tục không bao giờ phải chờ nó.
    */
   private async holdWhilePaused(state: RunState, release: () => void): Promise<() => void> {
     while (state.paused && !state.view.cut) {
@@ -562,8 +562,8 @@ export class DeskEngine {
   }
 
   /**
-   * Siblings with the same prompt prefix wait (up to staggerMs) for the first one's response,
-   * so their first requests read its cache.
+   * Các agent anh em có cùng tiền tố prompt sẽ chờ (tối đa staggerMs) response của agent đầu tiên,
+   * để các request đầu tiên của chúng đọc được cache của nó.
    */
   private async staggered(state: RunState, prefix: string): Promise<boolean> {
     if (state.settings.staggerMs <= 0 || !this.deps.starter.onChange) return false
@@ -580,7 +580,7 @@ export class DeskEngine {
     return false
   }
 
-  /** Opens the prefix's gate once its first agent has an answer (a request done, a tool, or the end). */
+  /** Mở cổng của tiền tố khi agent đầu tiên của nó có câu trả lời (một request xong, một tool, hoặc kết thúc). */
   private addRequests(view: DeskRunView, entry: DeskAgentView, result: SubagentResult) {
     entry.requests += result.requests ?? 0
     entry.tokens = { input: entry.tokens.input + result.usage.input, output: entry.tokens.output + result.usage.output }
@@ -601,7 +601,7 @@ export class DeskEngine {
     })
   }
 
-  /** An item that became null: a bug in the playbook's own code is logged (agent failures are listed already). */
+  /** Một item đã thành null: lỗi trong chính code của playbook được log (các lỗi agent đã được liệt kê sẵn). */
   private dropped(state: RunState, error: unknown): null {
     if (!(error instanceof DeskCut) && !(error instanceof DeskAgentError)) this.log(state, `Lỗi trong code playbook: ${describeError(error)}`)
     return null
@@ -649,7 +649,7 @@ export class DeskEngine {
   }
 }
 
-/** JSON Schema of a result schema, for the key; transforms and dates must not throw here. */
+/** JSON Schema của một result schema, dùng cho key; transform và date không được ném lỗi ở đây. */
 function schemaKey(schema: z.ZodObject | undefined) {
   return schema ? z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) : undefined
 }

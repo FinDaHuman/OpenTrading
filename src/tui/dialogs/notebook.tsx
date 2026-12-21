@@ -34,15 +34,15 @@ const hint = (e: NotebookEntry) =>
   e.group === "decision" ? formatDate(e.createdAt) : [`bản ${e.version}`, e.state].filter(Boolean).join(" · ")
 
 /**
- * /memory for the notebook: the five groups the user stored, the full text of one, deleting it, editing it
- * in its form (decisions are appended, never edited), a thesis's state, and exporting to Markdown.
- * Deleting and changing a state ask first and name the version on screen, so a version saved meanwhile in
- * another window is never changed by mistake.
+  * /memory cho notebook: năm nhóm mà người dùng đã lưu, toàn văn của một mục, xoá nó, sửa nó
+  * trong form của nó (quyết định được ghi thêm, không bao giờ sửa), trạng thái của một luận điểm, và xuất ra Markdown.
+  * Xoá và đổi trạng thái sẽ hỏi trước và nêu phiên bản trên màn hình, nên một phiên bản được lưu trong lúc đó ở
+  * cửa sổ khác không bao giờ bị thay đổi nhầm.
  */
 
 const STATES: ThesisStateChoice[] = ["watching", "refuted", "closed"]
 
-/** The form that edits an entry, opened exactly as its notebook command would open it. */
+/** Form sửa một mục, được mở y hệt như lệnh notebook của nó sẽ mở. */
 function editRequest(e: NotebookEntry): NotebookFormRequest | undefined {
   switch (e.group) {
     case "constraint":
@@ -57,8 +57,8 @@ function editRequest(e: NotebookEntry): NotebookFormRequest | undefined {
   }
 }
 /**
- * The Sổ ghi nhớ tab of /memory. `redaction`: the runtime's check, so a delete masks the open conversation
- * at once. `header`: the tab row; `onLock`: true while an entry is open, so ←/→ cannot switch tabs then.
+  * Tab Sổ ghi nhớ của /memory. `redaction`: phép kiểm tra của runtime, để một lần xoá che cuộc hội thoại đang mở
+  * ngay lập tức. `header`: hàng tab; `onLock`: true khi một mục đang mở, để lúc đó ←/→ không chuyển tab được.
  */
 export function NotebookDialog(props: {
   admin: NotebookAdmin
@@ -67,9 +67,9 @@ export function NotebookDialog(props: {
   onLock?: (locked: boolean) => void
 }) {
   const [entries, setEntries] = createSignal(props.admin.entries())
-  // The suggestion-card switch (spec 007) lives in /config; shown here like Claude Code's auto-memory toggle.
+  // Công tắc thẻ gợi ý (spec 007) nằm trong /config; hiển thị ở đây giống nút bật/tắt auto-memory của Claude Code.
   const [config] = createResource(loadConfig)
-  // Read right after each listing: an unreadable store must show as such, never as an empty notebook.
+  // Đọc ngay sau mỗi lần liệt kê: một store không đọc được phải hiển thị đúng như vậy, không bao giờ như một notebook rỗng.
   const [problem, setProblem] = createSignal(props.admin.problem())
   const reload = () => {
     setEntries(props.admin.entries())
@@ -77,7 +77,7 @@ export function NotebookDialog(props: {
   }
   const [open, setOpen] = createSignal<string>()
   const [confirming, setConfirming] = createSignal(false)
-  // Changing a thesis state: picking one of the three, then confirming it.
+  // Đổi trạng thái luận điểm: chọn một trong ba, rồi xác nhận.
   const [stating, setStating] = createSignal(false)
   const [nextState, setNextState] = createSignal<ThesisStateChoice>()
   const selected = createMemo(() => entries().find((e) => keyOf(e) === open()))
@@ -86,7 +86,7 @@ export function NotebookDialog(props: {
   function remove(entry: NotebookEntry) {
     const result = props.admin.remove(entry.group, { id: entry.id, version: entry.version })
     say(result.message, result.ok ? "success" : "error", result.ok ? 12000 : 8000)
-    // Mask the open conversation now; redactOpen leaves it to the next turn while a turn or compaction runs.
+    // Che cuộc hội thoại đang mở ngay bây giờ; redactOpen để việc đó cho lượt kế tiếp khi một lượt hoặc compaction đang chạy.
     if (result.ok && (entry.group === "lesson" || entry.group === "thesis")) void redactOpen(props.redaction)
     setConfirming(false)
     if (result.ok || result.reason === "deleted") setOpen(undefined)
@@ -111,7 +111,7 @@ export function NotebookDialog(props: {
     }
     const entry = selected()
     if (!entry) {
-      // The list's filter takes typed letters, so export is on Ctrl+X.
+      // Bộ lọc của danh sách nhận các chữ cái được gõ, nên xuất ra nằm ở Ctrl+X.
       if (evt.ctrl && evt.name === "x") {
         evt.preventDefault()
         showNotebookForm({ group: "export" }, true)
@@ -121,7 +121,7 @@ export function NotebookDialog(props: {
     const to = nextState()
     if (to) {
       if (evt.name === "return") {
-        // The list comes back under this key press: its filter must not take the same Enter.
+        // Danh sách quay lại dưới lần bấm phím này: bộ lọc của nó không được nhận cùng Enter đó.
         evt.preventDefault()
         changeState(entry, to)
       }
@@ -141,7 +141,7 @@ export function NotebookDialog(props: {
     else if (evt.name === "s") {
       const request = editRequest(entry)
       if (!request) return
-      // The form's first field takes focus under this key press: it must not also get the "s".
+      // Trường đầu tiên của form nhận focus dưới lần bấm phím này: nó không được nhận luôn cả chữ "s".
       evt.preventDefault()
       showNotebookForm(request, true)
     } else if (evt.name === "t" && entry.group === "thesis") setStating(true)

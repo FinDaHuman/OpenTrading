@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import path from "node:path"
 import { TARGETS, archiveName, targetName } from "../scripts/targets"
 
-// The installers run on machines without the repo; CI's `install` job runs them for real.
+// Các trình cài đặt chạy trên máy không có repo; job `install` của CI chạy chúng thật.
 const root = path.resolve(import.meta.dir, "..")
 const ps1 = await Bun.file(path.join(root, "install.ps1")).text()
 const sh = await Bun.file(path.join(root, "install.sh")).text()

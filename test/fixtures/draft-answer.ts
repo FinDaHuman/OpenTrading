@@ -1,4 +1,4 @@
-/** gemini-3.1-flash-lite's last step of 08/11 ("phân tích cơ bản fpt hôm nay"), sent with a closing todo_write. */
+/** Bước cuối của gemini-3.1-flash-lite ngày 08/11 ("phân tích cơ bản fpt hôm nay"), gửi kèm một todo_write để kết thúc. */
 export const DRAFT = [
   "",
   "",

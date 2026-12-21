@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  # A newer push to a pull request cancels its older run. On main every merge keeps its own run,
-  # so each merged commit has a result (opencode does the same for its default branch).
+  # Một lần push mới hơn vào pull request sẽ hủy lần chạy cũ hơn của nó. Trên main, mỗi lần merge giữ lần chạy riêng,
+  # nên mỗi commit đã merge đều có kết quả (opencode cũng làm vậy với branch mặc định của nó).
   group: ci-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
@@ -26,18 +26,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
-          # The version in package.json "packageManager", the same on CI and every machine.
+          # Phiên bản trong "packageManager" của package.json, giống nhau trên CI và mọi máy.
           bun-version-file: package.json
-      # Bun's download cache, keyed on the lockfile; bun install then only links.
+      # Cache tải về của Bun, khóa theo lockfile; khi đó bun install chỉ cần liên kết.
       - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
-      # #352: the shell sandbox's real tests (test/shell-sandbox.test.ts) need a working bwrap; on
-      # Linux CI they fail instead of skipping when it is missing. Ubuntu 24.04 restricts unprivileged
-      # user namespaces through AppArmor, which bwrap needs: lifted only when the trial run fails.
+      # #352: các test thật của shell sandbox (test/shell-sandbox.test.ts) cần bwrap chạy được; trên
+      # CI Linux chúng sẽ fail thay vì bỏ qua khi thiếu nó. Ubuntu 24.04 hạn chế user namespace
+      # không đặc quyền qua AppArmor, thứ mà bwrap cần: chỉ gỡ hạn chế khi lần chạy thử thất bại.
       - name: Install bubblewrap (shell sandbox)
         if: runner.os == 'Linux'
         run: |
@@ -48,20 +48,20 @@ jobs:
             probe
           fi
           bwrap --version
-      # Types do not depend on the OS: checked once.
+      # Kiểu không phụ thuộc hệ điều hành: chỉ kiểm tra một lần.
       - if: runner.os == 'Linux'
         run: bun run typecheck
-      # Files run in parallel worker processes, each file in a fresh global (implies --isolate),
-      # so one file's leftover state cannot reach the next. With every CPU busy, a test that
-      # spawns processes passed the default 5 s on the Windows runner: 20 s each here; a real
-      # hang still ends at the job's timeout.
+      # Các file chạy trong các tiến trình worker song song, mỗi file trong một global mới (ngầm định --isolate),
+      # nên state còn sót của file này không lan sang file sau. Khi mọi CPU đều bận, một test
+      # tạo tiến trình con đã vượt mức mặc định 5 s trên runner Windows: ở đây mỗi test 20 s; một lần
+      # treo thật vẫn kết thúc ở timeout của job.
       - run: bun test --parallel --timeout=20000
 
   shell-platforms:
-    # #330: the shell's arithmetic and listing behaviour on the awks and shells users have, which
-    # the quality matrix does not cover: BSD awk (macOS), mawk with a comma-decimal locale
-    # (Debian/Ubuntu default awk on minimal images). PowerShell 7 is covered already: the Windows runner
-    # has pwsh and detectShell prefers it, so quality (windows-latest) runs it.
+    # #330: hành vi tính toán và liệt kê của shell trên các bản awk và shell mà người dùng có, những thứ
+    # ma trận quality không bao phủ: BSD awk (macOS), mawk với locale dùng dấu phẩy thập phân
+    # (awk mặc định của Debian/Ubuntu trên image tối giản). PowerShell 7 đã được bao phủ: runner Windows
+    # có pwsh và detectShell ưu tiên nó, nên quality (windows-latest) chạy nó.
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -69,7 +69,7 @@ jobs:
         include:
           - name: macos-bsd-awk
             os: macos-latest
-            # #352: sandbox-exec's real tests (Linux bwrap runs in the quality job).
+            # #352: các test thật của sandbox-exec (bwrap trên Linux chạy trong job quality).
             extra: test/shell-sandbox.test.ts
           - name: ubuntu-mawk-de-locale
             os: ubuntu-latest
@@ -102,24 +102,24 @@ jobs:
       - name: Shell tests
         shell: bash
         env:
-          # mawk/gawk print 1,5 under a comma-decimal LC_NUMERIC unless the harness pins LC_ALL=C.
+          # mawk/gawk in ra 1,5 khi LC_NUMERIC dùng dấu phẩy thập phân, trừ khi harness ghim LC_ALL=C.
           LC_ALL: ${{ matrix.mawk && 'de_DE.UTF-8' || '' }}
         run: bun test --timeout=20000 test/shell-math.test.ts test/shell.test.ts test/shell-listing.test.ts test/operand-note.test.ts ${{ matrix.extra }}
 
   build:
-    # The standalone binary (scripts/build.ts) on Linux for every pull request; the script itself
-    # runs --version and --self-check (bundled skills/agents/prompts, OpenTUI native, tree-sitter).
-    # The other platforms, the installers and the npm packages are in package.yml, which runs
-    # when a pull request touches them and on every push to main.
+    # Binary độc lập (scripts/build.ts) trên Linux cho mọi pull request; bản thân script
+    # chạy --version và --self-check (skills/agents/prompts đóng gói kèm, OpenTUI native, tree-sitter).
+    # Các nền tảng khác, trình cài đặt và các gói npm nằm trong package.yml, chạy
+    # khi một pull request động tới chúng và ở mỗi lần push lên main.
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
-          # The version in package.json "packageManager", the same on CI and every machine.
+          # Phiên bản trong "packageManager" của package.json, giống nhau trên CI và mọi máy.
           bun-version-file: package.json
-      # Bun's download cache, keyed on the lockfile; bun install then only links.
+      # Cache tải về của Bun, khóa theo lockfile; khi đó bun install chỉ cần liên kết.
       - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
@@ -129,9 +129,9 @@ jobs:
       - run: bun run build --single
 
   secrets:
-    # Scan every commit, not just the checked-out tree: a key removed later is still public
-    # in history. Fake keys in tests carry a `gitleaks:allow` comment; known fakes in old
-    # commits are listed in .gitleaksignore.
+    # Quét mọi commit, không chỉ cây thư mục đã checkout: một key bị xóa sau đó vẫn công khai
+    # trong lịch sử. Key giả trong test có comment `gitleaks:allow`; các key giả đã biết trong
+    # commit cũ được liệt kê trong .gitleaksignore.
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:

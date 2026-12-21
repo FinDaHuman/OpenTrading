@@ -9,12 +9,12 @@ import type { NotebookMemory } from "../../src/core/memory/notebook/provider"
 import { openMemoryStore, type MemoryStore, type MemoryStoreOptions } from "../../src/core/memory/store/open"
 import { testClock } from "./memory-store"
 
-/** 20/10/2026 in Vietnam: the day the example's theses were saved. */
+/** 20/10/2026 ở Việt Nam: ngày các luận điểm (thesis) của ví dụ được lưu. */
 export const SAVED_AT = new Date("2026-10-20T03:00:00.000Z")
 
 /**
- * A temp data folder per test. The notebook provider and any other connection (a "second window" that
- * edits the store) are all closed in afterEach before the folder goes: Windows keeps an open SQLite file locked.
+ * Một thư mục dữ liệu tạm cho mỗi test. Notebook provider và mọi kết nối khác (một "cửa sổ thứ hai"
+ * sửa store) đều được đóng trong afterEach trước khi thư mục bị xóa: Windows khóa một file SQLite đang mở.
  */
 export function useNotebookDir() {
   let dir = ""
@@ -30,7 +30,7 @@ export function useNotebookDir() {
   return {
     dir: () => dir,
     file,
-    /** Another window's connection, for seeding and editing behind the provider's back. */
+    /** Kết nối của một cửa sổ khác, để tạo dữ liệu mẫu và sửa sau lưng provider. */
     store(opts: MemoryStoreOptions = {}): MemoryStore {
       const store = openMemoryStore(file(), { now: testClock(SAVED_AT).now, ...opts })
       closers.push(() => store.close())
@@ -46,7 +46,7 @@ export function useNotebookDir() {
       closers.push(() => db.close(true))
       return db
     },
-    /** Something else the test opened that must be closed before the folder goes. */
+    /** Thứ khác mà test đã mở và phải được đóng trước khi thư mục bị xóa. */
     track(close: () => void) {
       closers.push(close)
     },
@@ -56,9 +56,9 @@ export function useNotebookDir() {
 export const DECISION_MARKER = "MARKER-quyet-dinh-7f3a"
 
 /**
- * The spec's shared example (§2): constraints #1 (version 2) and #4, style #2; sector Thép (thesis
- * version 2); HPG (aliases HPG, Hòa Phát; sector Thép; thesis version 3); HSG (refuted); VCB (no thesis);
- * lessons #3 and #7; decision D1 whose reason carries a unique marker.
+ * Ví dụ dùng chung của spec (§2): constraint #1 (version 2) và #4, style #2; ngành Thép (thesis
+ * version 2); HPG (alias HPG, Hòa Phát; ngành Thép; thesis version 3); HSG (bị bác bỏ); VCB (không có thesis);
+ * lesson #3 và #7; quyết định D1 có lý do mang một dấu đánh dấu duy nhất.
  */
 export function seedExample(store: MemoryStore) {
   const w = store.writer
@@ -72,7 +72,7 @@ export function seedExample(store: MemoryStore) {
   const steel = w.createSubject({ kind: "sector", alias: "Thép" }).id
   w.saveThesis(steel, null, { text: "Chu kỳ thép hồi phục", conditions: [] })
   w.saveThesis(steel, 1, { text: "Chu kỳ thép hồi phục năm 2026", conditions: ["Sai nếu giá thép giảm 20%"] })
-  // The display name is the alias added last: "HPG", as in the spec's example.
+  // Tên hiển thị là alias được thêm sau cùng: "HPG", như trong ví dụ của spec.
   const hpg = w.createSubject({ kind: "ticker", alias: "Hòa Phát", sectorId: steel }).id
   w.addAlias(hpg, "HPG")
   w.saveThesis(hpg, null, { text: "Bản 1", conditions: [] })
@@ -95,7 +95,7 @@ export function seedExample(store: MemoryStore) {
   return { steel, hpg, hsg, vcb, banks }
 }
 
-/** Spec 003's subject #9: a ticker whose code changed from ABC to XYZ (ABC retired, so free to reuse). No thesis. */
+/** Chủ thể #9 của Spec 003: một mã có code đổi từ ABC sang XYZ (ABC đã ngừng dùng, nên có thể dùng lại). Không có thesis. */
 export function seedRenamed(store: MemoryStore) {
   const w = store.writer
   const id = w.createSubject({ kind: "ticker", alias: "ABC" }).id

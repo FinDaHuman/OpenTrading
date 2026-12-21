@@ -8,13 +8,13 @@ import { testRender, useRenderer } from "@opentui/solid"
 import { setRendererCapabilities } from "@opentui/core/testing"
 import { renderedFrame } from "./helpers/tui"
 
-// #345: file paths in the transcript are OSC 8 links when the terminal takes them, plain text otherwise.
+// #345: đường dẫn file trong transcript là liên kết OSC 8 khi terminal hỗ trợ, nếu không thì là text thường.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-file-links-"))
 const previous = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
 const root = path.join(home, "ws")
 const extra = path.join(home, "them")
-// Two segments: ext4 caps a name at 255 bytes; once encoded the href is still past MAX_LINK_URL_BYTES.
+// Hai đoạn: ext4 giới hạn tên ở 255 byte; sau khi mã hóa thì href vẫn vượt quá MAX_LINK_URL_BYTES.
 const LONG_DIR = `${"kết".repeat(25)}/${"kết".repeat(25)}`
 for (const rel of ["src/x.ts", "báo cáo/kết quả (1).md", "run.ps1", "notes.js", "tool.py", "README.md", `${LONG_DIR}/a.md`]) {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
@@ -52,14 +52,14 @@ describe("which paths link", () => {
     expect(fileHref(path.join(root, "src", "x.ts"))).toBe(href("src/x.ts"))
     expect(fileHref("data.csv")).toBe(href("data.csv", extra))
     expect(fileHref("báo cáo/kết quả (1).md")).toBe(href("báo cáo/kết quả (1).md"))
-    // Brackets and spaces are encoded: a markdown destination never ends inside the URL.
+    // Dấu ngoặc vuông và khoảng trắng được mã hóa: một đích markdown không bao giờ kết thúc giữa URL.
     expect(fileHref("báo cáo/kết quả (1).md")).not.toMatch(/[ ()]/)
   })
 
   test("never: missing, a folder, outside the roots, runnable, UNC, a URL, or longer than the renderer keeps", () => {
     for (const token of ["src/y.ts", "src", "../outside.md", path.join(home, "outside.md"), "run.ps1", "notes.js", "tool.py", "src/x.ts::$DATA", "README.md:Zone.Identifier", "\\\\server\\share\\a.md", "https://x.vn/src/x.ts", `${LONG_DIR}/a.md`])
       expect(fileHref(token)).toBeUndefined()
-    // The long one is refused for its href's length, not because it is missing.
+    // Cái dài bị từ chối vì độ dài href của nó, không phải vì nó không tồn tại.
     expect(Buffer.byteLength(href(`${LONG_DIR}/a.md`))).toBeGreaterThan(MAX_LINK_URL_BYTES)
   })
 
@@ -115,20 +115,20 @@ describe("markdown rewrite", () => {
   })
 })
 
-/** Renders the markdown as the transcript does, with hyperlinks on or off. */
+/** Render markdown giống như transcript làm, với hyperlink bật hoặc tắt. */
 async function renderMarkdown(content: string, hyperlinks: boolean) {
   function View() {
     const scene = useRenderer().nativeScene
     return <markdown conceal syntaxStyle={markdownStyle(scene)} tableOptions={{ style: "grid" }} content={content} />
   }
   setup = await testRender(() => <View />, { width: 100, height: 30 })
-  // As the terminal does: the capability event makes markdown built before it rebuild its links.
+  // Giống như terminal làm: sự kiện capability khiến markdown đã dựng trước đó dựng lại các liên kết của nó.
   setup.renderer.emit("capabilities", setRendererCapabilities(setup.renderer, { hyperlinks }))
   const frame = await renderedFrame(setup, (f) => f.includes("Xem"))
   return frame
 }
 
-/** Every link under the frame's cells, as "row:text→url" runs. */
+/** Mọi liên kết dưới các ô của frame, dưới dạng các đoạn "row:text→url". */
 function linksIn(frame: string) {
   const r = setup!.renderer
   const found = new Set<string>()
@@ -162,10 +162,10 @@ describe("render", () => {
     setup = await testRender(() => <Transcript />, { width: 100, height: 20 })
     const before = await renderedFrame(setup, "HPG T+2.5")
     expect(linksIn(before)).toEqual([])
-    // As the real terminal answers after start: the capability event turns links on.
+    // Giống như terminal thật trả lời sau khi khởi động: sự kiện capability bật liên kết lên.
     const caps = setRendererCapabilities(setup.renderer, { hyperlinks: true })
     setup.renderer.emit("capabilities", caps)
-    // Until the answer's markdown is built again with its link (its highlight pass is asynchronous).
+    // Cho đến khi markdown của câu trả lời được dựng lại cùng liên kết của nó (lượt tô sáng của nó là bất đồng bộ).
     const answerLinked = (f: string) => {
       const rows = f.split("\n")
       const y = rows.findIndex((r) => r.includes("Đã ghi src/x.ts"))
@@ -175,7 +175,7 @@ describe("render", () => {
     for (let i = 0; i < 100 && !answerLinked(after); i++) after = await renderedFrame(setup, "HPG T+2.5")
     expect(after).toBe(before)
     expect(linksIn(after).sort()).toEqual([href("README.md"), href("src/x.ts")].sort())
-    // The label and the answer both link to src/x.ts.
+    // Nhãn và câu trả lời đều liên kết đến src/x.ts.
     const rows = after.split("\n")
     const labelRow = rows.findIndex((r) => r.includes("Ghi src/x.ts"))
     const answerRow = rows.findIndex((r) => r.includes("Đã ghi src/x.ts"))
@@ -199,7 +199,7 @@ describe("render", () => {
   })
 
   test("OPENTRADING_HYPERLINKS=1 forces OpenTUI's link support on, unless FORCE_HYPERLINK is set", () => {
-    // PowerShell from Win+R handed to Windows Terminal: no WT_SESSION, no XTVERSION, links detected off.
+    // PowerShell mở từ Win+R được chuyển cho Windows Terminal: không có WT_SESSION, không có XTVERSION, liên kết được phát hiện là tắt.
     expect(hyperlinkEnvironment({ OPENTRADING_HYPERLINKS: "1" })).toEqual({ FORCE_HYPERLINK: "1" })
     expect(hyperlinkEnvironment({ OPENTRADING_HYPERLINKS: "1", FORCE_HYPERLINK: "0" })).toEqual({})
     expect(hyperlinkEnvironment({})).toEqual({})

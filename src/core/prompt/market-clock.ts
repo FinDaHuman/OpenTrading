@@ -3,8 +3,8 @@ import path from "node:path"
 import { BUNDLED_ROOT } from "../bundle"
 
 /**
- * Trading-session clock (HarnessPlan §4.2, layer 2). The schedule is data in
- * market/calendar.json, never hard-coded: exchange rules change (KRX, CCP roadmap).
+ * Đồng hồ phiên giao dịch (HarnessPlan §4.2, lớp 2). Lịch là dữ liệu trong
+ * market/calendar.json, không bao giờ hard-code: quy định của sàn thay đổi (KRX, lộ trình CCP).
  */
 
 export interface Slot {
@@ -19,14 +19,14 @@ export interface Calendar {
   note: string
   asof: string
   timezone: string
-  /** Inclusive range supported by the sourced holiday notices; session-slot verification is separate. */
+  /** Khoảng (bao gồm hai đầu) được hỗ trợ bởi các thông báo nghỉ lễ có nguồn; việc xác minh khung giờ phiên là riêng. */
   holidayRange?: { from: string; to: string }
   holidaySources?: { url: string; published: string; scope: string }[]
   holidays: string[]
   exchanges: Record<string, Slot[]>
 }
 
-/** What decides whether the clock needs re-sending: the date and each exchange's phase. */
+/** Thứ quyết định đồng hồ có cần gửi lại không: ngày và giai đoạn của từng sàn. */
 export interface ClockSnapshot {
   date: string
   phases: Record<string, string>
@@ -40,7 +40,7 @@ export function loadCalendar(file = CALENDAR_FILE): Calendar {
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
-/** Wall-clock parts in the calendar's timezone. */
+/** Các phần của giờ thực theo múi giờ của lịch. */
 function localParts(now: Date, timezone: string) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-GB", {

@@ -6,18 +6,18 @@ import type { PresenceRef, PresenceVersion } from "../store/presence"
 import { openStoreReadOnly } from "../store/read-only"
 
 /**
- * Whether a memory block in a session's history may stay, asked of memory.db opened only to read, the way
- * the constraint reader does: look at the file first (a drive that hangs hangs there, under the deadline),
- * open without creating, read, close at once. It runs whatever /config chose for memory.
+ * Một khối memory trong lịch sử của session có được giữ lại không, hỏi memory.db được mở chỉ để đọc, giống
+ * cách bộ đọc ràng buộc làm: xem file trước (ổ đĩa bị treo thì treo ở đó, trong hạn deadline),
+ * mở mà không tạo mới, đọc, đóng ngay. Nó chạy theo bất cứ cấu hình nào /config đã chọn cho memory.
  *
- * A mask written to a session file can never be taken back, so "deleted" is said only when the store proves
- * it: the item's or version's row is still there and marked deleted (deletes are logical; ids and version
- * numbers are never reused). A store with no such item or version at all (re-created empty on another
- * machine, reset, restored from an older backup) proves nothing, and a block whose item and version are
- * there but whose content differs (a store re-created with the same numbers, a later build that formats a
- * line differently) proves nothing either: both are "mismatch", masked in what is sent, never in the file. A block cut
- * short by the core is never compared, and a block whose label may be stored text (it starts right after the
- * output cap's mark) is never "deleted". The result carries verdicts only, never stored text.
+ * Một mask đã ghi vào file session thì không bao giờ rút lại được, nên chỉ nói "deleted" khi store chứng minh
+ * được điều đó: dòng của item hoặc version vẫn còn và được đánh dấu đã xoá (xoá là xoá logic; id và số version
+ * không bao giờ dùng lại). Một store hoàn toàn không có item hoặc version đó (được tạo lại rỗng trên máy
+ * khác, bị reset, khôi phục từ bản sao lưu cũ hơn) không chứng minh được gì, và một khối có item và version
+ * nhưng nội dung khác (store được tạo lại với cùng các số, một bản build sau định dạng một dòng
+ * khác đi) cũng không chứng minh được gì: cả hai đều là "mismatch", được mask trong những gì gửi đi, không bao giờ trong file. Khối bị
+ * core cắt ngắn thì không bao giờ được so sánh, và khối có nhãn có thể là văn bản đã lưu (nó bắt đầu ngay sau
+ * dấu giới hạn output) thì không bao giờ là "deleted". Kết quả chỉ mang các phán quyết, không bao giờ mang văn bản đã lưu.
  */
 
 export type BlockVerdict = "deleted" | "mismatch" | "live"
@@ -38,7 +38,7 @@ export interface RedactionCheckOptions {
   busyTimeoutMs?: number
 }
 
-/** Test seam (spyOn): the asynchronous look at the file before SQLite opens it. */
+/** Điểm nối cho test (spyOn): bước xem file bất đồng bộ trước khi SQLite mở nó. */
 export const redactionDisk = {
   probe: (file: string) => constraintDisk.probe(file),
 }
@@ -46,14 +46,14 @@ export const redactionDisk = {
 const BUSY_TIMEOUT_MS = 100
 
 /**
- * The lines a version cannot change without becoming a new version. "Trạng thái:", "Liên quan:" and
- * "Áp dụng cho:" follow the subject (its state, its sector's version, its display name) and are left out.
+ * Các dòng mà một version không thể thay đổi nếu không trở thành version mới. "Trạng thái:", "Liên quan:" và
+ * "Áp dụng cho:" đi theo subject (trạng thái của nó, version của ngành của nó, tên hiển thị của nó) nên bị bỏ ra.
  */
 const FIXED: Record<HistoryBlock["kind"], readonly string[]> = {
   thesis: ["Luận điểm: ", "Sai nếu: ", "Hạn xem lại: ", "Chi tiết: "],
   lesson: ["Tiêu đề: ", "Tóm tắt: ", "Ngoại lệ: ", "Chi tiết: ", "Tag: "],
 }
-// A multi-line field continues on lines indented by two spaces (escape.ts).
+// Một trường nhiều dòng tiếp tục trên các dòng thụt vào hai dấu cách (escape.ts).
 const CONTINUED = "  "
 
 function fixedLines(kind: HistoryBlock["kind"], lines: readonly string[]): string[] {
@@ -68,12 +68,12 @@ function fixedLines(kind: HistoryBlock["kind"], lines: readonly string[]): strin
 
 const DETAIL = "Chi tiết: "
 
-/** The block's fixed lines rebuilt from the stored version with render.ts, the code that wrote them. */
+/** Các dòng cố định của khối được dựng lại từ version đã lưu bằng render.ts, chính code đã viết ra chúng. */
 function rebuilt(p: PresenceVersion, withDetail: boolean): string[] {
   const text =
     p.kind === "lesson"
       ? renderLessonBlock({ ...p, appliesToDisplay: [], createdAt: "" })
-      : // memory_read adds the thesis detail, the reminder never does: compare it only when the block has it.
+      : // memory_read thêm chi tiết thesis, lời nhắc thì không bao giờ: chỉ so sánh nó khi khối có nó.
         renderThesisBlock({ ...p, display: "", state: "watching", validFrom: "" }, { detail: withDetail })
   return fixedLines(p.kind, text.split("\n").slice(1))
 }
@@ -95,13 +95,13 @@ function verdictOf(block: HistoryBlock, present: readonly PresenceVersion[], tom
       ? p.kind === "lesson" && p.id === block.ref && p.version === block.version
       : p.kind === "thesis" && p.name === block.ref && p.version === block.version,
   )
-  // An unsure label (right after the output cap's mark) may be stored text, not a block: never proof of deletion.
-  // Only a recorded delete is proof: a store that never had the item may not be the store that sent it.
+  // Một nhãn không chắc chắn (ngay sau dấu giới hạn output) có thể là văn bản đã lưu, không phải khối: không bao giờ là bằng chứng xoá.
+  // Chỉ một lần xoá đã được ghi nhận mới là bằng chứng: store chưa từng có item đó có thể không phải store đã gửi nó.
   if (versions.length === 0) return block.labelSure && tombstones.some((t) => sameRef(t, refOf(block))) ? "deleted" : "mismatch"
   if (!block.complete) return "live"
   const mine = fixedLines(block.kind, block.lines)
   const withDetail = block.lines.some((l) => l.startsWith(DETAIL))
-  // A thesis name reused by another subject: one subject with this exact content is enough.
+  // Tên thesis được subject khác dùng lại: chỉ cần một subject có đúng nội dung này là đủ.
   return versions.some((p) => same(mine, rebuilt(p, withDetail))) ? "live" : "mismatch"
 }
 
@@ -114,7 +114,7 @@ export function createRedactionCheck(file: string, opts: RedactionCheckOptions =
     if ((await redactionDisk.probe(file)) === "missing") return { state: "missing" }
     const store = openStoreReadOnly(file, { busyTimeoutMs: opts.busyTimeoutMs ?? BUSY_TIMEOUT_MS })
     if (store.state === "missing") return { state: "missing" }
-    // A file with no schema yet proves nothing about what was deleted: hold, never mask for good.
+    // File chưa có schema thì không chứng minh được gì về thứ đã bị xoá: giữ tạm, không bao giờ mask vĩnh viễn.
     if (store.state === "empty") return { state: "failed", reason: "kho memory chưa có dữ liệu" }
     let present: PresenceVersion[]
     let tombstones: PresenceRef[]
@@ -125,9 +125,9 @@ export function createRedactionCheck(file: string, opts: RedactionCheckOptions =
     } finally {
       store.close()
     }
-    // Verdicts are decided here, so nothing read from the store outlives this call.
+    // Các phán quyết được quyết định ở đây, nên không gì đọc từ store tồn tại lâu hơn lần gọi này.
     const verdicts = new Map(blocks.map((b) => [b, verdictOf(b, present, tombstones)]))
-    // A block that was not asked about is never masked.
+    // Khối không được hỏi tới thì không bao giờ bị mask.
     return { state: "checked", verdict: (b) => verdicts.get(b) ?? "live" }
   }
 

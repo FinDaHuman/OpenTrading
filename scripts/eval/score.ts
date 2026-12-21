@@ -3,7 +3,7 @@ import { readTrace } from "./read-trace"
 import { compare, parseLabels, scoreTrace } from "./scoring"
 
 /**
- * Scores a trace from scripts/eval/run.ts in code, offline: no model, no key, no quota.
+ * Chấm điểm một trace từ scripts/eval/run.ts bằng code, offline: không cần model, không key, không tốn quota.
  *
  * Cách chạy: bun scripts/eval/score.ts trace.jsonl --labels questions.json
  *            [--against other.jsonl] [--out score.json]

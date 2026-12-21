@@ -5,9 +5,9 @@ import { openStoreReadOnly } from "../store/read-only"
 import { DEADLINE_MS, diskReason, isPassingCode, ReadTimeout, timedRead, timeoutReason } from "./timed-read"
 
 /**
- * The user's constraints as the host sends them to the main agent and every sub-agent, whatever /config
- * chose for memory. Each read opens memory.db read-only and closes it at once: no handle is ever kept,
- * so Windows never sees the file held, and switching memory in /config needs nothing closed here.
+ * Các ràng buộc của người dùng như host gửi cho agent chính và mọi sub-agent, bất kể /config
+ * chọn gì cho memory. Mỗi lần đọc mở memory.db chỉ-đọc và đóng ngay: không bao giờ giữ handle nào,
+ * nên Windows không bao giờ thấy file bị giữ, và đổi memory trong /config không cần đóng gì ở đây.
  */
 
 export interface ConstraintLine {
@@ -16,12 +16,12 @@ export interface ConstraintLine {
   text: string
 }
 
-/** Why a source could not be read: shown to the user, and in short to the model or the main agent. */
+/** Lý do một nguồn không đọc được: hiển thị cho người dùng, và dạng ngắn cho model hoặc agent chính. */
 export interface SourceFailure {
   file: string
-  /** Short Vietnamese reason, never the file's content. */
+  /** Lý do ngắn bằng tiếng Việt, không bao giờ là nội dung file. */
   reason: string
-  /** Will not pass on its own (newer schema, foreign file, damaged data): the message then shows a way out. */
+  /** Sẽ không tự hết (schema mới hơn, file lạ, dữ liệu hỏng): khi đó thông báo chỉ ra cách thoát. */
   lasting: boolean
   newerSchema: boolean
 }
@@ -37,17 +37,17 @@ export interface ConstraintReader {
 }
 
 export interface ConstraintReaderOptions {
-  /** The whole read, retries included. */
+  /** Toàn bộ lần đọc, kể cả các lần retry. */
   deadlineMs?: number
-  /** Passing errors are retried while the first one is younger than this. */
+  /** Lỗi tạm thời được retry khi lỗi đầu tiên còn mới hơn khoảng này. */
   retryWindowMs?: number
-  /** How long one open waits for another window's lock. */
+  /** Một lần mở chờ khóa của cửa sổ khác bao lâu. */
   busyTimeoutMs?: number
 }
 
 /**
- * Test seam (spyOn). bun:sqlite is synchronous and cannot be cut short, so an asynchronous look at the
- * file comes first: a drive that is not ready hangs here, where the deadline applies.
+ * Điểm nối cho test (spyOn). bun:sqlite là đồng bộ và không thể cắt ngang, nên một lần xem bất đồng bộ
+ * vào file được thực hiện trước: ổ đĩa chưa sẵn sàng sẽ treo ở đây, nơi deadline có hiệu lực.
  */
 export const constraintDisk = {
   async probe(file: string): Promise<"missing" | "present"> {
@@ -66,7 +66,7 @@ const BUSY_TIMEOUT_MS = 100
 
 const LASTING_KINDS = new Set(["newer_schema", "not_a_store", "corrupt"])
 
-/** Same words the notebook uses for the model. */
+/** Cùng câu chữ mà notebook dùng cho model. */
 const STORE_REASON: Record<string, string> = {
   newer_schema: "kho do phiên bản OpenTrading mới hơn tạo",
   not_a_store: "file không phải kho memory của OpenTrading",
@@ -75,7 +75,7 @@ const STORE_REASON: Record<string, string> = {
   open_failed: "không mở được file kho",
 }
 
-/** A disk error worth a retry, or the store busy with another window's write. */
+/** Lỗi đĩa đáng để retry, hoặc kho dữ liệu đang bận vì cửa sổ khác đang ghi. */
 export const isPassing = (error: unknown) => (error instanceof MemoryStoreError ? error.kind === "busy" : isPassingCode(error))
 
 export function failureOf(file: string, error: unknown, deadlineMs: number): SourceFailure {
@@ -100,7 +100,7 @@ export function createConstraintReader(file: string, opts: ConstraintReaderOptio
     const store = openStoreReadOnly(file, { busyTimeoutMs })
     if (store.state !== "open") return { state: "none" }
     try {
-      // The policy table decides what each role reads; only the constraints are taken from it here.
+      // Bảng chính sách quyết định mỗi vai trò đọc gì; ở đây chỉ lấy các ràng buộc từ nó.
       const lines = store.gate
         .read(role, "system")
         .filter((item) => item.kind === "constraint")

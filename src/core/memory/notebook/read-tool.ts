@@ -3,9 +3,9 @@ import { z } from "zod"
 import type { ToolDef } from "../../tools/types"
 
 /**
- * memory_read: the model's only memory tool, and it only reads. Three ways of asking, one per call: a
- * subject's current thesis (with its detail), a lesson by number, or lessons by keyword. Nothing in the
- * notebook can be written, changed or proposed through it.
+ * memory_read: tool memory duy nhất của model, và nó chỉ đọc. Ba cách hỏi, mỗi lần gọi một cách: luận điểm
+ * hiện tại của một đối tượng (kèm chi tiết), một bài học theo số, hoặc các bài học theo từ khóa. Không gì trong
+ * notebook có thể được ghi, sửa hay đề xuất qua nó.
  */
 
 export interface MemoryReadInput {
@@ -15,8 +15,8 @@ export interface MemoryReadInput {
 }
 
 /**
- * What the provider answers each way of asking with; every answer is text, never an exception. `messages`
- * is what the model sees at this step (old tool results pruned): a version already in view is not sent again.
+ * Những gì provider trả lời cho mỗi cách hỏi; mọi câu trả lời đều là văn bản, không bao giờ là exception. `messages`
+ * là những gì model thấy ở bước này (các tool result cũ đã bị lược bớt): một phiên bản đã trong tầm nhìn sẽ không được gửi lại.
  */
 export interface NotebookReads {
   readSubject(name: string, messages?: readonly ModelMessage[]): string

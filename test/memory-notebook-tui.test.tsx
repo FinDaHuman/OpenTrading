@@ -10,7 +10,7 @@ import { HPG_BLOCK_V3, seedExample, LESSON_7 } from "./helpers/memory-notebook"
 import { testClock } from "./helpers/memory-store"
 import { renderedFrame, until } from "./helpers/tui"
 
-// Config, the store and sessions go to a scratch home, never ~/.opentrading; no network.
+// Config, store và session được đưa vào một thư mục home nháp, không bao giờ vào ~/.opentrading; không có mạng.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-notebook-tui-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -54,15 +54,15 @@ let runtime: Runtime | undefined
 const opened: { close(): void }[] = []
 
 beforeEach(async () => {
-  // memory is reset too: a test that switched cards or memory must not carry over to the next one.
+  // memory cũng được reset: một test đã chuyển đổi thẻ hoặc memory không được mang sang test kế tiếp.
   await saveConfig({ provider: "groq", model: "m", update: { check: false }, memory: undefined })
 })
 afterEach(async () => {
   setup?.renderer.destroy()
   setup = undefined
   if (runtime) {
-    // A memory choice picked in /config may still be applying (a test that timed out leaves it running):
-    // closed first, the store would open after this and hold memory.db for every later test (EBUSY).
+    // Một lựa chọn memory chọn trong /config có thể vẫn đang được áp dụng (một test bị timeout để nó tiếp tục chạy):
+    // nếu đóng trước, store sẽ mở sau đó và giữ memory.db cho mọi test về sau (EBUSY).
     await memorySettingsSettled(runtime)
     closeMemory(runtime)
     switchMemory(runtime, new NoopMemory())
@@ -72,7 +72,7 @@ afterEach(async () => {
   for (const s of opened.splice(0)) s.close()
   resetNotifications()
   setState({ dialog: undefined, lines: [] })
-  // Nothing may still hold the store: removing it fails on Windows otherwise.
+  // Không gì được phép còn giữ store: nếu không, việc xoá nó sẽ thất bại trên Windows.
   for (const name of readdirSync(home).filter((n) => n.startsWith("memory.db"))) rmSync(path.join(home, name))
 })
 afterAll(async () => {
@@ -82,7 +82,7 @@ afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-/** Another window's connection to the store, seeded with the spec's example. */
+/** Kết nối của một cửa sổ khác tới store, được seed với ví dụ của spec. */
 function otherWindow() {
   const store = openMemoryStore(STORE, { now: testClock(new Date("2026-10-20T03:00:00.000Z")).now })
   opened.push(store)
@@ -90,8 +90,8 @@ function otherWindow() {
 }
 
 /**
- * The first rendered frame that has `text`. Always renders first (a check such as "no longer shows X" must not
- * pass on the empty frame before any render) and fails on timeout instead of returning the last frame.
+ * Frame đầu tiên được render có chứa `text`. Luôn render trước (một check như "không còn hiển thị X" không được
+ * qua trên frame rỗng trước mọi lượt render) và thất bại khi timeout thay vì trả về frame cuối cùng.
  */
 const frameWith = (text: string | ((f: string) => boolean)) => renderedFrame(setup!, text)
 async function openConfig(runtimeHome = home) {
@@ -100,12 +100,12 @@ async function openConfig(runtimeHome = home) {
   setup = await testRender(() => <ConfigDialog runtime={runtime!} />, { width: 110, height: 40 })
   await frameWith("Cài đặt")
 }
-/** Memory is the first row of /config: enter opens its choices; type to filter, enter to pick. */
+/** Memory là dòng đầu tiên của /config: enter mở các lựa chọn của nó; gõ để lọc, enter để chọn. */
 async function chooseMemory(filter: string) {
   setup!.mockInput.pressEnter()
   await frameWith("Sổ ghi nhớ")
   await setup!.mockInput.typeText(filter)
-  // Wait for the filter: the other choice's hint is gone.
+  // Chờ bộ lọc: gợi ý của lựa chọn kia đã biến mất.
   await frameWith((f) => !f.includes(filter.startsWith("tat") ? "ràng buộc, luận điểm, bài học" : "không dùng memory"))
   setup!.mockInput.pressEnter()
 }
@@ -205,7 +205,7 @@ describe("/config: memory choices", () => {
     expect(state.notification?.level).toBe("error")
     expect(state.notification?.text).toContain("mới hơn")
     expect(state.notification?.text).toContain("chọn lại «Sổ ghi nhớ» trong /config")
-    // No "not loaded" sentence any more: a turn is held before any request (memory/binding).
+    // Không còn câu "not loaded" nữa: một lượt bị giữ lại trước mọi request (memory/binding).
     expect(runtime!.memory.instructions?.()).toBe(promptFile("memory")!)
   })
 })
@@ -321,7 +321,7 @@ describe("/memory with the notebook", () => {
     await openMemory()
     await frameWith("Quyết định")
     await openEntry("Mua HPG", "Lý do:")
-    // Deleting a decision touches only its own table; listing again reads constraints and fails.
+    // Xoá một decision chỉ chạm vào bảng của riêng nó; liệt kê lại sẽ đọc các ràng buộc và thất bại.
     const raw = new Database(STORE)
     raw.run("DROP TABLE constraint_versions")
     raw.close(true)
@@ -351,7 +351,7 @@ describe("/memory with the notebook", () => {
     setup!.mockInput.pressArrow("left")
     await until(() => state.memoryTab === "notebook")
     await frameWith("Quyết định")
-    // Esc on a tab other than the notebook closes /memory too.
+    // Esc trên một tab khác tab notebook cũng đóng /memory.
     setup!.mockInput.pressArrow("left")
     await until(() => state.memoryTab === "cards")
     setup!.mockInput.pressEscape()
@@ -372,7 +372,7 @@ describe("/memory with the notebook", () => {
     expect(state.memoryTab).toBe("notebook")
     expect(f).toContain("Xoá luận điểm này")
     setup!.mockInput.pressEscape()
-    // Wait for each view: two Esc sent together arrive as one Alt+Esc.
+    // Chờ từng view: hai lần Esc gửi cùng lúc sẽ tới như một Alt+Esc.
     await frameWith((f) => f.includes("Hưởng lợi từ đầu tư công") && !f.includes("Xoá luận điểm này"))
     setup!.mockInput.pressEscape()
     await frameWith("ctrl+x xuất Markdown")
@@ -397,7 +397,7 @@ describe("/memory with the notebook", () => {
     await frameWith("không dùng memory")
     setup!.mockInput.pressEnter()
     await until(() => runtime!.memory.id === "none")
-    // The notebook tab reads the runtime's memory again.
+    // Tab notebook đọc lại memory của runtime.
     setup!.mockInput.pressArrow("left")
     await frameWith("Memory đang tắt")
     await saveConfig({ memory: { provider: "notebook", cards: true } })
@@ -412,7 +412,7 @@ describe("/memory with the notebook", () => {
   })
 })
 
-// ── Spec 006: masking in the open conversation, on resume, on export ─────────────────────────────
+// ── Spec 006: che trong cuộc hội thoại đang mở, khi resume, khi export ─────────────────────────────
 
 describe("masking memory blocks (spec 006)", () => {
   const session = () => import("../src/tui/session")
@@ -428,7 +428,7 @@ describe("masking memory blocks (spec 006)", () => {
     createdAt: "2026-10-20T03:00:00.000Z",
   })
   const MARK7 = "Dùng P/B và ROE"
-  /** A turn whose memory_read result is lesson #7, and one whose reminder carries HPG version 3. */
+  /** Một lượt có kết quả memory_read là lesson #7, và một lượt có lời nhắc mang HPG phiên bản 3. */
   const readTurn = (): ModelMessage[] => [
     { role: "user", content: "Bài học định giá ngân hàng?" },
     { role: "assistant", content: [{ type: "tool-call", toolCallId: "c1", toolName: "memory_read", input: { lesson: 7 } }] },
@@ -445,7 +445,7 @@ describe("masking memory blocks (spec 006)", () => {
       .filter((l) => l.includes('"type":"redact"'))
       .map((l) => JSON.parse(l))
 
-  /** A runtime with memory off (nothing holds memory.db), a fresh session holding `turns`, written to disk. */
+  /** Một runtime tắt memory (không gì giữ memory.db), một session mới chứa `turns`, được ghi xuống đĩa. */
   async function sessionWith(turns: ModelMessage[][]) {
     const s = await session()
     runtime = initRuntime({ home, skills: () => [] })
@@ -509,7 +509,7 @@ describe("masking memory blocks (spec 006)", () => {
     await s.redactOpen(runtime!.redaction)
     expect(JSON.stringify(state.history)).toContain(MARK7)
     setState({ compacting: false, streaming: false })
-    // No network: the summary fails, but the masking at its start has happened.
+    // Không có mạng: bản tóm tắt thất bại, nhưng việc che ở đầu quá trình đó đã diễn ra.
     await compact(runtime!, "manual")
     expect(JSON.stringify(state.history)).not.toContain(MARK7)
     await s.redactOpen(runtime!.redaction)
@@ -570,7 +570,7 @@ describe("masking memory blocks (spec 006)", () => {
     renameSync(STORE, `${STORE}.away`)
     await s.resumeSession(runtime!, id)
     expect(state.lines.some((l) => "text" in l && l.text === "Không tìm thấy kho memory; các khối memory trong phiên này tạm được che cho tới khi có lại kho.")).toBe(true)
-    // The history keeps the blocks: each request is held by the turn itself.
+    // Lịch sử giữ các block: mỗi request bị chính lượt đó giữ lại.
     expect(JSON.stringify(state.history)).toContain(MARK7)
     await s.currentSession().flush()
     expect((await readFile(file)).equals(before)).toBe(true)
@@ -619,13 +619,13 @@ describe("masking memory blocks (spec 006)", () => {
 
   test("/export with blocks it cannot vouch for: the held notice, once per state, as on resume", async () => {
     const heldCount = (start: string) => state.lines.filter((l) => "text" in l && l.text.startsWith(start)).length
-    // No store at all.
+    // Hoàn toàn không có store.
     const { s } = await sessionWith([readTurn()])
     const out = await s.transcriptOfCurrent(runtime!)
     expect(out!.text).not.toContain(MARK7)
     await s.transcriptOfCurrent(runtime!)
     expect(heldCount("Không tìm thấy kho memory;")).toBe(1)
-    // A store whose #7 has other content (re-created the same day).
+    // Một store có #7 mang nội dung khác (được tạo lại trong cùng ngày).
     const fresh = otherWindow()
     for (let i = 1; i <= 7; i++) fresh.writer.addLesson({ title: `Bài ${i}`, summary: "Khác hẳn" })
     await s.transcriptOfCurrent(runtime!)

@@ -2,22 +2,22 @@ import { inflateRawSync } from "node:zlib"
 import { DOMParser } from "linkedom"
 
 /**
- * Excel (.xlsx) and Word (.docx) as text for read_file: broker statements and financial
- * reports often come as one of these. Both are ZIP files of XML; a small ZIP reader (stored
- * and deflated entries, no ZIP64, no encryption) and linkedom's XML parser are enough, so no
- * new dependency. Formulas show their last computed value; dates stay Excel serial numbers
- * unless the cell is typed as a date string; numbers are shown to 15 significant digits, as
- * Excel does (the stored double 0.30000000000000004 is the 0.3 the user sees).
- * Everything runs synchronously, so entries are capped by what they actually inflate to (a
- * crafted file can lie about its declared size) and only the sheet asked for is parsed.
+ * Excel (.xlsx) và Word (.docx) dưới dạng văn bản cho read_file: sao kê môi giới và báo cáo
+ * tài chính thường ở một trong hai dạng này. Cả hai đều là file ZIP chứa XML; một bộ đọc ZIP nhỏ (entry stored
+ * và deflated, không ZIP64, không mã hoá) cùng XML parser của linkedom là đủ, nên không cần
+ * dependency mới. Công thức hiển thị giá trị tính gần nhất; ngày giữ dạng số serial của Excel
+ * trừ khi ô được định kiểu là chuỗi ngày; số được hiển thị tới 15 chữ số có nghĩa, như
+ * Excel làm (số double lưu trữ 0.30000000000000004 chính là 0.3 mà người dùng thấy).
+ * Mọi thứ chạy đồng bộ, nên các entry bị giới hạn theo kích thước thực khi giải nén (một
+ * file cố ý tạo ra có thể khai man kích thước khai báo) và chỉ sheet được yêu cầu mới được parse.
  */
 
 export const MAX_ENTRY_BYTES = 32 * 1024 * 1024
 
-/** The files inside a ZIP, read lazily by name; an entry inflating past `maxEntry` throws. */
+/** Các file bên trong một ZIP, đọc lười theo tên; entry giải nén vượt `maxEntry` sẽ throw. */
 export function readZip(bytes: Uint8Array, maxEntry = MAX_ENTRY_BYTES): Map<string, () => Uint8Array> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  // End of central directory: scan back over a comment of at most 64 KB.
+  // End of central directory: quét ngược qua phần comment tối đa 64 KB.
   let eocd = -1
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65_535); i--) {
     if (view.getUint32(i, true) === 0x06054b50) {
@@ -66,9 +66,9 @@ export function readZip(bytes: Uint8Array, maxEntry = MAX_ENTRY_BYTES): Map<stri
 const xml = (bytes: Uint8Array) => new DOMParser().parseFromString(new TextDecoder("utf-8").decode(bytes), "text/xml")
 const byTag = (node: { getElementsByTagName(n: string): ArrayLike<Element> }, tag: string): Element[] => Array.from(node.getElementsByTagName(tag))
 
-// OOXML names elements by namespace URI; the prefix is the writer's choice (`<x:sheet>` from
-// some exporters, `<sheet>` from Excel). linkedom does not resolve namespaces, so the prefix
-// bound to each URI is read from the root element, where OOXML writers declare them.
+// OOXML đặt tên phần tử theo namespace URI; prefix do bên ghi tự chọn (`<x:sheet>` từ
+// một số công cụ xuất, `<sheet>` từ Excel). linkedom không phân giải namespace, nên prefix
+// gắn với mỗi URI được đọc từ phần tử gốc, nơi các bên ghi OOXML khai báo chúng.
 const NS = {
   sheet: "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
   rel: "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
@@ -76,7 +76,7 @@ const NS = {
   word: "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
 }
 
-/** Qualified-name maker for `uri` in `doc`: the declared prefix, else the usual one. */
+/** Hàm tạo tên đầy đủ (qualified name) cho `uri` trong `doc`: prefix đã khai báo, nếu không thì prefix thông thường. */
 function names(doc: { documentElement?: { attributes: ArrayLike<{ name: string; value: string }> } | null } | undefined, uri: string, usual: string): (local: string) => string {
   let prefix = usual
   for (const attr of Array.from(doc?.documentElement?.attributes ?? [])) {
@@ -89,14 +89,14 @@ function names(doc: { documentElement?: { attributes: ArrayLike<{ name: string; 
   return (local) => (prefix ? `${prefix}:${local}` : local)
 }
 
-/** A one-line cell: paragraphs and line breaks as `<br>` (the GFM way to break inside a table cell). */
+/** Một ô trên một dòng: đoạn văn và ngắt dòng thành `<br>` (cách của GFM để xuống dòng trong ô bảng). */
 const cellText = (parts: string[]) =>
   parts
     .map((p) => p.replace(/\|/g, "\\|").replace(/\s*\n\s*/g, "<br>").replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("<br>")
 
-/** Largest length without spreading into Math.max (a million rows overflow the call stack). */
+/** Độ dài lớn nhất mà không spread vào Math.max (một triệu dòng sẽ tràn call stack). */
 export function maxLength(rows: readonly { length: number }[]): number {
   let max = 0
   for (const r of rows) if (r.length > max) max = r.length
@@ -111,21 +111,21 @@ function part(files: Map<string, () => Uint8Array>, name: string) {
 // ── xlsx ───────────────────────────────────────────────────────────────────
 
 export interface Workbook {
-  /** Every sheet with its row count (counted without parsing the other sheets). */
+  /** Mọi sheet cùng số dòng của nó (đếm mà không parse các sheet khác). */
   sheets: { name: string; rows: number }[]
-  /** The sheet that was read. */
+  /** Sheet đã được đọc. */
   index: number
   rows: string[][]
 }
 
-/** A stored double as Excel shows it: 15 significant digits, no trailing zeros. */
+/** Số double lưu trữ theo cách Excel hiển thị: 15 chữ số có nghĩa, không có số 0 thừa ở cuối. */
 export function excelNumber(v: string): string {
   const n = Number(v)
   if (v.trim() === "" || !Number.isFinite(n)) return v
   return String(Number(n.toPrecision(15)))
 }
 
-/** "C12" → column index 2. */
+/** "C12" → chỉ số cột 2. */
 function columnOf(ref: string) {
   let n = 0
   for (const ch of ref.replace(/\d+$/, "").toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64)
@@ -133,9 +133,9 @@ function columnOf(ref: string) {
 }
 
 /**
- * One sheet's cells as text (shared strings resolved, inline strings, booleans), chosen by exact
- * name, else by 1-based number (default the first); the others are listed with their row counts.
- * Throws "không có sheet" with the list when `pick` matches none.
+ * Các ô của một sheet dưới dạng văn bản (đã phân giải shared string, inline string, boolean), chọn theo đúng
+ * tên, nếu không thì theo số thứ tự bắt đầu từ 1 (mặc định là sheet đầu); các sheet khác được liệt kê kèm số dòng.
+ * Throw "không có sheet" kèm danh sách khi `pick` không khớp sheet nào.
  */
 export function readXlsx(bytes: Uint8Array, pick?: string, maxEntry = MAX_ENTRY_BYTES): Workbook {
   const files = readZip(bytes, maxEntry)
@@ -163,7 +163,7 @@ export function readXlsx(bytes: Uint8Array, pick?: string, maxEntry = MAX_ENTRY_
   }
   const sheets = entries.map((e) => ({ name: e.name, rows: (raw(e.path).match(/<([\w.-]+:)?row[\s>]/g) ?? []).length }))
   const want = pick?.trim()
-  // A sheet named "2026" is that sheet, not the 2026th: an exact name wins over a number.
+  // Sheet tên "2026" là chính sheet đó, không phải sheet thứ 2026: tên khớp chính xác thắng số thứ tự.
   const byName = want ? entries.findIndex((e) => e.name.trim().toLowerCase() === want.toLowerCase()) : -1
   const index = !want ? 0 : byName >= 0 ? byName : /^\d+$/.test(want) ? Number(want) - 1 : -1
   if (!entries[index]) throw new Error(`no sheet "${want}". Sheets: ${entries.map((e, i) => `${i + 1}. ${e.name}`).join(" · ")}`)
@@ -199,7 +199,7 @@ export const toCsvRow = (cells: string[]) => cells.map(csvCell).join(",")
 
 type W = (local: string) => string
 
-/** A paragraph's text in order: runs, tabs and line breaks. */
+/** Văn bản của một đoạn theo thứ tự: các run, tab và ngắt dòng. */
 function textOf(node: Element, w: W): string {
   let out = ""
   for (const child of Array.from(node.children)) {
@@ -221,7 +221,7 @@ function paragraph(p: Element, w: W): string {
   return text
 }
 
-/** A cell's paragraphs, each kept apart: "100" and "200" must not read as 100200. */
+/** Các đoạn của một ô, mỗi đoạn tách riêng: "100" và "200" không được đọc thành 100200. */
 function cellParagraphs(tc: Element, w: W): string[] {
   const out: string[] = []
   const walk = (node: Element) => {
@@ -242,7 +242,7 @@ function table(tbl: Element, w: W): string {
   return [line(rows[0]!), `|${" --- |".repeat(width)}`, ...rows.slice(1).map(line)].join("\n")
 }
 
-/** The document body as markdown: headings, list items, paragraphs, tables. */
+/** Phần thân tài liệu dưới dạng markdown: tiêu đề, mục danh sách, đoạn văn, bảng. */
 export function readDocx(bytes: Uint8Array, maxEntry = MAX_ENTRY_BYTES): string {
   const files = readZip(bytes, maxEntry)
   const doc = part(files, "word/document.xml")
@@ -251,7 +251,7 @@ export function readDocx(bytes: Uint8Array, maxEntry = MAX_ENTRY_BYTES): string 
   const body = byTag(doc, w("body"))[0]
   if (!body) return ""
   const blocks: string[] = []
-  // Content controls (w:sdt: templates, a table of contents) hold paragraphs and tables too.
+  // Content control (w:sdt: template, mục lục) cũng chứa đoạn văn và bảng.
   const walk = (node: Element) => {
     for (const child of Array.from(node.children)) {
       if (child.tagName === w("p")) blocks.push(paragraph(child, w))

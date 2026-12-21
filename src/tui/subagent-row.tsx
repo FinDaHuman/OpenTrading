@@ -8,17 +8,17 @@ import { truncate } from "./ui/text"
 import { useSpinner } from "./ui/clock"
 
 /**
- * Subagents in the transcript, after Claude Code's Agent tool rows: the spawn_subagent calls
- * of one model step form one block.
+ * Các subagent trong transcript, theo kiểu các dòng Agent tool của Claude Code: các lời gọi spawn_subagent
+ * của một bước model tạo thành một khối.
  *
  *   ● Chạy 3 subagent…
  *     ├─ nghien-cuu (Định giá FPT) · 4 tool · 12,3k token
  *     │  ⎿ mcp__opentrading__valuation_run(FPT)
  *     └─ nghien-cuu (Định giá ELC) · đang chờ slot (10/10)
  *
- * That is the ctrl+o view. Collapsed, a block is one line ("● Chạy 3 subagent… · ↓ để quản lý",
- * "● nghien-cuu (Định giá FPT) · xong · 4 tool · 12k token · 53s"), plus failures and notices:
- * what each agent does right now is on the panel under the prompt (agent-panel.tsx).
+ * Đó là view ctrl+o. Khi thu gọn, một khối là một dòng ("● Chạy 3 subagent… · ↓ để quản lý",
+ * "● nghien-cuu (Định giá FPT) · xong · 4 tool · 12k token · 53s"), cùng các lỗi và thông báo:
+ * việc mỗi agent đang làm lúc này nằm trên panel dưới prompt (agent-panel.tsx).
  */
 
 type ToolLine = Extract<Line, { kind: "tool" }>
@@ -27,7 +27,7 @@ export const isSpawn = (line: Line | undefined): line is ToolLine => line?.kind 
 
 const sameGroup = (a: Line | undefined, b: Line | undefined) => isSpawn(a) && isSpawn(b) && a.step !== undefined && a.step === b.step
 
-/** The spawn calls rendered together with the one at `index`. */
+/** Các lời gọi spawn được render cùng với lời gọi tại `index`. */
 function groupAt(index: number): ToolLine[] {
   let start = index
   while (start > 0 && sameGroup(state.lines[start - 1], state.lines[start])) start--
@@ -49,7 +49,7 @@ interface AgentInfo {
   durationMs?: number
   error?: string
   notice?: string
-  /** Label of the call it is making now. */
+  /** Nhãn của lời gọi mà nó đang thực hiện. */
   current?: string
   waitingApproval: boolean
   prompt?: string
@@ -60,7 +60,7 @@ interface AgentInfo {
 
 const TRAILER_STATUS: Record<string, AgentStatus> = { xong: "completed", lỗi: "failed", "đã dừng": "stopped", done: "completed", failed: "failed", stopped: "stopped" }
 
-/** What a row shows: the live view when this session started the agent, else the stored result. */
+/** Thứ một dòng hiển thị: view trực tiếp khi session này đã khởi động agent, nếu không thì kết quả đã lưu. */
 function infoFor(line: ToolLine): AgentInfo {
   const view = Object.values(state.agents).find((a) => a.parentCallId === line.callId)
   const report = line.status === "ok" && line.output ? stripTrailer(line.output) : undefined
@@ -75,17 +75,17 @@ function infoFor(line: ToolLine): AgentInfo {
       durationMs: view.endedAt !== undefined ? view.endedAt - (view.startedAt ?? view.createdAt) : undefined,
       error: view.error ?? (line.status === "error" ? line.output : undefined),
       notice: view.notice,
-      // The tool running now, else the last one (Claude Code and opencode keep it between calls).
+      // Tool đang chạy lúc này, nếu không thì tool cuối cùng (Claude Code và opencode giữ nó giữa các lời gọi).
       current: (view.tools.findLast((t) => t.status === "running") ?? view.tools.at(-1))?.label,
       waitingApproval: state.approvals.some((r) => r.agent?.id === view.id),
       prompt: view.prompt,
       tools: view.tools,
-      // A background call's own output is only "started"; the report is the agent's text.
+      // Output riêng của một lời gọi nền chỉ là "started"; báo cáo là văn bản của agent.
       report: background ? view.text || undefined : report,
       background,
     }
   }
-  // Resumed session (or a call that never started): label "type(description)" plus the trailer.
+  // Session được resume (hoặc lời gọi chưa từng bắt đầu): nhãn "type(description)" cộng phần đuôi.
   const named = /^([a-z0-9-]+)\((.*)\)$/s.exec(line.label)
   const trailer = parseTrailer(line.output)
   const status: AgentStatus =
@@ -113,7 +113,7 @@ function stats(info: AgentInfo) {
   return `${bg} · ${info.toolCount ?? 0} tool · ${fmtTokens(info.tokens ?? 0)} token`
 }
 
-/** The line under an agent: what it is doing, or how it ended. */
+/** Dòng dưới một agent: nó đang làm gì, hoặc nó đã kết thúc ra sao. */
 function statusLine(info: AgentInfo): { text: string; fg: string } | undefined {
   switch (info.status) {
     case "queued":
@@ -121,7 +121,7 @@ function statusLine(info: AgentInfo): { text: string; fg: string } | undefined {
     case "running":
       if (info.waitingApproval) return { text: "Đang chờ bạn xác nhận…", fg: color.tham }
       if (info.current) return { text: info.current, fg: color.tx3 }
-      // "Starting" only before anything happened; after a model step it is thinking.
+      // "Starting" chỉ trước khi có gì xảy ra; sau một bước model thì nó đang suy nghĩ.
       return { text: (info.tokens ?? 0) > 0 ? "Đang suy nghĩ…" : "Đang khởi động…", fg: color.tx3 }
     case "completed": {
       const parts = [
@@ -138,7 +138,7 @@ function statusLine(info: AgentInfo): { text: string; fg: string } | undefined {
   }
 }
 
-/** A fixed, unselectable prefix and one line of text. */
+/** Một tiền tố cố định, không chọn được, và một dòng văn bản. */
 function Prefixed(props: { prefix: string; text: string; fg: string; bold?: boolean }) {
   return (
     <box flexDirection="row" height={1}>
@@ -152,7 +152,7 @@ function Prefixed(props: { prefix: string; text: string; fg: string; bold?: bool
   )
 }
 
-/** ctrl+o: the brief, the child's calls, its report. */
+/** ctrl+o: bản giao việc, các lời gọi của agent con, báo cáo của nó. */
 function Details(props: { info: AgentInfo; prefix: string; width: number }) {
   const room = () => Math.max(10, props.width - props.prefix.length)
   const lines = (text: string) => text.replace(/\r\n/g, "\n").trimEnd().split("\n")
@@ -187,7 +187,7 @@ function Details(props: { info: AgentInfo; prefix: string; width: number }) {
   )
 }
 
-/** "xong · 4 tool · 12k token · 53s": how one agent ended, for a collapsed header. */
+/** "xong · 4 tool · 12k token · 53s": một agent đã kết thúc ra sao, cho header thu gọn. */
 function ended(info: AgentInfo): string {
   const word = info.status === "failed" ? "lỗi" : info.status === "stopped" ? "đã dừng" : "xong"
   const parts = [
@@ -208,7 +208,7 @@ export function SubagentRow(props: { line: ToolLine; index: number; width: numbe
   const infos = createMemo(() => (first() ? group().map(infoFor) : []))
   const running = () => (single() ? active(info().status) : infos().some((i) => active(i.status)))
   const frame = useSpinner(running)
-  /** ctrl+o: the full tree. Otherwise one line: the live view is the panel under the prompt. */
+  /** ctrl+o: toàn bộ cây. Nếu không thì một dòng: view trực tiếp là panel dưới prompt. */
   const expanded = () => state.expandTools
 
   const headerGlyph = () => (running() ? frame() : "●")
@@ -235,7 +235,7 @@ export function SubagentRow(props: { line: ToolLine; index: number; width: numbe
   const under = () => (single() ? "  ⎿  " : last() ? "     ⎿ " : "  │  ⎿ ")
   const detailPrefix = () => (single() ? "     " : last() ? "       " : "  │    ")
   const status = () => statusLine(info())
-  /** Collapsed, only a failure says more than the header. */
+  /** Khi thu gọn, chỉ một lỗi mới nói nhiều hơn header. */
   const failure = () => (info().status === "failed" ? `${single() ? "" : `${info().type} (${info().description}): `}Lỗi: ${info().error ?? "không rõ"}` : undefined)
 
   return (

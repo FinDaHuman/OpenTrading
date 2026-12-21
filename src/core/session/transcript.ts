@@ -6,20 +6,20 @@ import { splitNotices, type ParsedNotice } from "../subagents/notification"
 import { attachedFromTag, attachmentsOf, isAttachmentText, type AttachedFile } from "../mentions"
 
 /**
- * Rebuild a UI-neutral transcript from stored model messages, so a resumed session looks the
- * same as when it was written: user text (without reminder blocks), assistant text, and one
- * item per tool call with its result.
+ * Dựng lại một transcript trung lập với UI từ các message model đã lưu, để session được resume trông
+ * giống như lúc được ghi: văn bản của người dùng (không có các khối reminder), văn bản của assistant, và một
+ * mục cho mỗi tool call cùng kết quả của nó.
  */
 export type TranscriptItem =
-  /** `files`: what the user @-attached, rebuilt from the attachment tags. */
+  /** `files`: những gì người dùng đã đính kèm bằng @, dựng lại từ các thẻ đính kèm. */
   | { kind: "user"; text: string; files?: AttachedFile[] }
   | { kind: "assistant"; text: string }
   | { kind: "tool"; callId: string; name: string; input: unknown; ok: boolean; output: string }
-  /** The history was compacted here; `text` is the summary that replaced what came before. */
+  /** Lịch sử đã được compaction tại đây; `text` là phần tóm tắt thay cho những gì có trước đó. */
   | { kind: "compact"; text: string }
-  /** A background subagent's result was delivered here. */
+  /** Kết quả của một subagent chạy nền đã được giao tại đây. */
   | ({ kind: "agent-notice" } & ParsedNotice)
-  /** What the harness did to the turn, kept on its messages (todos.ts harnessMarks). */
+  /** Những gì harness đã làm với lượt, được giữ trên các message của nó (todos.ts harnessMarks). */
   | { kind: "note"; text: string }
 
 function outputText(output: unknown): { ok: boolean; text: string } {
@@ -31,7 +31,7 @@ function outputText(output: unknown): { ok: boolean; text: string } {
         ? (o.value as { type: string; text?: string }[]).map((p) => (p.type === "text" ? p.text : "[ảnh]")).join("\n")
         : JSON.stringify(o?.value ?? output, null, 2)
   const ok = !String(o?.type ?? "").startsWith("error")
-  // Sessions saved before errors were cleaned carry the SDK's "AI_…Error: Error: …" prefixes.
+  // Các session được lưu trước khi lỗi được làm sạch mang các tiền tố "AI_…Error: Error: …" của SDK.
   return { ok, text: ok ? text : toolErrorText(text) }
 }
 

@@ -25,7 +25,7 @@ const ws = () => new Workspace(project, env)
 const ctx = () => ({ signal: new AbortController().signal, callId: "c" })
 const text = (r: string | ToolResult) => (typeof r === "string" ? r : r.output)
 
-// ── path safety ────────────────────────────────────────────────────────────
+// ── an toàn đường dẫn ──────────────────────────────────────────────────────
 
 test("secret paths: key files of OpenTrading, credential folders, .env (not templates), key files by name", () => {
   expect(secretReason(path.join(data, "auth.json"), env)).toContain("auth.json")
@@ -99,13 +99,13 @@ test("workspace membership resolves symlinks (a link inside pointing outside is 
   try {
     symlinkSync(outside, link, "junction")
   } catch {
-    return // no symlink rights on this machine
+    return // máy này không có quyền tạo symlink
   }
   expect(ws().contains(path.join(link, "x.md"))).toBe(false)
   expect(ws().contains(path.join(project, "real.md"))).toBe(true)
 })
 
-// ── text helpers ───────────────────────────────────────────────────────────
+// ── các hàm hỗ trợ text ────────────────────────────────────────────────────
 
 test("text round-trips UTF-16LE (PowerShell 5.1), UTF-8 BOM and CRLF; binaries are detected", () => {
   const vi = "Lợi nhuận quý 3\r\ntăng 12%\r\n"
@@ -138,7 +138,7 @@ test("read_file numbers lines, pages with offset/limit and records what was read
   expect(part).toContain("10\tdòng 10")
   expect(part).not.toContain("15\tdòng 15")
   expect(part).toContain("offset=15")
-  // A partial read of unchanged bytes keeps the earlier full read.
+  // Một lần đọc một phần các byte không đổi vẫn giữ lần đọc toàn bộ trước đó.
   expect(state.get(file)?.full).toBe(true)
   const fresh = new FileState()
   await readFileTool(ws(), fresh).execute({ path: file, offset: 2 }, ctx())
@@ -222,12 +222,12 @@ test("reading a key file asks first, per exact path, and never offers 'always'",
   const tool = readFileTool(ws())
   expect(tool.askFor?.({ path: path.join(data, "auth.json") })).toBe(`secret:${path.join(data, "auth.json")}`)
   expect(tool.askFor?.({ path: path.join(project, "ghi-chu.md") })).toBeUndefined()
-  // UNC exists on Windows only (on POSIX a backslash is an ordinary file-name character).
+  // UNC chỉ có trên Windows (trên POSIX dấu gạch chéo ngược là một ký tự bình thường trong tên file).
   if (process.platform === "win32") expect(tool.askFor?.({ path: "\\\\fileserver\\share\\bctc.pdf" })).toStartWith("unc:")
-  // Headless: nobody to ask, so the read never happens.
+  // Headless: không có ai để hỏi, nên việc đọc không bao giờ xảy ra.
   const gate = new PermissionGate({ load: async () => [], save: async () => {} })
   await expect(runTool(tool, { path: path.join(data, "auth.json") }, ctx(), new RwLock(), gate)).rejects.toThrow("needs the user's confirmation")
-  // "always" on a key file is downgraded to the session, nothing is saved.
+  // "always" trên một key file bị hạ xuống mức session, không có gì được lưu.
   let saved = 0
   const ui = new PermissionGate({ load: async () => [], save: async () => void saved++ })
   ui.interactive = true
@@ -351,19 +351,19 @@ test("read scope: network paths (also via file://), odd Windows spellings and sy
   expect(readScope(w32`C:\Users\RUNNER~1\AppData\Local\Temp\a.txt`, win)).toBeUndefined()
   expect(readScope(w32`C:\Users\ban\.ssh`, win)).toStartWith("secret:")
   expect(readScope(w32`D:\Dau-tu\ghi-chu.md`, win)).toBeUndefined()
-  // file://server/share and \\server\share resolve to a UNC path before the check (Windows).
+  // file://server/share và \\server\share được phân giải thành đường dẫn UNC trước khi kiểm tra (Windows).
   const w = ws()
   if (process.platform === "win32") {
     expect(readFileTool(w).askFor?.({ path: "file://srv/share/x.pdf" })).toStartWith("unc:")
     expect(grepFilesTool(w).askFor?.({ pattern: "x", path: w32`\\srv\share` })).toStartWith("unc:")
   }
-  // A harmlessly named link that leads to auth.json.
+  // Một liên kết có tên vô hại nhưng dẫn đến auth.json.
   writeFileSync(path.join(data, "auth.json"), '{"k":"sk-private"}')
   const link = path.join(project, "notes-link.txt")
   try {
     symlinkSync(path.join(data, "auth.json"), link, "file")
   } catch {
-    return // no symlink rights on this machine
+    return // máy này không có quyền tạo symlink
   }
   expect(readFileTool(w).askFor?.({ path: link })).toBe(`secret:${link}`)
   expect(grepFilesTool(w).askFor?.({ pattern: "sk-", path: link })).toBe(`secret:${link}`)

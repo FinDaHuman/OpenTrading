@@ -9,12 +9,12 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import { z } from "zod"
 
 /**
- * In-process remote MCP servers for tests: Streamable HTTP (optionally behind a fake
- * OAuth 2.1 authorization server with DCR + PKCE) and a legacy SSE-only server.
- * Nothing here touches the network beyond 127.0.0.1.
+ * Các MCP server từ xa chạy trong cùng process dùng cho test: Streamable HTTP (tùy chọn đặt sau một
+ * authorization server OAuth 2.1 giả có DCR + PKCE) và một server cũ chỉ hỗ trợ SSE.
+ * Không có gì ở đây chạm đến mạng ngoài 127.0.0.1.
  */
 
-/** Load counters for the extra tools: calls seen and the most running at once. */
+/** Bộ đếm tải cho các tool bổ sung: số call đã thấy và số call chạy đồng thời nhiều nhất. */
 export interface CallStats {
   calls: number
   inFlight: number
@@ -74,8 +74,8 @@ function mcpServer(stats?: CallStats) {
 }
 
 /**
- * A server that declares an output schema and then breaks it (as real servers do). Built on
- * the low-level Server because McpServer would refuse to send the bad result.
+ * Một server khai báo output schema rồi vi phạm nó (như server thật vẫn làm). Được xây trên
+ * Server cấp thấp vì McpServer sẽ từ chối gửi kết quả sai.
  */
 function sloppyServer(flood = 0) {
   const server = new McpLowLevelServer({ name: "sloppy", version: "0.1.0" }, { capabilities: { tools: {} } })
@@ -93,25 +93,25 @@ function sloppyServer(flood = 0) {
   return server
 }
 
-/** 1×1 transparent PNG. */
+/** PNG trong suốt 1×1. */
 export const TINY_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
 
 export interface HttpServerOptions {
-  /** Observe or intercept MCP requests before the transport handles them. */
+  /** Quan sát hoặc chặn các request MCP trước khi transport xử lý chúng. */
   onRequest?: (request: Request, method: string | undefined) => Promise<Response | undefined> | Response | undefined
-  /** Require OAuth: unauthenticated requests get 401 + RFC 9728 metadata. */
+  /** Yêu cầu OAuth: các request chưa xác thực nhận 401 + metadata RFC 9728. */
   oauth?: boolean
-  /** Require this static bearer token (no OAuth metadata). */
+  /** Yêu cầu bearer token tĩnh này (không có metadata OAuth). */
   token?: string
-  /** Serve the schema-breaking server instead of the normal one. */
+  /** Phục vụ server phá schema thay vì server bình thường. */
   sloppy?: boolean
-  /** With `sloppy`: add this many more tools to the one tools/list page. */
+  /** Với `sloppy`: thêm chừng này tool nữa vào trang tools/list duy nhất. */
   flood?: number
-  /** Fail the first N initialize POSTs with this status (transient-error tests). */
+  /** Làm thất bại N POST initialize đầu tiên với status này (cho test lỗi tạm thời). */
   failFirst?: { count: number; status: number; body?: string }
-  /** Listen on this port (a restarted server comes back on the same URL). */
+  /** Lắng nghe trên port này (một server khởi động lại sẽ quay lại trên cùng URL). */
   port?: number
-  /** Add the `slow` (read-only) and `note` (write) tools and count their calls here. */
+  /** Thêm các tool `slow` (chỉ đọc) và `note` (ghi) và đếm số call của chúng ở đây. */
   stats?: CallStats
 }
 
@@ -123,11 +123,11 @@ export function startHttpServer(opts: HttpServerOptions = {}) {
   let tokenCounter = 0
   let failuresLeft = opts.failFirst?.count ?? 0
   /**
-   * Answer the next N tools/call POSTs like a PaaS proxy whose app is restarting, or, with
-   * `body`, like the app itself refusing them (429 rate limit, 503 load shedding).
+   * Trả lời N POST tools/call tiếp theo giống như một proxy PaaS có app đang khởi động lại, hoặc, với
+   * `body`, giống như chính app từ chối chúng (429 giới hạn tần suất, 503 giảm tải).
    */
   const failCalls: { count: number; status: number; body?: unknown } = { count: 0, status: 502 }
-  /** While `status` is set, every /mcp request gets that status and an HTML page (the app is down). */
+  /** Khi `status` được đặt, mọi request /mcp nhận status đó và một trang HTML (app đang sập). */
   const down = { status: 0 }
   const page = (status: number) =>
     new Response(`<!DOCTYPE html><html><head><title>${status} Bad Gateway</title></head><body>${"x".repeat(5000)}</body></html>`, {
@@ -172,7 +172,7 @@ export function startHttpServer(opts: HttpServerOptions = {}) {
           return json(client, 201)
         }
         if (url.pathname === "/authorize") {
-          // Auto-approve: send the browser straight back with a code.
+          // Tự động chấp thuận: gửi trình duyệt quay lại ngay kèm một code.
           const redirect = url.searchParams.get("redirect_uri")!
           const client = registrations.find((r) => r.client_id === url.searchParams.get("client_id"))
           if (!client?.redirect_uris.includes(redirect)) return new Response("bad redirect_uri", { status: 400 })
@@ -257,7 +257,7 @@ export function startHttpServer(opts: HttpServerOptions = {}) {
   }
 }
 
-/** Old-style HTTP+SSE server: GET /sse opens the stream, POST /messages carries requests. */
+/** Server HTTP+SSE kiểu cũ: GET /sse mở stream, POST /messages mang các request. */
 export async function startSseServer(port = 0) {
   const transports = new Map<string, SSEServerTransport>()
   const server: Server = createServer(async (req, res) => {
@@ -278,7 +278,7 @@ export async function startSseServer(port = 0) {
       await transport.handlePostMessage(req, res)
       return
     }
-    // A Streamable HTTP POST to /sse lands here: legacy servers answer 405.
+    // Một POST Streamable HTTP đến /sse rơi vào đây: các server cũ trả lời 405.
     res.writeHead(405).end("method not allowed")
   })
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve))

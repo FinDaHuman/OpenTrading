@@ -1,21 +1,21 @@
 /**
- * What part of a streaming answer to hand the markdown renderer.
+ * Phần nào của một câu trả lời đang streaming được giao cho bộ render markdown.
  *
- * OpenTUI shows a synchronous preview of the last block and replaces it with the tree-sitter
- * result a moment later; feeding it half-typed block syntax (`## Kế`, `| a |`, an unclosed
- * `**`) makes each frame flip between raw markers and the formatted text. So, like Claude Code
- * and Codex, lines are shown once they end, with two softenings for slow single-line paragraphs
- * and for tables:
- * - the unfinished last line is shown (with a cursor) when it is plain prose or a list/quote
- *   item with text, up to its first inline marker still open;
- * - a pipe table at the end is held back until a line that is not part of it arrives (Codex's
- *   table holdback), so the grid is laid out once instead of re-balancing on every row.
+ * OpenTUI hiển thị một bản xem trước đồng bộ của khối cuối cùng và thay nó bằng kết quả tree-sitter
+ * ngay sau đó; nếu đưa vào cú pháp khối mới gõ dở (`## Kế`, `| a |`, một `**` chưa đóng) thì mỗi
+ * khung hình sẽ nhảy qua lại giữa ký hiệu thô và văn bản đã định dạng. Vì vậy, giống Claude Code và
+ * Codex, mỗi dòng chỉ được hiển thị khi đã kết thúc, kèm hai nới lỏng cho đoạn văn một dòng chậm
+ * và cho bảng:
+ * - dòng cuối chưa xong vẫn được hiển thị (kèm con trỏ) khi nó là văn xuôi thường hoặc một mục
+ *   list/quote đã có chữ, tính đến ký hiệu inline đầu tiên còn đang mở;
+ * - một bảng kẻ ống (pipe table) ở cuối được giữ lại cho đến khi một dòng không thuộc bảng xuất hiện
+ *   (cơ chế table holdback của Codex), để lưới được dàn trang một lần thay vì cân lại ở mỗi hàng.
  */
 
 export interface StreamView {
-  /** Markdown to render. */
+  /** Markdown cần render. */
   markdown: string
-  /** Rows of a table held back below the markdown (0 when none). */
+  /** Số hàng của một bảng đang bị giữ lại bên dưới phần markdown (0 khi không có). */
   heldTableRows: number
 }
 
@@ -24,36 +24,36 @@ export const STREAM_CURSOR = " ▍"
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/
 const TABLE_ROW = /^\s*\|/
 const TABLE_RULE = /^\s*\|?\s*:?-{2,}/
-/** A list or quote item that already has text: its block type can no longer change. */
+/** Một mục list hoặc quote đã có chữ: loại khối của nó không thể thay đổi nữa. */
 const ITEM_WITH_TEXT = /^\s*([-*+]|\d{1,9}[.)]|>)\s+\S/
-/** Anything else that opens with block syntax, or could still turn into it. */
+/** Mọi thứ khác mở đầu bằng cú pháp khối, hoặc vẫn có thể biến thành cú pháp khối. */
 const BLOCK_START = /^\s*(#|\||>|[-*+](\s|$)|\d{1,9}[.)]?(\s|$)|`{1,3}|~{1,3}|[-*_=]+\s*$)/
 
 /**
- * The line up to its first inline marker still open (`**`, `` ` ``, `*`, a link), which the preview
- * would show raw until it closes. Cutting there instead of hiding the line keeps text already
- * on screen from vanishing when a marker opens.
+ * Dòng tính đến ký hiệu inline đầu tiên còn đang mở (`**`, `` ` ``, `*`, một link), thứ mà bản xem trước
+ * sẽ hiển thị thô cho đến khi nó đóng lại. Cắt ở đó thay vì ẩn cả dòng giúp chữ đã có
+ * trên màn hình không biến mất khi một ký hiệu được mở.
  */
 function settled(line: string) {
   const open = (re: RegExp) => {
     const at = [...line.matchAll(re)].map((m) => m.index)
     return at.length % 2 === 1 ? at[at.length - 1]! : Infinity
   }
-  // A lone `*` (not part of `**`, not the item marker) is emphasis.
+  // Một `*` đứng riêng (không thuộc `**`, không phải ký hiệu mục list) là in nghiêng.
   const lone = /(?<!\*)\*(?!\*)/g
   const marker = /^\s*[*]\s/.exec(line)?.[0].length ?? 0
   const singles = [...line.slice(marker).matchAll(lone)].map((m) => m.index + marker)
-  // A link still being typed: `[nhãn`, `[nhãn]`, `[nhãn](https://…`.
+  // Một link đang được gõ: `[nhãn`, `[nhãn]`, `[nhãn](https://…`.
   const link = /\[[^\]]*(\](\([^)]*)?)?$/.exec(line)?.index ?? Infinity
   const cut = Math.min(open(/\*\*/g), open(/`/g), singles.length % 2 === 1 ? singles[singles.length - 1]! : Infinity, link)
   return cut === Infinity ? line : line.slice(0, cut).trimEnd()
 }
 
-/** The part of the unfinished last line that can be shown, or "" for none of it. */
+/** Phần của dòng cuối chưa xong có thể hiển thị, hoặc "" nếu không hiển thị phần nào. */
 function partialLine(line: string) {
   if (!line.trim() || (BLOCK_START.test(line) && !ITEM_WITH_TEXT.test(line))) return ""
   const shown = settled(line)
-  // An item cut back to its bare marker would turn into another block.
+  // Một mục bị cắt về chỉ còn ký hiệu trơn sẽ biến thành một khối khác.
   return ITEM_WITH_TEXT.test(shown) || (shown.trim() && !BLOCK_START.test(shown)) ? shown : ""
 }
 
@@ -71,7 +71,7 @@ export function streamView(text: string, done: boolean): StreamView {
     else if (m[1]![0] === fence) fence = undefined
   }
 
-  // A table still growing: its trailing rows wait until the line after them shows it ended.
+  // Một bảng vẫn đang dài thêm: các hàng cuối của nó phải chờ đến khi dòng sau chúng cho thấy bảng đã kết thúc.
   let held = 0
   if (!fence && (partial === "" || TABLE_ROW.test(partial))) {
     let start = lines.length
@@ -85,7 +85,7 @@ export function streamView(text: string, done: boolean): StreamView {
   let body = lines.join("\n")
   if (held === 0 && partial) {
     if (fence) {
-      // Code: the line is plain text, except a closing fence still being typed.
+      // Code: dòng là văn bản thường, trừ khi đó là một hàng rào đóng (closing fence) đang được gõ.
       if (!/^\s*(`+|~+)\s*$/.test(partial)) body += (body ? "\n" : "") + partial
     } else {
       const shown = partialLine(partial)

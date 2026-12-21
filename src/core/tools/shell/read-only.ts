@@ -1,58 +1,58 @@
 import type { ShellInfo } from "./run"
 
 /**
- * A shell command that only lists a folder of the workspace, by an exact form (not a filter on
- * dangerous characters): such a command runs without a prompt in every permission mode, also ‖
- * read-only, `ot -p` and evals, like the arithmetic-only commands of math.ts.
+ * Một lệnh shell chỉ liệt kê một thư mục của workspace, theo một dạng chính xác (không phải bộ lọc
+ * ký tự nguy hiểm): lệnh như vậy chạy không cần hỏi ở mọi permission mode, kể cả ‖
+ * read-only, `ot -p` và eval, giống như các lệnh chỉ số học của math.ts.
  *
- * This is a different promise from `readOnlyCommand` (command.ts), which only spares a
- * classifier request for users who chose ▸▸ auto. Here nobody is asked at all, so the set is
- * small and every part is spelled out:
- * - `pwd` (and PowerShell's `Get-Location`, `gl`) with no argument;
- * - `ls` on a POSIX shell; `ls`, `dir`, `gci`, `Get-ChildItem` on PowerShell, with listed flags
- *   and plain paths.
+ * Đây là một cam kết khác với `readOnlyCommand` (command.ts), vốn chỉ tiết kiệm một
+ * request tới classifier cho người dùng đã chọn ▸▸ auto. Ở đây không ai được hỏi cả, nên tập hợp
+ * nhỏ và mọi phần đều được nêu rõ:
+ * - `pwd` (và `Get-Location`, `gl` của PowerShell) không có đối số;
+ * - `ls` trên shell POSIX; `ls`, `dir`, `gci`, `Get-ChildItem` trên PowerShell, với các flag trong danh sách
+ *   và đường dẫn thường.
  *
- * What keeps it a listing (each has a test in test/shell-listing.test.ts):
- * - One command: no `;`, `&`, `|`, redirect, line break, substitution.
- * - Nothing the shell expands: no `$`, backtick, `~`, `%VAR%`, glob (`* ? [ ]`), brace, and no
- *   single quotes (bash and PowerShell disagree on what stays literal inside the others).
- * - Every path, as the shell will resolve it, is inside the workspace or the session's temp
- *   folder, symlinks and junctions followed, and is not a key file or credential folder: the
- *   same answer `read_file` gives. A network path is refused: listing `\\host\share` signs in
- *   to that host.
- * - A colon only in a drive (`C:\…`): `dir env:` lists the environment and `dir HKLM:` the
- *   registry in PowerShell.
- * - Only flags from a list: an unknown one asks, so does recursion (`-R`, `-Recurse`).
+ * Những gì giữ cho nó chỉ là liệt kê (mỗi điều có một test trong test/shell-listing.test.ts):
+ * - Một lệnh duy nhất: không `;`, `&`, `|`, redirect, xuống dòng, substitution.
+ * - Không gì mà shell mở rộng: không `$`, backtick, `~`, `%VAR%`, glob (`* ? [ ]`), ngoặc nhọn, và không
+ *   nháy đơn (bash và PowerShell bất đồng về những gì giữ nguyên nghĩa đen bên trong nháy kia).
+ * - Mọi đường dẫn, theo cách shell sẽ phân giải, đều nằm trong workspace hoặc thư mục temp của session,
+ *   đã đi theo symlink và junction, và không phải file key hay thư mục credential: cùng
+ *   câu trả lời mà `read_file` đưa ra. Đường dẫn mạng bị từ chối: liệt kê `\\host\share` sẽ đăng nhập
+ *   vào host đó.
+ * - Dấu hai chấm chỉ ở ký tự ổ đĩa (`C:\…`): trong PowerShell, `dir env:` liệt kê biến môi trường và `dir HKLM:`
+ *   liệt kê registry.
+ * - Chỉ các flag trong danh sách: một flag lạ sẽ phải hỏi, đệ quy cũng vậy (`-R`, `-Recurse`).
  *
- * git, pip, npm and `--version` are not here on purpose: they run programs that files of the
- * folder can configure (`core.fsmonitor`, `gpg.program`, npm scripts).
+ * git, pip, npm và `--version` cố ý không có ở đây: chúng chạy các chương trình mà file trong
+ * thư mục có thể cấu hình (`core.fsmonitor`, `gpg.program`, npm script).
  */
 
 export interface ListingEnv {
   shell: Pick<ShellInfo, "kind">
-  /** The absolute path the shell will use for what was typed (relative to the folder the command runs in). */
+  /** Đường dẫn tuyệt đối mà shell sẽ dùng cho thứ đã gõ (tương đối với thư mục lệnh chạy trong đó). */
   resolve(raw: string): string
-  /** A read of this path needs no approval: inside the workspace or scratch, not a secret, not a network or odd path. */
+  /** Đọc đường dẫn này không cần phê duyệt: nằm trong workspace hoặc scratch, không phải bí mật, không phải đường dẫn mạng hay đường dẫn lạ. */
   readable(abs: string): boolean
-  /** The OS the shell runs on (default this process's). */
+  /** Hệ điều hành mà shell chạy trên đó (mặc định là của process này). */
   platform?: NodeJS.Platform
 }
 
 export const LISTING_MAX_CHARS = 1000
 const MAX_PATHS = 8
 
-/** Letters and digits of any script, and the few marks a plain path or a flag is made of. */
+/** Chữ cái và chữ số của mọi hệ chữ, và vài ký hiệu tạo nên một đường dẫn thường hoặc một flag. */
 const WORD = /^[\p{L}\p{N}._\-\\/:=~]+$/u
 /**
- * A tilde only inside a Windows 8.3 short name (`RUNNER~1`, the temp folder of many machines):
- * after a letter or digit and before a digit. Both shells expand it at the start of a word, and
- * bash also after `=` or `:`; neither does there.
+ * Dấu ngã chỉ bên trong tên ngắn 8.3 của Windows (`RUNNER~1`, thư mục temp của nhiều máy):
+ * sau một chữ cái hoặc chữ số và trước một chữ số. Cả hai shell mở rộng nó ở đầu một từ, và
+ * bash còn mở rộng sau `=` hoặc `:`; không shell nào mở rộng ở vị trí đó.
  */
 const HOME_TILDE = /(?<![\p{L}\p{N}])~|~(?!\d)/u
-/** Inside double quotes a path may also hold spaces, commas and brackets (`Program Files (x86)`). */
+/** Bên trong nháy kép, đường dẫn còn có thể chứa khoảng trắng, dấu phẩy và ngoặc (`Program Files (x86)`). */
 const QUOTED = /^[\p{L}\p{N}._\-\\/: ,()+@~]+$/u
 
-/** The words of the command, or undefined when anything is outside the two forms above. */
+/** Các từ của lệnh, hoặc undefined khi có bất cứ gì nằm ngoài hai dạng trên. */
 function words(text: string): { text: string; quoted: boolean }[] | undefined {
   const out: { text: string; quoted: boolean }[] = []
   let i = 0
@@ -66,7 +66,7 @@ function words(text: string): { text: string; quoted: boolean }[] | undefined {
       const end = text.indexOf('"', i + 1)
       if (end < 0) return undefined
       const inner = text.slice(i + 1, end)
-      // A quoted word ends at a space or the end: `"a"b` and `a"b"` are joined by the shell.
+      // Một từ trong nháy kết thúc ở khoảng trắng hoặc cuối chuỗi: `"a"b` và `a"b"` được shell nối lại.
       if (inner === "" || !QUOTED.test(inner) || HOME_TILDE.test(inner) || (end + 1 < text.length && !/[ \t]/.test(text[end + 1]!))) return undefined
       out.push({ text: inner, quoted: true })
       i = end + 1
@@ -81,30 +81,30 @@ function words(text: string): { text: string; quoted: boolean }[] | undefined {
   return out
 }
 
-/** A plain path the caller may list. */
+/** Một đường dẫn thường mà nơi gọi có thể liệt kê. */
 function path(word: string, env: ListingEnv, ps: boolean): boolean {
   const windows = (env.platform ?? process.platform) === "win32"
-  // bash reads a backslash as an escape (`a\b` is `ab`): a path that needs one is not plain.
+  // bash đọc dấu gạch chéo ngược là ký tự escape (`a\b` là `ab`): đường dẫn cần nó thì không phải đường dẫn thường.
   if (!ps && word.includes("\\")) return false
-  // A network or device path (`\\host\share`, `//host/x`, `\\.\pipe\x`, `\\?\C:\`): refused on the
-  // string alone. Resolving it (realpath, in `readable`) would already sign in to that host.
+  // Đường dẫn mạng hoặc thiết bị (`\\host\share`, `//host/x`, `\\.\pipe\x`, `\\?\C:\`): bị từ chối chỉ dựa trên
+  // chuỗi. Phân giải nó (realpath, trong `readable`) đã là đăng nhập vào host đó rồi.
   if (/^[\\/]{2}/.test(word)) return false
-  // Windows drops trailing dots and spaces from each part of a path (`src\.. \..` is `src\..\..`),
-  // and the path check would not: a part may end in neither, except `.` and `..` themselves.
+  // Windows bỏ dấu chấm và khoảng trắng ở cuối mỗi phần của đường dẫn (`src\.. \..` là `src\..\..`),
+  // còn kiểm tra đường dẫn thì không: một phần không được kết thúc bằng cả hai, trừ chính `.` và `..`.
   if (word.split(/[\\/]/).some((part) => part !== "." && part !== ".." && /[. ]$/.test(part))) return false
-  // A colon only as a drive letter before a separator, and only on Windows: never a PowerShell
-  // provider (`env:`), an alternate data stream (`a.txt:s`) or a drive-relative path (`C:x`).
+  // Dấu hai chấm chỉ như ký tự ổ đĩa trước dấu phân cách, và chỉ trên Windows: không bao giờ là provider
+  // của PowerShell (`env:`), alternate data stream (`a.txt:s`) hay đường dẫn tương đối theo ổ đĩa (`C:x`).
   if (word.includes(":") && !(windows && /^[A-Za-z]:[\\/][^:]*$/.test(word))) return false
-  // `--` and anything else starting with a dash would be read as a flag.
+  // `--` và bất cứ gì khác bắt đầu bằng gạch ngang sẽ bị đọc là flag.
   if (word.startsWith("-") || word.startsWith("=")) return false
-  // PowerShell takes `\` and `/` as separators on every OS (pwsh on Linux reads `..\x` as `../x`),
-  // and so does the path check, before it resolves the folder.
+  // PowerShell coi `\` và `/` là dấu phân cách trên mọi hệ điều hành (pwsh trên Linux đọc `..\x` là `../x`),
+  // và kiểm tra đường dẫn cũng vậy, trước khi phân giải thư mục.
   return env.readable(env.resolve(ps ? word.replace(/\\/g, "/") : word))
 }
 
-/** `ls` flags that only change what is shown: long, all, human sizes, one a line, sort order, type marks, the folder itself. */
+/** Các flag của `ls` chỉ thay đổi cách hiển thị: dạng dài, tất cả, kích thước dễ đọc, mỗi dòng một mục, thứ tự sắp xếp, ký hiệu loại, chính thư mục đó. */
 const LS_FLAGS = /^-[laAh1trSFd]+$/
-/** `Get-ChildItem` switches that only filter or shorten the listing. */
+/** Các switch của `Get-ChildItem` chỉ lọc hoặc rút gọn danh sách. */
 const GCI_SWITCHES = new Set(["-force", "-name", "-file", "-directory", "-hidden"])
 const GCI_PATH = new Set(["-path", "-literalpath"])
 const GCI_NAMES = new Set(["ls", "dir", "gci", "get-childitem"])
@@ -116,18 +116,18 @@ export function listingCommand(command: string, env: ListingEnv): boolean {
   const all = words(text)
   if (!all || all.length === 0 || all[0]!.quoted) return false
   const ps = env.shell.kind === "pwsh" || env.shell.kind === "powershell"
-  // bash or sh on Windows (Git Bash, MSYS) maps `/d/x` to `D:\x` and `/tmp` into its own install,
-  // where the path check (Node) reads `D:\d\x`: the two would look at different folders. Defensive:
-  // OpenTrading starts PowerShell on Windows.
+  // bash hoặc sh trên Windows (Git Bash, MSYS) ánh xạ `/d/x` thành `D:\x` và `/tmp` vào thư mục cài đặt riêng của nó,
+  // trong khi kiểm tra đường dẫn (Node) đọc là `D:\d\x`: hai bên sẽ nhìn vào hai thư mục khác nhau. Phòng thủ:
+  // OpenTrading khởi chạy PowerShell trên Windows.
   if (!ps && (env.platform ?? process.platform) === "win32") return false
-  // The command's name as typed: `./ls`, `C:\x\ls.exe` or `LS` on a POSIX shell is another program.
+  // Tên của lệnh như đã gõ: `./ls`, `C:\x\ls.exe` hoặc `LS` trên shell POSIX là một chương trình khác.
   const name = ps ? all[0]!.text.toLowerCase() : all[0]!.text
   const args = all.slice(1)
   if (name === "pwd" || (ps && PWD_NAMES.has(name))) return args.length === 0
   let paths = 0
   if (ps) {
-    // Get-ChildItem binds a second positional word to -Filter, and a repeated -Path is an error:
-    // one folder per command.
+    // Get-ChildItem gắn từ vị trí thứ hai vào -Filter, và lặp lại -Path là lỗi:
+    // mỗi lệnh một thư mục.
     if (!GCI_NAMES.has(name)) return false
     for (let i = 0; i < args.length; i++) {
       const arg = args[i]!
@@ -138,7 +138,7 @@ export function listingCommand(command: string, env: ListingEnv): boolean {
         if (!value || !path(value.text, env, true) || ++paths > 1) return false
         continue
       }
-      // PowerShell reads any other word starting with a dash as a parameter, also in quotes.
+      // PowerShell đọc mọi từ khác bắt đầu bằng gạch ngang là một tham số, kể cả khi trong nháy.
       if (arg.text.startsWith("-") || !path(arg.text, env, true) || ++paths > 1) return false
     }
     return true

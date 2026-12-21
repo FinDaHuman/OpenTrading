@@ -11,10 +11,10 @@ const STATUS_TEXT: Record<AgentStatus, string> = {
   stopped: "stopped",
 }
 
-/** 18234 → "18.234" (Vietnamese thousands separator). */
+/** 18234 → "18.234" (dấu phân cách hàng nghìn kiểu Việt Nam). */
 export const groupDigits = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")
 
-/** Compact token count for the UI: 850, 12,3k, 123k. */
+/** Số token gọn cho UI: 850, 12,3k, 123k. */
 export function fmtTokens(n: number) {
   if (n < 1000) return String(Math.round(n))
   if (n < 100_000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "").replace(".", ",")}k`
@@ -24,7 +24,7 @@ export function fmtTokens(n: number) {
 
 export const fmtSeconds = (ms: number) => (ms < 60_000 ? `${Math.max(0, Math.round(ms / 1000))}s` : `${Math.floor(ms / 60_000)}m${Math.round((ms % 60_000) / 1000)}s`)
 
-/** Text of the last assistant message that has any (the subagent's report). */
+/** Văn bản của message assistant cuối cùng có nội dung (báo cáo của subagent). */
 export function lastAssistantText(messages: readonly ModelMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]!
@@ -51,9 +51,9 @@ export interface Trailer {
 }
 
 /**
- * What the parent model reads: the report, then a metadata block (Claude Code appends
- * agentId, total_tokens, tool_uses, duration_ms). The block sits at the end so output
- * truncation (head + tail) keeps it.
+ * Những gì model cha đọc: báo cáo, rồi một khối metadata (Claude Code nối thêm
+ * agentId, total_tokens, tool_uses, duration_ms). Khối này nằm ở cuối để việc cắt bớt output
+ * (đầu + cuối) vẫn giữ được nó.
  */
 export function formatResult(agent: { id: string; type: string }, result: SubagentResult): string {
   const tokens = result.usage.input + result.usage.output
@@ -71,7 +71,7 @@ export function formatResult(agent: { id: string; type: string }, result: Subage
   return `${body}\n\n<${META_TAG}>\n${meta.join("\n")}\n</${META_TAG}>`
 }
 
-/** The metadata block of a stored result (resume), or undefined for old or foreign output. */
+/** Khối metadata của một kết quả đã lưu (resume), hoặc undefined với output cũ hoặc lạ. */
 export function parseTrailer(output: string | undefined): Trailer | undefined {
   if (!output) return undefined
   const m = new RegExp(
@@ -88,5 +88,5 @@ export function parseTrailer(output: string | undefined): Trailer | undefined {
   }
 }
 
-/** The report without the metadata block (what ctrl+o shows as "Kết quả"). */
+/** Báo cáo không kèm khối metadata (thứ ctrl+o hiển thị là "Kết quả"). */
 export const stripTrailer = (output: string) => output.replace(new RegExp(`\\n*<${META_TAG}>[\\s\\S]*</${META_TAG}>\\s*$`), "")

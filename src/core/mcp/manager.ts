@@ -51,29 +51,29 @@ export type McpTransportKind = "stdio" | "http" | "sse"
 export interface McpServerStatus {
   name: string
   scope: Scope
-  /** Configured transport; for `http` this becomes `sse` when the server only spoke SSE. */
+  /** Transport đã cấu hình; với `http` nó thành `sse` khi server chỉ nói SSE. */
   transport: McpTransportKind
   state: McpState
   error?: string
-  /** Model-visible tool names. */
+  /** Tên tool mà model nhìn thấy. */
   tools: string[]
-  /** Tools the server offers but `enabledTools`/`disabledTools` hide. */
+  /** Các tool server cung cấp nhưng bị `enabledTools`/`disabledTools` ẩn đi. */
   hiddenTools: number
-  /** Lists the server returned past OpenTrading's caps (MAX_MCP_TOOLS / MAX_MCP_PROMPTS): cut there. */
+  /** Các danh sách server trả về vượt quá giới hạn của OpenTrading (MAX_MCP_TOOLS / MAX_MCP_PROMPTS): bị cắt tại đó. */
   capped?: ("tools" | "prompts")[]
-  /** Config file the server came from. */
+  /** File config mà server đến từ đó. */
   file: string
-  /** What it runs or connects to — shown before the user approves a project server. */
+  /** Thứ nó chạy hoặc kết nối tới — hiển thị trước khi người dùng phê duyệt một server của project. */
   target: string
-  /** Remote servers: whether OAuth may be used (no static Authorization header, `oauth` not false). */
+  /** Server từ xa: có được dùng OAuth hay không (không có header Authorization tĩnh, `oauth` không phải false). */
   oauth: boolean
-  /** Header names, env keys and `${VAR}`s the server receives once approved. */
+  /** Tên header, khóa env và các `${VAR}` mà server nhận được khi đã được phê duyệt. */
   exposure: ReturnType<typeof exposure>
-  /** Prompts (workflows) the server offers; the TUI shows them as /server:prompt. */
+  /** Các prompt (workflow) server cung cấp; TUI hiển thị chúng dưới dạng /server:prompt. */
   prompts: McpPromptInfo[]
-  /** Whether the server offers resources (read through list/read_mcp_resource). */
+  /** Server có cung cấp resource hay không (đọc qua list/read_mcp_resource). */
   resources: boolean
-  /** The server's `instructions` from initialize (capped), sent to the model in system. */
+  /** `instructions` của server từ initialize (có giới hạn), gửi cho model trong system. */
   instructions?: string
 }
 
@@ -84,9 +84,9 @@ export interface McpPromptInfo {
 }
 
 /**
- * Caps on lists an MCP server sends. They also bound validation work: zod >= 4.6.6 checks
- * `.max` before parsing the elements, so an oversized array fails fast instead of building
- * one issue per bad element (GHSA-mrhx-c7xc-m3w5). The list caps also stop the paging loops.
+ * Giới hạn cho các danh sách mà MCP server gửi. Chúng cũng chặn khối lượng validate: zod >= 4.6.6 kiểm tra
+ * `.max` trước khi parse các phần tử, nên một mảng quá cỡ thất bại ngay thay vì tạo
+ * một issue cho mỗi phần tử sai (GHSA-mrhx-c7xc-m3w5). Giới hạn danh sách cũng chặn các vòng lặp phân trang.
  */
 export const MAX_MCP_TOOLS = 2048
 export const MAX_MCP_PROMPTS = 512
@@ -94,8 +94,8 @@ export const MAX_MCP_RESOURCES = 1000
 const MAX_MCP_ITEMS = 256
 
 /**
- * `tools/list` parsed loosely: one tool with an odd `outputSchema` (or a missing field)
- * must not make the whole server unusable, as the SDK's strict schema would.
+ * `tools/list` được parse lỏng: một tool có `outputSchema` lạ (hoặc thiếu một trường)
+ * không được làm cả server không dùng được, như schema chặt của SDK sẽ làm.
  */
 const LooseToolList = z
   .object({
@@ -163,7 +163,7 @@ const LooseGetPrompt = z
   })
   .passthrough()
 
-/** Native tools for MCP resources; registered while at least one server offers resources. */
+/** Các tool native cho resource MCP; được đăng ký khi có ít nhất một server cung cấp resource. */
 export const RESOURCE_TOOLS = ["list_mcp_resources", "read_mcp_resource"] as const
 
 
@@ -171,51 +171,51 @@ interface Live {
   client: Client
   transport: Transport
   kind: McpTransportKind
-  /** Treat this connection as dead: forget it and start reconnecting. */
+  /** Coi kết nối này là đã chết: quên nó đi và bắt đầu kết nối lại. */
   drop?: () => void
 }
 
 export interface McpManagerOptions {
-  /** Eval-only breaker threshold and event sink. */
+  /** Chỉ dùng cho eval: ngưỡng breaker và nơi nhận sự kiện. */
   breakerThreshold?: number
   onBreakerEvent?: (server: string, event: BreakerEvent) => void
   home: string
   cwd: string
   trustFile: string
-  /** Delays between reconnect attempts after a remote server drops; the last one repeats until it is back. */
+  /** Khoảng chờ giữa các lần thử kết nối lại sau khi server từ xa rớt; giá trị cuối lặp lại cho tới khi nó trở lại. */
   reconnectDelaysMs?: number[]
-  /** Delays between retries of a read-only tool call that failed on a dropped or overloaded server. */
+  /** Khoảng chờ giữa các lần retry một tool call chỉ-đọc bị lỗi do server rớt hoặc quá tải. */
   callRetryDelaysMs?: number[]
-  /** How long calls to a failing server are refused before one tests it (breaker.ts). */
+  /** Thời gian các lần gọi tới server đang lỗi bị từ chối trước khi một lần gọi thử lại nó (breaker.ts). */
   breakerOpenMs?: number
-  /** The breaker's clock; tests replace it. */
+  /** Đồng hồ của breaker; test thay thế nó. */
   breakerNow?: () => number
-  /** Delays between initialize retries on transient errors (network, 429, 5xx). */
+  /** Khoảng chờ giữa các lần retry initialize khi gặp lỗi tạm thời (mạng, 429, 5xx). */
   retryDelaysMs?: number[]
-  /** Opens the OAuth URL; tests replace it. */
+  /** Mở URL OAuth; test thay thế nó. */
   openBrowser?: (url: string) => boolean
-  /** Stands in for a server's connection (an eval's recorded answers); `real` builds the normal one. */
+  /** Đứng thay cho kết nối của server (các câu trả lời đã ghi lại của một eval); `real` tạo kết nối bình thường. */
   transport?: (server: string, real: () => Transport) => Transport
 }
 
 /**
- * Windows needs these for child processes to resolve `.cmd`/`.exe` (npx, uvx) and to find
- * temp/program dirs; the SDK's own allowlist leaves them out. None of them hold secrets.
+ * Windows cần các biến này để tiến trình con tìm được `.cmd`/`.exe` (npx, uvx) và tìm
+ * các thư mục temp/program; allowlist riêng của SDK bỏ chúng ra. Không biến nào chứa secret.
  */
 const WINDOWS_EXTRA_ENV = ["PATHEXT", "COMSPEC", "WINDIR", "TMP", "ProgramData", "ProgramFiles(x86)"]
 
 const MAX_DESCRIPTION = 2048
-/** Same cap as Claude Code for a server's `instructions`. */
+/** Cùng giới hạn như Claude Code cho `instructions` của một server. */
 export const MAX_INSTRUCTIONS = 2048
-/** Appended to instructions cut at MAX_INSTRUCTIONS (/context flags them). */
+/** Được nối vào instructions bị cắt tại MAX_INSTRUCTIONS (/context đánh dấu chúng). */
 export const INSTRUCTIONS_CUT_MARK = "… [cut]"
 const SEARCH_HINT_META = "anthropic/searchHint"
 const ALWAYS_LOAD_META = "anthropic/alwaysLoad"
 
 /**
- * What tool search reads from an MCP tool: its description, the server's search hint and
- * whether it may be deferred. Shared with the offline routing eval, so it scores the
- * catalog exactly as a live session would.
+ * Những gì tool search đọc từ một MCP tool: mô tả của nó, gợi ý tìm kiếm của server và
+ * việc nó có được hoãn (defer) hay không. Dùng chung với routing eval offline, để nó chấm điểm
+ * catalog đúng như một session thật.
  */
 export function mcpToolFields(
   server: string,
@@ -225,7 +225,7 @@ export function mcpToolFields(
   const meta = tool._meta ?? {}
   const hint = typeof meta[SEARCH_HINT_META] === "string" ? (meta[SEARCH_HINT_META] as string).replace(/\s+/g, " ").trim().slice(0, 200) : undefined
   return {
-    // Claude Code's convention: a server marks its core tools to skip deferral.
+    // Quy ước của Claude Code: server đánh dấu các tool cốt lõi để bỏ qua việc hoãn.
     deferrable: !alwaysLoad && meta[ALWAYS_LOAD_META] !== true,
     searchHint: hint || undefined,
     description: (tool.description ?? `Tool ${tool.name} of MCP server ${server}.`).slice(0, MAX_DESCRIPTION),
@@ -239,15 +239,15 @@ function capInstructions(text: string | undefined) {
 }
 const LOGIN_TIMEOUT_MS = 5 * 60_000
 const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504])
-/** Longest wait a server's retry_after may ask of one call; past it the call fails at once. */
+/** Thời gian chờ lâu nhất mà retry_after của server có thể yêu cầu cho một lần gọi; quá mức đó lần gọi thất bại ngay. */
 const MAX_RETRY_AFTER_MS = 30_000
 
 const MAX_ERROR = 1000
 
 /**
- * One-line, bounded error text. Proxies and PaaS hosts (Render, Cloudflare) answer a cold
- * or overloaded server with a whole HTML page, which the SDK puts verbatim in the message:
- * keep what precedes it plus the page title.
+ * Văn bản lỗi một dòng, có giới hạn độ dài. Proxy và host PaaS (Render, Cloudflare) trả lời một server nguội
+ * hoặc quá tải bằng cả một trang HTML, mà SDK đưa nguyên văn vào message:
+ * giữ phần đứng trước nó cùng tiêu đề trang.
  */
 export function cleanErrorText(text: string): string {
   const html = text.search(/<!doctype html|<html[\s>]/i)
@@ -264,10 +264,10 @@ const errorText = (error: unknown) => cleanErrorText(error instanceof Error ? er
 const rawMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /**
- * Run a model-facing MCP tool and make whatever it throws safe for the model (#326): our own
- * worded errors pass as they are; anything else (a stdio server's stack trace, a JSON-RPC
- * error, a non-retryable HTTP answer with an HTML page) becomes one short English line that
- * keeps its codes.
+ * Chạy một MCP tool hướng tới model và làm cho mọi thứ nó ném ra an toàn với model (#326): các lỗi
+ * do ta tự viết đi qua nguyên vẹn; mọi thứ khác (stack trace của server stdio, lỗi JSON-RPC,
+ * một câu trả lời HTTP không retry được kèm trang HTML) trở thành một dòng tiếng Anh ngắn
+ * giữ lại các mã của nó.
  */
 async function forModel<T>(server: string | undefined, signal: AbortSignal, run: () => Promise<T>): Promise<T> {
   try {
@@ -279,7 +279,7 @@ async function forModel<T>(server: string | undefined, signal: AbortSignal, run:
   }
 }
 
-/** The model's side of an auth failure; the /mcp panel gets the Vietnamese authHint. */
+/** Phía model của một lỗi xác thực; panel /mcp nhận authHint tiếng Việt. */
 function authForModel(name: string, error: unknown) {
   const status = httpStatus(error)
   return `MCP server "${name}" rejected the credentials${status ? ` (HTTP ${status})` : ""}: the user must sign in again or fix the token in /mcp. Do not call this server's tools again this turn; answer with the data you have and state what is missing.`
@@ -306,15 +306,15 @@ function isAuthError(error: unknown) {
   return error instanceof UnauthorizedError || error instanceof NeedsAuthError || status === 401 || status === 403
 }
 
-/** A 429 for the day's quota (opentrading-mcp `quota_exceeded`): no retry helps before it resets. */
+/** Một lỗi 429 do hết quota trong ngày (opentrading-mcp `quota_exceeded`): không retry nào giúp được trước khi quota được đặt lại. */
 function isQuotaExceeded(error: unknown) {
   return httpStatus(error) === 429 && /"error"\s*:\s*"quota_exceeded"/.test(errorText(error))
 }
 
 /**
- * How long a 429/503 asks us to wait, from the JSON body the SDK puts in the message
- * (`{"error":"rate_limited","retry_after":12}`). The SDK keeps no response headers, so a
- * server that only sends a Retry-After header gets the usual back-off.
+ * Thời gian một lỗi 429/503 yêu cầu ta chờ, lấy từ JSON body mà SDK đưa vào message
+ * (`{"error":"rate_limited","retry_after":12}`). SDK không giữ header của response, nên một
+ * server chỉ gửi header Retry-After sẽ nhận back-off thông thường.
  */
 function retryAfterMs(error: unknown) {
   const status = httpStatus(error)
@@ -323,7 +323,7 @@ function retryAfterMs(error: unknown) {
   return seconds === undefined ? undefined : Number(seconds) * 1000
 }
 
-/** Network failures and overloaded servers are worth another try; everything else is not. */
+/** Lỗi mạng và server quá tải đáng để thử lại; mọi thứ khác thì không. */
 function isTransient(error: unknown) {
   const status = httpStatus(error)
   if (isQuotaExceeded(error)) return false
@@ -332,15 +332,15 @@ function isTransient(error: unknown) {
   return error instanceof TypeError || /ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|fetch failed|socket/i.test(text)
 }
 
-/** No server at that address: the connection was refused or the host name does not resolve. */
+/** Không có server ở địa chỉ đó: kết nối bị từ chối hoặc tên host không phân giải được. */
 function isUnreachable(error: unknown) {
   return /ECONNREFUSED|ENOTFOUND|Unable to connect|ConnectionRefused/i.test(errorText(error))
 }
 
-/** The connection itself is gone (server down, network cut) — not a protocol-level error. */
+/** Bản thân kết nối đã mất (server sập, mạng bị cắt) — không phải lỗi ở tầng giao thức. */
 function isConnectionLost(error: unknown) {
   if (error instanceof SseError) return true
-  // A JSON-RPC error is the server answering, whatever its text says.
+  // Lỗi JSON-RPC là server đang trả lời, bất kể nội dung của nó nói gì.
   if (error instanceof McpError) return error.code === ErrorCode.ConnectionClosed
   const text = errorText(error)
   return (
@@ -350,8 +350,8 @@ function isConnectionLost(error: unknown) {
 }
 
 /**
- * A remote call that died because the server went away or answered 502/503 (a PaaS host
- * restarting it). Our own timeouts are not here: retrying those would only double the wait.
+ * Một lần gọi từ xa chết vì server biến mất hoặc trả lời 502/503 (host PaaS đang
+ * khởi động lại nó). Timeout của chính ta không nằm ở đây: retry chúng chỉ làm thời gian chờ tăng gấp đôi.
  */
 function isRetryable(error: unknown) {
   if (error instanceof TimeoutError || isQuotaExceeded(error)) return false
@@ -359,7 +359,7 @@ function isRetryable(error: unknown) {
   return isConnectionLost(error) || isTransient(error)
 }
 
-/** Resolves after `ms`, or rejects as soon as `signal` aborts. */
+/** Resolve sau `ms`, hoặc reject ngay khi `signal` bị abort. */
 function pause(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     if (signal.aborted) return reject(new Error("Cancelled."))
@@ -375,12 +375,12 @@ function pause(ms: number, signal: AbortSignal) {
   })
 }
 
-/** The server forgot our session (restart, idle expiry): a fresh initialize fixes it. */
+/** Server đã quên session của ta (khởi động lại, hết hạn do rảnh): một lần initialize mới sẽ sửa được. */
 function isSessionExpired(error: unknown) {
   return httpStatus(error) === 404
 }
 
-/** A static `Authorization` header means the user chose a token, not OAuth. */
+/** Header `Authorization` tĩnh nghĩa là người dùng đã chọn token, không phải OAuth. */
 function usesOAuth(config: RemoteConfig) {
   if (config.oauth === false) return false
   return !Object.keys(config.headers ?? {}).some((h) => h.toLowerCase() === "authorization")
@@ -408,25 +408,25 @@ function missingCommandHint(command: string) {
 }
 
 /**
- * Connects to every configured MCP server in parallel and mirrors their tools into the
- * ToolRegistry. A failing server never blocks the app — it just shows up as failed in /mcp.
+ * Kết nối song song tới mọi MCP server đã cấu hình và phản chiếu các tool của chúng vào
+ * ToolRegistry. Một server lỗi không bao giờ chặn ứng dụng — nó chỉ hiện là failed trong /mcp.
  */
 export class McpManager {
   private entries = new Map<string, ServerEntry>()
   private statuses = new Map<string, McpServerStatus>()
   private live = new Map<string, Live>()
-  /** Bumped on every (re)connect/disconnect so stale attempts and reconnect loops stop. */
+  /** Tăng lên sau mỗi lần (re)connect/disconnect để các lần thử cũ và vòng lặp kết nối lại dừng. */
   private generation = new Map<string, number>()
   private listeners = new Set<(status: McpServerStatus[]) => void>()
-  /** Per-server cap on tool calls in flight, shared by the main agent and subagents. */
+  /** Giới hạn số tool call đang chạy theo từng server, dùng chung cho agent chính và các subagent. */
   private limiters = new Map<string, Limiter>()
-  /** Servers with a reconnect loop running, so a waiting call does not start a second one. */
+  /** Các server đang có vòng lặp kết nối lại chạy, để một lần gọi đang chờ không khởi động vòng thứ hai. */
   private reconnecting = new Set<string>()
-  /** Cuts the reconnect loop's current back-off short: a call is waiting, try now. */
+  /** Cắt ngắn back-off hiện tại của vòng lặp kết nối lại: có lần gọi đang chờ, thử ngay. */
   private wakers = new Map<string, () => void>()
-  /** One health probe per connection after a 5xx, shared by every call that saw it. */
+  /** Một lần health probe cho mỗi kết nối sau lỗi 5xx, dùng chung cho mọi lần gọi đã thấy lỗi đó. */
   private probes = new WeakMap<Live, Promise<void>>()
-  /** Until when a server asked us (retry_after) to send no tool calls; shared by every call. */
+  /** Thời điểm mà tới lúc đó server yêu cầu ta (retry_after) không gửi tool call; dùng chung cho mọi lần gọi. */
   private cooldowns = new Map<string, number>()
   private breakers = new Map<string, ServerBreaker>()
   private stopping = false
@@ -439,7 +439,7 @@ export class McpManager {
     this.trustStore = new TrustStore(opts.trustFile)
   }
 
-  /** Working directory project config is read from. */
+  /** Thư mục làm việc nơi đọc config của project. */
   get cwd() {
     return this.opts.cwd
   }
@@ -448,7 +448,7 @@ export class McpManager {
     return [...this.statuses.values()]
   }
 
-  /** `instructions` of connected servers (only trusted servers ever connect), for the system prompt. */
+  /** `instructions` của các server đã kết nối (chỉ server được tin cậy mới kết nối), cho system prompt. */
   instructions(): { server: string; text: string }[] {
     return this.status()
       .filter((s) => s.state === "connected" && this.live.has(s.name) && s.instructions)
@@ -473,7 +473,7 @@ export class McpManager {
     this.emit()
   }
 
-  /** The server's `capped` list with `kind` added or removed. */
+  /** Danh sách `capped` của server với `kind` được thêm vào hoặc bỏ đi. */
   private withCap(name: string, kind: "tools" | "prompts", capped: boolean): McpServerStatus["capped"] {
     const rest = (this.statuses.get(name)?.capped ?? []).filter((k) => k !== kind)
     const next = capped ? [...rest, kind] : rest
@@ -491,8 +491,8 @@ export class McpManager {
   }
 
   /**
-   * Read config and connect everything (or just `only`, for the CLI). Safe to call again
-   * (after editing config): existing connections are closed first and removed servers disappear.
+   * Đọc config và kết nối mọi thứ (hoặc chỉ `only`, cho CLI). Gọi lại vẫn an toàn
+   * (sau khi sửa config): các kết nối hiện có được đóng trước và server bị xóa sẽ biến mất.
    */
   async start(only?: string[]) {
     this.stopping = false
@@ -510,9 +510,9 @@ export class McpManager {
   }
 
   /**
-   * Re-read the config after an edit (/mcp, `opentrading mcp …`) and touch only what
-   * changed: new or edited servers (re)connect, removed ones disconnect, the rest keep
-   * their live connection.
+   * Đọc lại config sau một lần sửa (/mcp, `opentrading mcp …`) và chỉ động tới những gì
+   * đã thay đổi: server mới hoặc đã sửa sẽ (re)connect, server bị xóa thì disconnect, phần còn lại giữ
+   * kết nối đang sống của chúng.
    */
   async reload() {
     this.stopping = false
@@ -541,14 +541,14 @@ export class McpManager {
       statusesInOrder.set(entry.name, initialStatus(entry))
       changed.push(entry)
     }
-    // Map order is config order, which decides tool priority under the provider limit.
+    // Thứ tự của Map là thứ tự trong config, quyết định độ ưu tiên của tool khi chạm giới hạn của provider.
     this.entries = entriesInOrder
     this.statuses = statusesInOrder
     this.emit()
     await Promise.allSettled(changed.map((entry) => this.connect(entry)))
   }
 
-  /** Turn a server on or off in the file it came from, then apply. */
+  /** Bật hoặc tắt một server trong file mà nó đến từ đó, rồi áp dụng. */
   async setEnabled(name: string, enabled: boolean) {
     const entry = this.entries.get(name)
     if (!entry) throw new Error(`Không có server "${name}".`)
@@ -556,7 +556,7 @@ export class McpManager {
     await this.reload()
   }
 
-  /** Remove a server from its config file and forget its OAuth tokens. */
+  /** Xóa một server khỏi file config của nó và quên các token OAuth của nó. */
   async remove(name: string) {
     const entry = this.entries.get(name)
     if (!entry) throw new Error(`Không có server "${name}".`)
@@ -565,43 +565,43 @@ export class McpManager {
     await this.reload()
   }
 
-  /** Add (or replace) a server in the user's global config, saving its secrets first. */
+  /** Thêm (hoặc thay thế) một server trong config toàn cục của người dùng, lưu các secret của nó trước. */
   async add(name: string, config: ServerConfig, secrets: Record<string, string> = {}) {
     for (const [key, value] of Object.entries(secrets)) await setSecretEnv(this.opts.home, key, value)
     await putServer(configFiles(this.opts.home, this.opts.cwd).global, name, config)
     await this.reload()
   }
 
-  /** OAuth state of a remote server for /mcp ("none" when it does not use OAuth). */
+  /** State OAuth của một server từ xa cho /mcp ("none" khi nó không dùng OAuth). */
   async authStatus(name: string) {
     const config = this.entries.get(name)?.config
     if (!config || !isRemote(config) || !usesOAuth(config)) return "none" as const
     return oauthStatus(this.opts.home, name, config.url)
   }
 
-  /** The OpenTrading market-data server (its readOnlyHint is trusted in ▸▸), by name. */
+  /** Server dữ liệu thị trường của OpenTrading (readOnlyHint của nó được tin cậy trong ▸▸), theo tên. */
   isDataServer(name: string) {
     const entry = this.entries.get(name)
     return !!entry && isDataServer(entry.scope, entry.config)
   }
 
-  /** Configured server entry (raw, unexpanded), for /mcp details. */
+  /** Mục server đã cấu hình (gốc, chưa expand), cho phần chi tiết của /mcp. */
   entry(name: string) {
     return this.entries.get(name)
   }
 
-  /** The model-visible tools of one server, with their schemas and annotations. */
+  /** Các tool mà model nhìn thấy của một server, kèm schema và annotation. */
   toolsOf(name: string) {
     return this.registry.list().filter((t) => t.source === `mcp:${name}`)
   }
 
-  /** Global servers are the user's own; project ones need the one-time approval. */
+  /** Server toàn cục là của chính người dùng; server của project cần phê duyệt một lần. */
   async isAllowed(entry: ServerEntry) {
     if (entry.scope !== "project") return true
     return Boolean(entry.config) && (await this.trustStore.isTrusted(trustKey(this.opts.cwd, entry.name, entry.config!)))
   }
 
-  /** Approve a project server, then connect it. */
+  /** Phê duyệt một server của project, rồi kết nối nó. */
   async trust(name: string) {
     const entry = this.entries.get(name)
     if (!entry?.config) return
@@ -700,8 +700,8 @@ export class McpManager {
       if (!this.current(name, gen) || this.live.get(name)?.client !== client) return
       this.live.delete(name)
       if (isRemote(config)) {
-        // Tools stay registered: a call made while we reconnect waits for the new
-        // connection (see `ready`) instead of failing — or vanishing from the model.
+        // Tool vẫn được giữ đăng ký: một lần gọi xảy ra trong lúc ta kết nối lại sẽ chờ kết nối
+        // mới (xem `ready`) thay vì thất bại — hoặc biến mất khỏi tầm nhìn của model.
         void client.close().catch(() => {})
         void this.reconnectLoop(entry, gen)
       } else {
@@ -711,8 +711,8 @@ export class McpManager {
     }
     live.drop = dropped
     client.onclose = dropped
-    // Remote transports report a dead connection through onerror, not onclose: a broken
-    // SSE stream, or the HTTP transport giving up on its GET stream.
+    // Transport từ xa báo kết nối chết qua onerror, không phải onclose: một SSE stream
+    // bị đứt, hoặc HTTP transport bỏ cuộc với GET stream của nó.
     client.onerror = (error) => {
       if (isRemote(config) && isConnectionLost(error)) dropped()
     }
@@ -726,7 +726,7 @@ export class McpManager {
 
     try {
       await this.syncTools(name, client, config)
-      // Prompts are optional extras: a server that fails to list them still works.
+      // Prompt chỉ là phần thêm tùy chọn: server liệt kê prompt thất bại vẫn hoạt động.
       await this.syncPrompts(name, client).catch(() => {})
       this.set(name, {
         state: "connected",
@@ -743,9 +743,9 @@ export class McpManager {
   }
 
   /**
-   * Remote server gone: back off (capped at 30s) and try again until it is back, or until
-   * something newer took over (restart, disable, removal, stop). A free PaaS host can take
-   * a minute or more to come back, so a fixed number of tries is not enough.
+   * Server từ xa đã mất: back-off (tối đa 30s) và thử lại cho tới khi nó trở lại, hoặc cho tới khi
+   * có thứ mới hơn tiếp quản (khởi động lại, tắt, xóa, dừng). Một host PaaS miễn phí có thể mất
+   * một phút hoặc hơn để trở lại, nên một số lần thử cố định là không đủ.
    */
   private async reconnectLoop(entry: ServerEntry, gen: number) {
     if (this.reconnecting.has(entry.name)) return
@@ -775,23 +775,23 @@ export class McpManager {
   }
 
   /**
-   * The live connection for a tool call. While a remote server reconnects (or after it
-   * failed to come back), wait up to `waitMs` for it instead of failing at once: with
-   * subagents calling in parallel, instant failures just make the model retry dozens of
-   * times. Stops early when the server needs the user (auth, approval, disabled).
+   * Kết nối đang sống cho một tool call. Trong lúc server từ xa kết nối lại (hoặc sau khi nó
+   * không trở lại được), chờ nó tối đa `waitMs` thay vì thất bại ngay: khi các
+   * subagent gọi song song, thất bại tức thì chỉ khiến model retry hàng chục
+   * lần. Dừng sớm khi server cần tới người dùng (xác thực, phê duyệt, bị tắt).
    */
   private async ready(name: string, waitMs: number, signal: AbortSignal): Promise<Live> {
     const now = this.live.get(name)
     if (now && this.statuses.get(name)?.state === "connected") return now
     const entry = this.entries.get(name)
     const stuck = (s?: McpServerStatus) => !s || s.state === "disabled" || s.state === "needs-auth" || s.state === "untrusted"
-    // The state, not the status error: that one is the /mcp line, written in Vietnamese for the user.
+    // Dùng state, không dùng lỗi trạng thái: lỗi đó là dòng /mcp, viết bằng tiếng Việt cho người dùng.
     const notConnected = (s?: McpServerStatus) => new McpModelError(`MCP server "${name}" is not connected${s ? ` (${s.state})` : ""}; the user can see why in /mcp.`)
     const status = this.statuses.get(name)
     if (!entry?.config || !isRemote(entry.config) || stuck(status)) throw notConnected(status)
-    // Failed for good (e.g. it was still down when the app started): start trying again.
+    // Đã thất bại hẳn (vd. nó vẫn sập khi ứng dụng khởi động): bắt đầu thử lại.
     if (status?.state === "failed" && !this.reconnecting.has(name)) void this.reconnectLoop(entry, this.generation.get(name) ?? 0)
-    // Someone is waiting: don't let a 30s back-off outlast the wait.
+    // Có người đang chờ: đừng để back-off 30s kéo dài hơn thời gian chờ.
     else this.wakers.get(name)?.()
     return new Promise<Live>((resolve, reject) => {
       let off = () => {}
@@ -828,10 +828,10 @@ export class McpManager {
   }
 
   /**
-   * A call got 502/503/504. A PaaS proxy answers like that while the app behind it
-   * restarts, but so does one overloaded request. Ping once (shared by every call that
-   * saw it): if the server does not answer either, treat the connection as dead so
-   * callers wait for one reconnect instead of each retrying on their own.
+   * Một lần gọi nhận 502/503/504. Proxy PaaS trả lời như vậy khi ứng dụng phía sau nó
+   * khởi động lại, nhưng một request quá tải đơn lẻ cũng vậy. Ping một lần (dùng chung cho mọi lần gọi đã
+   * thấy lỗi đó): nếu server cũng không trả lời, coi kết nối là đã chết để
+   * các nơi gọi chờ một lần kết nối lại thay vì mỗi nơi tự retry.
    */
   private probe(live: Live) {
     let pending = this.probes.get(live)
@@ -860,7 +860,7 @@ export class McpManager {
     return limiter
   }
 
-  /** Connect with retries on transient errors; Streamable HTTP falls back to SSE for older servers. */
+  /** Kết nối với retry khi gặp lỗi tạm thời; Streamable HTTP fallback sang SSE cho server cũ. */
   private async open(entry: ServerEntry, config: ServerConfig, stderr: string[]): Promise<Live> {
     const timeoutMs = config.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS
     const deadline = Date.now() + timeoutMs
@@ -887,11 +887,11 @@ export class McpManager {
     try {
       return await attempt("http")
     } catch (error) {
-      // Servers that predate Streamable HTTP answer the POST with 404/405/400.
+      // Server có trước Streamable HTTP trả lời POST bằng 404/405/400.
       const status = httpStatus(error)
       if (isAuthError(error) || error instanceof TimeoutError || (status !== undefined && ![400, 404, 405].includes(status))) throw error
-      // Nothing listening there (refused, unknown host): SSE would go to the same host and port
-      // and fail the same way, only after its own retries (1–2 s per reconnect attempt).
+      // Không có gì lắng nghe ở đó (bị từ chối, host không xác định): SSE sẽ đi tới cùng host và cổng
+      // và thất bại y như vậy, chỉ là sau các lần retry của chính nó (1–2 s mỗi lần thử kết nối lại).
       if (status === undefined && isUnreachable(error)) throw error
       try {
         return await attempt("sse")
@@ -926,8 +926,8 @@ export class McpManager {
     const transport = new StdioClientTransport({
       command: config.command,
       args: config.args ?? [],
-      // The SDK adds a safe allowlist (PATH, HOME, SystemRoot…) on top; the rest of our
-      // environment — including provider API keys — is never passed to the server.
+      // SDK thêm một allowlist an toàn (PATH, HOME, SystemRoot…) bên trên; phần còn lại của
+      // môi trường của ta — kể cả API key của provider — không bao giờ được truyền cho server.
       env: { ...extra, ...config.env },
       cwd: config.cwd ? path.resolve(path.dirname(entry.file), config.cwd) : undefined,
       stderr: "pipe",
@@ -940,9 +940,9 @@ export class McpManager {
   }
 
   /**
-   * Interactive OAuth login: register (if needed), open the browser, wait for the
-   * redirect on a loopback port, exchange the code, save tokens, reconnect.
-   * `onUrl` always receives the authorization URL so the UI can show it.
+   * Đăng nhập OAuth tương tác: đăng ký (nếu cần), mở trình duyệt, chờ
+   * redirect trên một cổng loopback, đổi mã lấy token, lưu token, kết nối lại.
+   * `onUrl` luôn nhận URL ủy quyền để UI có thể hiển thị nó.
    */
   async login(name: string, opts: { onUrl: (url: string) => void; signal?: AbortSignal }) {
     const entry = this.entries.get(name)
@@ -999,7 +999,7 @@ export class McpManager {
     await this.restart(name)
   }
 
-  /** Forget stored OAuth tokens and client registration, then reconnect (→ needs auth). */
+  /** Quên các token OAuth và thông tin đăng ký client đã lưu, rồi kết nối lại (→ cần xác thực). */
   async logout(name: string) {
     await clearOAuth(this.opts.home, name)
     await this.restart(name)
@@ -1011,7 +1011,7 @@ export class McpManager {
     let toolsCapped = false
     do {
       const page = await client.request({ method: "tools/list", params: cursor ? { cursor } : {} }, LooseToolList)
-      // Only what still fits under the cap: a big last page must not push the list past it.
+      // Chỉ lấy phần còn vừa dưới giới hạn: một trang cuối lớn không được đẩy danh sách vượt quá nó.
       const room = MAX_MCP_TOOLS - tools.length
       tools.push(...page.tools.slice(0, room))
       cursor = page.nextCursor
@@ -1023,9 +1023,9 @@ export class McpManager {
     const toolTimeoutMs = config.toolTimeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS
     const startupTimeoutMs = config.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS
     const priority = Math.max(0, [...this.entries.keys()].indexOf(name))
-    // "Always allow" rules bind to what the server is (URL or command), not just its name.
-    // Scope and the project's folder count too: identical raw config can run different code
-    // in another repo (relative paths), and must not inherit the user's global allows.
+    // Các quy tắc "Luôn cho phép" gắn với bản chất của server (URL hoặc lệnh), không chỉ tên của nó.
+    // Phạm vi và thư mục của project cũng tính: cùng một config gốc có thể chạy code khác
+    // trong repo khác (đường dẫn tương đối), và không được thừa hưởng các quyền cho phép toàn cục của người dùng.
     const entry = this.entries.get(name)
     const where = entry?.scope === "project" ? `project:${path.dirname(entry.file)}` : "global"
     const permissionScope = entry?.config ? `${where}:${name}@${fingerprint(entry.config)}` : `${where}:${name}`
@@ -1047,10 +1047,10 @@ export class McpManager {
         source: `mcp:${name}`,
         priority,
         ...fields,
-        // Raw schema; the registry sanitizes it per provider when building a request.
+        // Schema gốc; registry làm sạch nó theo từng provider khi dựng request.
         input: (tool.inputSchema ?? { type: "object", properties: {} }) as JSONSchema7,
         readOnly: tool.annotations?.readOnlyHint ?? false,
-        // Only the OpenTrading data server's word is taken in ▸▸ (catalog.ts isDataServer).
+        // Chỉ lời của server dữ liệu OpenTrading được tin trong ▸▸ (catalog.ts isDataServer).
         ...(tool.annotations?.readOnlyHint && !trustedHints ? { autoReview: true } : {}),
         ...(trustedHints ? { sourceEnvelope: true } : {}),
         displayName: `${name} · ${tool.annotations?.title ?? tool.name}`,
@@ -1060,34 +1060,34 @@ export class McpManager {
           openWorld: tool.annotations?.openWorldHint,
         },
         permissionScope,
-        // The wrapper's own timer is a backstop; the SDK enforces the real per-call timeout.
-        // Room for waiting on a reconnect and the server's queue, and for retries of a read-only call.
+        // Bộ hẹn giờ riêng của wrapper chỉ là lưới an toàn; SDK áp dụng timeout thật cho từng lần gọi.
+        // Chừa chỗ cho việc chờ kết nối lại và queue của server, và cho các lần retry một lần gọi chỉ-đọc.
         timeoutMs: (tool.annotations?.readOnlyHint ? 2 : 1) * toolTimeoutMs + startupTimeoutMs + 5_000,
         maxOutputChars: config.maxOutputChars,
         summarize: (input) => `${name} · ${tool.name}(${compactArgs(input)})`,
         execute: (input, ctx) => forModel(name, ctx.signal, async () => {
           const args = (input as Record<string, unknown>) ?? {}
-          // A plain request instead of client.callTool: callTool checks structuredContent
-          // against the tool's outputSchema and throws on a mismatch — after the tool ran.
-          // Retrying would run a write tool twice, so we skip that check; the model reads
-          // the content either way.
+          // Một request thuần thay vì client.callTool: callTool kiểm tra structuredContent
+          // theo outputSchema của tool và ném lỗi khi không khớp — sau khi tool đã chạy.
+          // Retry sẽ chạy một tool ghi hai lần, nên ta bỏ qua kiểm tra đó; model vẫn đọc
+          // nội dung trong cả hai trường hợp.
           const call = (live: Live) =>
             live.client.request({ method: "tools/call", params: { name: tool.name, arguments: args } }, CallToolResultSchema, {
               signal: ctx.signal,
               timeout: toolTimeoutMs,
               resetTimeoutOnProgress: true,
-              // Without a progress handler the SDK sends no progress token, so the timeout
-              // could never be reset by a long-running tool reporting progress.
+              // Không có progress handler thì SDK không gửi progress token, nên timeout
+              // không bao giờ được đặt lại bởi một tool chạy lâu có báo tiến độ.
               onprogress: () => {},
             })
-          // At most `maxConcurrent` calls hit the server at once; queueing is not call time
-          // (the SDK timeout starts with the request).
+          // Tối đa `maxConcurrent` lần gọi chạm tới server cùng lúc; thời gian xếp hàng không tính là thời gian gọi
+          // (timeout của SDK bắt đầu cùng request).
           const limited = async (live: Live) => {
-            // Local (stdio) servers are not capped: they share our machine, not a tiny host.
+            // Server cục bộ (stdio) không bị giới hạn: chúng dùng chung máy với ta, không phải một host nhỏ.
             if (!isRemote(config)) return call(live)
-            // The server asked for a pause (retry_after): wait it out without holding a slot,
-            // so parallel calls do not each spend a retry on the same 429. Checked again once
-            // a slot is ours: the pause may have started while we were queued.
+            // Server đã yêu cầu tạm dừng (retry_after): chờ hết mà không giữ chỗ,
+            // để các lần gọi song song không mỗi lần tốn một retry cho cùng một lỗi 429. Kiểm tra lại một lần khi
+            // đã có chỗ: khoảng tạm dừng có thể đã bắt đầu trong lúc ta xếp hàng.
             const cooldown = () => (this.cooldowns.get(name) ?? 0) - Date.now()
             for (;;) {
               if (cooldown() > 0) await pause(cooldown(), ctx.signal)
@@ -1112,12 +1112,12 @@ export class McpManager {
           }
           const probeToken = breaker?.probeToken
           const retryDelays = this.opts.callRetryDelaysMs ?? [1000, 3000]
-          // Only read-only calls are retried: a write may already have run on the server.
+          // Chỉ các lần gọi chỉ-đọc được retry: một thao tác ghi có thể đã chạy trên server.
           const retries = isRemote(config) && tool.annotations?.readOnlyHint ? retryDelays.length : 0
           try {
             for (let attempt = 0; ; attempt++) {
               const live = await this.ready(name, startupTimeoutMs, ctx.signal).catch((error: unknown) => {
-                // Still down after the wait for a reconnect, not a server that needs the user.
+                // Vẫn sập sau khi chờ kết nối lại, không phải một server cần tới người dùng.
                 if (!ctx.signal.aborted && this.reconnecting.has(name)) breaker?.failure(probeToken)
                 throw error
               })
@@ -1131,9 +1131,9 @@ export class McpManager {
                   throw new McpModelError(authForModel(name, error))
                 }
                 if (isRemote(config) && isSessionExpired(error) && attempt === 0) {
-                  // Session expired on the server: initialize again and retry exactly once.
-                  // Parallel calls that all hit the 404 share one restart instead of killing
-                  // each other's fresh session.
+                  // Session đã hết hạn trên server: initialize lại và retry đúng một lần.
+                  // Các lần gọi song song cùng gặp 404 dùng chung một lần khởi động lại thay vì giết
+                  // session mới của nhau.
                   await this.restartShared(name)
                   continue
                 }
@@ -1148,20 +1148,20 @@ export class McpManager {
                 if (wait !== undefined && wait <= MAX_RETRY_AFTER_MS) {
                   this.cooldowns.set(name, Math.max(this.cooldowns.get(name) ?? 0, Date.now() + wait))
                 }
-                // The connection itself died: reconnect in the background; the next attempt
-                // (or the model's next call) waits for it in `ready`. A 503 with retry_after is
-                // a live server shedding load, not a host restarting: no probe.
+                // Bản thân kết nối đã chết: kết nối lại ở nền; lần thử tiếp theo
+                // (hoặc lần gọi tiếp theo của model) chờ nó trong `ready`. Lỗi 503 có retry_after là
+                // một server còn sống đang giảm tải, không phải host đang khởi động lại: không probe.
                 if (isConnectionLost(error)) live.drop?.()
                 else if ([502, 503, 504].includes(httpStatus(error) ?? 0) && wait === undefined) await this.probe(live)
                 if (attempt >= retries || (wait !== undefined && wait > MAX_RETRY_AFTER_MS)) {
                   const status = httpStatus(error)
-                  // A rate limit or a pause the server asked for comes from a server that is up.
+                  // Rate limit hoặc khoảng tạm dừng do server yêu cầu đến từ một server đang chạy.
                   if (status === 429 || wait !== undefined) breaker?.success()
                   else breaker?.failure(probeToken)
                   const why = status ? `HTTP ${status}` : modelErrorText(rawMessage(error), { max: 120 })
                   const what = status === 429 ? `is rate-limited (${why})` : `has a temporary error (${why}) — it may be restarting or overloaded`
                   const later = wait === undefined ? "" : ` The server asks to wait ${Math.ceil(wait / 1000)} seconds before calling again.`
-                  // A retry_after refusal came before the tool ran: nothing was written to check.
+                  // Lời từ chối kèm retry_after đến trước khi tool chạy: không có gì đã được ghi để kiểm tra.
                   const next = wait === undefined ? " Calling again at once rarely helps; use another source or answer with the data you have and state what is missing." : ""
                   const tail =
                     attempt > 0
@@ -1176,8 +1176,8 @@ export class McpManager {
                 await pause(wait ?? retryDelays[attempt]!, ctx.signal)
                 continue
               }
-              // Outside the try: an error the tool itself reports (isError) is an answer, not a
-              // dead connection, even when its text says "ECONNRESET".
+              // Nằm ngoài try: lỗi do chính tool báo (isError) là một câu trả lời, không phải một
+              // kết nối chết, kể cả khi nội dung của nó ghi "ECONNRESET".
               breaker?.success()
               return resultToOutput(result)
             }
@@ -1205,14 +1205,14 @@ export class McpManager {
     this.set(name, { prompts, capped: this.withCap(name, "prompts", capped) })
   }
 
-  /** Every prompt of every connected server, for slash-command suggestions. */
+  /** Mọi prompt của mọi server đã kết nối, cho gợi ý slash-command. */
   allPrompts(): (McpPromptInfo & { server: string })[] {
     return this.status().flatMap((s) => (s.state === "connected" ? s.prompts.map((p) => ({ ...p, server: s.name })) : []))
   }
 
   /**
-   * Fetch a prompt and flatten it to the text sent as the user's message. Messages in
-   * other roles are kept and labelled, so nothing the server adds is hidden.
+   * Lấy một prompt và làm phẳng nó thành văn bản gửi đi như tin nhắn của người dùng. Các message ở
+   * vai trò khác được giữ lại và gắn nhãn, nên không gì server thêm vào bị ẩn đi.
    */
   async getPrompt(server: string, prompt: string, args: Record<string, string>) {
     const live = this.live.get(server)
@@ -1226,7 +1226,7 @@ export class McpManager {
     return parts.filter(Boolean).join("\n\n")
   }
 
-  /** Register or remove the resource tools depending on whether any server offers resources. */
+  /** Đăng ký hoặc gỡ các resource tool tùy theo có server nào cung cấp resource hay không. */
   private syncResourceTools() {
     const any = this.status().some((s) => s.state === "connected" && s.resources)
     const has = Boolean(this.registry.get(RESOURCE_TOOLS[0]))
@@ -1249,8 +1249,8 @@ export class McpManager {
       description: "Reads one MCP resource by server and uri (from list_mcp_resources). Use when you need a listed resource's content.",
       input: { type: "object", properties: { server: { type: "string" }, uri: { type: "string" } }, required: ["server", "uri"] },
       readOnly: true,
-      // The uri is free text sent to that server, like a tool's arguments: a server other than the
-      // data server is reviewed in ▸▸ and logged, as its "read-only" tools are (#413).
+      // uri là văn bản tự do gửi tới server đó, giống tham số của một tool: một server không phải
+      // server dữ liệu được xem xét trong ▸▸ và ghi log, giống các tool "chỉ-đọc" của nó (#413).
       autoReview: (input: { server?: string }) => !this.isDataServer(input?.server ?? ""),
       mcpServer: (input: { server?: string }) => {
         const entry = this.entries.get(input?.server ?? "")
@@ -1305,7 +1305,7 @@ function initialStatus(entry: ServerEntry): McpServerStatus {
   }
 }
 
-/** The call's arguments, uncut: the transcript cuts the row to its width, ctrl+o shows them all. */
+/** Tham số của lần gọi, không cắt: transcript cắt dòng theo chiều rộng của nó, ctrl+o hiển thị toàn bộ. */
 export function compactArgs(input: unknown) {
   const text = JSON.stringify(input ?? {})
   return text === "{}" ? "" : text

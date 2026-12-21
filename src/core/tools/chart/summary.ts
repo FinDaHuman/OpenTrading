@@ -15,9 +15,9 @@ function stats(series: number[]) {
 }
 
 /**
- * What the model reads after drawing: a few numbers it can quote, not the picture. The
- * coloured chart is shown in the TUI; ASCII art cost 1–3k tokens per chart, stayed in history,
- * and did not even match the TUI picture (different sampling and bins).
+ * Những gì model đọc sau khi vẽ: vài con số nó có thể trích dẫn, không phải hình ảnh. Biểu đồ
+ * có màu được hiển thị trong TUI; ASCII art tốn 1–3k token mỗi biểu đồ, nằm lại trong lịch sử,
+ * và thậm chí còn không khớp với hình trong TUI (cách lấy mẫu và chia bin khác nhau).
  */
 export function summarizeChart(data: ChartData, from?: string): string {
   const who = "symbol" in data && data.symbol ? `${data.symbol} ` : ""
@@ -28,7 +28,7 @@ export function summarizeChart(data: ChartData, from?: string): string {
     case "candlestick": {
       const b = data.bars
       if (b.length === 0) return `No candles to draw.${src}`
-      // Close to close, like chart_compare: the same data must never show two different %.
+      // Từ giá đóng cửa đến giá đóng cửa, giống chart_compare: cùng một dữ liệu không bao giờ được hiển thị hai % khác nhau.
       const first = b[0]!.c
       const last = b[b.length - 1]!.c
       const hi = Math.max(...b.map((x) => x.h))

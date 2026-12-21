@@ -66,7 +66,7 @@ test('a result of the removed calculate/compute tools (an old session resumed) i
   const ref=rememberResult(tool,raw,{callId:'old-'+tool,rawText:raw,rawSha256:createHash('sha256').update(raw).digest('hex')})
   expect(()=>financialValue({from_call:ref,field:'result'})).toThrow(`${ref} is a result of the removed ${tool} tool; results of the old calculator tools are no longer accepted as a source`)
  }
- // An ordinary data result still works next to them.
+ // Một kết quả dữ liệu thông thường vẫn hoạt động bên cạnh chúng.
  const ref=await source({symbol:'AAA',last:20,last_t:'2030-01-02'})
  expect(financialValue({from_call:ref,field:'last'}).value).toBe(20)
 })

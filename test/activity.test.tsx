@@ -18,7 +18,7 @@ afterEach(() => {
   setup = undefined
   setState({ activity: undefined, liveTodos: undefined, lines: [] })
 })
-// The store is shared with the next test file.
+// Store được dùng chung với file test tiếp theo.
 afterAll(() => setClockForTests(undefined))
 
 async function frame(): Promise<string> {
@@ -26,7 +26,7 @@ async function frame(): Promise<string> {
   return setup!.captureCharFrame()
 }
 
-/** The glyph cell's colour on the row whose text includes `text`. */
+/** Màu của ô ký hiệu trên dòng có chữ chứa `text`. */
 function glyphColor(text: string): number[] {
   const spans = setup!.captureSpans()
   const line = spans.lines.find((l) => l.spans.map((s) => s.text).join("").includes(text))!
@@ -48,7 +48,7 @@ test("the retry countdown runs down to the deadline, then says it is retrying", 
   at(1_007_000)
   f = await frame()
   expect(f).toContain("đang thử lại… (lần 3/4)")
-  // Anything that arrives ends the wait: the row is back to the verb.
+  // Bất cứ thứ gì đến đều kết thúc việc chờ: dòng quay về động từ.
   setState("activity", "retry", undefined)
   expect(await frame()).toContain("Đang làm việc…")
 })
@@ -63,7 +63,7 @@ test("the row shows the verb, the time worked and output tokens; no output for a
   expect(f).toContain("Đang làm việc… (1m 23s · ↓ 4,2k token)")
   expect(glyphColor("Đang")).toEqual(hex(color.tham))
 
-  // Half way through the ramp: between yellow and red. Fully stalled: red.
+  // Ở giữa đoạn chuyển màu: nằm giữa vàng và đỏ. Đứng hẳn: đỏ.
   at(t + STALL_AFTER_MS + STALL_RAMP_MS / 2)
   await frame()
   const half = glyphColor("Đang")
@@ -72,7 +72,7 @@ test("the row shows the verb, the time worked and output tokens; no output for a
   at(t + STALL_RAMP_MS)
   await frame()
   expect(glyphColor("Đang")).toEqual(hex(color.giam))
-  // A tool running is not a stall.
+  // Một tool đang chạy thì không tính là bị đứng.
   setState("activity", "tools", { c1: "vn_quote_history" })
   await frame()
   expect(glyphColor("Đang")).toEqual(hex(color.tham))
@@ -106,13 +106,13 @@ test("the row says only what is known: tool running, reasoning, writing, else a 
   expect(await frame()).toContain("Đang làm việc… (0s)")
   setState("activity", "phase", "reasoning")
   expect(await frame()).toContain("Đang suy luận…")
-  // A tool running beats the phase; an MCP tool loses its server prefix.
+  // Một tool đang chạy được ưu tiên hơn phase; tool MCP bị bỏ tiền tố tên server.
   setState("activity", "phase", undefined)
   setState("activity", "tools", "c1", "mcp__opentrading__signals_technical")
   let f = await frame()
   expect(f).toContain("Đang gọi signals_technical…")
   expect(f).not.toContain("mcp__")
-  // Calls running together: the first one and how many more.
+  // Các lời gọi chạy cùng lúc: lời gọi đầu tiên và còn bao nhiêu lời gọi nữa.
   setState("activity", "tools", "c2", "vn_quote_history")
   expect(await frame()).toContain("Đang gọi signals_technical +1…")
   setState("activity", "tools", "c1", undefined!)
@@ -121,7 +121,7 @@ test("the row says only what is known: tool running, reasoning, writing, else a 
   setState("activity", "phase", "writing")
   f = await frame()
   expect(f).toContain("Đang viết câu trả lời…")
-  // None of the old verbs that claimed a specific job.
+  // Không còn động từ cũ nào tự nhận một công việc cụ thể.
   expect(f).not.toMatch(/BCTC|định giá|dòng tiền/)
 })
 
@@ -147,7 +147,7 @@ test("time waiting for the user does not count", () => {
 
 test("elapsed is compact: 12s, 1m 05s, 1h 02m", () => {
   expect(fmtElapsed(12_400)).toBe("12s")
-  expect(fmtElapsed(-400)).toBe("0s") // a start time newer than the shared ticker
+  expect(fmtElapsed(-400)).toBe("0s") // thời điểm bắt đầu mới hơn ticker dùng chung
   expect(fmtElapsed(65_000)).toBe("1m 05s")
   expect(fmtElapsed(3_720_000)).toBe("1h 02m")
 })

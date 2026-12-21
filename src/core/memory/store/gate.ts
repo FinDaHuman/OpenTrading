@@ -7,9 +7,9 @@ import { thesisReads } from "./theses"
 import { lessonReads } from "./lessons"
 
 /**
- * The policy-checked read path: the only part of the store that model-facing code is handed.
- * It asks the policy table for each kind and returns live entries projected to the allowed fields;
- * deleted entries never come out. It has no write and no handle on the connection.
+ * Đường đọc có kiểm tra policy: phần duy nhất của store được trao cho code hướng tới model.
+ * Nó hỏi bảng policy cho từng loại và trả về các mục còn sống chiếu lên các trường được phép;
+ * các mục đã xoá không bao giờ đi ra. Nó không có thao tác ghi và không có handle tới connection.
  */
 
 export interface GateItem {
@@ -18,15 +18,15 @@ export interface GateItem {
 }
 
 export interface GateFilter {
-  /** Theses of these subjects only (the subjects in focus). */
+  /** Chỉ các thesis của những subject này (các subject đang được tập trung). */
   subjectIds?: readonly number[]
-  /** These lessons only (what memory_read asked for). */
+  /** Chỉ những lesson này (thứ mà memory_read đã yêu cầu). */
   lessonIds?: readonly number[]
 }
 
 const KINDS: readonly MemoryKind[] = ["constraint", "style", "thesis", "lesson", "decision"]
 
-/** Fields that need the thesis version read. */
+/** Các trường cần đọc version của thesis. */
 const VERSION_FIELDS = ["version", "text", "detail", "conditions", "reviewBy", "validFrom"]
 
 function project(source: Record<string, unknown>, fields: readonly string[]) {
@@ -42,12 +42,12 @@ export function memoryGate(ctx: StoreContext) {
   const lessons = lessonReads(ctx)
 
   /**
-   * Every live entry of a kind with the fields the rule asks for; the policy decides which of them leave.
-   * Costly fields (a thesis version, aliases, display names) are read only when asked: matching runs on
-   * every request and needs no thesis text.
+   * Mọi mục còn sống của một loại với các trường mà rule yêu cầu; policy quyết định mục nào trong số đó được đi ra.
+   * Các trường tốn kém (version thesis, alias, tên hiển thị) chỉ được đọc khi được yêu cầu: việc so khớp chạy trên
+   * mọi request và không cần văn bản thesis.
    */
   function entries(kind: MemoryKind, filter: GateFilter, fields: readonly string[]): Record<string, unknown>[] {
-    // Decided once per read from the rule's fields, not per entry.
+    // Quyết định một lần mỗi lần đọc từ các trường của rule, không phải theo từng mục.
     const want = (...names: string[]) => names.some((n) => fields.includes(n))
     const needVersion = want(...VERSION_FIELDS)
     const needDisplay = want("display")
@@ -93,7 +93,7 @@ export function memoryGate(ctx: StoreContext) {
             appliesToDisplay: needApplies ? l.appliesTo.map((s) => displayOf(db, s)) : undefined,
           }))
       case "decision":
-        // No rule lets a model role read decisions yet; listed so a future "shared" rule needs no new code path.
+        // Chưa có rule nào cho một vai trò model đọc quyết định; vẫn liệt kê để rule "shared" trong tương lai không cần đường code mới.
         return (
           db
             .query("SELECT id, subject_id, action, reason FROM decisions WHERE deleted_at IS NULL ORDER BY id")
@@ -137,7 +137,7 @@ function thesisSubjects(db: Database, filter: GateFilter) {
   return filter.subjectIds ? rows.filter((r) => filter.subjectIds!.includes(r.id)) : rows
 }
 
-/** Retired aliases, oldest first: a subject's old codes, for blocks sent under them. */
+/** Các alias đã ngừng dùng, cũ nhất trước: các mã cũ của một subject, cho những khối được gửi dưới các mã đó. */
 const retiredAliases = (db: Database, subjectId: number) =>
   (
     db.query("SELECT alias FROM subject_aliases WHERE subject_id = ? AND retired_at IS NOT NULL ORDER BY id").all(
@@ -145,7 +145,7 @@ const retiredAliases = (db: Database, subjectId: number) =>
     ) as { alias: string }[]
   ).map((a) => a.alias)
 
-/** Aliases in use, oldest first; a retired code never matches. */
+/** Các alias đang dùng, cũ nhất trước; mã đã ngừng dùng không bao giờ khớp. */
 const aliasesInUse = (db: Database, subjectId: number) =>
   (
     db.query("SELECT alias FROM subject_aliases WHERE subject_id = ? AND retired_at IS NULL ORDER BY id").all(

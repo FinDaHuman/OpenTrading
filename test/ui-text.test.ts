@@ -5,7 +5,7 @@ test("truncate cuts to terminal cells with …, keeping Vietnamese accents intac
   expect(truncate("Trả về ngày giờ hiện tại", 100)).toBe("Trả về ngày giờ hiện tại")
   expect(truncate("Trả về ngày giờ hiện tại", 10)).toBe("Trả về ng…")
   expect(width(truncate("Trả về ngày giờ hiện tại", 10))).toBeLessThanOrEqual(10)
-  // NFD (macOS paste): base letter + combining marks must stay together and count as one cell.
+  // NFD (dán từ macOS): chữ cái gốc + dấu kết hợp phải đi cùng nhau và tính là một ô.
   const nfd = "Tiếng Việt có dấu".normalize("NFD")
   const cut = truncate(nfd, 8)
   expect(width(cut)).toBeLessThanOrEqual(8)
@@ -34,7 +34,7 @@ test("rank: exact, then prefix (shorter first), substring, in-order letters, des
   expect(names("con")).toEqual(["config", "connect", "context"])
   expect(names("model")[0]).toBe("model")
   expect(names("mdl")).toEqual(["model"])
-  expect(names("phan tich")).toEqual(["skills"]) // description text, accents ignored
+  expect(names("phan tich")).toEqual(["skills"]) // văn bản mô tả, bỏ qua dấu
   expect(names("phan")).toEqual(["skills"])
   expect(names("quan")).toEqual(["mcp"])
   expect(fold("Đồng hồ phiên")).toBe("dong ho phien")

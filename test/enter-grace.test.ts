@@ -12,7 +12,7 @@ test("Enter is in its grace period until ENTER_GRACE_MS after the card was shown
   expect(inGrace()).toBe(true)
   t += 1
   expect(inGrace()).toBe(false)
-  // Each card starts its own period when it mounts.
+  // Mỗi thẻ bắt đầu khoảng thời gian riêng của nó khi được mount.
   expect(enterGrace()()).toBe(true)
   expect(enterGrace(0)()).toBe(false)
 })

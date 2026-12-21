@@ -6,9 +6,9 @@ import { generateText, type LanguageModel, type ModelMessage } from "ai"
 import { toolSetOptions } from "../src/core/agent"
 
 /**
- * Where does a tool-result image end up in each provider's request body? An image must sit
- * in its own field (a real image part). If the base64 is inside a text string, the provider
- * would read megabytes of characters — that combination must have images turned off.
+ * Một ảnh trong tool result kết thúc ở đâu trong body request của từng provider? Một ảnh phải nằm
+ * trong field riêng của nó (một phần ảnh thật). Nếu base64 nằm trong một chuỗi văn bản, provider
+ * sẽ đọc hàng megabyte ký tự — tổ hợp đó phải tắt ảnh.
  */
 const B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
 
@@ -63,7 +63,7 @@ test("images are enabled exactly where the SDK sends them as real image parts", 
   ]
   for (const [name, options, make] of cases) {
     const where = await placement(make)
-    // Enabled ⇒ the SDK puts the image in a real field, never inside text.
+    // Bật ⇒ SDK đặt ảnh vào một field thật, không bao giờ nằm trong văn bản.
     if (options.images) expect({ name, where }).toEqual({ name, where: ["field"] })
     else expect({ name, images: options.images, where }).toEqual({ name, images: false, where: ["text"] })
   }

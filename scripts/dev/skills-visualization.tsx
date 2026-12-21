@@ -11,10 +11,10 @@ import { color } from "../../src/tui/theme"
 import { ChartBox } from "../../src/tui/ui/chart-box"
 
 /**
- * Data THẬT từng skill có hook Trực quan hóa: fetch MCP → vẽ mọi case + diễn giải.
+ * Dữ liệu THẬT của từng skill có hook Trực quan hóa: fetch MCP → vẽ mọi case + diễn giải.
  * Cách chạy: bun scripts/skills-visualization.tsx
  * Pager: ←/→ chuyển skill (21) · ↑/↓ chuyển chart trong skill · q thoát.
- * Mỗi skill tải data khi mở lần đầu (cache), thiếu data thì báo trung thực.
+ * Mỗi skill tải dữ liệu khi mở lần đầu (có cache), thiếu dữ liệu thì báo trung thực.
  */
 const ctx = () => ({ signal: new AbortController().signal, callId: "demo" })
 const renderTool = chartRenderTool()
@@ -25,7 +25,7 @@ const compareOf = async (input: ChartCompareInput) => ((await compareTool.execut
 type Page = { note: string; data?: ChartData; explain: string } | { note: string; error: string }
 type SkillSec = { skill: string; hook: string; load: () => Promise<Page[]> }
 
-// ---- MCP (connect 1 lần, tools fetch song song theo skill) ----
+// ---- MCP (kết nối 1 lần, các tool fetch song song theo skill) ----
 let mcp: Client | undefined
 let mcpError = ""
 try {
@@ -56,12 +56,12 @@ async function call(name: string, args: Record<string, unknown>): Promise<{ data
 }
 const isErr = (r: unknown): r is { error: string } => !!r && typeof r === "object" && "error" in (r as object)
 
-// ---- helpers parse ----
+// ---- các hàm hỗ trợ parse ----
 type Bar = { o: number; h: number; l: number; c: number; v?: number }
 const closesOf = (candles: { c: number }[]) => candles.map((b) => b.c)
 const pct = (v: number) => v * 100
 
-// ---- 21 skills ----
+// ---- 21 skill ----
 const skills: SkillSec[] = [
   {
     skill: "co-ban-chuyen-sau",

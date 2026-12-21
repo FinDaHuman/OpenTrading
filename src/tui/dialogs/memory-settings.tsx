@@ -7,7 +7,7 @@ import { color } from "../theme"
 import { DialogFrame } from "./frame"
 import { Picker } from "./picker"
 
-/** The memory choices, in the order listed; the label is what the user picks by. */
+/** Các lựa chọn memory, theo thứ tự liệt kê; label là thứ người dùng dùng để chọn. */
 export const MEMORY_CHOICES: { value: MemoryChoice; label: string; hint: string; said: string }[] = [
   { value: "none", label: "Tắt", hint: "không dùng memory", said: "Đã tắt memory. Dữ liệu đã lưu vẫn còn trên đĩa và sẽ dùng lại khi bật." },
   {
@@ -19,8 +19,8 @@ export const MEMORY_CHOICES: { value: MemoryChoice; label: string; hint: string;
 ]
 
 /**
- * Choosing the notebook again reopens it only when it failed to open (the retry path): a healthy one is
- * kept, since a new provider would forget what this session already sent the model. True when it changed.
+  * Chọn lại notebook chỉ mở lại nó khi nó đã mở thất bại (đường retry): một notebook đang khoẻ được
+  * giữ nguyên, vì một provider mới sẽ quên những gì session này đã gửi cho model. True khi nó đã thay đổi.
  */
 export async function saveMemoryChoice(runtime: Runtime, choice: MemoryChoice): Promise<boolean> {
   await saveConfig((current) => ({ memory: { ...current.memory, provider: choice } }))
@@ -28,7 +28,7 @@ export async function saveMemoryChoice(runtime: Runtime, choice: MemoryChoice): 
     say(`Đang chọn «${MEMORY_CHOICES.find((c) => c.value === choice)!.label}»; không đổi gì.`, "info")
     return false
   }
-  // The old store is closed before the new one opens: never two connections of this window on memory.db.
+  // Store cũ được đóng trước khi store mới mở: không bao giờ có hai kết nối của cửa sổ này vào memory.db.
   closeMemory(runtime)
   switchMemory(runtime, createMemory(choice, runtime.home))
   const problem = runtime.memory.problems?.()[0]
@@ -37,26 +37,26 @@ export async function saveMemoryChoice(runtime: Runtime, choice: MemoryChoice): 
   return true
 }
 
-/** Per runtime, the picks from the list still being applied: the list starts them and does not wait. */
+/** Theo từng runtime, các lựa chọn từ danh sách vẫn đang được áp dụng: danh sách khởi động chúng và không chờ. */
 const applying = new WeakMap<Runtime, Promise<void>>()
 
 /**
- * Resolves once every pick made so far for `runtime` has been applied (config saved, the store opened or
- * closed). For teardown: a pick still running when the runtime's memory is closed would open memory.db
- * afterwards, and nothing would close it.
+  * Resolve khi mọi lựa chọn đã thực hiện cho đến giờ với `runtime` đã được áp dụng (config đã lưu, store đã mở hoặc
+  * đã đóng). Dùng cho teardown: một lựa chọn vẫn đang chạy khi memory của runtime bị đóng sẽ mở memory.db
+  * sau đó, và sẽ không có gì đóng nó.
  */
 export function memorySettingsSettled(runtime: Runtime): Promise<void> {
   return applying.get(runtime) ?? Promise.resolve()
 }
 
 function track(runtime: Runtime, run: Promise<void>) {
-  // `finally` hands a failure on to a promise nobody handles, so it is still reported as before
-  // (`void pick(…)`); `done` itself only says the pick is over.
+  // `finally` chuyển một lỗi sang một promise không ai xử lý, nên nó vẫn được báo như trước
+  // (`void pick(…)`); bản thân `done` chỉ cho biết lựa chọn đã xong.
   const done = new Promise<void>((resolve) => void run.finally(resolve))
   applying.set(runtime, Promise.all([memorySettingsSettled(runtime), done]).then(() => {}))
 }
 
-/** Suggestion cards (spec 007): a switch of the notebook's own, like Codex's "Generate memories". */
+/** Thẻ gợi ý (spec 007): một công tắc riêng của notebook, giống "Generate memories" của Codex. */
 export async function toggleCardsSwitch() {
   let on = false
   await saveConfig((current) => {
@@ -72,7 +72,7 @@ export async function toggleCardsSwitch() {
   )
 }
 
-/** `memory.cardsAutoSave` (issue #307): a rule or style card quoting the user's own words is saved without the form. */
+/** `memory.cardsAutoSave` (issue #307): một thẻ quy tắc hoặc phong cách trích lời của chính người dùng được lưu mà không qua form. */
 export async function toggleCardsAutoSave() {
   let on = false
   await saveConfig((current) => {
@@ -89,8 +89,8 @@ export async function toggleCardsAutoSave() {
 }
 
 /**
- * Memory on or off and the suggestion-card switch: /config › Memory and the Cài đặt tab of /memory.
- * `header` replaces the title (the tab row); `onChanged` runs after a choice was saved.
+  * Memory bật hoặc tắt và công tắc thẻ gợi ý: /config › Memory và tab Cài đặt của /memory.
+  * `header` thay cho tiêu đề (hàng tab); `onChanged` chạy sau khi một lựa chọn đã được lưu.
  */
 export function MemorySettings(props: {
   runtime: Runtime
@@ -99,15 +99,15 @@ export function MemorySettings(props: {
   onChanged?: (what: MemoryChoice | "cards" | "cardsAutoSave") => void
 }) {
   const [config, { refetch }] = createResource(loadConfig)
-  // The runtime's memory is replaced in place and is not reactive: `changed` makes the view read it again.
+  // Memory của runtime được thay tại chỗ và không reactive: `changed` khiến view đọc lại nó.
   const [changed, setChanged] = createSignal(0)
   const running = () => (changed(), props.runtime.memory.id)
   const memoryChoice = (): MemoryChoice => (config() ? memoryChoiceOf(config()!) : (running() as MemoryChoice))
   const memoryProblem = () => (running() === "notebook" ? props.runtime.memory.problems?.()[0] : undefined)
   /**
-   * With the notebook off, constraints in the store still reach every agent: say so, and how to manage
-   * them. Read again for each choice (a new source object), and shown only while the current choice, a
-   * reactive value, is not the notebook: a resource keeps its last value when its source empties.
+    * Khi notebook tắt, các ràng buộc trong store vẫn đến được mọi agent: hãy nói rõ điều đó, và cách quản lý
+    * chúng. Được đọc lại với mỗi lựa chọn (một đối tượng nguồn mới), và chỉ hiển thị khi lựa chọn hiện tại, một
+    * giá trị reactive, không phải notebook: một resource giữ giá trị cuối của nó khi nguồn của nó trở nên rỗng.
    */
   const [stillApplies] = createResource(
     () => (memoryChoice() !== "notebook" ? { choice: memoryChoice() } : undefined),
@@ -150,7 +150,7 @@ export function MemorySettings(props: {
             mark: running() === c.value ? "●" : " ",
             value: c.value as MemoryChoice | "cards" | "cardsAutoSave",
           })),
-          // The switch belongs to the notebook that is running, not to what the config file says.
+          // Công tắc thuộc về notebook đang chạy, không phải thứ mà file config ghi.
           ...(running() === "notebook"
             ? [
                 {

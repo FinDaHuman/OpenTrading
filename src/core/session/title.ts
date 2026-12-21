@@ -6,10 +6,10 @@ import { languageModel } from "../providers"
 import { webTarget } from "../tools/web/side-model"
 
 /**
- * Session title generator (Claude Code pattern): one small request after the
- * first turn, noun-phrase title, injection-proof (instructions inside the
- * conversation are described, never obeyed). Failures keep the 60-char
- * fallback title from the session store.
+ * Bộ sinh tiêu đề session (mẫu của Claude Code): một request nhỏ sau
+ * lượt đầu tiên, tiêu đề dạng cụm danh từ, chống injection (các chỉ dẫn bên trong
+ * cuộc hội thoại chỉ được mô tả, không bao giờ được làm theo). Khi thất bại thì giữ
+ * tiêu đề fallback 60 ký tự từ session store.
  */
 export function titlePrompt(): string {
   return (
@@ -18,7 +18,7 @@ export function titlePrompt(): string {
   )
 }
 
-/** Strip quotes/punctuation/whitespace to a ≤50-char title line. */
+/** Bỏ dấu ngoặc kép/dấu câu/khoảng trắng để còn một dòng tiêu đề ≤50 ký tự. */
 export function cleanTitle(text: string): string {
   return text
     .replace(/["'“”‘’.!?…\n]/g, " ")
@@ -35,11 +35,11 @@ export async function generateTitleText(target: Target, firstText: string): Prom
       model: languageModel(target.provider, target.model, target.apiKey, { routing: target.routing }),
       system: titlePrompt(),
       messages: [{ role: "user", content: input }],
-      // 256 for the title's few words (Gemini 2.5/3 count thoughts as output; 30 came back
-      // empty), plus the least reasoning and room for it on a reasoning model: an OpenRouter
-      // free model's reasoning took all 256 on 30/10 (effort.ts sideRequest).
+      // 256 cho vài từ của tiêu đề (Gemini 2.5/3 tính phần suy nghĩ là output; 30 thì trả về
+      // rỗng), cộng với mức reasoning thấp nhất và chỗ cho nó trên model có reasoning: reasoning của một
+      // model miễn phí trên OpenRouter đã chiếm hết 256 vào 30/10 (effort.ts sideRequest).
       ...sideRequest(target, 256),
-      // A side request: a failure keeps the fallback title, never spends more quota.
+      // Một request phụ: thất bại thì giữ tiêu đề fallback, không bao giờ tiêu thêm hạn mức.
       maxRetries: 0,
     })
     return cleanTitle(result.text) || undefined
@@ -49,8 +49,8 @@ export async function generateTitleText(target: Target, firstText: string): Prom
 }
 
 /**
- * Generate a title with the side model (`webModel`, the cheap one the user picked for side
- * calls; Claude Code uses Haiku, opencode its small_model), else the session's; never throws.
+ * Sinh tiêu đề bằng model phụ (`webModel`, model rẻ mà người dùng chọn cho các lệnh gọi
+ * phụ; Claude Code dùng Haiku, opencode dùng small_model của nó), nếu không thì dùng model của session; không bao giờ throw.
  */
 export async function generateTitle(firstText: string): Promise<string | undefined> {
   try {

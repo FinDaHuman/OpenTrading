@@ -5,8 +5,8 @@ import { leaveNotebookForm } from "../../state"
 import { createFormUi, FormFrame } from "./frame"
 
 /**
- * Export the notebook to a Markdown file in the app's exports folder (never a workspace). The decision log
- * is left out unless turned on for this export; the choice is not remembered, so the next export starts off.
+  * Xuất notebook ra một file Markdown trong thư mục exports của ứng dụng (không bao giờ là một workspace). Nhật ký quyết định
+  * bị bỏ ra ngoài trừ khi được bật cho lần xuất này; lựa chọn không được ghi nhớ, nên lần xuất tiếp theo bắt đầu ở trạng thái tắt.
  */
 export function ExportForm(props: { admin: NotebookAdmin }) {
   const ui = createFormUi()

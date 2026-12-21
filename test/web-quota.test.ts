@@ -9,7 +9,7 @@ let calls = 0
 beforeEach(() => {
   calls = 0
   resetNativePause()
-  // Gemini's answer once the quota is gone.
+  // Câu trả lời của Gemini khi đã hết quota.
   globalThis.fetch = (async () => {
     calls++
     return Response.json(
@@ -54,7 +54,7 @@ test("a model out of quota is skipped for 10 minutes, then tried again; another 
   expect(await guardedNative("google/other", async () => "ok", clock)).toBe("ok")
   now += NATIVE_PAUSE_MS + 1
   expect(await guardedNative("google/m", async () => "ok", clock)).toBe("ok")
-  // Other failures do not pause it.
+  // Các lỗi khác không làm nó tạm dừng.
   await expect(guardedNative("google/x", () => Promise.reject(new Error("mạng lỗi")), clock)).rejects.toThrow("mạng lỗi")
   expect(await guardedNative("google/x", async () => "ok", clock)).toBe("ok")
 })
@@ -71,7 +71,7 @@ test("web_search reports the quota once in plain words and still answers from a 
   expect(out).toContain("cafef.vn")
 })
 
-/** The grounding 429 of 30/10 (free key, gemini-3.1-flash-lite): no RetryInfo, no QuotaFailure. */
+/** Lỗi 429 grounding ngày 30/10 (key miễn phí, gemini-3.1-flash-lite): không có RetryInfo, không có QuotaFailure. */
 const NOT_IN_PLAN = JSON.stringify({
   error: {
     code: 429,
@@ -98,18 +98,18 @@ test("grounding not in the key's plan (30/10 body): skipped until Gemini's quota
   expect(notInPlan({ statusCode: 429, responseBody: NOT_IN_PLAN })).toBe(true)
   expect(notInPlan({ statusCode: 429, responseBody: PER_MINUTE })).toBe(false)
   expect(notInPlan(new Error("quota"))).toBe(false)
-  // 03:23 on 30/10 in Vietnam = 13:23 on 29/10 in Pacific daylight time: the day ends 07:00 UTC on 30/10.
+  // 03:23 ngày 30/10 ở Việt Nam = 13:23 ngày 29/10 theo giờ mùa hè Thái Bình Dương: ngày kết thúc lúc 07:00 UTC ngày 30/10.
   let now = Date.parse("2026-10-29T20:23:00Z")
   expect(nextPacificMidnight(now)).toBe(Date.parse("2026-10-30T07:00:00Z"))
   const clock = () => now
   await expect(guardedNative("google/gemini-3.1-flash-lite", rejected(NOT_IN_PLAN), clock)).rejects.toThrow("free Gemini 3 plan")
-  // runSearch keeps 120 chars of a native failure: the whole note fits.
+  // runSearch giữ 120 ký tự của một lỗi gốc: toàn bộ ghi chú vừa đủ.
   expect(NOT_IN_PLAN_NOTE.length).toBeLessThanOrEqual(120)
   let runs = 0
   const count = () => ((runs += 1), Promise.resolve("ok"))
   now += NATIVE_PAUSE_MS + 1
   await expect(guardedNative("google/gemini-3.1-flash-lite", count, clock)).rejects.toThrow("skipped until 14:00: Google Search grounding is not in this key's plan")
-  // #343: a plan without grounding is not a spent quota.
+  // #343: một gói không có grounding không phải là quota đã dùng hết.
   await expect(guardedNative("google/gemini-3.1-flash-lite", count, clock)).rejects.not.toThrow("quota is exhausted")
   expect(runs).toBe(0)
   now = Date.parse("2026-10-30T07:00:01Z")

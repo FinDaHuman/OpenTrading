@@ -1,14 +1,14 @@
-# OpenTrading installer for Windows (PowerShell 5.1+).
+# Trình cài đặt OpenTrading cho Windows (PowerShell 5.1+).
 #
 #   powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/FinDaHuman/OpenTrading/main/install.ps1 | iex"
 #
-# Options (run the file itself, or set the matching environment variable before `irm | iex`):
-#   -Version 0.2.0     install that release instead of the latest   (OPENTRADING_VERSION)
-#   -InstallDir <dir>  where opentrading.exe and ot.exe go           (OPENTRADING_INSTALL_DIR)
-#                      default: %USERPROFILE%\.opentrading\bin
-#   -Binary <file>     install a local opentrading.exe instead of downloading
-#   -NoModifyPath      do not add the folder to the user PATH
-#   -Uninstall         remove opentrading.exe, ot.exe and the PATH entry (keeps ~\.opentrading data)
+# Tùy chọn (chạy trực tiếp file, hoặc đặt biến môi trường tương ứng trước `irm | iex`):
+#   -Version 0.2.0     cài release đó thay vì bản mới nhất          (OPENTRADING_VERSION)
+#   -InstallDir <dir>  nơi đặt opentrading.exe và ot.exe              (OPENTRADING_INSTALL_DIR)
+#                      mặc định: %USERPROFILE%\.opentrading\bin
+#   -Binary <file>     cài một opentrading.exe cục bộ thay vì tải về
+#   -NoModifyPath      không thêm thư mục vào PATH của người dùng
+#   -Uninstall         gỡ opentrading.exe, ot.exe và mục PATH (giữ dữ liệu ~\.opentrading)
 
 param(
   [string]$Version = $env:OPENTRADING_VERSION,
@@ -19,7 +19,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-# Windows PowerShell 5.1 draws a progress bar per chunk, which makes a 40 MB download crawl.
+# Windows PowerShell 5.1 vẽ thanh tiến trình cho từng chunk, khiến việc tải 40 MB chậm như rùa bò.
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
@@ -30,12 +30,12 @@ $Exe = Join-Path $InstallDir "opentrading.exe"
 $Alias = Join-Path $InstallDir "ot.exe"
 
 function Write-Step([string]$Text) { Write-Host $Text -ForegroundColor DarkGray }
-# throw, never exit: under `irm | iex` an exit would close the user's PowerShell window.
+# throw, không bao giờ exit: khi chạy qua `irm | iex`, exit sẽ đóng cửa sổ PowerShell của người dùng.
 function Fail([string]$Text) { throw "OpenTrading install: $Text" }
 
-# The user PATH straight from the registry: unexpanded (%USERPROFILE%\... stays as written) and
-# written back as REG_EXPAND_SZ. [Environment]::SetEnvironmentVariable would expand every entry
-# and store a plain string.
+# PATH của người dùng đọc thẳng từ registry: không mở rộng biến (%USERPROFILE%\... giữ nguyên như đã viết) và
+# ghi lại dưới dạng REG_EXPAND_SZ. [Environment]::SetEnvironmentVariable sẽ mở rộng mọi mục
+# và lưu thành một chuỗi thường.
 function Get-UserPath {
   $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment")
   try { [string]$key.GetValue("Path", "", "DoNotExpandEnvironmentNames") } finally { $key.Close() }
@@ -44,7 +44,7 @@ function Get-UserPath {
 function Set-UserPath([string]$Value) {
   $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
   try { $key.SetValue("Path", $Value, [Microsoft.Win32.RegistryValueKind]::ExpandString) } finally { $key.Close() }
-  # Setting any user variable broadcasts WM_SETTINGCHANGE, so new terminals see the new PATH.
+  # Đặt bất kỳ biến người dùng nào cũng phát WM_SETTINGCHANGE, nên các terminal mới sẽ thấy PATH mới.
   [Environment]::SetEnvironmentVariable("OPENTRADING_INSTALL_REFRESH", "1", "User")
   [Environment]::SetEnvironmentVariable("OPENTRADING_INSTALL_REFRESH", $null, "User")
 }
@@ -58,8 +58,8 @@ function Test-OnPath([string]$Path, [string]$Dir) {
 }
 
 function Get-Target {
-  # The machine's own value: OSArchitecture says X64 on Windows on ARM when this PowerShell runs
-  # emulated (started from an x64 program such as Git Bash).
+  # Giá trị của chính máy: OSArchitecture báo X64 trên Windows on ARM khi PowerShell này chạy
+  # giả lập (được khởi động từ một chương trình x64 như Git Bash).
   $arch = ""
   try {
     $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("SYSTEM\CurrentControlSet\Control\Session Manager\Environment")
@@ -69,7 +69,7 @@ function Get-Target {
   if ($arch -ne "Arm64" -and $arch -ne "X64") { $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() }
   if ($arch -eq "Arm64") { return "windows-arm64" }
   if ($arch -ne "X64") { Fail "unsupported CPU architecture: $arch (OpenTrading ships x64 and arm64)" }
-  # PF_AVX2_INSTRUCTIONS_AVAILABLE = 40. When the check itself fails, the baseline build is the safe one.
+  # PF_AVX2_INSTRUCTIONS_AVAILABLE = 40. Khi chính phép kiểm tra thất bại, bản build baseline là lựa chọn an toàn.
   $avx2 = $false
   try {
     $kernel = Add-Type -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(int f);' -Name OtKernel32 -Namespace OtInstall -PassThru
@@ -78,7 +78,7 @@ function Get-Target {
   if ($avx2) { "windows-x64" } else { "windows-x64-baseline" }
 }
 
-# A running opentrading.exe (or its ot.exe link) can be renamed but not overwritten.
+# Một opentrading.exe đang chạy (hoặc liên kết ot.exe của nó) có thể đổi tên nhưng không ghi đè được.
 function Move-Aside([string]$File) {
   if (-not (Test-Path -LiteralPath $File)) { return }
   $old = "$File.old"
@@ -87,7 +87,7 @@ function Move-Aside([string]$File) {
   Move-Item -LiteralPath $File -Destination $old -Force
 }
 
-# Only what Move-Aside left: the install folder may hold the user's own *.old files.
+# Chỉ những gì Move-Aside để lại: thư mục cài đặt có thể chứa các file *.old của chính người dùng.
 function Remove-Old {
   Get-ChildItem -LiteralPath $InstallDir -File -Filter "*.old" -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -match '^(opentrading|ot)\.exe(\.\d+)?\.old$' } |
@@ -101,7 +101,7 @@ if ($Uninstall) {
   Remove-Old
   $userPath = Get-UserPath
   if ($userPath -and (Test-OnPath $userPath $InstallDir)) {
-    # Only our entry goes; everything else (empty entries included) stays as it was.
+    # Chỉ xóa mục của chúng ta; mọi thứ khác (kể cả mục rỗng) giữ nguyên như cũ.
     $kept = ($userPath -split ";" | Where-Object { -not (Test-SameDir $_ $InstallDir) }) -join ";"
     Set-UserPath $kept
     Write-Step "removed $InstallDir from the user PATH"
@@ -116,7 +116,7 @@ New-Item -ItemType Directory -Path $work | Out-Null
 try {
   if ($Binary) {
     if (-not (Test-Path -LiteralPath $Binary -PathType Leaf)) { Fail "no file at $Binary" }
-    # Copied first: -Binary may be the very file about to be moved aside.
+    # Sao chép trước: -Binary có thể chính là file sắp bị dời sang bên.
     $new = Join-Path $work "opentrading.exe"
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $Binary).Path -Destination $new
   } else {
@@ -124,7 +124,7 @@ try {
     $asset = "opentrading-$target.zip"
     $tag = if ($Version) { "v" + $Version.TrimStart("v") } else { "" }
     $base = if ($tag) { "https://github.com/$Repo/releases/download/$tag" } else { "https://github.com/$Repo/releases/latest/download" }
-    # Tests point this at a local server holding the archives and SHA256SUMS.
+    # Các test trỏ biến này tới một server cục bộ chứa các archive và SHA256SUMS.
     if ($env:OPENTRADING_RELEASE_BASE) { $base = $env:OPENTRADING_RELEASE_BASE.TrimEnd("/") }
     Write-Step "downloading $asset ($(if ($tag) { $tag } else { 'latest' }))"
     $zip = Join-Path $work $asset
@@ -150,10 +150,10 @@ try {
   Move-Aside $Alias
   try {
     Copy-Item -LiteralPath $new -Destination $Exe
-    # ot.exe: a hard link to the same file (no second 100 MB copy); a copy where links are not possible.
+    # ot.exe: một hard link tới cùng file (không tạo bản sao 100 MB thứ hai); là bản sao ở nơi không tạo được liên kết.
     try { New-Item -ItemType HardLink -Path $Alias -Target $Exe | Out-Null } catch { Copy-Item -LiteralPath $Exe -Destination $Alias }
   } catch {
-    # Put the previous version back rather than leave nothing to run.
+    # Đặt lại phiên bản trước thay vì để không còn gì để chạy.
     foreach ($file in @($Exe, $Alias)) {
       if (-not (Test-Path -LiteralPath $file) -and (Test-Path -LiteralPath "$file.old")) { Move-Item -LiteralPath "$file.old" -Destination $file }
     }
@@ -162,7 +162,7 @@ try {
 } finally {
   Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
-# The previous version is gone unless it is still running; then the next install or update removes it.
+# Phiên bản trước đã bị xóa trừ khi nó vẫn đang chạy; khi đó lần cài đặt hoặc cập nhật tiếp theo sẽ xóa nó.
 Remove-Old
 
 $versionOut = & $Exe --version
@@ -180,7 +180,7 @@ if (-not $NoModifyPath) {
   if ($env:GITHUB_PATH) { Add-Content -LiteralPath $env:GITHUB_PATH -Value $InstallDir }
 }
 
-# An older `bun run install:global` launcher (~\.local\bin\ot.cmd) earlier on PATH would win.
+# Một launcher `bun run install:global` cũ hơn (~\.local\bin\ot.cmd) đứng trước trên PATH sẽ được ưu tiên.
 $first = Get-Command ot -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($first -and -not ($first.Source -like "$InstallDir\*")) {
   Write-Host "note: 'ot' currently runs $($first.Source). Remove it (in the repo: bun run uninstall:global) or put $InstallDir first on PATH." -ForegroundColor Yellow

@@ -14,7 +14,7 @@ import {
   type Source,
 } from "./types"
 
-/** Lessons: versioned like constraints, each version with the subjects (tickers or sectors) it applies to. */
+/** Lesson: có version giống ràng buộc, mỗi version kèm các subject (mã cổ phiếu hoặc ngành) mà nó áp dụng. */
 
 interface Row {
   id: number
@@ -59,7 +59,7 @@ function toVersion(db: Database, id: number, v: VersionRow): LessonVersion {
 }
 
 function clean(input: LessonInput) {
-  // Repeats are dropped (first one kept) before the count is checked.
+  // Các mục lặp bị bỏ (giữ mục đầu tiên) trước khi kiểm tra số lượng.
   const appliesTo = [...new Set(input.appliesTo ?? [])]
   checkCount("áp dụng cho", appliesTo.length, "lessonAppliesTo")
   return {
@@ -106,7 +106,7 @@ function expectCurrent(db: Database, id: number, expected: number): Row {
 export function lessonReads(ctx: StoreContext) {
   const { db } = ctx
   return {
-    /** Active lessons at their current version, by id. */
+    /** Các lesson đang hoạt động ở version hiện tại, theo id. */
     lessons(): LessonVersion[] {
       return ctx.read(() =>
         (
@@ -157,7 +157,7 @@ export function lessonWrites(ctx: StoreContext) {
       })
     },
 
-    /** Logical delete: every version's content and "applies to" go; the id and version numbers stay. */
+    /** Xoá logic: nội dung và "áp dụng cho" của mọi version bị xoá; id và số version vẫn giữ. */
     deleteLesson(id: number, expected: number): void {
       ctx.write(() => {
         expectCurrent(db, id, expected)

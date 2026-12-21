@@ -7,8 +7,8 @@ export const authFile = () => path.join(dataDir(), "auth.json")
 export const configFile = () => path.join(dataDir(), "config.json")
 export const catalogCacheFile = () => path.join(dataDir(), "cache", "models.json")
 
-/** Bundled skills shipped with OpenTrading (the checkout, or the copy a binary writes out). */
+/** Các skill đóng gói sẵn đi kèm OpenTrading (bản checkout, hoặc bản sao mà binary ghi ra). */
 export const SKILLS_DIR = path.join(BUNDLED_ROOT, "skills")
 
-/** Bundled subagent types (agents/<name>.md). */
+/** Các loại subagent đóng gói sẵn (agents/<name>.md). */
 export const AGENTS_DIR = path.join(BUNDLED_ROOT, "agents")

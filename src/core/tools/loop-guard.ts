@@ -1,18 +1,18 @@
 import type { ToolDef } from "./types"
 
 /**
- * A turn has no step cap by default (#77), so a model stuck on the same call would spin
- * until the user notices. opencode's guard (`session/processor.ts`, DOOM_LOOP_THRESHOLD):
- * the same tool with the same input this many times in a row asks the user to go on.
+ * Mặc định một lượt không giới hạn số bước (#77), nên model bị kẹt ở cùng một lời gọi sẽ quay vòng
+ * cho tới khi người dùng để ý. Cơ chế chặn của opencode (`session/processor.ts`, DOOM_LOOP_THRESHOLD):
+ * cùng một tool với cùng input lặp liên tiếp ngần này lần thì hỏi người dùng có cho tiếp tục không.
  */
 export const LOOP_THRESHOLD = 3
 
-/** Consecutive identical calls of one tool set (one turn, or one subagent run). */
+/** Các lời gọi giống hệt nhau liên tiếp của một tập tool (một lượt, hoặc một lần chạy subagent). */
 export class LoopGuard {
   private last: string | undefined
   private count = 0
 
-  /** Count this call; the run length when it is a repeat at or past the threshold. */
+  /** Đếm lời gọi này; trả về độ dài chuỗi lặp khi nó là lần lặp đạt hoặc vượt ngưỡng. */
   note(name: string, input: unknown): number | undefined {
     const key = `${name}\u0000${stableJson(input)}`
     if (key === this.last) this.count++
@@ -33,17 +33,17 @@ export function stableJson(value: unknown): string {
   return JSON.stringify(value) ?? "undefined"
 }
 
-/** The tool as the approval prompt shows it when its calls repeat. */
+/** Tool như hộp hỏi phê duyệt hiển thị khi các lời gọi của nó lặp lại. */
 export function loopDef(def: ToolDef, count: number): ToolDef {
   return {
     ...def,
     description: `Model đã gọi ${def.displayName ?? def.name} với cùng tham số ${count} lần liên tiếp, có thể đang lặp. Cho chạy tiếp?`,
-    // Asks whatever the tool's own rule; "session" stops asking for this tool's repeats.
+    // Luôn hỏi bất kể quy tắc riêng của tool; "session" thôi hỏi cho các lần lặp của tool này.
     askFor: () => "lap-lai",
   }
 }
 
-/** What the model reads when the user stops the loop. */
+/** Nội dung model đọc được khi người dùng dừng vòng lặp. */
 export function loopDenied(def: ToolDef, count: number, message?: string): string {
   const base = `The user stopped a loop: you called ${def.name} with the same arguments ${count} times in a row. Do not make this call again; try another way or answer with the data you have.`
   return message ? `${base} The user's message: ${message}` : base

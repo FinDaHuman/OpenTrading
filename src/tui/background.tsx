@@ -4,12 +4,12 @@ import { createEffect, onCleanup } from "solid-js"
 import { color, mix } from "./theme"
 
 /**
- * "Tape" background: a faint board grid with three drifting price-like traces
- * drawn in braille, and a slow scan beam. Purely decorative — no numbers, so it
- * can never be mistaken for market data.
+ * Nền "Tape": một lưới bảng điện mờ với ba đường giống giá cả trôi dạt
+ * vẽ bằng braille, và một tia quét chậm. Thuần trang trí — không có con số, nên nó
+ * không bao giờ có thể bị nhầm là dữ liệu thị trường.
  */
 
-// Braille characters for a single dot in sub-rows 0..3 of a cell (left column).
+// Ký tự braille cho một chấm đơn ở các hàng con 0..3 của một ô (cột trái).
 const DOTS = ["⠁", "⠂", "⠄", "⡀"]
 
 interface Trace {
@@ -29,7 +29,7 @@ const TRACES: Trace[] = [
 
 const BG = RGBA.fromHex(color.bg)
 
-// Colours are quantised to 32 steps and cached so a frame allocates nothing.
+// Màu được lượng tử hóa thành 32 bậc và được cache để một frame không cấp phát gì.
 const shades = new Map<string, RGBA[]>()
 function shade(tint: string, k: number): RGBA {
   let ramp = shades.get(tint)
@@ -49,10 +49,10 @@ type TapeOptions = Omit<ConstructorParameters<typeof FrameBufferRenderable>[1], 
 
 class TapeRenderable extends FrameBufferRenderable {
   private t = 0
-  /** Quietness in the centre so foreground text stays readable (0..1). */
+  /** Độ tĩnh lặng ở vùng giữa để chữ phía trước vẫn dễ đọc (0..1). */
   private _calm = 0.75
   private still = false
-  /** A still tape repaints only when its buffer was resized (and so cleared). */
+  /** Một tape đứng yên chỉ vẽ lại khi buffer của nó bị đổi kích thước (và do đó bị xóa). */
   private stale = true
 
   constructor(ctx: RenderContext, options: TapeOptions) {
@@ -71,9 +71,9 @@ class TapeRenderable extends FrameBufferRenderable {
   }
 
   /**
-   * Off: the tape keeps its last frame and stops the renderer's frame loop (a live renderable
-   * keeps it drawing the whole screen 24 times a second), so the renderer draws on demand and
-   * a wheel notch shows at once instead of on the next tick.
+   * Tắt: tape giữ frame cuối cùng và dừng vòng lặp frame của renderer (một renderable đang sống
+   * khiến nó vẽ toàn màn hình 24 lần mỗi giây), nên renderer vẽ theo yêu cầu và
+   * một nấc cuộn chuột hiển thị ngay thay vì chờ tới tick tiếp theo.
    */
   set animate(value: boolean) {
     this.still = !value
@@ -108,7 +108,7 @@ class TapeRenderable extends FrameBufferRenderable {
     super.renderSelf(buffer)
   }
 
-  /** 1 at the edges, lower near the centre. */
+  /** 1 ở các mép, thấp hơn gần vùng giữa. */
   private falloff(x: number, y: number, w: number, h: number) {
     const dx = (x / w - 0.5) * 2
     const dy = (y / h - 0.5) * 2
@@ -122,20 +122,20 @@ class TapeRenderable extends FrameBufferRenderable {
     const t = this.t
     fb.clear(BG)
 
-    // Scan beam sweeping left → right.
+    // Tia quét lướt từ trái → phải.
     const beam = ((t * 9) % (w + 60)) - 30
     for (let x = Math.max(0, Math.floor(beam - 14)); x < Math.min(w, beam + 14); x++) {
       const k = 1 - Math.abs(x - beam) / 14
       fb.fillRect(x, 0, 1, h, shade(color.bg2, k * k))
     }
 
-    // Board grid dots.
+    // Các chấm lưới bảng điện.
     const dot = shade(color.rule, 0.9)
     for (let y = 1; y < h; y += 3) {
       for (let x = 2; x < w; x += 6) fb.setCell(x, y, "·", dot, BG)
     }
 
-    // Price-like traces, scrolling left like a ticker tape.
+    // Các đường giống giá cả, cuộn sang trái như băng chạy chứng khoán (ticker tape).
     for (const tr of TRACES) {
       for (let x = 0; x < w; x++) {
         const u = x + t * tr.speed * 12
@@ -162,8 +162,8 @@ declare module "@opentui/solid" {
 extend({ ot_tape: TapeRenderable })
 
 /**
- * `quiet` (a conversation is on screen) dims the centre further and holds the tape still:
- * the animation runs on Home only, and the chat is drawn on demand, like Claude Code.
+ * `quiet` (có một cuộc hội thoại trên màn hình) làm vùng giữa mờ hơn nữa và giữ tape đứng yên:
+ * hiệu ứng động chỉ chạy ở Home, và phần chat được vẽ theo yêu cầu, giống Claude Code.
  */
 export function Background(props: { quiet?: boolean }) {
   const renderer = useRenderer()

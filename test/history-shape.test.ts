@@ -10,7 +10,7 @@ const result = (id = "c1", name = "todo_write"): ModelMessage => ({
 })
 const roles = (messages: ModelMessage[]) => messages.map((m) => m.role)
 
-/** Turn 1 of 30/10: the answer and the closing todo_write in one step, the turn ended there. */
+/** Lượt 1 của 30/10: câu trả lời và todo_write kết thúc trong cùng một bước, lượt kết thúc ở đó. */
 const turn: ModelMessage[] = [
   { role: "user", content: "Phân tích 3 mã VCB, FPT, AAA" },
   {
@@ -23,7 +23,7 @@ const turn: ModelMessage[] = [
 test("an answer beside the turn's last call moves after the tool results, parts unchanged", () => {
   const out = answerAfterTools([...turn, { role: "user", content: "Đi sâu vào mã VCB" }])
   expect(roles(out)).toEqual(["user", "assistant", "tool", "assistant", "user"])
-  // The call keeps its signature and the reasoning stays with it.
+  // Lệnh gọi giữ nguyên chữ ký của nó và phần reasoning vẫn đi kèm với nó.
   expect(out[1]!.content).toEqual([{ type: "reasoning", text: "nghĩ" }, call()])
   expect(out[3]).toEqual({ role: "assistant", content: [{ type: "text", text: "Dưới đây là phân tích…" }] })
 })
@@ -40,10 +40,10 @@ test("idempotent, and the input is not mutated", () => {
 })
 
 test("left alone: a call without text, a step in the middle of a turn, a text-only answer", () => {
-  // A subagent's final tool (tra_ket_qua): nothing to move, nothing invented.
+  // Tool cuối cùng của một subagent (tra_ket_qua): không có gì để di chuyển, không có gì bị bịa ra.
   const noText: ModelMessage[] = [{ role: "user", content: "x" }, { role: "assistant", content: [call("r", "tra_ket_qua")] }, result("r", "tra_ket_qua")]
   expect(answerAfterTools(noText)).toEqual(noText)
-  // A preamble and a call followed by more steps: the tool result is not the turn's end.
+  // Một đoạn mở đầu và một lệnh gọi theo sau là thêm các bước: tool result không phải là kết thúc của lượt.
   const middle: ModelMessage[] = [
     { role: "user", content: "x" },
     { role: "assistant", content: [{ type: "text", text: "Để mình lấy dữ liệu." }, call()] },
@@ -51,7 +51,7 @@ test("left alone: a call without text, a step in the middle of a turn, a text-on
     { role: "assistant", content: "Kết quả." },
   ]
   expect(answerAfterTools(middle)).toEqual(middle)
-  // Whitespace is no answer.
+  // Khoảng trắng không phải là câu trả lời.
   const blank: ModelMessage[] = [{ role: "user", content: "x" }, { role: "assistant", content: [{ type: "text", text: "\n\n" }, call()] }, result()]
   expect(answerAfterTools(blank)).toEqual(blank)
   const plain: ModelMessage[] = [{ role: "user", content: "x" }, { role: "assistant", content: "Trả lời." }]

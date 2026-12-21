@@ -2,10 +2,10 @@ import { readFile } from "node:fs/promises"
 import { parseCommands, replayAll, replayCommand } from "../eval/shell-replay"
 
 /**
- * Replays recorded arithmetic commands against the math-only grammar: how many would run
- * unasked, be refused with the form to use, or reach the approval gate. Offline: no model, no key.
+ * Chạy lại các lệnh số học đã ghi lại với grammar chỉ-cho-phép-toán: bao nhiêu lệnh sẽ chạy
+ * mà không cần hỏi, bị từ chối kèm dạng lệnh cần dùng, hoặc tới gate phê duyệt. Offline: không cần model, không cần key.
  *
- * File: one JSON object per line, { "shell": "bash" | "sh" | "pwsh" | "powershell", "command": "…", "form"?: "…" }.
+ * File: mỗi dòng một object JSON, { "shell": "bash" | "sh" | "pwsh" | "powershell", "command": "…", "form"?: "…" }.
  * Cách chạy: bun scripts/dev/shell-replay.ts commands.jsonl [--ask]
  */
 

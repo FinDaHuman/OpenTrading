@@ -9,8 +9,8 @@ import { LOCAL_SOURCE, type ToolDef } from "../types"
 export const SPAWN_SUBAGENT = "spawn_subagent"
 
 /**
- * Model-facing guidance, covering what Claude Code's Agent tool covers (when to delegate, parallel
- * calls in one step, a self-contained brief, the result visible to the main agent only), one line each.
+ * Hướng dẫn cho model, bao phủ những gì Agent tool của Claude Code bao phủ (khi nào giao việc, gọi song song
+ * trong một bước, một bản giao việc tự đầy đủ, kết quả chỉ agent chính thấy được), mỗi thứ một dòng.
  */
 const DESCRIPTION = [
   "Hands a task to a subagent: a separate agent with an empty context that calls tools over several steps and returns a report only you see (present it to the user, keeping sources and times; reconcile contradictions).",
@@ -27,10 +27,10 @@ export interface SpawnInput extends Brief {
   run_in_background?: boolean
 }
 
-/** The settings an agent type brings to a run; undefined = no such type. */
+/** Các thiết lập mà một loại agent mang tới một lần chạy; undefined = không có loại đó. */
 export function typeSpec(agents: AgentDefinition[], type: string): TypeSpec | undefined {
   const def = agents.find((a) => a.name === type)
-  // Without definitions (tests, a broken install) the default type still runs with every tool.
+  // Khi không có định nghĩa (test, bản cài đặt bị hỏng) loại mặc định vẫn chạy với mọi tool.
   if (!def) return agents.length === 0 && type === DEFAULT_SUBAGENT_TYPE ? {} : undefined
   return {
     maxSteps: def.maxSteps,
@@ -42,9 +42,9 @@ export function typeSpec(agents: AgentDefinition[], type: string): TypeSpec | un
 }
 
 /**
- * One line per listed type: the description's first sentence without "Use to/for" (#334: the list
- * goes out with every request that loads this tool). The full description and the tools come
- * back when a spawn names no such type, and the tools with a background start.
+ * Một dòng cho mỗi loại trong danh sách: câu đầu tiên của mô tả, bỏ "Use to/for" (#334: danh sách
+ * được gửi kèm mọi request có nạp tool này). Mô tả đầy đủ và các tool được trả
+ * về khi một lần spawn nêu tên một loại không tồn tại, và các tool khi khởi chạy nền.
  */
 export function typeLine(description: string) {
   const first = description.replace(/\s+/g, " ").trim().split(/(?<=\.)\s/)[0] ?? ""
@@ -54,8 +54,8 @@ export function typeLine(description: string) {
 const typeDetail = (a: AgentDefinition) => `- ${a.name}: ${a.description.replace(/\s+/g, " ").trim()} (Tools: ${toolSummary(a, "en")})`
 
 /**
- * The agent types: `- type: one line` for the listed ones; the rest (`listed: false`, called by
- * name from skills and playbooks) by name only.
+ * Các loại agent: `- type: one line` cho các loại trong danh sách; phần còn lại (`listed: false`, được gọi bằng
+ * tên từ skill và playbook) chỉ ghi tên.
  */
 function typeList(agents: AgentDefinition[]) {
   if (agents.length === 0) return ""
@@ -67,9 +67,9 @@ function typeList(agents: AgentDefinition[]) {
 }
 
 /**
- * Starts a subagent through the manager and waits for its report. It holds no lock (a
- * child's write would wait forever behind this call's read lock) and has no timeout: the
- * manager stops a child that stalls, and slot or approval waits are not runtime.
+ * Khởi chạy một subagent thông qua manager và chờ báo cáo của nó. Nó không giữ lock nào (việc ghi
+ * của một agent con sẽ chờ mãi sau read lock của lần gọi này) và không có timeout: manager
+ * dừng một agent con bị treo, còn thời gian chờ slot hay chờ phê duyệt không tính là thời gian chạy.
  */
 export function spawnSubagentTool(manager: SubagentManager, agents: AgentDefinition[] = []): ToolDef<SpawnInput> {
   return {
@@ -103,7 +103,7 @@ export function spawnSubagentTool(manager: SubagentManager, agents: AgentDefinit
         prompt: renderBrief(input),
         maxSteps: input.maxSteps ?? spec.maxSteps,
         parentCallId: ctx.callId,
-        // A background run outlives this turn: Esc on the main answer does not stop it.
+        // Một lần chạy nền sống lâu hơn lượt này: Esc trên câu trả lời chính không dừng nó.
         parentSignal: background ? undefined : ctx.signal,
         background,
       })
@@ -115,7 +115,7 @@ export function spawnSubagentTool(manager: SubagentManager, agents: AgentDefinit
         ].join("\n")
       }
       const result = await run.done
-      // Claude Code: partial output is still worth returning; with nothing at all, fail.
+      // Claude Code: output dở dang vẫn đáng trả về; nếu không có gì cả thì báo lỗi.
       if (result.status === "stopped" && ctx.signal.aborted) throw new Error("Stopped.")
       if (result.status === "failed" && !result.text) throw new Error(`Subagent failed: ${result.error ?? "unknown cause"}`)
       return formatResult(run, result)
@@ -124,9 +124,9 @@ export function spawnSubagentTool(manager: SubagentManager, agents: AgentDefinit
 }
 
 /**
- * send_message (Claude Code's SendMessage): more work for an existing subagent. A running
- * one gets it after its current turn; a finished one resumes in the background with its
- * conversation and reports back with <thong_bao_subagent>.
+ * send_message (SendMessage của Claude Code): thêm việc cho một subagent đang có. Một subagent đang
+ * chạy nhận nó sau lượt hiện tại; một subagent đã xong sẽ tiếp tục chạy nền với
+ * cuộc hội thoại của nó và báo cáo lại bằng <thong_bao_subagent>.
  */
 export function sendMessageTool(manager: SubagentManager, agents: AgentDefinition[] = []): ToolDef<{ to: string; message: string }> {
   return {
@@ -138,7 +138,7 @@ export function sendMessageTool(manager: SubagentManager, agents: AgentDefinitio
       message: z.string().min(1).describe("The additional task"),
     }),
     readOnly: true,
-    // Only useful once a subagent exists: spawn_subagent loads it (tools/loaded.ts).
+    // Chỉ hữu ích khi đã có subagent: spawn_subagent nạp nó (tools/loaded.ts).
     deferrable: true,
     deferByDefault: true,
     source: LOCAL_SOURCE,
@@ -152,7 +152,7 @@ export function sendMessageTool(manager: SubagentManager, agents: AgentDefinitio
   }
 }
 
-/** stop_agent: stop a running or queued subagent (its partial result is reported). */
+/** stop_agent: dừng một subagent đang chạy hoặc đang xếp hàng (kết quả dở dang của nó được báo cáo). */
 export function stopAgentTool(manager: SubagentManager): ToolDef<{ id: string }> {
   return {
     name: "stop_agent",

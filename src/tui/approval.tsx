@@ -11,11 +11,11 @@ import { BADGE } from "./ui/badges"
 import { enterGrace } from "./ui/clock"
 
 /**
- * "Cần xác nhận" — shown in place of the prompt input while a tool with side effects
- * waits for the user. Layout after Claude Code's permission prompt (title on a top rule,
- * the call, a short description, "Do you want to proceed?"), options after Codex
- * (numbered, with a description column, digits pick directly, ≤3 argument previews).
- * The gate decides which choices a request offers (`request.choices`); a write shows its diff.
+ * "Cần xác nhận" — hiển thị thay cho ô nhập prompt khi một tool có tác dụng phụ
+ * đang chờ người dùng. Bố cục theo permission prompt của Claude Code (tiêu đề trên một đường kẻ trên cùng,
+ * lời gọi, một mô tả ngắn, "Do you want to proceed?"), các lựa chọn theo Codex
+ * (đánh số, có cột mô tả, bấm chữ số để chọn trực tiếp, ≤3 bản xem trước đối số).
+ * Cổng kiểm duyệt quyết định một request đưa ra những lựa chọn nào (`request.choices`); thao tác ghi file hiển thị diff của nó.
  */
 
 const LABEL: Record<Choice, string> = {
@@ -28,7 +28,7 @@ const LABEL: Record<Choice, string> = {
 
 const MAX_ARGS = 3
 const MAX_VALUE = 60
-/** Diff lines shown in the prompt at most (fewer on a short terminal); the rest is counted. */
+/** Số dòng diff tối đa hiển thị trong prompt (ít hơn trên terminal thấp); phần còn lại được đếm. */
 const MAX_DIFF = 16
 
 function preview(value: unknown) {
@@ -36,7 +36,7 @@ function preview(value: unknown) {
   return truncate(text ?? "", MAX_VALUE)
 }
 
-/** A long path loses its start, not the file name and the "(mới, 42 dòng)" after it. */
+/** Một đường dẫn dài bị cắt phần đầu, không cắt tên file và phần "(mới, 42 dòng)" phía sau nó. */
 export const keepEnd = (text: string, max: number) => (text.length <= max ? text : `…${text.slice(text.length - Math.max(1, max - 1))}`)
 
 export function argLines(input: unknown) {
@@ -55,7 +55,7 @@ const RECORD: Record<Choice, string> = {
   deny: "",
 }
 
-/** What the scope says the call is about, for the title. */
+/** Điều mà phạm vi (scope) cho biết lời gọi liên quan đến, dùng cho tiêu đề. */
 function kindOf(req: ApprovalRequest): string {
   const scope = req.scope ?? ""
   if (scope.startsWith("secret:")) return req.effect ? "ghi vào file chứa khoá/mật khẩu" : "đọc file chứa khoá/mật khẩu"
@@ -85,7 +85,7 @@ function hintOf(choice: Choice, req: ApprovalRequest): string {
       if (scope.startsWith("cmd:")) return `không hỏi lại lệnh \`${truncate(scope.slice("cmd:".length), 30)} …\` tới khi thoát`
       if (scope.startsWith("cmd!")) return "không hỏi lại đúng lệnh này tới khi thoát"
       if (scope.startsWith("edit:")) return `không hỏi lại khi ghi file trong ${truncate(scope.slice("edit:".length), 40)} (cả thư mục con) tới khi thoát`
-      // Asked only under a user ask rule (‖ offers "mode" instead): the key is the folder.
+      // Chỉ được hỏi khi có một quy tắc ask của người dùng (‖ đưa ra "mode" thay thế): khóa là thư mục.
       if (scope.startsWith("scratch:")) return `không hỏi lại khi ghi file thẳng trong ${truncate(scope.slice("scratch:".length), 40)} tới khi thoát`
       return "không hỏi lại tool này tới khi thoát"
     case "always":
@@ -100,10 +100,10 @@ function hintOf(choice: Choice, req: ApprovalRequest): string {
 
 export function ApprovalPrompt(props: { gate: PermissionGate; request: ApprovalRequest; subagents?: SubagentManager }) {
   const [selected, setSelected] = createSignal(0)
-  // The prompt is keyed on the request in app.tsx, so each request mounts afresh.
-  // A subagent's prompt can pop up while the user is typing (background agents): it takes no
-  // digit shortcuts at all, and Enter right after it appears is ignored, so keys meant for the
-  // input never approve it.
+  // Prompt được gắn khóa theo request trong app.tsx, nên mỗi request được mount mới hoàn toàn.
+  // Prompt của một subagent có thể bật lên khi người dùng đang gõ (agent chạy nền): nó không nhận
+  // phím tắt chữ số nào, và Enter ngay sau khi nó xuất hiện bị bỏ qua, nên các phím dành cho
+  // ô nhập không bao giờ vô tình chấp thuận nó.
   const inGrace = enterGrace()
   const [noting, setNoting] = createSignal(false)
   let note = ""
@@ -119,8 +119,8 @@ export function ApprovalPrompt(props: { gate: PermissionGate; request: ApprovalR
   function choose(index: number, message?: string) {
     const choice = options()[index]
     if (!choice) return
-    // The decision belongs under its tool call in the transcript (Claude Code); a denial
-    // already shows there from the tool's error, so only "allowed" needs recording.
+    // Quyết định thuộc về vị trí dưới tool call của nó trong transcript (Claude Code); một lần từ chối
+    // đã hiện ở đó qua lỗi của tool, nên chỉ cần ghi lại "allowed".
     const row = state.lines.findIndex((l) => l.kind === "tool" && l.callId === req().callId)
     const agent = req().agent
     if (agent && props.subagents) {
@@ -141,7 +141,7 @@ export function ApprovalPrompt(props: { gate: PermissionGate; request: ApprovalR
 
   useKeyboard((evt) => {
     if (evt.eventType === "release") return
-    // Ctrl+C answers "no" like Esc (opencode); the app only arms the double-press exit.
+    // Ctrl+C trả lời "không" giống Esc (opencode); app chỉ kích hoạt chế độ thoát bằng nhấn đúp.
     if (evt.ctrl && evt.name === "c") return choose(denyIndex())
     if (noting()) {
       if (evt.name === "escape") {
@@ -149,7 +149,7 @@ export function ApprovalPrompt(props: { gate: PermissionGate; request: ApprovalR
         note = ""
         setNoting(false)
       }
-      return // the note input handles everything else; enter submits through onSubmit
+      return // ô nhập ghi chú xử lý mọi phím khác; enter gửi qua onSubmit
     }
     evt.preventDefault()
     const early = !!req().agent && inGrace()
@@ -168,7 +168,7 @@ export function ApprovalPrompt(props: { gate: PermissionGate; request: ApprovalR
 
   const dims = useTerminalDimensions()
   const room = () => Math.max(20, dims().width - 10)
-  // Title, label, question, choices and hint take about 12 rows; the diff gets what is left.
+  // Tiêu đề, nhãn, câu hỏi, các lựa chọn và gợi ý chiếm khoảng 12 dòng; diff nhận phần còn lại.
   const diffRows = () => Math.max(3, Math.min(MAX_DIFF, dims().height - 12 - options().length))
 
   return (

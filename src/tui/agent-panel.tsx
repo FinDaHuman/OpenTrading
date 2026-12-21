@@ -12,30 +12,30 @@ import { useNow, useSpinner } from "./ui/clock"
 import { pad, truncate, width as cells } from "./ui/text"
 
 /**
- * This session's subagents under the prompt, after Claude Code's agent list (the screenshot
- * the user sent; CoordinatorAgentStatus.tsx):
+ * Các subagent của session này hiển thị dưới prompt, theo danh sách agent của Claude Code (ảnh chụp
+ * màn hình người dùng gửi; CoordinatorAgentStatus.tsx):
  *
  *   ● main
  *   ⠹ nghien-cuu  Định giá FPT · valuation_run(FPT)        53s · ↓ 12,4k token
  *   ◌ vi-mo       Lãi suất VN                                    chờ slot (10/10)
  *   … +2 agent
  *
- * Running and queued agents stay; finished ones linger a few seconds, then go. ↓ from the
- * prompt (at the end of its history) selects a row: ↑↓ move, enter opens it in /tasks,
- * x twice (or ctrl+x) stops it, esc or typing goes back to the prompt.
+ * Agent đang chạy và đang xếp hàng thì ở lại; agent đã xong còn hiện thêm vài giây rồi biến mất. ↓ từ
+ * prompt (ở cuối lịch sử của nó) chọn một dòng: ↑↓ để di chuyển, enter mở nó trong /tasks,
+ * x hai lần (hoặc ctrl+x) để dừng nó, esc hoặc gõ phím để quay lại prompt.
  */
 
-/** A finished agent stays on the panel this long. */
+/** Agent đã xong còn ở lại trên panel trong khoảng thời gian này. */
 export const LINGER_MS = 5000
-/** Rows for agents; the rest are counted. */
+/** Số dòng dành cho agent; phần còn lại chỉ được đếm. */
 export const PANEL_ROWS = 5
 
 const isActive = (a: SubagentView) => a.status === "queued" || a.status === "running"
 
-/** Panel rows for desk runs carry the run id (dk-…): enter opens /desk, x stops the run. */
+/** Dòng panel của các lượt chạy desk mang run id (dk-…): enter mở /desk, x dừng lượt chạy. */
 export const isDeskRow = (a: { id: string }) => a.id.startsWith("dk-")
 
-/** One row for a whole desk run (its agents are not listed one by one): playbook · phase n/m. */
+/** Một dòng cho cả một lượt chạy desk (các agent của nó không liệt kê từng cái): playbook · phase n/m. */
 export function deskRow(run: DeskRunView): SubagentView {
   const phase = run.phases.find((p) => p.total > 0 && p.done + p.failed < p.total) ?? [...run.phases].reverse().find((p) => p.total > 0)
   const where = phase ? `${phase.title} ${phase.done}/${phase.total}` : "bắt đầu"
@@ -60,7 +60,7 @@ export function deskRow(run: DeskRunView): SubagentView {
   }
 }
 
-/** The agents the panel lists at time `t`, oldest first; a desk run is one row, not its agents. */
+/** Các agent mà panel liệt kê tại thời điểm `t`, cũ nhất trước; một lượt chạy desk là một dòng, không phải các agent của nó. */
 export function panelAgents(t: number): SubagentView[] {
   const desk = Object.values(state.deskRuns).map(deskRow)
   return [...Object.values(state.agents).filter((a) => !a.deskRunId), ...desk]
@@ -69,9 +69,9 @@ export function panelAgents(t: number): SubagentView[] {
 }
 
 /**
- * Agent rows that fit on a terminal `height` rows tall next to everything else that cannot
- * shrink (prompt, mode line, status bar, working row, todo panel, queued messages) and a few
- * transcript rows: at least 2 (one agent and "… +N"), at most PANEL_ROWS.
+ * Số dòng agent vừa với một terminal cao `height` dòng, bên cạnh mọi thứ khác không thể
+ * co lại (prompt, dòng mode, thanh trạng thái, dòng đang làm việc, panel todo, tin nhắn đang chờ) và vài
+ * dòng transcript: ít nhất 2 (một agent và "… +N"), nhiều nhất PANEL_ROWS.
  */
 export function panelRowsFor(height: number): number {
   const todos = shownTodos()
@@ -81,20 +81,20 @@ export function panelRowsFor(height: number): number {
   })() : 0
   const fixed =
     3 + // prompt
-    1 + // mode line
-    1 + // status bar
+    1 + // dòng mode
+    1 + // thanh trạng thái
     1 + // "● main"
-    3 + // the least of the transcript worth keeping
+    3 + // phần transcript tối thiểu đáng giữ lại
     (state.activity ? 2 : 0) +
     todoRows +
     (state.queue.length > 0 ? state.queue.length + 1 : 0)
   return Math.max(2, Math.min(PANEL_ROWS, height - fixed))
 }
 
-/** The window of rows shown, keeping the selected one in view. */
+/** Cửa sổ các dòng được hiển thị, luôn giữ dòng đang chọn trong tầm nhìn. */
 export function panelWindow(count: number, selected: number | undefined, rows = PANEL_ROWS) {
   if (count <= rows) return { start: 0, end: count }
-  const visible = rows - 1 // one row says "… +N agent"
+  const visible = rows - 1 // một dòng ghi "… +N agent"
   const start = selected === undefined ? 0 : Math.max(0, Math.min(selected - Math.floor(visible / 2), count - visible))
   return { start, end: start + visible }
 }
@@ -110,7 +110,7 @@ function AgentRow(props: { agent: SubagentView; selected: boolean; typeWidth: nu
   const a = () => props.agent
   const frame = useSpinner(() => a().status === "running")
   const glyph = () => (a().status === "running" ? { glyph: frame(), fg: color.tham } : (GLYPH[a().status] ?? GLYPH.stopped!))
-  /** What it is doing now: the call running, else the last one (as the transcript row did). */
+  /** Việc nó đang làm lúc này: lời gọi đang chạy, nếu không thì lời gọi cuối cùng (như dòng transcript đã hiển thị). */
   const doing = () => {
     if (a().status !== "running") return undefined
     return (a().tools.findLast((x) => x.status === "running") ?? a().tools.at(-1))?.label
@@ -149,7 +149,7 @@ function AgentRow(props: { agent: SubagentView; selected: boolean; typeWidth: nu
 
 export function AgentPanel() {
   const dims = useTerminalDimensions()
-  // Elapsed times and lingering rows move once a second; rows that animate use the spinner clock.
+  // Thời gian đã trôi qua và các dòng còn lưu lại thay đổi mỗi giây một lần; các dòng có hiệu ứng động dùng đồng hồ của spinner.
   const t = useNow(1000)
   const agents = createMemo(() => panelAgents(t()))
   const main = useSpinner(() => state.streaming)

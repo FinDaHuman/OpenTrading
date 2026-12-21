@@ -11,31 +11,31 @@ import { subjectReads, subjectWrites } from "./subjects"
 import { thesisReads, thesisWrites } from "./theses"
 
 /**
- * Opens memory.db from an explicit path; nothing here ever resolves the data directory, so a
- * test can only ever touch its temp folder. The API is synchronous (bun:sqlite is); the one
- * wait it can do, for another process's write lock, is capped by `busyTimeoutMs`.
+ * Mở memory.db từ một đường dẫn tường minh; không có gì ở đây tự xác định thư mục dữ liệu, nên một
+ * test chỉ có thể đụng tới thư mục tạm của nó. API là đồng bộ (vì bun:sqlite đồng bộ); lần chờ duy nhất
+ * nó có thể làm, chờ write lock của tiến trình khác, bị giới hạn bởi `busyTimeoutMs`.
  */
 
 export interface MemoryStoreOptions {
   now?: () => Date
-  /** How long a write waits for another window's write before failing as "busy". Must stay under the UI's 2 s waits. */
+  /** Một lần ghi chờ lần ghi của cửa sổ khác bao lâu trước khi thất bại với "busy". Phải luôn dưới mức chờ 2 s của UI. */
   busyTimeoutMs?: number
-  /** Test seam: the migration steps to run instead of the real ones. */
+  /** Điểm nối cho test: các bước migration chạy thay cho các bước thật. */
   migrations?: readonly Migration[]
 }
 
-/** What the per-kind modules get: the connection, the clock, and the one way to write. */
+/** Những gì các module theo từng loại nhận được: connection, đồng hồ, và cách ghi duy nhất. */
 export interface StoreContext {
   readonly db: Database
-  /** One timestamp per operation, so a version's valid_to equals the next one's valid_from exactly. */
+  /** Một timestamp cho mỗi thao tác, để valid_to của một version bằng đúng valid_from của version kế tiếp. */
   now(): string
-  /** Runs `fn` in BEGIN IMMEDIATE: the version check and the write cannot be split by another process. */
+  /** Chạy `fn` trong BEGIN IMMEDIATE: bước kiểm tra version và lần ghi không thể bị tiến trình khác chen vào giữa. */
   write<T>(fn: () => T): T
-  /** Runs `fn` and maps SQLite errors the same way writes do. */
+  /** Chạy `fn` và ánh xạ lỗi SQLite theo cùng cách các lần ghi làm. */
   read<T>(fn: () => T): T
   /**
-   * After a committed delete: move the WAL into the store file and truncate it, so the deleted text
-   * does not linger in memory.db-wal. Best effort; see the implementation.
+   * Sau một lần xoá đã commit: chuyển WAL vào file store và cắt ngắn nó, để văn bản đã xoá
+   * không còn lưu lại trong memory.db-wal. Cố gắng hết mức; xem phần cài đặt.
    */
   flushDeleted(): void
 }
@@ -58,12 +58,12 @@ export type MemoryGate = Readonly<ReturnType<typeof memoryGate>>
 
 export interface MemoryStore {
   readonly path: string
-  /** Every kind, decisions and deleted entries included: for the user's own /memory screen only. */
+  /** Mọi loại, kể cả quyết định và mục đã xoá: chỉ cho màn hình /memory riêng của người dùng. */
   readonly reader: MemoryReader
   readonly writer: MemoryWriter
-  /** The policy-checked read path; the only part of the store model-facing code is given. */
+  /** Đường đọc có kiểm tra policy; phần duy nhất của store được trao cho code hướng tới model. */
   readonly gate: MemoryGate
-  /** True when the store changed (here or in another window) since the previous call. */
+  /** True khi store đã thay đổi (ở đây hoặc ở cửa sổ khác) kể từ lần gọi trước. */
   changed(): boolean
   close(): void
 }
@@ -73,8 +73,8 @@ const DEFAULT_BUSY_TIMEOUT_MS = 1000
 const pragma = (db: Database, name: string) => (db.query(`PRAGMA ${name}`).get() as Record<string, number>)[name]!
 
 /**
- * A new store file is created owner-only (same rule as auth.json) where the OS has such modes;
- * SQLite gives -wal/-shm the same mode. Another window may create it first: EEXIST is fine.
+ * File store mới được tạo chỉ chủ sở hữu truy cập được (cùng quy tắc như auth.json) ở nơi OS có các mode như vậy;
+ * SQLite cho -wal/-shm cùng mode đó. Cửa sổ khác có thể tạo nó trước: EEXIST là bình thường.
  */
 function createPrivateFile(file: string) {
   if (process.platform === "win32") return
@@ -94,7 +94,7 @@ const newerSchema = (file: string, version: number, known: number) =>
   )
 
 function prepare(db: Database, file: string, migrations: readonly Migration[]) {
-  // Read before writing anything: a newer or foreign file must be left exactly as it is.
+  // Đọc trước khi ghi bất cứ thứ gì: file mới hơn hoặc file lạ phải được để nguyên y như cũ.
   const tables = (db.query("SELECT count(*) AS n FROM sqlite_master").get() as { n: number }).n
   if (tables > 0 && pragma(db, "application_id") !== APPLICATION_ID) {
     throw new MemoryStoreError(
@@ -104,18 +104,18 @@ function prepare(db: Database, file: string, migrations: readonly Migration[]) {
   }
   const version = pragma(db, "user_version")
   if (version > migrations.length) throw newerSchema(file, version, migrations.length)
-  // Per-connection settings: they take no lock.
+  // Thiết lập theo từng connection: chúng không lấy lock.
   db.run("PRAGMA foreign_keys = ON")
-  // Deleting sets content to NULL; this also zeroes the old bytes in the store file (and flushDeleted
-  // empties the WAL). That shrinks what is left on disk; it is not physical deletion: backups and what
-  // was sent to a provider are out of reach, so the UI never promises it.
+  // Xoá sẽ đặt content thành NULL; việc này cũng ghi đè số không lên các byte cũ trong file store (và flushDeleted
+  // làm rỗng WAL). Điều đó thu hẹp những gì còn lại trên đĩa; nó không phải xoá vật lý: bản sao lưu và những gì
+  // đã gửi tới provider nằm ngoài tầm với, nên UI không bao giờ hứa điều đó.
   db.run("PRAGMA secure_delete = ON")
-  // Up to date: opened without taking the write lock, so another window's long write cannot block it.
+  // Đã cập nhật mới nhất: mở mà không lấy write lock, nên lần ghi dài của cửa sổ khác không thể chặn nó.
   if (version === migrations.length) return
-  // A file system without WAL support keeps the old journal mode; the store stays correct, only less concurrent.
+  // File system không hỗ trợ WAL giữ journal mode cũ; store vẫn đúng, chỉ kém đồng thời hơn.
   db.run("PRAGMA journal_mode = WAL")
-  // One step per transaction, re-reading the version inside it: another window may have migrated
-  // meanwhile, possibly with a newer build than this one.
+  // Mỗi transaction một bước, đọc lại version bên trong nó: cửa sổ khác có thể đã migrate
+  // trong lúc đó, có thể bằng một bản build mới hơn bản này.
   for (;;) {
     const done = db
       .transaction(() => {
@@ -133,8 +133,8 @@ function prepare(db: Database, file: string, migrations: readonly Migration[]) {
 }
 
 /**
- * The context the per-kind modules run in. Exported for tests only; the store builds its own.
- * `takeWrote` reports (and resets) whether this connection committed a write since the last call.
+ * Ngữ cảnh mà các module theo từng loại chạy trong đó. Chỉ export cho test; store tự dựng ngữ cảnh của nó.
+ * `takeWrote` báo (và đặt lại) việc connection này đã commit một lần ghi kể từ lần gọi trước hay chưa.
  */
 export function createStoreContext(db: Database, clock: () => Date, busyTimeoutMs = DEFAULT_BUSY_TIMEOUT_MS) {
   let wrote = false
@@ -146,7 +146,7 @@ export function createStoreContext(db: Database, clock: () => Date, busyTimeoutM
       try {
         const before = totalChanges()
         const result = db.transaction(fn).immediate()
-        // Only a write that changed rows is a change: setting a state it already has is not.
+        // Chỉ lần ghi làm thay đổi dòng mới là thay đổi: đặt một state mà nó đã có thì không phải.
         if (totalChanges() !== before) wrote = true
         return result
       } catch (error) {
@@ -155,21 +155,21 @@ export function createStoreContext(db: Database, clock: () => Date, busyTimeoutM
     },
     read<T>(fn: () => T): T {
       try {
-        // One snapshot per read: a read made of several SELECTs never sees half of another window's delete.
+        // Mỗi lần đọc một snapshot: lần đọc gồm nhiều SELECT không bao giờ thấy một nửa lần xoá của cửa sổ khác.
         return db.transaction(fn).deferred()
       } catch (error) {
         throw storeError(error)
       }
     },
     flushDeleted() {
-      // The delete has committed, so nothing here may fail it. Without waiting (busy_timeout 0): another
-      // window reading the store makes the checkpoint partial or busy, and then SQLite's own checkpoints
-      // finish the job later. Deleting is rare and user-initiated, so the extra disk work does not matter.
+      // Lần xoá đã commit, nên không gì ở đây được phép làm nó thất bại. Không chờ (busy_timeout 0): một cửa sổ
+      // khác đang đọc store làm checkpoint chỉ được một phần hoặc busy, và khi đó các checkpoint của chính SQLite
+      // sẽ hoàn tất việc sau. Xoá hiếm khi xảy ra và do người dùng khởi tạo, nên việc ghi đĩa thêm không đáng kể.
       try {
         db.run("PRAGMA busy_timeout = 0")
         db.query("PRAGMA wal_checkpoint(TRUNCATE)").get()
       } catch {
-        // Partial or busy checkpoint: nothing to report, see above.
+        // Checkpoint một phần hoặc busy: không có gì để báo, xem ở trên.
       } finally {
         db.run(`PRAGMA busy_timeout = ${busyTimeoutMs}`)
       }
@@ -185,7 +185,7 @@ export function createStoreContext(db: Database, clock: () => Date, busyTimeoutM
   }
 }
 
-/** A usable busy timeout: a finite, non-negative whole number of ms. SQLite reads NaN as 0 ("never wait"). */
+/** Một busy timeout dùng được: số nguyên ms hữu hạn, không âm. SQLite đọc NaN là 0 ("không bao giờ chờ"). */
 function busyTimeout(ms: number | undefined) {
   return ms !== undefined && Number.isFinite(ms) && ms >= 0 ? Math.floor(ms) : DEFAULT_BUSY_TIMEOUT_MS
 }
@@ -195,9 +195,9 @@ export function openMemoryStore(file: string, opts: MemoryStoreOptions = {}): Me
   const clock = opts.now ?? (() => new Date())
   const busyMs = busyTimeout(opts.busyTimeoutMs)
 
-  // A failed open never deletes the file, even one it just created: another window may have opened it
-  // meanwhile. A schema is created in one transaction, so a left-over file is empty, and the next open
-  // builds it.
+  // Lần mở thất bại không bao giờ xoá file, kể cả file nó vừa tạo: cửa sổ khác có thể đã mở nó
+  // trong lúc đó. Schema được tạo trong một transaction, nên file còn sót lại là rỗng, và lần mở kế tiếp
+  // sẽ dựng nó.
   let db: Database | undefined
   try {
     mkdirSync(path.dirname(file), { recursive: true })
@@ -206,8 +206,8 @@ export function openMemoryStore(file: string, opts: MemoryStoreOptions = {}): Me
     db.run(`PRAGMA busy_timeout = ${busyMs}`)
     prepare(db, file, migrations)
   } catch (error) {
-    // close(true) releases the file now; the default close waits for every statement to be collected,
-    // and until then Windows keeps the file locked.
+    // close(true) giải phóng file ngay; close mặc định chờ mọi statement được thu gom,
+    // và tới lúc đó Windows vẫn khoá file.
     db?.close(true)
     throw openError(error, file)
   }
@@ -235,7 +235,7 @@ export function openMemoryStore(file: string, opts: MemoryStoreOptions = {}): Me
     }),
     gate: Object.freeze(memoryGate(ctx)),
     changed() {
-      // data_version moves only for other connections' commits, so this connection's own writes are tracked apart.
+      // data_version chỉ thay đổi với commit của các connection khác, nên các lần ghi của chính connection này được theo dõi riêng.
       const now = pragma(conn, "data_version")
       const wrote = takeWrote()
       const changed = wrote || now !== seen

@@ -12,20 +12,20 @@ import { renderStacked } from "./stacked"
 import { renderWaterfall } from "./waterfall"
 
 /**
- * The text renderers below validate the input (minimum points) and back the headless tests;
- * the model gets `summarizeChart` instead of the ASCII art, and the TUI paints the coloured
- * chart from `chartDataOf`. Some library marks colour unconditionally, so text is stripped.
+ * Các renderer văn bản bên dưới kiểm tra input (số điểm tối thiểu) và phục vụ các test headless;
+ * model nhận `summarizeChart` thay vì ASCII art, và TUI vẽ biểu đồ có màu
+ * từ `chartDataOf`. Một số mark của thư viện luôn tô màu bất kể điều kiện, nên văn bản được bóc màu.
  */
 export const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
 
-/** Widths above this wrap in the transcript's tool output. */
+/** Chiều rộng lớn hơn mức này sẽ bị xuống dòng trong output tool của transcript. */
 export const MAX_CHART_WIDTH = 120
 
 const BarSchema = z
   .object({ o: z.number(), h: z.number(), l: z.number(), c: z.number(), v: z.number().nonnegative().optional() })
   .refine((b) => b.h >= Math.max(b.o, b.c) && b.l <= Math.min(b.o, b.c), "Invalid candle: needs low ≤ open/close ≤ high")
 
-/** Kinds `from_call` can fill from a stored result; the rest need their numbers passed. */
+/** Các kind mà `from_call` có thể điền từ một kết quả đã lưu; các kind còn lại cần truyền số vào. */
 const FROM_CALL_KINDS = new Set(["candlestick", "line", "area", "sparkline", "linebox", "sparkcolumn", "histogram", "winloss", "bar", "pie"])
 
 const KINDS = [
@@ -51,15 +51,15 @@ const KINDS = [
 
 export type ChartRenderInput = {
   kind: (typeof KINDS)[number]
-  /** `rN` from a tool result's `[ref rN]`: the harness reads the numbers itself. */
+  /** `rN` từ `[ref rN]` của một tool result: harness tự đọc các con số. */
   from_call?: string
-  /** Numeric field to plot (default: close/price/value). */
+  /** Trường số để vẽ (mặc định: close/price/value). */
   field?: string
-  /** Text field naming each row (bar/pie). */
+  /** Trường văn bản đặt tên cho mỗi hàng (bar/pie). */
   label_field?: string
-  /** Dotted path of the array when the result holds several. */
+  /** Đường dẫn dạng chấm của mảng khi kết quả chứa nhiều mảng. */
   path?: string
-  /** Symbol to draw from a result holding several (a batch call). */
+  /** Mã cần vẽ từ một kết quả chứa nhiều mã (một lời gọi batch). */
   from_symbol?: string
   symbol?: string
   bars?: { o: number; h: number; l: number; c: number; v?: number }[]
@@ -78,21 +78,21 @@ export type ChartRenderInput = {
   height?: number
 }
 
-/** The tool's kinds: the renderer's, plus compare (chart_compare) and depth (chart_depth) folded in. */
+/** Các kind của tool: các kind của renderer, cộng thêm compare (chart_compare) và depth (chart_depth) được gộp vào. */
 const TOOL_KINDS = [...KINDS, "compare", "depth"] as const
 
 export type ChartToolInput = Omit<ChartRenderInput, "kind"> & {
   kind: (typeof TOOL_KINDS)[number]
-  /** kind=compare: refs of price results, 2–5 series in all. */
+  /** kind=compare: các ref của kết quả giá, tổng cộng 2–5 chuỗi. */
   from_calls?: string[]
-  /** kind=compare: keep only these symbols from from_calls; without from_calls, the matrix rows' labels. */
+  /** kind=compare: chỉ giữ các mã này từ from_calls; khi không có from_calls, là nhãn của các hàng matrix. */
   symbols?: string[]
-  /** kind=compare: the matrix rows are already cumulative % change, not prices. */
+  /** kind=compare: các hàng matrix đã là % thay đổi lũy kế, không phải giá. */
   percent?: boolean
-  /** kind=depth: order book levels. */
+  /** kind=depth: các mức giá của sổ lệnh. */
   bids?: { price: number; volume: number }[]
   asks?: { price: number; volume: number }[]
-  /** kind=depth: levels per side (default 5). */
+  /** kind=depth: số mức mỗi bên (mặc định 5). */
   levels?: number
 }
 
@@ -103,7 +103,7 @@ const DESCRIPTION = [
   "Hand-typed numbers by kind: candlestick bars (≥5); line/area/sparkline/sparkcolumn/linebox/histogram/winloss series; bar/pie series + labels; heatmap/multiline/stacked/boxplot matrix + labels; waterfall start + series; scatter points; gauge/donut value + max.",
 ].join("\n")
 
-/** Text charts from data the model already has (MCP results); renders only, never fetches. */
+/** Biểu đồ văn bản từ dữ liệu model đã có (kết quả MCP); chỉ render, không bao giờ tự lấy dữ liệu. */
 export function chartRenderTool(): ToolDef<ChartToolInput> {
   return {
     name: "chart_render",
@@ -156,7 +156,7 @@ export function chartRenderTool(): ToolDef<ChartToolInput> {
       const raw = tool as ChartRenderInput
       const { input, note } = raw.from_call ? fromCall(raw) : { input: raw, note: undefined }
       checkLengths(input)
-      await render(input) // validates minimum points; the text itself is not sent
+      await render(input) // kiểm tra số điểm tối thiểu; bản thân văn bản không được gửi đi
       const chart = chartDataOf(input)
       const summary = summarizeChart(chart, raw.from_call ? `${raw.from_call}` : undefined)
       return { output: note ? `${summary}\n${note}` : summary, chart }
@@ -164,11 +164,11 @@ export function chartRenderTool(): ToolDef<ChartToolInput> {
   }
 }
 
-/** kind=compare in chart_render's shape → chart_compare's input (labels + matrix = manual series). */
+/** kind=compare theo dạng của chart_render → input của chart_compare (labels + matrix = các chuỗi nhập tay). */
 function compareInput(tool: ChartToolInput): ChartCompareInput {
   const base = { title: tool.symbol, from_calls: tool.from_calls, symbols: tool.symbols, field: tool.field, times: tool.times, unit: tool.unit }
   if (tool.from_calls) return base
-  // Without from_calls there is nothing to filter: symbols name the rows, as labels do (#331).
+  // Không có from_calls thì không có gì để lọc: symbols đặt tên cho các hàng, như labels (#331).
   const names = tool.labels ?? tool.symbols
   const rows = tool.matrix ?? []
   if (rows.length < 2 || rows.length > 5) throw new Error("kind=compare needs from_calls, or 2–5 matrix rows with labels.")
@@ -182,34 +182,34 @@ function compareInput(tool: ChartToolInput): ChartCompareInput {
   }
 }
 
-/** Same quantity in other words: "nghìn đ" for "nghìn đồng/cổ phiếu" (a price), "cp" for "cổ phiếu". */
+/** Cùng một đại lượng nhưng diễn đạt khác: "nghìn đ" cho "nghìn đồng/cổ phiếu" (một mức giá), "cp" cho "cổ phiếu". */
 function sameUnit(a: string, b: string) {
   const x = parseUnit(a)
   const y = parseUnit(b)
   if (Math.abs(x.factor / y.factor - 1) > 1e-9) return false
-  // A bare magnitude ("k", "nghìn") names the scale only; it matches the source's scale ("%" is a unit, not one).
+  // Một độ lớn đơn thuần ("k", "nghìn") chỉ nêu thang đo; nó khớp với thang đo của nguồn ("%" là một đơn vị, không phải thang đo).
   if (isMagnitude(a)) return true
-  // Dropping "/cổ phiếu" must leave a real unit: "lần" is not a share count.
+  // Bỏ "/cổ phiếu" phải còn lại một đơn vị thật: "lần" không phải số lượng cổ phiếu.
   return sameDims(x.dims, y.dims) || (samePerShare(x.dims, y.dims) && Object.keys(x.dims).some((k) => k !== "cổ phiếu"))
 }
 
 /**
- * The unit shown for numbers taken from a result (#329): the source's when its `units` names
- * one that fits a chart, else the model's. A model unit of other dimensions or scale misreads
- * the numbers (đ for nghìn đ is 1000x), so the source's wins and the model is told in one line.
+ * Đơn vị hiển thị cho các con số lấy từ một kết quả (#329): đơn vị của nguồn khi `units` của nó nêu
+ * một đơn vị phù hợp với biểu đồ, nếu không thì đơn vị của model. Một đơn vị của model khác thứ nguyên hoặc thang đo sẽ đọc sai
+ * các con số (đ thay cho nghìn đ là gấp 1000 lần), nên đơn vị của nguồn thắng và model được báo bằng một dòng.
  */
 function chartUnit(model: string | undefined, source: string | undefined, field: string): { unit?: string; note?: string } {
   const short = source === undefined ? undefined : shortUnit(source)
-  // A blank unit is no unit: nothing to show, nothing to warn about.
+  // Một đơn vị trống là không có đơn vị: không có gì để hiển thị, không có gì để cảnh báo.
   if (short === undefined) return model?.trim() ? { unit: model } : {}
   if (!model?.trim() || sameUnit(model, source!)) return { unit: short }
-  // Only the short unit is quoted: it is checked and at most 10 characters of server text.
+  // Chỉ trích dẫn đơn vị ngắn: nó đã được kiểm tra và là tối đa 10 ký tự văn bản của server.
   return { unit: short, note: `Unit: the source gives ${field} in "${short}", not "${model}"; the chart shows "${short}".` }
 }
 
 /**
- * Fill a render input from a stored tool result (refs.ts). Explicit numbers are ignored; `note`
- * is a line for the model when the unit it gave was replaced by the source's.
+ * Điền một render input từ một tool result đã lưu (refs.ts). Các con số truyền tường minh bị bỏ qua; `note`
+ * là một dòng cho model khi đơn vị nó đưa ra bị thay bằng đơn vị của nguồn.
  */
 export function fromCall(input: ChartRenderInput): { input: ChartRenderInput; note?: string } {
   if (!FROM_CALL_KINDS.has(input.kind)) {
@@ -223,7 +223,7 @@ export function fromCall(input: ChartRenderInput): { input: ChartRenderInput; no
     symbol: input.from_symbol,
     hint: input.symbol,
   })
-  // The field is a key of the server's payload: only a plain name goes into the harness's note.
+  // Trường là một key trong payload của server: chỉ một tên đơn thuần mới được đưa vào ghi chú của harness.
   const field = got.field && /^[\p{L}\p{N}_.-]{1,40}$/u.test(got.field) ? got.field : got.bars ? "the prices" : "the values"
   const { unit, note } = chartUnit(input.unit, got.unit, field)
   const base = { kind: input.kind, symbol: input.symbol ?? got.symbol, unit, width: input.width, height: input.height, from_call: input.from_call }
@@ -232,8 +232,8 @@ export function fromCall(input: ChartRenderInput): { input: ChartRenderInput; no
     if (!got.bars?.length) throw new Error(`${input.from_call} has no valid candles.`)
     return { input: { ...base, bars: tail(got.bars, 500), times: tail(got.times, 500) }, note }
   }
-  // bar/pie take at most 200 labels: values and labels are cut at the same index, or a
-  // 201-row result would pair each label with its neighbour's value.
+  // bar/pie nhận tối đa 200 nhãn: giá trị và nhãn được cắt tại cùng một chỉ số, nếu không thì một
+  // kết quả 201 hàng sẽ ghép mỗi nhãn với giá trị của hàng bên cạnh.
   const labelled = input.kind === "bar" || input.kind === "pie"
   const series = tail(got.series, labelled ? 200 : 2000) ?? []
   const labels = labelled ? tail(got.labels, 200) : undefined
@@ -252,7 +252,7 @@ export function fromCall(input: ChartRenderInput): { input: ChartRenderInput; no
   }
 }
 
-/** `times` and `dirs` describe the data points one to one; a mismatch draws the wrong dates. */
+/** `times` và `dirs` mô tả các điểm dữ liệu theo tương ứng một-một; không khớp sẽ vẽ sai ngày. */
 function checkLengths(input: ChartRenderInput) {
   const points = input.bars?.length ?? input.series?.length ?? input.matrix?.[0]?.length
   if (points === undefined) return
@@ -265,8 +265,8 @@ function checkLengths(input: ChartRenderInput) {
 }
 
 /**
- * Structured twin of the text output: what the TUI paints as a coloured chart.
- * Mirrors the validated input; every field is already range-checked by the schema.
+ * Bản sao có cấu trúc của output văn bản: thứ mà TUI vẽ thành biểu đồ có màu.
+ * Phản ánh input đã được kiểm tra; mọi trường đều đã được schema kiểm tra phạm vi.
  */
 export function chartDataOf(input: ChartRenderInput): ChartData {
   const { kind, symbol } = input
@@ -310,7 +310,7 @@ export function chartDataOf(input: ChartRenderInput): ChartData {
   }
 }
 
-/** Plain-text rendering (headless debugging, tests); throws on too few points. */
+/** Render văn bản thuần (debug headless, test); throw khi có quá ít điểm. */
 export async function chartText(input: ChartRenderInput) {
   return stripAnsi(await render(input))
 }
@@ -323,7 +323,7 @@ async function render(input: ChartRenderInput): Promise<string> {
   const H = (d: number) => Math.min(Math.max(input.height ?? d, 3), 40)
   const series = input.series ?? []
   const needSeries = (min: number, what: string) => {
-    // Several series as a matrix (grouped bars, several tickers): name the kinds that take one.
+    // Nhiều chuỗi dưới dạng matrix (cột nhóm, nhiều mã): nêu tên các kind nhận dạng đó.
     if (series.length === 0 && input.matrix?.length) {
       throw new Error(
         `${input.kind} draws one series (series${input.kind === "bar" || input.kind === "pie" ? " + labels" : ""}) and takes no matrix. Several tickers over time: kind=multiline (same unit) or chart_compare (% change). Groups × parts: kind=stacked.`,
@@ -336,7 +336,7 @@ async function render(input: ChartRenderInput): Promise<string> {
     return { value: input.value, max: input.max }
   }
   const withUnit = (out: string) => (input.unit && !out.trimEnd().endsWith(input.unit) ? `${out} ${input.unit}` : out)
-  /** Spark marks scale by absMax (shapeless for price levels like 57→60): shift so min → 0. */
+  /** Các mark spark co giãn theo absMax (mất hình dạng với các mức giá như 57→60): dịch để min → 0. */
   const byRange = (s: number[]) => {
     const min = Math.min(...s)
     return s.map((v) => v - min)
@@ -451,7 +451,7 @@ export type ChartDepthInput = {
 
 const LevelSchema = z.object({ price: z.number(), volume: z.number().nonnegative() })
 
-/** Bid/ask ladder as text from an order book the model already fetched. */
+/** Bậc thang giá mua/bán dạng văn bản từ một sổ lệnh mà model đã lấy về. */
 export function chartDepthTool(): ToolDef<ChartDepthInput> {
   return {
     name: "chart_depth",

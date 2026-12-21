@@ -3,16 +3,16 @@ import { isEffort, supportedEfforts, type Effort } from "../effort"
 import type { CatalogProvider } from "../catalog"
 import { DESK_SIZES, type DeskSize } from "./types"
 
-/** Defaults sized for free tiers (Gemini 500 requests a day, a 0.1-CPU MCP host). */
+/** Giá trị mặc định được chọn cho các gói miễn phí (Gemini 500 request mỗi ngày, một host MCP 0.1-CPU). */
 export const DESK_DEFAULTS = {
   size: "small" as DeskSize,
-  /** Hard cap of agents a run may start (a runaway-loop backstop; Claude Code: 1000). */
+  /** Giới hạn cứng số agent một lần chạy được khởi động (chốt chặn vòng lặp mất kiểm soát; Claude Code: 1000). */
   maxAgents: 100,
-  /** Agents of one run at once, inside subagents.maxConcurrent; kept at or under MCP's 4. */
+  /** Số agent của một lần chạy cùng lúc, nằm trong subagents.maxConcurrent; giữ ở mức bằng hoặc dưới 4 của MCP. */
   maxConcurrent: 3,
-  /** The approval card warns above this many projected model requests. */
+  /** Thẻ phê duyệt cảnh báo khi số request model dự kiến vượt quá con số này. */
   warnRequests: 150,
-  /** Hold siblings with the same prompt prefix this long so they read the first one's cache. */
+  /** Giữ các agent anh em có cùng tiền tố prompt trong khoảng thời gian này để chúng đọc cache của agent đầu tiên. */
   staggerMs: 3000,
 }
 
@@ -20,7 +20,7 @@ export interface DeskSettings {
   size: DeskSize
   maxAgents: number
   maxConcurrent: number
-  /** Hard cap of model requests per run; undefined = none. */
+  /** Giới hạn cứng số request model mỗi lần chạy; undefined = không giới hạn. */
   maxRequests?: number
   warnRequests: number
   effort?: Effort
@@ -33,9 +33,9 @@ export interface DeskSettings {
 const posInt = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 1 ? v : undefined)
 
 /**
- * The effort levels of the model desk agents run on (desk.model, else subagents.model, else the
- * session's): the approval card offers only these. undefined when that model is only picked at
- * run time ("auto") or is not in the catalog.
+ * Các mức effort của model mà agent desk chạy trên đó (desk.model, nếu không thì subagents.model, nếu không thì model của
+ * session): thẻ phê duyệt chỉ đưa ra các mức này. undefined khi model đó chỉ được chọn vào
+ * lúc chạy ("auto") hoặc không có trong catalog.
  */
 export function deskEffortLevels(config: Pick<Config, "desk" | "subagents" | "provider" | "model">, catalog: Record<string, CatalogProvider>): Effort[] | undefined {
   const own = config.desk?.model ? { provider: config.desk.provider, model: config.desk.model } : config.subagents?.model ? { provider: config.subagents.provider, model: config.subagents.model } : undefined
@@ -45,7 +45,7 @@ export function deskEffortLevels(config: Pick<Config, "desk" | "subagents" | "pr
   return provider ? supportedEfforts({ provider, model: ref.model }) : undefined
 }
 
-/** config.desk with defaults; nonsense values fall back to the default. */
+/** config.desk với các giá trị mặc định; giá trị vô nghĩa sẽ fallback về mặc định. */
 export function deskSettings(config: Pick<Config, "desk">): DeskSettings {
   const d = config.desk ?? {}
   const stagger = typeof d.staggerMs === "number" && Number.isFinite(d.staggerMs) && d.staggerMs >= 0 ? Math.min(d.staggerMs, 10_000) : DESK_DEFAULTS.staggerMs

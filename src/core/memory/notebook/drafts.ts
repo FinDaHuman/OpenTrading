@@ -9,21 +9,21 @@ import type {
 import { formatDate } from "./render"
 
 /**
- * What a notebook form holds while the user types: plain values, in RAM only, never written to disk.
- * Dates are kept as the user reads them (DD/MM/YYYY); the admin handle turns them into the store's
- * YYYY-MM-DD when saving. A draft read from the store carries the version the form opened on, which is
- * what an edit sends back so a save never overwrites a version the user did not see.
+ * Những gì một form notebook giữ trong lúc người dùng gõ: giá trị thuần, chỉ trong RAM, không bao giờ ghi ra đĩa.
+ * Ngày được giữ đúng như người dùng đọc (DD/MM/YYYY); admin handle chuyển chúng sang dạng YYYY-MM-DD của store
+ * khi lưu. Một bản nháp đọc từ store mang theo phiên bản mà form đã mở, đó chính là
+ * thứ một lần sửa gửi lại, để một lần lưu không bao giờ ghi đè lên phiên bản người dùng chưa thấy.
  */
 
 export interface ConstraintDraft {
-  /** Not chosen until the user picks one: no default promotes every remark to a hard rule. */
+  /** Chưa được chọn cho tới khi người dùng chọn một: không có mặc định nào biến mọi nhận xét thành quy tắc cứng. */
   kind?: ConstraintKind
   text: string
 }
 
 export interface NewSubjectDraft {
   kind: SubjectKind
-  /** A ticker's code is stored in capitals. */
+  /** Mã của một mã cổ phiếu (ticker) được lưu bằng chữ in hoa. */
   alias: string
   sector?: { id: number } | { newName: string }
   otherAliases: string[]
@@ -37,7 +37,7 @@ export interface ThesisDraft {
   reviewBy?: string
 }
 
-/** A subject a lesson applies to: one already in the notebook, or a name to create on save. */
+/** Một đối tượng mà bài học áp dụng cho: một đối tượng đã có trong notebook, hoặc một tên sẽ được tạo khi lưu. */
 export type SubjectRef = { id: number; display: string } | { newName: string; kind: "ticker" | "sector" }
 
 export interface LessonDraft {
@@ -56,7 +56,7 @@ export interface DecisionDraft {
   confidence?: Confidence
   reviewOn?: string
   changeMind?: string
-  /** The thesis version the form showed, never one looked up at save time. */
+  /** Phiên bản luận điểm mà form đã hiển thị, không bao giờ là phiên bản tra cứu lúc lưu. */
   basis: { version: number } | "none"
 }
 
@@ -65,9 +65,9 @@ export type AnyDraft = ConstraintDraft | ThesisDraft | LessonDraft | DecisionDra
 export const refName = (ref: SubjectRef) => ("id" in ref ? ref.display : ref.newName)
 
 /**
- * The kind of an unknown "applies to" name, created on save after the user agrees. Exactly three ASCII
- * letters or digits, any case, is a ticker code (fpt, HPG); four or five only in capitals (VN30), since a
- * lowercase word that short is more often a sector's short name; anything else is a sector.
+ * Loại của một tên "áp dụng cho" chưa biết, được tạo khi lưu sau khi người dùng đồng ý. Đúng ba chữ cái ASCII
+ * hoặc chữ số, hoa thường tùy ý, là một mã cổ phiếu (fpt, HPG); bốn hoặc năm ký tự thì chỉ khi viết hoa (VN30), vì một
+ * từ viết thường ngắn như vậy thường là tên viết tắt của một ngành hơn; mọi trường hợp khác là một ngành.
  */
 export function guessKind(name: string): "ticker" | "sector" {
   const n = name.trim()
@@ -78,8 +78,8 @@ export function guessKind(name: string): "ticker" | "sector" {
 export const fromStoreDay = (day: string | undefined) => (day ? formatDate(day) : undefined)
 
 /**
- * A typed day ("31/12/2026", "1/2/2027", or ISO) as the store's YYYY-MM-DD; undefined when blank,
- * "invalid" when it is not a real calendar day.
+ * Một ngày được gõ ("31/12/2026", "1/2/2027", hoặc ISO) dưới dạng YYYY-MM-DD của store; undefined khi để trống,
+ * "invalid" khi đó không phải một ngày có thật trên lịch.
  */
 export function toStoreDay(text: string | undefined): string | undefined | "invalid" {
   const value = text?.trim()

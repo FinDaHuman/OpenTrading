@@ -7,23 +7,23 @@ import { LOADED_PREFIX } from "../search"
 import type { ToolDef } from "../types"
 
 /**
- * Skills the model may load itself: always-group bodies are in the prompt, manual ones are the user's.
- * With `tools`, also drop those the catalog hides for missing requires_tools (load_skill refuses them).
+ * Các skill mà model có thể tự nạp: phần thân của nhóm always đã nằm trong prompt, các skill manual là của người dùng.
+ * Khi có `tools`, cũng bỏ những skill mà catalog ẩn đi vì thiếu requires_tools (load_skill từ chối chúng).
  */
 export function loadableSkillNames(skills: Skill[], tools?: ReadonlySet<string>): string[] {
   return (tools ? availableSkills(skills, tools) : skills).filter((s) => s.activation === "auto").map((s) => s.name)
 }
 
 /**
- * Progressive skill loading: the system prompt lists skills (name + when to use), the body
- * is fetched only when the model decides it needs it. `file` reads a supporting file inside
- * the skill's own directory (tables, checklists) — nothing outside it.
+ * Nạp skill dần dần: system prompt liệt kê các skill (tên + khi nào dùng), phần thân
+ * chỉ được lấy khi model quyết định cần đến nó. `file` đọc một file hỗ trợ bên trong
+ * thư mục riêng của skill (bảng, checklist) — không gì nằm ngoài thư mục đó.
  */
 export function loadSkillTool(
   skills: () => Skill[],
-  /** Deferred (tool-search) tools; those a skill uses are loaded with it. */
+  /** Các tool hoãn nạp (tool-search); những tool mà một skill dùng sẽ được nạp cùng với nó. */
   deferrable: () => string[] = () => [],
-  /** Every registered tool name: a skill whose requires_tools are missing is hidden, and stays so here. */
+  /** Mọi tên tool đã đăng ký: một skill thiếu requires_tools sẽ bị ẩn, và ở đây vẫn bị ẩn. */
   available?: () => ReadonlySet<string>,
 ): ToolDef<{ name: string; file?: string }> {
   return {
@@ -46,17 +46,17 @@ export function loadSkillTool(
         throw new Error(`No skill "${name}". Available skills: ${names || "none"}.`)
       }
       if (skill.activation === "manual") throw new Error(`Skill "${name}" can only be switched on by the user (/skill ${name}).`)
-      // The catalog hides such a skill; naming it anyway must not load instructions whose
-      // tools are not there.
+      // Catalog ẩn một skill như vậy; dù có gọi tên nó thì cũng không được nạp các chỉ dẫn mà
+      // tool của chúng không có mặt.
       const tools = available?.()
       const missing = tools ? (skill.requires_tools ?? []).filter((t) => !tools.has(t) && matchToolPattern(t, tools).length === 0) : []
       if (missing.length > 0) {
         throw new Error(`Skill "${name}" is off because tools are missing: ${missing.join(", ")} (the MCP server is not connected or lacks the tool; see /mcp).`)
       }
       if (file) return readSkillFile(skill, file)
-      // A skill is a bundle of instructions + the tools they use: load those tools too, so
-      // the model can follow the skill without a tool_search first. First line, so the
-      // agent loop still sees it when a long body is cut.
+      // Một skill là một gói chỉ dẫn + các tool mà chúng dùng: nạp luôn các tool đó, để
+      // model có thể làm theo skill mà không cần tool_search trước. Đặt ở dòng đầu, để
+      // agent loop vẫn thấy nó khi phần thân dài bị cắt.
       const pool = deferrable()
       const wanted = skill.uses_tools ?? skill.requires_tools ?? []
       const preload = [...new Set(wanted.flatMap((p) => matchToolPattern(p, pool)))]

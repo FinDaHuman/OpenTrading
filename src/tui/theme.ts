@@ -1,6 +1,6 @@
 import { RGBA, SyntaxStyle, type NativeResourceOwner } from "@opentui/core"
 
-/** Palette from HarnessPlan.html — the Vietnamese price-board colours. */
+/** Bảng màu từ HarnessPlan.html — các màu của bảng giá chứng khoán Việt Nam. */
 export const color = {
   bg: "#070C12",
   bg2: "#0C131C",
@@ -11,26 +11,26 @@ export const color = {
   tx: "#D8E1EB",
   tx2: "#8C9BAD",
   tx3: "#5C6C7E",
-  /** trần — ceiling, purple */
+  /** trần — giá trần, màu tím */
   tran: "#C87BF0",
-  /** tăng — up, green (brand accent) */
+  /** tăng — giá tăng, màu xanh lá (màu nhấn thương hiệu) */
   tang: "#35D07F",
-  /** tham chiếu — reference, yellow */
+  /** tham chiếu — giá tham chiếu, màu vàng */
   tham: "#EFC442",
-  /** giảm — down, red (errors) */
+  /** giảm — giá giảm, màu đỏ (lỗi) */
   giam: "#F26464",
-  /** sàn — floor, cyan */
+  /** sàn — giá sàn, màu xanh lơ */
   san: "#3FD0DE",
 } as const
 
 export const rgba = (hex: string) => RGBA.fromHex(hex)
 
-// One per renderer: since OpenTUI 0.6 a SyntaxStyle lives in a renderer's native scene.
+// Một cho mỗi renderer: từ OpenTUI 0.6, một SyntaxStyle nằm trong native scene của renderer.
 const markdown = new WeakMap<NativeResourceOwner, SyntaxStyle>()
 
 /**
- * Styles for the markdown renderer's `markup.*` scopes (same scope names opencode themes).
- * `owner` is the renderer's `nativeScene` (`useRenderer().nativeScene`).
+ * Style cho các scope `markup.*` của renderer markdown (cùng tên scope mà theme của opencode dùng).
+ * `owner` là `nativeScene` của renderer (`useRenderer().nativeScene`).
  */
 export function markdownStyle(owner: NativeResourceOwner): SyntaxStyle {
   const cached = markdown.get(owner)
@@ -61,7 +61,7 @@ export function markdownStyle(owner: NativeResourceOwner): SyntaxStyle {
 
 const prompt = new WeakMap<NativeResourceOwner, SyntaxStyle>()
 
-/** The prompt's pills (`[Pasted text #1 +49 lines]`, `[Image #2]`): yellow chips, like opencode; `@file` in cyan. */
+/** Các pill của prompt (`[Pasted text #1 +49 lines]`, `[Image #2]`): chip màu vàng, giống opencode; `@file` màu xanh lơ. */
 export function promptStyle(owner: NativeResourceOwner): SyntaxStyle {
   const cached = prompt.get(owner)
   if (cached) return cached
@@ -69,9 +69,9 @@ export function promptStyle(owner: NativeResourceOwner): SyntaxStyle {
     {
       default: { fg: color.tx },
       "extmark.paste": { fg: color.bg, bg: color.tham, bold: true },
-      // `@file` pills: cyan, so a file reads apart from a paste.
+      // Pill `@file`: màu xanh lơ, để một file trông khác với một đoạn dán.
       "extmark.file": { fg: color.san, bold: true },
-      // The ultradesk keyword (Claude Code colours ultracode).
+      // Từ khoá ultradesk (Claude Code tô màu ultracode).
       "extmark.desk": { fg: color.tham, bold: true },
     },
     owner,
@@ -80,7 +80,7 @@ export function promptStyle(owner: NativeResourceOwner): SyntaxStyle {
   return style
 }
 
-/** Linear mix of two hex colours, `t` in 0..1. */
+/** Trộn tuyến tính hai màu hex, `t` trong khoảng 0..1. */
 export function mix(a: string, b: string, t: number): RGBA {
   const x = RGBA.fromHex(a)
   const y = RGBA.fromHex(b)

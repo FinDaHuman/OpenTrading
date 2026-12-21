@@ -4,13 +4,13 @@ import { heldLesson, heldThesis, maskedLesson, maskedThesis } from "../notebook/
 import type { RedactionCheck, StoreCheck } from "./check"
 
 /**
- * Masking memory blocks in a list of messages. Two kinds of mask:
- * - for good ("đã bị người dùng xoá"): the store proved the item gone. It replaces the block in the history
- *   the open session keeps, and the items go into one redact line of the session file;
- * - held ("tạm che"): the store is missing or unreadable, or the block's content differs from the stored
- *   version. Only what is sent is masked; the history and the file keep the block, so it comes back as it
- *   was once the store can vouch for it.
- * Only the block's own characters change: everything else in the message is passed on byte for byte.
+ * Mask các khối memory trong một danh sách message. Có hai loại mask:
+ * - vĩnh viễn ("đã bị người dùng xoá"): store đã chứng minh item không còn. Nó thay khối trong lịch sử
+ *   mà session đang mở giữ, và các item đi vào một dòng redact của file session;
+ * - tạm giữ ("tạm che"): store bị thiếu hoặc không đọc được, hoặc nội dung khối khác với version
+ *   đã lưu. Chỉ những gì gửi đi bị mask; lịch sử và file giữ nguyên khối, nên nó trở lại như
+ *   cũ khi store có thể xác nhận nó.
+ * Chỉ các ký tự của chính khối thay đổi: mọi thứ khác trong message được chuyển tiếp nguyên từng byte.
  */
 
 export type RedactItem =
@@ -18,13 +18,13 @@ export type RedactItem =
   | { kind: "thesis"; name: string; versions: number[] }
 
 export interface Redaction {
-  /** History with masks for good applied: what the open session keeps. */
+  /** Lịch sử đã áp dụng các mask vĩnh viễn: thứ mà session đang mở giữ. */
   kept: ModelMessage[]
-  /** What is sent: `kept` plus held masks (no store or unreadable: every block; checked: "mismatch" blocks). */
+  /** Những gì được gửi: `kept` cộng các mask tạm giữ (không có store hoặc không đọc được: mọi khối; đã kiểm tra: các khối "mismatch"). */
   sent: ModelMessage[]
-  /** Items the store confirmed deleted or absent: one redact line in the session file. */
+  /** Các item mà store xác nhận đã xoá hoặc không có: một dòng redact trong file session. */
   record: RedactItem[]
-  /** Present only when some block is held. */
+  /** Chỉ có khi có khối nào đó bị tạm giữ. */
   temporary?: { state: "missing" | "failed" | "mismatch"; reason?: string; blocks: number }
 }
 
@@ -35,7 +35,7 @@ const held = (b: HistoryBlock) =>
 export type BlockEdit = { block: HistoryBlock; text: string }
 type Edit = BlockEdit
 
-/** The text a block sits in: a reminder text part, or a memory_read result's text output. */
+/** Văn bản chứa một khối: một text part của lời nhắc, hoặc text output của kết quả memory_read. */
 function textOf(part: unknown): string {
   const p = part as { type: string; text?: string; output?: { value: string } }
   return p.type === "text" ? p.text! : p.output!.value
@@ -45,7 +45,7 @@ function withText(part: unknown, text: string): unknown {
   return p.type === "text" ? { ...p, text } : { ...p, output: { ...p.output, value: text } }
 }
 
-/** Applies the edits; messages and parts nothing touched are the same objects as before. */
+/** Áp dụng các chỉnh sửa; message và part không bị đụng tới vẫn là các object như trước. */
 export function replaceBlocks(messages: readonly ModelMessage[], edits: readonly Edit[]): ModelMessage[] {
   if (edits.length === 0) return [...messages]
   const byPart = new Map<string, Edit[]>()
@@ -59,7 +59,7 @@ export function replaceBlocks(messages: readonly ModelMessage[], edits: readonly
     m.content.forEach((part, index) => {
       const list = byPart.get(`${message}:${index}`)
       if (!list) return
-      // From the end, so earlier ranges keep their offsets.
+      // Đi từ cuối, để các khoảng phía trước giữ nguyên offset.
       let text = textOf(part)
       for (const e of [...list].sort((a, b) => b.block.at.start - a.block.at.start)) {
         text = text.slice(0, e.block.at.start) + e.text + text.slice(e.block.at.end)
@@ -71,7 +71,7 @@ export function replaceBlocks(messages: readonly ModelMessage[], edits: readonly
   })
 }
 
-/** One entry per item, versions sorted, in order of first appearance. */
+/** Mỗi item một mục, các version được sắp xếp, theo thứ tự xuất hiện đầu tiên. */
 export function mergeItems(...lists: readonly RedactItem[][]): RedactItem[] {
   const items = new Map<string, RedactItem>()
   for (const i of lists.flat()) {
@@ -100,14 +100,14 @@ export async function redactHistory(
   const unchanged = (): Redaction => ({ kept: [...messages], sent: [...messages], record: [] })
   if (!check) return unchanged()
   const { blocks } = memoryLines(messages)
-  // No block: the store is never opened and nothing is said (a user who never used the notebook).
+  // Không có khối: store không bao giờ được mở và không nói gì (người dùng chưa từng dùng notebook).
   if (blocks.length === 0) return unchanged()
   return applyCheck(messages, blocks, await check.check(blocks))
 }
 
 /**
- * The masks a check's answer calls for. `blocks` must be the very objects the check was asked about
- * (memoryLines of these messages): a block it was not asked about counts as live.
+ * Các mask mà câu trả lời của một lần kiểm tra yêu cầu. `blocks` phải chính là các object mà lần kiểm tra được hỏi tới
+ * (memoryLines của các message này): khối không được hỏi tới được tính là còn sống.
  */
 export function applyCheck(messages: readonly ModelMessage[], blocks: readonly HistoryBlock[], result: StoreCheck): Redaction {
   if (blocks.length === 0) return { kept: [...messages], sent: [...messages], record: [] }
@@ -134,13 +134,13 @@ export function applyCheck(messages: readonly ModelMessage[], blocks: readonly H
 }
 
 /**
- * A redact line of a session file applied to the messages before it: blocks of the listed items and
- * versions are masked for good. The caller applies each line where it stands in the file, so a block
- * written after the line is untouched.
+ * Một dòng redact của file session được áp dụng cho các message trước nó: các khối của item và
+ * version được liệt kê bị mask vĩnh viễn. Nơi gọi áp dụng mỗi dòng tại đúng vị trí của nó trong file, nên khối
+ * được ghi sau dòng đó không bị đụng tới.
  */
 export function applyRedactLines(messages: readonly ModelMessage[], items: readonly RedactItem[]): ModelMessage[] {
-  // A label right after the output cap's mark may be stored text: a line never masks it (the live check
-  // never calls it deleted either), so a reloaded session matches what was sent.
+  // Nhãn ngay sau dấu giới hạn output có thể là văn bản đã lưu: một dòng không bao giờ mask nó (lần kiểm tra
+  // trực tiếp cũng không bao giờ gọi nó là đã xoá), nên session được tải lại khớp với những gì đã gửi.
   const hit = (b: HistoryBlock) =>
     b.labelSure &&
     items.some(
@@ -154,7 +154,7 @@ export function applyRedactLines(messages: readonly ModelMessage[], items: reado
   )
 }
 
-/** What the user is told, once per state, when blocks are held. */
+/** Điều người dùng được báo, mỗi state một lần, khi có khối bị tạm giữ. */
 export function temporaryNotice(t: NonNullable<Redaction["temporary"]>): string {
   if (t.state === "missing") return "Không tìm thấy kho memory; các khối memory trong phiên này tạm được che cho tới khi có lại kho."
   if (t.state === "failed") return `Kho memory không đọc được: ${t.reason}; các khối memory trong phiên này tạm được che.`

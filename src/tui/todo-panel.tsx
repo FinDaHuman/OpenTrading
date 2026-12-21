@@ -7,14 +7,14 @@ import { truncate } from "./ui/text"
 
 export const TODO_PANEL_ROWS = 6
 
-/** The list as the TUI shows it: this turn's last accepted todo_write, else history's. */
+/** Danh sách như TUI hiển thị: todo_write được chấp nhận gần nhất của lượt này, nếu không thì của lịch sử. */
 export const shownTodos = (): Todo[] => state.liveTodos ?? currentTodos(state.history)
 
 const RANK: Record<Todo["status"], number> = { in_progress: 0, pending: 1, completed: 2, cancelled: 3 }
 
 /**
- * At most `rows` items, chosen by what matters now (doing, then waiting, then done) but shown
- * in the model's order; the rest are counted.
+ * Tối đa `rows` mục, chọn theo mức quan trọng lúc này (đang làm, rồi đang chờ, rồi đã xong) nhưng hiển thị
+ * theo thứ tự của model; phần còn lại được đếm.
  */
 export function visibleTodos(todos: readonly Todo[], rows = TODO_PANEL_ROWS) {
   if (todos.length <= rows) return { items: [...todos], hidden: 0 }
@@ -29,8 +29,8 @@ export function visibleTodos(todos: readonly Todo[], rows = TODO_PANEL_ROWS) {
 }
 
 /**
- * Open todo items pinned above the prompt (Claude Code TaskList, opencode sidebar). Hidden
- * once nothing is left to do.
+ * Các mục todo còn mở được ghim phía trên prompt (TaskList của Claude Code, sidebar của opencode). Ẩn đi
+ * khi không còn gì phải làm.
  */
 export function TodoPanel() {
   const dims = useTerminalDimensions()

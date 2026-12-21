@@ -4,11 +4,11 @@ import { generateText, jsonSchema, tool } from "ai"
 import { z } from "zod"
 
 /**
- * Opt-in live check of subagent-type choice (#334): one request per question, the static prompt
- * plus `spawn_subagent` only (its real description and schema, no execution), tool choice
- * required; scores the `subagent_type` of every call against the expected ones. `--root` takes
- * the prompt and the tool from another checkout, so main and a branch run the same questions.
- * Calls a provider only with --yes; otherwise it prints the plan.
+ * Kiểm tra live tuỳ chọn về việc chọn loại subagent (#334): mỗi câu hỏi một request, chỉ gồm prompt tĩnh
+ * cộng với `spawn_subagent` (mô tả và schema thật của nó, không thực thi), bắt buộc
+ * phải chọn tool; chấm `subagent_type` của mọi lần gọi so với các loại mong đợi. `--root` lấy
+ * prompt và tool từ một checkout khác, để main và một branch chạy cùng bộ câu hỏi.
+ * Chỉ gọi provider khi có --yes; nếu không thì nó in ra kế hoạch.
  *
  * Cách chạy: bun scripts/dev/subagent-routing-live-eval.ts --model google/gemini-3.1-flash-lite
  *            [--root ../OT-main] [--out file.json] [--yes]
@@ -23,7 +23,7 @@ const live = process.argv.includes("--yes")
 const pick = arg("--model")
 if (!pick || !/^[^/]+\/.+/.test(pick)) throw new Error("--model provider/model is required")
 
-/** Expected types; a question naming two tasks expects both (order free). */
+/** Các loại mong đợi; một câu hỏi nêu hai việc thì mong đợi cả hai (không cần đúng thứ tự). */
 const CASES: { id: string; q: string; want: string[] }[] = [
   { id: "s1", q: "Dùng subagent soi chất lượng lợi nhuận và dòng tiền của HPG 8 quý gần nhất.", want: ["co-ban"] },
   { id: "s2", q: "Giao cho một subagent định giá FPT bằng DCF và so với các công ty cùng ngành.", want: ["dinh-gia"] },

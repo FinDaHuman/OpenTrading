@@ -10,7 +10,7 @@ import { testClock } from "./helpers/memory-store"
 import { pastEnterGrace, realClock } from "./helpers/clock"
 import { renderedFrame, until } from "./helpers/tui"
 
-// Config, the store, sessions and the prompt history go to a scratch home, never ~/.opentrading.
+// Config, store, session và lịch sử prompt được đưa vào một thư mục home nháp, không bao giờ vào ~/.opentrading.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-notebook-forms-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -29,15 +29,15 @@ const CATALOG = {
   },
 }
 
-/** Every request but the model catalog: the notebook commands must make none. */
+/** Mọi request trừ catalog model: các lệnh notebook không được tạo ra request nào. */
 const requests: string[] = []
 const bodies: { messages: { role: string; content?: unknown }[] }[] = []
-/** The turns' own requests (streamed), not the side ones such as the session title: that one may come in before the turn ends. */
+/** Các request của chính các lượt (dạng stream), không phải các request phụ như tiêu đề session: request đó có thể tới trước khi lượt kết thúc. */
 const mainBodies = () => bodies.filter((b) => (b as { stream?: boolean }).stream)
 /**
- * A fresh session's first turn asks for its title in the background (src/tui/session.ts retitleOnce), and on
- * a busy machine that request can come in after the turn has ended. Before counting what comes next, wait
- * until it is in: from then on the earlier turn sends nothing more.
+ * Lượt đầu tiên của một session mới yêu cầu tiêu đề của nó ở chế độ nền (src/tui/session.ts retitleOnce), và trên
+ * một máy bận rộn request đó có thể tới sau khi lượt đã kết thúc. Trước khi đếm những gì tới tiếp theo, hãy chờ
+ * cho đến khi nó tới: từ lúc đó trở đi lượt trước không gửi thêm gì nữa.
  */
 const titleRequested = () =>
   until(() => bodies.some((b) => !(b as { stream?: boolean }).stream), 10_000, "the first turn's session-title request")
@@ -82,7 +82,7 @@ let runtime: Runtime | undefined
 const opened: { close(): void }[] = []
 
 beforeEach(async () => {
-  // A fresh config: saveConfig merges, so what one test set (cards off, memory choice…) reached the next.
+  // Một config mới: saveConfig gộp, nên những gì một test đã đặt (tắt thẻ, lựa chọn memory…) từng lọt sang test kế tiếp.
   rmSync(path.join(home, "config.json"), { force: true })
   await saveConfig({ provider: "groq", model: "m", update: { check: false } })
   requests.length = 0
@@ -90,14 +90,14 @@ beforeEach(async () => {
   reply = "Đã rõ."
 })
 afterEach(async () => {
-  // A turn's late title request belongs to this test: the next one starts counting from zero. Waited for
-  // first, reported last: the cleanup below runs either way.
+  // Request tiêu đề tới muộn của một lượt thuộc về test này: test kế tiếp bắt đầu đếm từ số không. Được chờ
+  // trước, báo cáo sau cùng: phần dọn dẹp bên dưới vẫn chạy trong cả hai trường hợp.
   const lateTitle = mainBodies().length > 0 ? await titleRequested().then(() => undefined, (e: unknown) => e) : undefined
   realClock()
   setup?.renderer.destroy()
   setup = undefined
   if (runtime) {
-    // A turn here opened a session file; the next test file must start on a fresh, unsaved session.
+    // Một lượt ở đây đã mở một file session; file test kế tiếp phải bắt đầu trên một session mới, chưa lưu.
     await startSession(runtime, "clear")
     closeMemory(runtime)
     switchMemory(runtime, new NoopMemory())
@@ -106,9 +106,9 @@ afterEach(async () => {
   runtime = undefined
   for (const s of opened.splice(0)) s.close()
   resetNotifications()
-  // exitArmed and notebookFormBack too: a Ctrl+C at the end of one test armed exit for 800 ms, and the next
-  // test's first Ctrl+C exited instead of asking; a form opened from /memory made the next test's form
-  // (set directly) go back to /memory on save. Both seen with --randomize.
+  // Cả exitArmed và notebookFormBack nữa: một lần Ctrl+C ở cuối một test đã bật chế độ thoát trong 800 ms, và
+  // Ctrl+C đầu tiên của test kế tiếp đã thoát luôn thay vì hỏi; một form mở từ /memory khiến form của test kế tiếp
+  // (đặt trực tiếp) quay về /memory khi lưu. Cả hai đều đã gặp khi chạy với --randomize.
   setState({ dialog: undefined, lines: [], notebookForm: undefined, notebookFormBack: false, notebookFormDirty: false, notebookFormAskLeave: false, exitArmed: undefined })
   await historyFlushed()
   resetHistory()
@@ -116,7 +116,7 @@ afterEach(async () => {
   rmSync(LEGACY, { recursive: true, force: true })
   rmSync(sessionsDir(), { recursive: true, force: true })
   rmSync(path.join(home, "auth.json"), { force: true })
-  // Nothing may still hold the store: removing it fails on Windows otherwise.
+  // Không gì được phép còn giữ store: nếu không, việc xoá nó sẽ thất bại trên Windows.
   for (const name of readdirSync(home).filter((n) => n.startsWith("memory.db"))) rmSync(path.join(home, name))
   if (lateTitle) throw lateTitle
 })
@@ -127,7 +127,7 @@ afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-/** Another window's connection to the store. */
+/** Kết nối của một cửa sổ khác tới store. */
 function otherWindow() {
   const store = openMemoryStore(STORE, { now: testClock(new Date("2026-10-20T03:00:00.000Z")).now })
   opened.push(store)
@@ -168,7 +168,7 @@ async function escTwice() {
   setup!.mockInput.pressEscape()
 }
 
-/** Every file under the sessions folder, as one string. */
+/** Mọi file dưới thư mục sessions, gộp thành một chuỗi. */
 async function sessionFiles(): Promise<string> {
   const dir = sessionsDir()
   if (!existsSync(dir)) return ""
@@ -253,7 +253,7 @@ describe("a notebook command while the notebook cannot be used", () => {
     expect(f).toContain("/nho Không dùng margin")
     expect(state.dialog).toBeUndefined()
     expect(existsSync(STORE)).toBe(false)
-    // Cleared afterwards with Esc Esc: still only the name.
+    // Được xoá sau đó bằng Esc Esc: vẫn chỉ có tên.
     await escTwice()
     await frameWith((f) => !f.includes("/nho Không dùng margin"))
     expect((await history()).map((h) => h.text)).toEqual(["/nho"])
@@ -264,9 +264,9 @@ describe("a notebook command while the notebook cannot be used", () => {
     const config = path.join(home, "config.json")
     const before = existsSync(config) ? readFileSync(config, "utf8") : undefined
     try {
-      // The old note first, then the config naming the legacy memory: an app left by an earlier test
-      // can still be finishing its startup (onMount is not cancelled when its renderer goes) and may
-      // run the migration itself as soon as the config says "file". It must see the note too.
+      // Ghi chú cũ trước, sau đó là config chỉ định memory kiểu cũ: một app do test trước để lại
+      // vẫn có thể đang hoàn tất quá trình khởi động (onMount không bị huỷ khi renderer của nó mất đi) và có thể
+      // tự chạy migration ngay khi config ghi "file". Nó cũng phải thấy được ghi chú.
       mkdirSync(LEGACY, { recursive: true })
       writeFileSync(path.join(LEGACY, "old.md"), '---\nid: "1"\nstatus: "active"\n---\nKhông dùng margin\n')
       await saveConfig({ memory: { provider: "file" } })
@@ -305,18 +305,18 @@ describe("a notebook command while the notebook cannot be used", () => {
 
 
 // ---------------------------------------------------------------------------------------------------------
-// Forms. Keys: Tab moves between fields and buttons, a number picks an option or a choice, Enter on the
-// confirm button saves. Nothing else saves.
+// Các form. Phím: Tab di chuyển giữa các field và nút, một con số chọn một tuỳ chọn hoặc một lựa chọn, Enter trên
+// nút xác nhận sẽ lưu. Không có cách nào khác để lưu.
 
 const tab = (n = 1) => {
   for (let i = 0; i < n; i++) setup!.mockInput.pressTab()
 }
 const key = (k: string) => setup!.mockInput.pressKey(k)
 const notice = () => state.notification?.text ?? ""
-/** A frame as one line: long lines wrap at the pane's width. */
+/** Một frame gộp thành một dòng: các dòng dài xuống dòng theo chiều rộng của pane. */
 const flat = (frame: string) => frame.replace(/\s+/g, " ")
 
-/** Types a notebook command into the prompt and waits for its form. */
+/** Gõ một lệnh notebook vào prompt và chờ form của nó. */
 async function command(text: string, title: string) {
   await type(text)
   enter()
@@ -324,7 +324,7 @@ async function command(text: string, title: string) {
   return frameWith(title)
 }
 
-/** Tab from the focused field `fieldsBefore` times to reach "[ Xác nhận ]", then Enter. */
+/** Nhấn Tab từ field đang focus `fieldsBefore` lần để tới "[ Xác nhận ]", rồi Enter. */
 async function confirm(fieldsBefore: number) {
   tab(fieldsBefore)
   await frameWith("Xác nhận")
@@ -336,7 +336,7 @@ const STYLE_HINT = "( ) 2. Cách trình bày — bạn muốn câu trả lời t
 const GUIDE =
   "Không ghi giá, số liệu hiện hành hay dự báo; model lấy số mới bằng tool. Ngưỡng của bạn (tối đa 20%, Sai nếu biên gộp dưới 10%) thì được."
 
-/** Closes every connection to the store, then reads memory.db and its WAL as text. */
+/** Đóng mọi kết nối tới store, rồi đọc memory.db và WAL của nó dưới dạng văn bản. */
 function storeBytes(): string {
   for (const s of opened.splice(0)) s.close()
   if (runtime) {
@@ -380,7 +380,7 @@ describe("/nho: the remember form", () => {
     await command("/nho Không bán khống", "Ghi nhớ")
     tab()
     key("1")
-    // Sub-agents now get every constraint too: the form no longer says they do not.
+    // Giờ các sub-agent cũng nhận mọi ràng buộc: form không còn nói là chúng không nhận nữa.
     const f = await frameWith("Tổng ràng buộc sau khi lưu")
     expect(f).not.toContain("agent con chưa nhận")
     await confirm(1)
@@ -412,7 +412,7 @@ describe("/nho: the remember form", () => {
   test("over the 1,500 total: shown as 1.530/1.500, not confirmable, nothing cut or saved", async () => {
     const other = otherWindow()
     seedExample(other)
-    // 58 already; seven of 198 and one of 6 bring the active total to 1,450.
+    // Đã có 58; bảy trên 198 và một trên 6 đưa tổng số đang hoạt động lên 1.450.
     for (let i = 0; i < 7; i++) other.writer.addConstraint({ kind: "constraint", text: String(i).repeat(198) })
     other.writer.addConstraint({ kind: "constraint", text: "abcdef" })
     await start()
@@ -491,7 +491,7 @@ describe("/nho: the remember form", () => {
     await frameWith("khống nữa")
     setup!.mockInput.pressEscape()
     await frameWith("Bỏ nội dung đang sửa?")
-    // Enter keeps the draft; only "1" drops it.
+    // Enter giữ lại bản nháp; chỉ "1" mới bỏ nó.
     enter()
     expect(flat(await frameWith("khống nữa"))).not.toContain("Bỏ nội dung đang sửa?")
     expect(state.dialog).toBe("notebook-form")
@@ -550,7 +550,7 @@ describe("a notebook command is not a chat turn", () => {
     expect(state.dialog).toBeUndefined()
     expect(other.reader.constraints("constraint")).toHaveLength(2)
     await until(async () => (await sessionFiles()).includes("Phân tích HPG"))
-    // Every request but the command's own is in: the turn's and its session title's.
+    // Mọi request trừ request của chính lệnh đều đã tới: của lượt và của tiêu đề session của nó.
     await titleRequested()
 
     const before = requests.length
@@ -581,9 +581,9 @@ describe("a notebook command is not a chat turn", () => {
 })
 
 // ---------------------------------------------------------------------------------------------------------
-// /luandiem. Field order of an existing subject: text, the conditions, review date, detail; then the buttons
-// "Thêm điều kiện" and "Xác nhận". A new subject has its own four fields first: kind, sector, other
-// aliases, uppercase only.
+// /luandiem. Thứ tự field của một chủ đề đã có: văn bản, các điều kiện, ngày xem lại, chi tiết; sau đó là các nút
+// "Thêm điều kiện" và "Xác nhận". Một chủ đề mới có bốn field riêng của nó ở trước: loại, ngành, các
+// bí danh khác, chỉ chữ in hoa.
 
 const contender = path.join(import.meta.dir, "fixtures", "scripts", "memory-store-contender.ts")
 const backspace = (n: number) => {
@@ -677,7 +677,7 @@ describe("/luandiem: a thesis, version by version", () => {
     expect(f).toContain("Điều kiện 8")
     expect(f).toContain("9/160")
     expect(f).toContain("Tối đa 8 điều kiện.")
-    // Text, 8 conditions, date, detail: the 11th Tab is "Thêm điều kiện".
+    // Văn bản, 8 điều kiện, ngày, chi tiết: lần Tab thứ 11 là "Thêm điều kiện".
     tab(11)
     enter()
     const after = flat(await frameWith("Tối đa 8 điều kiện."))
@@ -871,8 +871,8 @@ describe("two windows on one entry", () => {
 })
 
 // ---------------------------------------------------------------------------------------------------------
-// /quyetdinh. Fields: action, reason, expectation, confidence, review date, what would change my mind,
-// then (when the subject has a thesis) which version it rests on; then "Xác nhận".
+// /quyetdinh. Các field: hành động, lý do, kỳ vọng, độ tự tin, ngày xem lại, điều gì sẽ khiến tôi đổi ý,
+// sau đó (khi chủ đề có thesis) nó dựa trên phiên bản nào; sau đó là "Xác nhận".
 
 const LOCAL_ONLY = "Nhật ký quyết định chỉ nằm trên máy này; không bao giờ được gửi cho model. Đây không phải lệnh giao dịch."
 
@@ -950,7 +950,7 @@ describe("/quyetdinh: the decision log rests on what the form showed", () => {
     expect(f).toContain("Bản bốn")
     expect(f).toContain("Mua HPG")
     expect(other.reader.decisions()).toHaveLength(1)
-    // Focus stays on "Xác nhận": a second, deliberate press saves.
+    // Focus vẫn ở "Xác nhận": lần nhấn thứ hai, có chủ ý, sẽ lưu.
     enter()
     await until(() => state.dialog === undefined)
     expect(other.reader.decision(2)).toMatchObject({ basis: { version: 4 } })
@@ -1001,7 +1001,7 @@ describe("/quyetdinh: the decision log rests on what the form showed", () => {
 })
 
 // ---------------------------------------------------------------------------------------------------------
-// /baihoc. Fields: title, summary, applies to, exceptions, detail, tags; then "Xác nhận".
+// /baihoc. Các field: tiêu đề, tóm tắt, áp dụng cho, ngoại lệ, chi tiết, tag; sau đó là "Xác nhận".
 
 const HARD_RULE = "Câu này có dạng một luật cứng («không bao giờ»). Bài học chỉ được model đọc khi cần, không luôn được áp dụng. Muốn luôn áp dụng thì lưu thành ràng buộc."
 
@@ -1044,7 +1044,7 @@ describe("/baihoc: lessons, and hard rules saved in the wrong place", () => {
     expect(g).toContain("(•) 1. Ràng buộc")
     expect(g).toContain("Không bao giờ bắt đáy")
     expect(g).toContain("Mở từ form bài học: chỉ giữ câu này; các ô khác của bài học không được lưu.")
-    // What came over from the lesson is not saved anywhere: leaving asks first.
+    // Những gì được mang sang từ lesson không được lưu ở đâu cả: rời đi sẽ hỏi trước.
     await until(() => state.notebookFormDirty)
     setup!.mockInput.pressEscape()
     await frameWith("Bỏ nội dung đang sửa?")
@@ -1054,8 +1054,8 @@ describe("/baihoc: lessons, and hard rules saved in the wrong place", () => {
   test("from an edited lesson, 'Lưu thành ràng buộc' opens a new constraint, not an edit of the one with the lesson's number", async () => {
     const other = otherWindow()
     seedExample(other)
-    // Constraints and lessons are numbered apart: a constraint #7 next to lesson #7 is what the bug opened
-    // for editing, with its text in place of the rule (and saving changed it).
+    // Ràng buộc và lesson được đánh số riêng: một ràng buộc #7 cạnh lesson #7 chính là thứ mà lỗi đã mở
+    // ra để sửa, với văn bản của nó thay cho quy tắc (và việc lưu đã thay đổi nó).
     while (!other.reader.constraint(7)) other.writer.addConstraint({ kind: "constraint", text: `Ràng buộc khác ${Date.now()}` })
     const seventh = other.reader.constraint(7)
     await start()
@@ -1067,7 +1067,7 @@ describe("/baihoc: lessons, and hard rules saved in the wrong place", () => {
     await frameWith("Lưu thành ràng buộc")
     key("1")
     await frameWith("Mở từ form bài học")
-    // Nothing of the lesson's request is left: setState("notebookForm", {...}) merged its edit: { id: 7 }.
+    // Không còn gì của request của lesson: setState("notebookForm", {...}) đã gộp edit: { id: 7 } của nó.
     expect(state.notebookForm).toEqual({ group: "constraint", text: expect.stringContaining("Tuyệt đối không bắt đáy"), kind: "constraint", fromLesson: true })
     const form = flat(await frameWith("Ghi nhớ"))
     expect(form).not.toContain("Sửa ràng buộc")
@@ -1158,7 +1158,7 @@ describe("/baihoc: lessons, and hard rules saved in the wrong place", () => {
 })
 
 // ---------------------------------------------------------------------------------------------------------
-// /memory: edit (s), thesis state (t), export (ctrl+x on the list: the list's filter takes typed letters).
+// /memory: sửa (s), trạng thái thesis (t), xuất (ctrl+x trên danh sách: bộ lọc của danh sách nhận các chữ cái được gõ).
 
 async function openMemory() {
   await type("/memory")
@@ -1191,7 +1191,7 @@ describe("/memory: edit, change a thesis state, export", () => {
     const c = flat(await frameWith("Sửa ràng buộc #1"))
     expect(c).toContain("(•) 1. Ràng buộc")
     expect(c).toContain("Đang sửa từ bản 2")
-    // The "s" that opened the form is not typed into it.
+    // Chữ "s" đã mở form không bị gõ vào trong nó.
     expect(c).toContain("Không dùng margin, kể cả T+0 ")
     expect(c).not.toContain("T+0s")
     expect(state.notebookFormDirty).toBe(false)
@@ -1212,14 +1212,14 @@ describe("/memory: edit, change a thesis state, export", () => {
     key("s")
     await frameWith("Sửa ràng buộc #1")
     await setup!.mockInput.typeText(" nữa")
-    // The section cannot change in an edit: text, then "Xác nhận".
+    // Mục không thể thay đổi khi sửa: văn bản, sau đó là "Xác nhận".
     await confirm(1)
     await frameWith("[1] Xác nhận lưu")
     key("1")
     await until(() => state.dialog === "memory")
     expect(state.memoryTab).toBe("notebook")
     const f = await frameWith("ctrl+x xuất Markdown")
-    // The list with an empty filter: the key that saved is not typed into it, and opens nothing.
+    // Danh sách với bộ lọc rỗng: phím đã lưu không bị gõ vào đó, và không mở gì cả.
     expect(f).toContain("gõ để lọc")
     expect(f).toContain("Quyết định (1)")
     expect(f).not.toContain("esc quay lại")
@@ -1266,7 +1266,7 @@ describe("/memory: edit, change a thesis state, export", () => {
     expect(f).toContain("File xuất là bản sao; xoá trong sổ không xoá file này.")
     expect(f).toContain("(•) 1. Không")
     expect(f).not.toContain("File sẽ có nhật ký quyết định")
-    tab(2) // past the format choice, to the button
+    tab(2) // đi qua lựa chọn định dạng, tới nút
     enter()
     await until(() => notice().startsWith("Đã xuất sổ ghi nhớ: "))
     const plainFile = notice().slice("Đã xuất sổ ghi nhớ: ".length)
@@ -1280,7 +1280,7 @@ describe("/memory: edit, change a thesis state, export", () => {
     key("2")
     f = flat(await frameWith("File sẽ có nhật ký quyết định"))
     expect(f).toContain("File sẽ có nhật ký quyết định. Model đọc được file này nếu bạn đưa nó vào thư mục làm việc.")
-    tab(2) // past the format choice, to the button
+    tab(2) // đi qua lựa chọn định dạng, tới nút
     enter()
     await until(() => notice().startsWith("Đã xuất sổ ghi nhớ: ") && notice() !== "Đã xuất sổ ghi nhớ: " + plainFile)
     const withLog = notice().slice("Đã xuất sổ ghi nhớ: ".length)
@@ -1290,7 +1290,7 @@ describe("/memory: edit, change a thesis state, export", () => {
     await openMemory()
     ctrlX()
     expect(flat(await frameWith("Xuất sổ ghi nhớ ra Markdown"))).toContain("(•) 1. Không")
-    // #346: the folder form, by group, with an index.
+    // #346: form thư mục, theo nhóm, có một index.
     tab()
     key("2")
     await frameWith("(•) 2. Thư mục theo loại")
@@ -1332,11 +1332,11 @@ describe("found in review", () => {
     await start()
     await command("/luandiem VCB", "Luận điểm VCB")
     await setup!.mockInput.typeText("Ngân hàng tốt")
-    // Text, condition 1 (left blank), date, detail: the 4th Tab is "Thêm điều kiện".
+    // Văn bản, điều kiện 1 (để trống), ngày, chi tiết: lần Tab thứ 4 là "Thêm điều kiện".
     tab(4)
     enter()
     await frameWith("Điều kiện 2")
-    // From "Thêm điều kiện" back to condition 2: detail, date, condition 2.
+    // Từ "Thêm điều kiện" quay lại điều kiện 2: chi tiết, ngày, điều kiện 2.
     for (let i = 0; i < 3; i++) setup!.mockInput.pressTab({ shift: true })
     await setup!.mockInput.typeText("x".repeat(170))
     const f = flat(await frameWith("170 ký tự"))
@@ -1354,14 +1354,14 @@ describe("found in review", () => {
 })
 
 describe("a long form in a short window scrolls", () => {
-  /** Tab through every field: each focused field is on screen, and so are the buttons. */
+  /** Tab qua mọi field: mỗi field đang focus đều hiện trên màn hình, và các nút cũng vậy. */
   async function walk(title: string, labels: readonly string[]) {
     for (const [i, label] of labels.entries()) {
       if (i > 0) tab()
       const f = await frameWith((fr) => fr.includes("› " + label))
       expect(f).toContain("› " + label)
       expect(f).toContain("[ Xác nhận ]")
-      // The title rows are not squeezed by the scrolling part.
+      // Các dòng tiêu đề không bị phần cuộn ép lại.
       expect(f).toContain(title)
     }
   }
@@ -1371,7 +1371,7 @@ describe("a long form in a short window scrolls", () => {
     await start("notebook", 24)
     await command("/luandiem FPT", "Luận điểm mới FPT")
     await walk("Luận điểm mới FPT", ["Loại", "Ngành", "Bí danh khác", "Chỉ khớp khi viết hoa", "Văn bản", "Điều kiện 1", "Hạn xem lại", "Chi tiết"])
-    // Shift+Tab back up: the first field comes back into view.
+    // Shift+Tab ngược lên: field đầu tiên quay lại vùng nhìn thấy.
     for (let i = 0; i < 7; i++) setup!.mockInput.pressTab({ shift: true })
     expect(await frameWith((fr) => fr.includes("› Loại"))).toContain("› Loại")
   })
@@ -1386,7 +1386,7 @@ describe("a long form in a short window scrolls", () => {
   })
 })
 
-// ── Spec 007: suggestion cards ───────────────────────────────────────────────────────────────────
+// ── Spec 007: các thẻ gợi ý ───────────────────────────────────────────────────────────────────
 
 describe("suggestion cards (spec 007)", () => {
   const TYPED = "Từ giờ đừng bao giờ gợi ý cổ phiếu penny cho tôi"
@@ -1403,7 +1403,7 @@ describe("suggestion cards (spec 007)", () => {
     return frameWith("Gợi ý lưu · ràng buộc")
   }
 
-  /** /memory opens on the Gợi ý tab while a card waits. */
+  /** /memory mở ở tab Gợi ý khi có một thẻ đang chờ. */
   async function openCards() {
     await type("/memory")
     enter()
@@ -1422,11 +1422,11 @@ describe("suggestion cards (spec 007)", () => {
     expect(f).not.toMatch(/the_goi_y|noi_dung|cau_goc/)
     expect(JSON.stringify(state.history)).not.toContain("the_goi_y")
     expect(cardLine()?.state).toBe("pending")
-    // It never takes the keys; /memory is where it is saved or dismissed.
+    // Nó không bao giờ chiếm phím; /memory là nơi nó được lưu hoặc bỏ qua.
     expect(f).toContain("Chưa lưu · /memory để lưu hoặc bỏ qua")
-    // The guide went with the request.
+    // Phần hướng dẫn đã đi kèm request.
     expect(JSON.stringify(mainBodies().at(-1))).toContain("<memory_cards>")
-    // Nothing is stored yet.
+    // Chưa có gì được lưu.
     expect(other.reader.constraints("constraint")).toHaveLength(2)
 
     const tabbed = flat(await openCards())
@@ -1443,7 +1443,7 @@ describe("suggestion cards (spec 007)", () => {
     key("1")
     await frameWith("Tổng ràng buộc sau khi lưu")
     await confirm(1)
-    // Back to /memory, on the same tab: nothing waits any more.
+    // Quay lại /memory, trên cùng tab: không còn gì đang chờ nữa.
     await until(() => state.dialog === "memory")
     expect(state.memoryTab).toBe("cards")
     await frameWith("Không có thẻ gợi ý nào đang chờ")
@@ -1454,7 +1454,7 @@ describe("suggestion cards (spec 007)", () => {
     expect(cardLine()?.saved).toEqual({ group: "constraint", id: 5 })
     expect(await frameWith("Đã lưu thành ràng buộc #5")).toContain("Đã lưu thành ràng buộc #5")
 
-    // The next turn tells the model, once.
+    // Lượt tiếp theo báo cho model, một lần.
     reply = "Đã rõ."
     await type("Còn gì nữa không?")
     enter()
@@ -1488,7 +1488,7 @@ describe("suggestion cards (spec 007)", () => {
     setup!.mockInput.pressEscape()
     await until(() => state.dialog === undefined)
     expect(cardLine()?.state).toBe("pending")
-    // Sending another message leaves the card pending; the model is told it waits.
+    // Gửi một tin nhắn khác vẫn để thẻ ở trạng thái chờ; model được báo là nó đang chờ.
     reply = "Đã rõ."
     await type("Còn gì nữa không?")
     enter()
@@ -1502,7 +1502,7 @@ describe("suggestion cards (spec 007)", () => {
     setup!.mockInput.pressEscape()
     await until(() => state.dialog === undefined)
     expect(await frameWith("Đã bỏ qua")).toContain("Đã bỏ qua")
-    // The same suggestion again is not a new card.
+    // Cùng một gợi ý lặp lại không phải là một thẻ mới.
     reply = `${ANSWER}\n\n${BLOCK}`
     await type(TYPED)
     enter()
@@ -1525,7 +1525,7 @@ describe("suggestion cards (spec 007)", () => {
     await until(() => state.dialog === "notebook-form")
     const form = flat(await frameWith("Không mua đuổi"))
     expect(form).toContain("Giá tăng quá 7% trong phiên thì chờ, không mua đuổi.")
-    // Title, summary, applies to, exceptions, detail, tags; then "Xác nhận".
+    // Tiêu đề, tóm tắt, áp dụng cho, ngoại lệ, chi tiết, tag; sau đó là "Xác nhận".
     await confirm(6)
     await until(() => cardLine()?.state === "saved")
     expect(cardLine()?.saved?.group).toBe("lesson")
@@ -1543,9 +1543,9 @@ describe("suggestion cards (spec 007)", () => {
     enter()
     await until(() => state.dialog === "notebook-form")
     await frameWith("Câu bạn đã gõ")
-    // Nothing changed in the form: one Esc closes it.
+    // Form không có gì thay đổi: một lần Esc sẽ đóng nó.
     setup!.mockInput.pressEscape()
-    // Back to /memory with the card still there.
+    // Quay lại /memory với thẻ vẫn còn đó.
     await until(() => state.dialog === "memory")
     await frameWith("x bỏ qua")
     expect(cardLine()?.state).toBe("pending")

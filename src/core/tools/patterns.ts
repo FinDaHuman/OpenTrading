@@ -1,15 +1,15 @@
 import { sanitize } from "../mcp/naming"
 
-/** A name with `*` wildcards as a regex body; other characters are sanitized like tool names. */
+/** Một tên có ký tự đại diện `*` chuyển thành phần thân regex; các ký tự khác được làm sạch như tên tool. */
 const glob = (text: string) => text.split("*").map(sanitize).join("[A-Za-z0-9_-]*")
 
 /**
- * Tools a skill's `requires_tools` entry names. Forms, so skill authors need not know the
- * harness's `mcp__server__tool` naming:
- * - a full name: `mcp__opentrading__vn_quote_history`, `current_time`
+ * Các tool mà một mục `requires_tools` của skill nêu tên. Các dạng viết, để người viết skill không cần biết
+ * cách đặt tên `mcp__server__tool` của harness:
+ * - tên đầy đủ: `mcp__opentrading__vn_quote_history`, `current_time`
  * - `server/tool`: `opentrading/vn_quote_history`
- * - a bare tool name, matching built-ins or any server's tool: `vn_quote_history`
- * `*` matches any run of name characters in each form (`opentrading/vn_*_ohlcv`).
+ * - tên tool trần, khớp với tool có sẵn hoặc tool của bất kỳ server nào: `vn_quote_history`
+ * `*` khớp với bất kỳ chuỗi ký tự tên nào trong mỗi dạng (`opentrading/vn_*_ohlcv`).
  */
 export function matchToolPattern(pattern: string, names: Iterable<string>): string[] {
   const p = pattern.trim()

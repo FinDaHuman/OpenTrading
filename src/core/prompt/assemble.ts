@@ -12,21 +12,21 @@ import { gate, type GateContext } from "./gate"
 import { clockState, loadCalendar, renderClock, sameSnapshot, type Calendar, type ClockSnapshot } from "./market-clock"
 
 /**
- * Layered prompt assembly (HarnessPlan §4). Three channels, borrowed from Claude Code / Codex:
+ * Lắp ráp prompt theo lớp (HarnessPlan §4). Ba kênh, mượn từ Claude Code / Codex:
  *
- * - system:   rules. Static text first, in a fixed order, so the prefix stays byte-identical
- *             between turns and provider prompt caches hit.
- * - context:  user-specific data (investor profile, memory, sticky skills). Rebuilt every
- *             request, sent as the first part of the first user message, never stored.
- * - reminder: things that change during a session (market clock, skill hints). Attached to
- *             the current user message, stored in history, re-sent only when they change.
+ * - system:   các quy tắc. Văn bản tĩnh trước, theo thứ tự cố định, để phần tiền tố giữ nguyên từng byte
+ *             giữa các lượt và prompt cache của provider được hit.
+ * - context:  dữ liệu riêng của người dùng (hồ sơ nhà đầu tư, bộ nhớ, skill dính). Dựng lại mỗi
+ *             request, gửi làm phần đầu của tin nhắn người dùng đầu tiên, không bao giờ lưu.
+ * - reminder: những thứ thay đổi trong session (đồng hồ thị trường, gợi ý skill). Gắn vào
+ *             tin nhắn người dùng hiện tại, lưu vào lịch sử, chỉ gửi lại khi chúng thay đổi.
  */
 
 export type Channel = "system" | "context" | "reminder"
 
 export interface LayerReport {
   id: string
-  /** HarnessPlan §4.1 layer number. */
+  /** Số lớp theo HarnessPlan §4.1. */
   layer: number
   channel: Channel
   tokens: number
@@ -37,64 +37,64 @@ export interface LayerReport {
 
 export interface AssembleInput {
   tier: Tier
-  /** Tool names the model can call this turn; empty when the model has no tool support. */
+  /** Tên các tool mà model có thể gọi ở lượt này; rỗng khi model không hỗ trợ tool. */
   tools: string[]
   skills: Skill[]
-  /** Skills switched on by the user (/skill <name>). */
+  /** Các skill do người dùng bật (/skill <name>). */
   sticky: string[]
   investorProfile?: string
-  /** The user's constraints block (memory/binding renderConstraints), for both roles; never cut. */
+  /** Block ràng buộc của người dùng (memory/binding renderConstraints), cho cả hai role; không bao giờ cắt. */
   constraints?: string
-  /** The note naming the sources the user chose to run without this turn. */
+  /** Ghi chú nêu các nguồn mà người dùng đã chọn chạy không dùng ở lượt này. */
   unread?: string
-  /** MemoryProvider.instructions(): static, goes to system. */
+  /** MemoryProvider.instructions(): tĩnh, đi vào system. */
   memoryInstructions?: string
-  /** Suggestion cards are on this turn (spec 007): the guide to the card block (prompts/memory-cards.md). */
+  /** Thẻ gợi ý đang bật ở lượt này (spec 007): hướng dẫn cho block thẻ (prompts/memory-cards.md). */
   memoryCards?: boolean
-  /** MemoryProvider.index(): always-on summary, goes to context. */
+  /** MemoryProvider.index(): bản tóm tắt luôn bật, đi vào context. */
   memoryIndex?: string
-  /** MemoryProvider.recall() for this message, already capped: reminder. */
+  /** MemoryProvider.recall() cho tin nhắn này, đã giới hạn: reminder. */
   recalled?: string
-  /** user-prompt hook additionalContext for this turn: reminder. */
+  /** additionalContext của hook user-prompt cho lượt này: reminder. */
   hookContext?: string[]
-  /** The ultradesk reminder for a request that opted into desk runs. */
+  /** Reminder ultradesk cho một request đã chọn chạy desk. */
   desk?: string
-  /** What an eval switched off (ablation.ts). */
+  /** Những gì một eval đã tắt (ablation.ts). */
   disabled?: Ablations
-  /** The user's message, for trigger matching. */
+  /** Tin nhắn của người dùng, để khớp trigger. */
   input: string
   now: Date
-  /** Historical data runs omit the live market-session reminder; the caller supplies now. */
+  /** Các lần chạy dữ liệu lịch sử bỏ reminder phiên thị trường trực tiếp; nơi gọi cung cấp now. */
   clockPolicy?: "live" | "snapshot"
-  /** Clock snapshot last sent to the model in this conversation; undefined = never. */
+  /** Snapshot đồng hồ gửi lần cuối cho model trong cuộc hội thoại này; undefined = chưa bao giờ. */
   prevClock?: ClockSnapshot
   calendar?: Calendar
-  /** Tools sent by name only (tool search), grouped by MCP server. */
+  /** Các tool chỉ gửi theo tên (tool search), nhóm theo MCP server. */
   deferredTools?: { server: string; tools: string[] }[]
-  /** They are declared with defer_loading and loaded by tool_reference (tools/native-deferral.ts). */
+  /** Chúng được khai báo với defer_loading và load bằng tool_reference (tools/native-deferral.ts). */
   nativeDeferral?: boolean
-  /** Every declared tool, deferred ones included (for skills' requires_tools). */
+  /** Mọi tool đã khai báo, kể cả tool deferred (cho requires_tools của skill). */
   declaredTools?: string[]
-  /** `instructions` of connected MCP servers. */
+  /** `instructions` của các MCP server đã kết nối. */
   mcpInstructions?: { server: string; text: string }[]
-  /** The todo list as of history (todo_write); recited every turn while items are open. */
+  /** Danh sách todo theo lịch sử (todo_write); đọc lại mỗi lượt khi còn mục chưa xong. */
   todos?: Todo[]
-  /** Workspace folders for the file tools (`<quyen_tep>`); sent when it differs from `prevFileAccess`. */
+  /** Các thư mục workspace cho file tool (`<quyen_tep>`); gửi khi khác với `prevFileAccess`. */
   fileAccess?: string
-  /** The `<quyen_tep>` text last sent in this conversation; undefined = never. */
+  /** Văn bản `<quyen_tep>` gửi lần cuối trong cuộc hội thoại này; undefined = chưa bao giờ. */
   prevFileAccess?: string
   /**
-   * "subagent": a child run working for the main agent. Its system prompt replaces identity
-   * and style with prompts/subagent.md, keeps the invariants and priority order from
-   * identity.md, and adds the agent type's own instructions.
+   * "subagent": một lượt chạy con làm việc cho agent chính. System prompt của nó thay identity
+   * và style bằng prompts/subagent.md, giữ các bất biến và thứ tự ưu tiên từ
+   * identity.md, và thêm chỉ dẫn riêng của loại agent.
    */
   role?: "main" | "subagent"
-  /** The subagent type's own instructions. */
+  /** Chỉ dẫn riêng của loại subagent. */
   agentPrompt?: string
   /**
-   * "machine": the caller is a program that sets its own output format (`ot -p --profile machine`,
-   * a benchmark runner). No style.md, citations-machine.md for citations.md, and the prompt lines
-   * marked `<!-- khi: terminal -->` left out (prompt/gate.ts).
+   * "machine": nơi gọi là một chương trình tự đặt định dạng output (`ot -p --profile machine`,
+   * một benchmark runner). Không có style.md, dùng citations-machine.md thay citations.md, và các dòng prompt
+   * được đánh dấu `<!-- khi: terminal -->` bị bỏ ra (prompt/gate.ts).
    */
   profile?: PromptProfile
 }
@@ -107,23 +107,23 @@ export interface Assembled {
   reminders: string[]
   clock: ClockSnapshot
   report: LayerReport[]
-  /** Each block as sent, in send order within its channel (for /context; never serialized with `report`). */
+  /** Từng block như đã gửi, theo thứ tự gửi trong kênh của nó (cho /context; không bao giờ serialize cùng `report`). */
   blocks: AssembledBlock[]
 }
 
 export interface AssembledBlock {
   id: string
   channel: Channel
-  /** The block's body as sent, inside its `<id>` tag. */
+  /** Nội dung block như đã gửi, bên trong tag `<id>` của nó. */
   text: string
 }
 
 export const PROMPTS_DIR = path.join(BUNDLED_ROOT, "prompts")
 
-/** The order assemble() emits reminders in (/context places rows computed at send time by it). */
+/** Thứ tự mà assemble() phát ra các reminder (/context đặt các hàng được nó tính lúc gửi). */
 export const REMINDER_ORDER = ["phien_giao_dich", "quyen_tep", "memory_lien_quan", "viec_can_lam", "hook_context", "ultradesk", "goi_y_skill"] as const
 
-/** Trusted host configuration only, never inferred from user text or tool output. */
+/** Chỉ cấu hình host đáng tin, không bao giờ suy ra từ văn bản người dùng hay output của tool. */
 export function validatePromptDir(dir: string): string {
   if (!path.isAbsolute(dir)) throw new Error("promptDir must be an absolute directory")
   const resolved = realpathSync(dir)
@@ -145,7 +145,7 @@ export function validatePromptDir(dir: string): string {
     if (["identity.md", "tools.md", "citations.md", "style.md"].includes(name) && !text.trim()) {
       throw new Error(`promptDir empty ${name}`)
     }
-    // Conditional lines (prompt/gate.ts) fail here, at start-up, not on every turn.
+    // Các dòng có điều kiện (prompt/gate.ts) báo lỗi ở đây, lúc khởi động, không phải ở mỗi lượt.
     try {
       gate(text, undefined)
     } catch (error) {
@@ -156,7 +156,7 @@ export function validatePromptDir(dir: string): string {
   return resolved
 }
 
-/** Prompt text lives in prompts/<id>.md so prompt writers never touch code. Read per call: edits apply next turn. */
+/** Văn bản prompt nằm trong prompts/<id>.md để người viết prompt không bao giờ phải động vào code. Đọc mỗi lần gọi: chỉnh sửa có hiệu lực từ lượt sau. */
 export function promptFile(id: string, dir = PROMPTS_DIR): string | undefined {
   const file = path.join(dir, `${id}.md`)
   return existsSync(file) ? readFileSync(file, "utf8").trim() || undefined : undefined
@@ -164,14 +164,14 @@ export function promptFile(id: string, dir = PROMPTS_DIR): string | undefined {
 
 const tag = (id: string, text: string) => `<${id}>\n${text}\n</${id}>`
 
-/** The user's own file may hold anything pasted in: no tag inside it may close its block or open another. */
+/** File của chính người dùng có thể chứa bất cứ thứ gì được dán vào: không tag nào bên trong được đóng block của nó hay mở block khác. */
 const entities = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
 /**
- * The first system layer of a role, as assemble sends it: identity.md for the main agent; for a
- * sub-agent subagent.md plus identity's invariants and priority order. Also what the turn binding
- * measures to check the constraints fit the model. Without a gate context every conditional line
- * is kept: the widest the layer can be.
+ * Lớp system đầu tiên của một role, như assemble gửi: identity.md cho agent chính; với
+ * sub-agent là subagent.md cộng các bất biến và thứ tự ưu tiên của identity. Cũng là thứ mà turn binding
+ * đo để kiểm tra các ràng buộc có vừa model không. Không có gate context thì mọi dòng có điều kiện
+ * đều được giữ: kích thước rộng nhất mà lớp có thể có.
  */
 export function identityLayer(role: "main" | "subagent" | undefined, promptsDir = PROMPTS_DIR, ctx?: GateContext): string | undefined {
   const identity = gate(promptFile("identity", promptsDir), ctx)
@@ -180,7 +180,7 @@ export function identityLayer(role: "main" | "subagent" | undefined, promptsDir 
   return [gate(promptFile("subagent", promptsDir), ctx), rules].filter(Boolean).join("\n\n") || undefined
 }
 
-/** One `<id>…</id>` block of a prompt file, tags included (the subagent reuses identity's invariants). */
+/** Một block `<id>…</id>` của file prompt, gồm cả tag (subagent dùng lại các bất biến của identity). */
 export function section(text: string | undefined, id: string): string | undefined {
   if (!text) return undefined
   const start = text.indexOf(`<${id}>`)
@@ -188,7 +188,7 @@ export function section(text: string | undefined, id: string): string | undefine
   return start >= 0 && end > start ? text.slice(start, end + id.length + 3) : undefined
 }
 
-/** Short hash of every prompts/*.md, stored with each session to trace which prompt version answered. */
+/** Hash ngắn của mọi prompts/*.md, lưu cùng mỗi session để truy ra phiên bản prompt nào đã trả lời. */
 export function promptVersion(dir = PROMPTS_DIR): string {
   const hash = createHash("sha1")
   for (const file of (existsSync(dir) ? readdirSync(dir) : []).filter((f) => f.endsWith(".md")).sort()) {
@@ -207,16 +207,16 @@ const DEFERRED_HEADER =
   "The tools below are deferred: names only. Call tool_search to load them — if you know the names, \"select:a,b,c\" loads several at once; if not, search by keyword. A tool whose schema you already have is called directly; never guess the parameters of a tool not yet loaded; conclude that data is unavailable only after searching."
 
 /**
- * Under native deferral (tools/native-deferral.ts) a deferred tool called before loading answers only a
- * tool_reference, with no text beside it to say so: in a real check (06/12) Haiku read the definition as an empty
- * answer and gave up. Elsewhere the not-loaded error itself says to call again.
+ * Với native deferral (tools/native-deferral.ts), một tool deferred bị gọi trước khi load chỉ trả về một
+ * tool_reference, không có văn bản nào bên cạnh để nói điều đó: trong một lần kiểm tra thật (06/12) Haiku đọc định nghĩa thành một câu
+ * trả lời rỗng và bỏ cuộc. Ở chỗ khác, chính lỗi not-loaded đã bảo gọi lại.
  */
 const NATIVE_DEFERRED_NOTE = "Calling a deferred tool before loading it only loads it (its result is the tool's definition): call it again."
 
 /**
- * Deferred tool names per server, within a token budget; over budget each server shrinks
- * to its tool count (the model then searches by keyword or `mcp__<server>`). Local tools
- * have no `mcp__` prefix to search by and are few, so their names always stay.
+ * Tên các tool deferred theo từng server, trong một ngân sách token; vượt ngân sách thì mỗi server thu lại
+ * còn số lượng tool của nó (khi đó model tìm theo từ khoá hoặc `mcp__<server>`). Tool cục bộ
+ * không có tiền tố `mcp__` để tìm và số lượng ít, nên tên của chúng luôn được giữ.
  */
 export function renderDeferred(groups: { server: string; tools: string[] }[], budgetTokens: number, native = false) {
   const header = native ? `${DEFERRED_HEADER} ${NATIVE_DEFERRED_NOTE}` : DEFERRED_HEADER
@@ -231,8 +231,8 @@ export function renderDeferred(groups: { server: string; tools: string[] }[], bu
 }
 
 /**
- * What the prompt's conditional lines are read against (prompt/gate.ts): every declared tool,
- * deferred ones included, so loading one never changes the system prompt.
+ * Những gì các dòng có điều kiện của prompt được đối chiếu (prompt/gate.ts): mọi tool đã khai báo,
+ * kể cả tool deferred, để việc load một tool không bao giờ làm thay đổi system prompt.
  */
 export function gateContext(input: Pick<AssembleInput, "tools" | "declaredTools" | "deferredTools" | "profile" | "role" | "memoryInstructions">): GateContext {
   return {
@@ -259,11 +259,11 @@ export function assemble(input: AssembleInput, promptsDir = PROMPTS_DIR): Assemb
     blocks.push({ id, channel, text: fitted.text })
   }
 
-  // Deferred tools still count: a skill may need tools the model loads on demand.
+  // Tool deferred vẫn được tính: một skill có thể cần các tool mà model load theo nhu cầu.
   const toolSet = new Set([...input.tools, ...(input.declaredTools ?? [])])
   const visible = availableSkills(input.skills, toolSet)
 
-  // ── system: static first ─────────────────────────────────────────────
+  // ── system: phần tĩnh trước ─────────────────────────────────────────────
   const subagent = input.role === "subagent"
   const machine = input.profile === "machine"
   const ctx = gateContext(input)
@@ -272,24 +272,24 @@ export function assemble(input: AssembleInput, promptsDir = PROMPTS_DIR): Assemb
   else add(system, "identity", 1, "system", identityLayer("main", promptsDir, ctx))
   if (input.tools.length > 0) add(system, "tools", 7, "system", file("tools"))
   if (!input.disabled?.has("citations-prompt")) add(system, "citations", 1, "system", machine ? (file("citations-machine") ?? gate(promptFile("citations-machine"), ctx)) : file("citations"), "citations")
-  // Investor profile rides the static system prefix (cache-marked on Anthropic) like
-  // CLAUDE.md at boot. Re-read per request but byte-identical while the file is unchanged,
-  // so it caches the same — while an edit still applies the very next request.
-  // A subagent works for the main agent: never the investor profile, whatever the caller passed.
+  // Hồ sơ nhà đầu tư đi kèm tiền tố system tĩnh (có đánh dấu cache trên Anthropic) giống
+  // CLAUDE.md lúc khởi động. Đọc lại mỗi request nhưng giữ nguyên từng byte khi file không đổi,
+  // nên nó được cache như nhau — trong khi một chỉnh sửa vẫn có hiệu lực ngay ở request kế tiếp.
+  // Subagent làm việc cho agent chính: không bao giờ nhận hồ sơ nhà đầu tư, dù nơi gọi truyền vào gì.
   const profile = subagent ? undefined : input.investorProfile?.trim()
   add(system, "ho_so_nha_dau_tu", 3, "system", profile ? entities(profile) : undefined, "investor_profile")
-  // The user's constraints, whole, for both roles, whatever memory is switched to (memory/binding).
+  // Các ràng buộc của người dùng, nguyên vẹn, cho cả hai role, bất kể bộ nhớ đang ở chế độ nào (memory/binding).
   add(system, "rang_buoc", 3, "system", input.constraints?.trim() || undefined, "constraints")
   add(system, "nguon_chua_nap", 3, "system", input.unread?.trim() || undefined, "constraints")
   if (subagent) add(system, "chi_dan_agent", 6, "system", input.agentPrompt?.trim() || undefined, "identity")
   else {
     add(system, "memory_policy", 4, "system", gate(input.memoryInstructions, ctx)?.trim() || undefined)
     if (input.memoryCards) add(system, "memory_cards", 4, "system", file("memory-cards"))
-    // A program sets its own format: the terminal style guide would only argue with it.
+    // Một chương trình tự đặt định dạng: hướng dẫn style cho terminal chỉ gây mâu thuẫn với nó.
     if (!machine) add(system, "style", 8, "system", file("style"))
   }
 
-  // ── system: per-session (changes only when skills or tools change) ────
+  // ── system: theo session (chỉ thay đổi khi skill hoặc tool thay đổi) ────
   const always = visible.filter((s) => s.activation === "always")
   if (always.length > 0) {
     add(system, "skills_always", 6, "system", always.map((s) => tag(`skill name="${s.name}"`, s.body)).join("\n\n"))
@@ -320,14 +320,14 @@ ${m.text}
     add(system, "huong_dan_mcp", 7, "system", `${MCP_INSTRUCTIONS_HEADER}\n\n${body}`, "mcp_instructions")
   }
 
-  // ── context: user data, rebuilt every request ──────────────────────────
+  // ── context: dữ liệu người dùng, dựng lại mỗi request ──────────────────────────
   add(context, "memory", 4, "context", input.memoryIndex?.trim() || undefined)
   const sticky = input.sticky.flatMap((name) => visible.filter((s) => s.name === name && s.activation !== "always"))
   if (sticky.length > 0) {
     add(context, "skill_dang_bat", 6, "context", sticky.map((s) => tag(`skill name="${s.name}"`, s.body)).join("\n\n"), "skills_sticky")
   }
 
-  // ── reminders: re-sent only when they change ───────────────────────────
+  // ── reminders: chỉ gửi lại khi chúng thay đổi ───────────────────────────
   const calendar = input.calendar ?? loadCalendar()
   const clock = clockState(input.now, calendar)
   if (input.clockPolicy !== undefined && input.clockPolicy !== "live" && input.clockPolicy !== "snapshot") {

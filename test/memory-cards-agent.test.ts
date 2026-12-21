@@ -6,7 +6,7 @@ import type { ModelMessage } from "ai"
 import { seedExample, useNotebookDir } from "./helpers/memory-notebook"
 import { chunkFor, sse } from "./helpers/chat"
 
-// Isolated state dir before core modules read it; no retry waits.
+// Thư mục state được cô lập trước khi các module core đọc nó; không chờ retry.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-cards-agent-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -20,7 +20,7 @@ const CATALOG = {
 
 type Body = { messages: { role: string; content?: unknown }[]; stream?: boolean }
 const bodies: Body[] = []
-/** What the fake model writes, one entry per request; a tool call when it is an object. */
+/** Những gì model giả viết ra, mỗi request một mục; là một tool call khi đó là một object. */
 let replies: (string | { tool: string; args: object; text?: string })[] = []
 
 const chunk = chunkFor("m")
@@ -35,7 +35,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (typeof next === "object") {
     const id = `call_${bodies.length}`
     return sse([
-      // Text in the same step as the tool call (a block there is never a card).
+      // Văn bản trong cùng bước với tool call (một block ở đó không bao giờ là một thẻ).
       ...(next.text ? [chunk({ role: "assistant", content: next.text })] : []),
       chunk({ role: "assistant", tool_calls: [{ index: 0, id, type: "function", function: { name: next.tool, arguments: "" } }] }),
       chunk({ tool_calls: [{ index: 0, function: { arguments: JSON.stringify(next.args) } }] }),
@@ -107,7 +107,7 @@ describe("card blocks in the agent loop (spec 007)", () => {
     expect(cards.map((c) => c.card)).toEqual([{ kind: "constraint", text: "Không gợi ý cổ phiếu penny", quote: TYPED, verbatim: false }])
     expect(JSON.stringify(done.messages)).not.toContain("the_goi_y")
     expect(JSON.stringify(done.messages)).toContain(ANSWER)
-    // The guide went with the request.
+    // Phần hướng dẫn đã đi kèm request.
     expect(systemOf(requests[0]!)).toContain("<memory_cards>")
   })
 
@@ -136,7 +136,7 @@ describe("card blocks in the agent loop (spec 007)", () => {
     replies = [{ tool: "memory_read", args: { lesson: 7 }, text: `Để mình đọc bài học.
 
 ${BLOCK}` }, ANSWER]
-    // The step that calls a tool carries text with a block: never a card, and it is taken out too.
+    // Bước gọi tool mang văn bản có một block: không bao giờ là một thẻ, và nó cũng bị loại bỏ.
     const r = await turn(TYPED)
     expect(r.cards).toEqual([])
     expect(JSON.stringify(r.done.messages)).toContain("Để mình đọc bài học.")
@@ -149,13 +149,13 @@ ${BLOCK}` }, ANSWER]
     const t1 = await turn("Còn gì nữa?", { outcomes: [pending] })
     const note = reminders.cardPending("the-3-a1b2", "ràng buộc")
     expect(JSON.stringify(t1.requests[0])).toContain(JSON.stringify(note).slice(1, -1))
-    // Said once: a history that already holds it is not told again.
+    // Chỉ nói một lần: một lịch sử đã có sẵn nó thì không được báo lại.
     const t2 = await turn("Thêm một câu.", { outcomes: [pending], history: t1.done.messages })
     expect(JSON.stringify(t2.requests[0]!.messages.at(-1))).not.toContain("đang chờ người dùng xem")
     const saved: CardOutcome = { ...pending, state: "saved", saved: { group: "style", id: 2 } }
     const t3 = await turn("Tiếp.", { outcomes: [saved], history: [...t1.done.messages, ...t2.done.messages] })
     expect(JSON.stringify(t3.requests[0])).toContain(JSON.stringify(reminders.cardSaved("the-3-a1b2", "cách trình bày", 2)).slice(1, -1))
-    // Two dismissed cards are two notes.
+    // Hai thẻ bị bỏ qua là hai ghi chú.
     const both: CardOutcome[] = [
       { id: "the-4-0001", kind: "lesson", state: "dismissed" },
       { id: "the-5-0002", kind: "lesson", state: "dismissed" },

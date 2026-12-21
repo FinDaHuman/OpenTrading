@@ -19,10 +19,10 @@ async function temp() {
 test("projectExtras counts the folder's skills and agents, and nothing else", async () => {
   const folder = await temp()
   const data = await temp()
-  expect(await projectExtras(folder, data)).toBeUndefined() // no .opentrading
+  expect(await projectExtras(folder, data)).toBeUndefined() // không có .opentrading
   await mkdir(path.join(folder, ".opentrading", "skills", "no-skill-md"), { recursive: true })
   await writeFile(path.join(folder, ".opentrading", "notes.txt"), "x")
-  expect(await projectExtras(folder, data)).toBeUndefined() // nothing that would load
+  expect(await projectExtras(folder, data)).toBeUndefined() // không có gì sẽ được nạp
 
   await mkdir(path.join(folder, ".opentrading", "skills", "rieng"), { recursive: true })
   await writeFile(path.join(folder, ".opentrading", "skills", "rieng", "SKILL.md"), "---\nname: rieng\ndescription: x\n---\n")
@@ -31,7 +31,7 @@ test("projectExtras counts the folder's skills and agents, and nothing else", as
   await writeFile(path.join(folder, ".opentrading", "agents", "b.txt"), "x")
   expect(await projectExtras(folder, data)).toEqual({ dir: path.join(folder, ".opentrading"), skills: 1, agents: 1 })
 
-  // Opened in the home folder: its .opentrading is OpenTrading's own data folder, never asked about.
+  // Mở trong thư mục home: .opentrading ở đó là thư mục dữ liệu riêng của OpenTrading, không bao giờ bị hỏi.
   expect(await projectExtras(folder, path.join(folder, ".opentrading"))).toBeUndefined()
 })
 

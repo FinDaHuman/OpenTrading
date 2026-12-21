@@ -1,20 +1,20 @@
 /**
- * Optional OS sandbox for the shell tool (issue #352; config `shell.sandbox`, flag `--sandbox`).
- * Off by default. With it on, every command the shell tool runs (arithmetic and listings
- * included, in subagents and desk runs too) runs with no network and may write only in the
- * workspace folders and the temp folder; OpenTrading's own data folder stays read-only even when
- * it sits inside one of those. Permission prompts are unchanged: the sandbox is a second wall,
- * not a reason to ask less.
+ * Sandbox hệ điều hành tùy chọn cho shell tool (issue #352; config `shell.sandbox`, flag `--sandbox`).
+ * Mặc định tắt. Khi bật, mọi lệnh mà shell tool chạy (kể cả lệnh số học và lệnh liệt kê,
+ * cả trong subagent và các lần chạy desk) chạy không có mạng và chỉ được ghi trong các
+ * thư mục workspace và thư mục temp; thư mục dữ liệu riêng của OpenTrading luôn chỉ đọc ngay cả khi
+ * nó nằm bên trong một trong các thư mục đó. Các lời hỏi phê duyệt không đổi: sandbox là bức tường thứ hai,
+ * không phải lý do để hỏi ít hơn.
  *
- * - Linux: bubblewrap (`bwrap`): the whole filesystem read-only, the writable folders bound back
- *   read-write, new network and PID namespaces.
- * - macOS: `sandbox-exec` with a Seatbelt profile; the folders are `-D` parameters, never pasted
- *   into the profile text.
- * - Windows: no isolation. The user is warned; commands run as without the sandbox.
+ * - Linux: bubblewrap (`bwrap`): toàn bộ filesystem chỉ đọc, các thư mục được ghi được bind lại
+ *   ở chế độ đọc-ghi, namespace mạng và PID mới.
+ * - macOS: `sandbox-exec` với một profile Seatbelt; các thư mục là tham số `-D`, không bao giờ được dán
+ *   vào văn bản profile.
+ * - Windows: không cô lập. Người dùng được cảnh báo; lệnh chạy như khi không có sandbox.
  *
- * Fails closed: on Linux and macOS, a sandbox that is on but cannot run (bwrap missing, no user
- * namespaces in a container) stops every shell command with an error; nothing runs unsandboxed.
- * Reads are not restricted, and the file tools, MCP and web tools are not sandboxed (docs/permissions.md).
+ * Thất bại theo hướng đóng: trên Linux và macOS, một sandbox đang bật nhưng không chạy được (thiếu bwrap, không có user
+ * namespace trong container) sẽ chặn mọi lệnh shell bằng một lỗi; không có gì chạy ngoài sandbox.
+ * Việc đọc không bị giới hạn, và các file tool, MCP và web tool không chạy trong sandbox (docs/permissions.md).
  */
 
 import { existsSync, realpathSync } from "node:fs"
@@ -22,14 +22,14 @@ import path from "node:path"
 
 export type SandboxStatus =
   | { kind: "ready"; tool: "bwrap" | "sandbox-exec"; path: string }
-  /** The tool is not installed. */
+  /** Tool chưa được cài đặt. */
   | { kind: "missing"; tool: "bwrap" | "sandbox-exec" }
-  /** Installed but a trial run failed (no unprivileged user namespaces, AppArmor): `detail` is its stderr. */
+  /** Đã cài đặt nhưng lần chạy thử thất bại (không có unprivileged user namespace, AppArmor): `detail` là stderr của nó. */
   | { kind: "broken"; tool: "bwrap" | "sandbox-exec"; path: string; detail: string }
-  /** Windows, or another platform with no sandbox here: commands run unisolated. */
+  /** Windows, hoặc nền tảng khác không có sandbox ở đây: lệnh chạy không được cô lập. */
   | { kind: "unsupported"; platform: NodeJS.Platform }
 
-/** Folders the command may write to, and folders inside them that stay read-only. */
+/** Các thư mục mà lệnh được ghi vào, và các thư mục bên trong chúng vẫn giữ chỉ đọc. */
 export interface SandboxPlan {
   writable: string[]
   readOnly: string[]
@@ -39,7 +39,7 @@ const SEATBELT = "/usr/bin/sandbox-exec"
 
 let probed: SandboxStatus | undefined
 
-/** What `bwrap` needs to work here: a trial run with the same namespaces a command gets. */
+/** Những gì `bwrap` cần để hoạt động ở đây: một lần chạy thử với cùng các namespace mà một lệnh nhận được. */
 function probeBwrap(): SandboxStatus {
   const bwrap = Bun.which("bwrap")
   if (!bwrap) return { kind: "missing", tool: "bwrap" }
@@ -63,7 +63,7 @@ function probeSeatbelt(): SandboxStatus {
   }
 }
 
-/** Whether the sandbox can run on this machine; checked once per process (a trial run, not just PATH). */
+/** Sandbox có chạy được trên máy này không; kiểm tra một lần mỗi process (một lần chạy thử, không chỉ xem PATH). */
 export function probeSandbox(): SandboxStatus {
   if (probed) return probed
   const platform = process.platform
@@ -72,14 +72,14 @@ export function probeSandbox(): SandboxStatus {
 }
 
 /**
- * Namespaces and mounts every sandboxed command gets (the probe uses the same). `/run` is an
- * empty tmpfs: a new network namespace does not stop `connect()` on a socket file, and `/run`
- * holds the ones that reach outside (the Docker socket, the D-Bus and systemd user buses, whose
- * `systemd-run --user` starts a process with no sandbox). `/var/run` is a symlink to it.
+ * Các namespace và mount mà mọi lệnh trong sandbox nhận được (probe dùng y như vậy). `/run` là một
+ * tmpfs rỗng: namespace mạng mới không chặn `connect()` trên một socket file, và `/run`
+ * chứa những socket vươn ra bên ngoài (Docker socket, D-Bus và systemd user bus, mà
+ * `systemd-run --user` của nó khởi chạy một process không có sandbox). `/var/run` là symlink tới nó.
  */
 const BWRAP_BASE = ["--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/run", "--unshare-net", "--unshare-pid", "--unshare-ipc", "--die-with-parent"]
 
-/** `/var/run` when it is a folder of its own instead of the usual symlink to `/run`. */
+/** `/var/run` khi nó là một thư mục riêng thay vì symlink thông thường tới `/run`. */
 function separateVarRun(): string[] {
   try {
     return realpathSync("/var/run") === "/run" ? [] : ["--tmpfs", "/var/run"]
@@ -88,7 +88,7 @@ function separateVarRun(): string[] {
   }
 }
 
-/** Existing folders, symlinks resolved, without repeats (bwrap refuses a source that does not exist). */
+/** Các thư mục đang tồn tại, đã phân giải symlink, không lặp lại (bwrap từ chối một nguồn không tồn tại). */
 function realDirs(dirs: string[]): string[] {
   const out: string[] = []
   for (const dir of dirs) {
@@ -96,7 +96,7 @@ function realDirs(dirs: string[]): string[] {
       const real = realpathSync(dir)
       if (!out.includes(real)) out.push(real)
     } catch {
-      // not there: nothing to bind
+      // không có ở đó: không có gì để bind
     }
   }
   return out
@@ -105,9 +105,9 @@ function realDirs(dirs: string[]): string[] {
 const inside = (dir: string, root: string) => dir !== root && dir.startsWith(root.endsWith(path.sep) ? root : root + path.sep)
 
 /**
- * The folders in the order they are applied: writable, then read-only over them, then the
- * writable ones that sit inside a read-only one opened again (a workspace inside the data
- * folder, `<data>/workspace`, stays writable while the config next to it does not).
+ * Các thư mục theo thứ tự được áp dụng: có thể ghi, rồi chỉ đọc chồng lên trên, rồi các thư mục
+ * có thể ghi nằm bên trong một thư mục chỉ đọc được mở lại (một workspace bên trong thư mục
+ * dữ liệu, `<data>/workspace`, vẫn ghi được trong khi config bên cạnh nó thì không).
  */
 export function sandboxLayers(plan: SandboxPlan): { writable: string[]; readOnly: string[]; reopened: string[] } {
   const writable = realDirs(plan.writable)
@@ -117,14 +117,14 @@ export function sandboxLayers(plan: SandboxPlan): { writable: string[]; readOnly
 }
 
 /**
- * The argv that runs `argv` under bubblewrap: the filesystem read-only, the writable folders
- * bound back read-write, the read-only ones over them (later binds win), no network.
+ * argv chạy `argv` dưới bubblewrap: filesystem chỉ đọc, các thư mục ghi được
+ * bind lại ở chế độ đọc-ghi, các thư mục chỉ đọc chồng lên trên (bind sau thắng), không có mạng.
  */
 export function bwrapArgv(bwrap: string, plan: SandboxPlan, argv: string[], cwd: string): string[] {
   const { writable, readOnly, reopened } = sandboxLayers(plan)
   const out = [bwrap, ...BWRAP_BASE, ...separateVarRun()]
   for (const dir of writable) out.push("--bind", dir, dir)
-  // The X server's sockets in a writable temp folder: a window client can type into other windows.
+  // Socket của X server trong một thư mục temp ghi được: một client cửa sổ có thể gõ vào các cửa sổ khác.
   for (const dir of writable) if (existsSync(path.join(dir, ".X11-unix"))) out.push("--tmpfs", path.join(dir, ".X11-unix"))
   for (const dir of readOnly) out.push("--ro-bind", dir, dir)
   for (const dir of reopened) out.push("--bind", dir, dir)
@@ -135,10 +135,10 @@ export function bwrapArgv(bwrap: string, plan: SandboxPlan, argv: string[], cwd:
 const subpaths = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `(subpath (param "${prefix}${i}"))`).join(" ")
 
 /**
- * The Seatbelt profile: everything allowed except the network and writes; writes allowed back
- * in the writable folders and the few device files programs write to, denied again in the
- * read-only ones, allowed again in the reopened ones (the last matching rule wins). Paths come
- * in as `-D` parameters, never as profile text.
+ * Profile Seatbelt: cho phép mọi thứ trừ mạng và việc ghi; việc ghi được cho phép lại
+ * trong các thư mục ghi được và vài file thiết bị mà chương trình ghi vào, bị cấm lại trong các
+ * thư mục chỉ đọc, được cho phép lại trong các thư mục mở lại (luật khớp cuối cùng thắng). Đường dẫn được đưa
+ * vào dưới dạng tham số `-D`, không bao giờ dưới dạng văn bản profile.
  */
 export function seatbeltProfile(writable: number, readOnly: number, reopened: number): string {
   return [
@@ -159,9 +159,9 @@ export function seatbeltArgv(path: string, plan: SandboxPlan, argv: string[]): s
 }
 
 /**
- * The argv to spawn for a sandboxed command, or the English error the model reads when the
- * sandbox is on but cannot run (the command does not run). Unsupported platforms get `argv`
- * back unchanged: the user was warned at startup.
+ * argv để spawn cho một lệnh trong sandbox, hoặc lỗi tiếng Anh mà model đọc khi
+ * sandbox đang bật nhưng không chạy được (lệnh không chạy). Nền tảng không hỗ trợ nhận lại `argv`
+ * không đổi: người dùng đã được cảnh báo lúc khởi động.
  */
 export function sandboxedArgv(status: SandboxStatus, plan: SandboxPlan, argv: string[], cwd: string): string[] | { error: string } {
   if (status.kind === "unsupported") return argv
@@ -170,16 +170,16 @@ export function sandboxedArgv(status: SandboxStatus, plan: SandboxPlan, argv: st
   return { error: `The command did not run: the shell sandbox is on but ${why}. No shell command can run until the user fixes the sandbox or turns it off; tell the user, do not retry.` }
 }
 
-/** The sentence the shell description gets while sandboxed (model-read, English). Undefined when nothing isolates. */
+/** Câu mà mô tả shell nhận được khi đang ở trong sandbox (model đọc, tiếng Anh). Undefined khi không có gì cô lập. */
 export function sandboxDescription(enabled: boolean, status: SandboxStatus): string | undefined {
   if (!enabled || status.kind === "unsupported") return undefined
   return "Commands run in a sandbox: no network, and files can be written only in the workspace and the temp folder, so downloads and package installs fail. "
 }
 
 /**
- * What the user is told when the session starts (Vietnamese), or undefined when there is
- * nothing to say. `level` "warning": commands run unisolated or not at all. `status` is only
- * needed (and only probed, a trial run) when the sandbox is on.
+ * Những gì người dùng được báo khi session bắt đầu (tiếng Việt), hoặc undefined khi không có
+ * gì để nói. `level` "warning": lệnh chạy không được cô lập hoặc không chạy. `status` chỉ
+ * cần thiết (và chỉ được probe, bằng một lần chạy thử) khi sandbox đang bật.
  */
 export function sandboxNotice(
   enabled: boolean,
@@ -187,7 +187,7 @@ export function sandboxNotice(
   opts: { bypass?: boolean; platform?: NodeJS.Platform } = {},
 ): { level: "info" | "warning"; text: string } | undefined {
   if (!enabled || !status) {
-    // Recommended for ▸▸▸: nothing asks before a command runs. Pointless where nothing isolates.
+    // Khuyến nghị cho ▸▸▸: không có gì hỏi trước khi một lệnh chạy. Vô nghĩa ở nơi không có gì cô lập.
     const platform = opts.platform ?? process.platform
     if (opts.bypass && (platform === "linux" || platform === "darwin")) return { level: "info", text: "Khuyến nghị: chạy kèm --sandbox (hoặc shell.sandbox: true trong config) để lệnh shell không có mạng và chỉ ghi được trong workspace + thư mục tạm." }
     return undefined

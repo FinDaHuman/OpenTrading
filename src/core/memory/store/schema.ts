@@ -1,13 +1,13 @@
 import type { Database } from "bun:sqlite"
 
 /**
- * Schema of memory.db. MIGRATIONS[i] takes the store from version i to i + 1; the opener runs
- * each step in its own transaction and bumps `user_version` with it, so a failed step leaves
- * the previous version intact. Append new steps; never edit a released one.
+ * Schema của memory.db. MIGRATIONS[i] đưa store từ version i lên i + 1; bộ mở chạy
+ * mỗi bước trong transaction riêng và tăng `user_version` cùng với nó, nên một bước thất bại để
+ * nguyên version trước đó. Thêm bước mới vào cuối; không bao giờ sửa bước đã phát hành.
  */
 export type Migration = (db: Database) => void
 
-/** Marks the file as an OpenTrading memory store ("OTM1"), so another program's SQLite file is refused. */
+/** Đánh dấu file là memory store của OpenTrading ("OTM1"), để file SQLite của chương trình khác bị từ chối. */
 export const APPLICATION_ID = 0x4f544d31
 
 const V1 = `

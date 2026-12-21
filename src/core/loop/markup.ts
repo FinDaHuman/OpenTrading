@@ -1,23 +1,23 @@
 /**
- * Markup a model writes into its answer that is not for the user. It shows up in three forms:
- * - The harness's own tags, which the model copies. Seen 13/11 with gemini-3.1-flash-lite: after
- *   two empty answers, the whole answer was a self-made `<nhac_nho>` todo list. Also 05/11 (34i).
- * - A tool call written as text: `<todo_write>{…}</todo_write>` (08/11, 40a),
- *   `<tool_call>name<param_key>…`, `<function=…><parameter=…>`, DeepSeek's
- *   `<｜DSML｜ invoke name="…">` (issues #268, #278). These are never run.
- * - Its own working notes: `<thought>`, `<phan_tich_tool>`.
+ * Markup mà model viết vào câu trả lời nhưng không dành cho người dùng. Nó xuất hiện ở ba dạng:
+ * - Chính các thẻ của harness mà model chép lại. Gặp ngày 13/11 với gemini-3.1-flash-lite: sau
+ *   hai câu trả lời rỗng, cả câu trả lời là một danh sách todo tự chế `<nhac_nho>`. Cũng gặp 05/11 (34i).
+ * - Một tool call viết dưới dạng văn bản: `<todo_write>{…}</todo_write>` (08/11, 40a),
+ *   `<tool_call>name<param_key>…`, `<function=…><parameter=…>`, cú pháp của DeepSeek
+ *   `<｜DSML｜ invoke name="…">` (issues #268, #278). Những thứ này không bao giờ được chạy.
+ * - Ghi chú làm việc của chính nó: `<thought>`, `<phan_tich_tool>`.
  *
- * Removing it is deterministic, so the user, `ot -p`, evals and the history never see it. A step
- * that held nothing else is then empty, and the stop gate runs its usual recovery.
+ * Việc gỡ bỏ là tất định, nên người dùng, `ot -p`, các eval và lịch sử không bao giờ thấy nó. Một bước
+ * không chứa gì khác thì khi đó sẽ rỗng, và stop gate chạy cơ chế phục hồi thông thường của nó.
  *
- * Code is left alone: inside ``` fences or `inline code` a tag is something being shown. So is a
- * tag named in the middle of a sentence that never closes ("theo <bat_bien>"). One scanner does
- * both the streamed answer and the stored text, so the screen and the history always agree.
+ * Code được giữ nguyên: bên trong khối ``` hay `inline code`, một thẻ là thứ đang được trình bày. Thẻ
+ * được nhắc giữa câu mà không bao giờ đóng ("theo <bat_bien>") cũng vậy. Một bộ quét duy nhất xử lý
+ * cả câu trả lời dạng stream lẫn văn bản đã lưu, nên màn hình và lịch sử luôn khớp nhau.
  */
 
 /**
- * Tags the harness sends the model (reminders, notices, prompt sections). Kept as literals so
- * this file imports nothing; test/markup.test.ts checks them against the constants that emit them.
+ * Các thẻ mà harness gửi cho model (lời nhắc, thông báo, các phần của prompt). Giữ dạng literal để
+ * file này không import gì; test/markup.test.ts đối chiếu chúng với các hằng số phát ra chúng.
  */
 export const HARNESS_TAGS = [
   "nhac_nho",
@@ -39,7 +39,7 @@ export const HARNESS_TAGS = [
   "bang_chung",
 ] as const
 
-/** Tool-call wrappers other harnesses and model families use (Hermes, Qwen, Claude XML, GLM). */
+/** Các thẻ bọc tool call mà các harness và họ model khác dùng (Hermes, Qwen, Claude XML, GLM). */
 export const CALL_TAGS = [
   "tool_call",
   "tool_calls",
@@ -56,14 +56,14 @@ export const CALL_TAGS = [
   "arg_value",
 ] as const
 
-/** Working notes, never an answer. */
+/** Ghi chú làm việc, không bao giờ là câu trả lời. */
 export const NOTE_TAGS = ["thought", "thinking", "think", "analysis", "reasoning", "scratchpad", "phan_tich_tool", "chi_dan_agent"] as const
 
 /**
- * DeepSeek's own tool-call syntax, leaked as text when its template is not parsed upstream:
- * `<｜DSML｜function_calls>`, `<｜DSML｜ invoke name="shell">`, `</｜DSML｜ parameter>`. The bar is
- * U+FF5C (an ASCII bar is read too) and a space may follow the prefix. Whatever the name after
- * it, the tag is a call, reported under this one name.
+ * Cú pháp tool call riêng của DeepSeek, bị rò ra thành văn bản khi template của nó không được parse ở phía trên:
+ * `<｜DSML｜function_calls>`, `<｜DSML｜ invoke name="shell">`, `</｜DSML｜ parameter>`. Dấu gạch đứng là
+ * U+FF5C (dấu gạch ASCII cũng được đọc) và có thể có một dấu cách sau tiền tố. Dù tên phía sau
+ * là gì, thẻ đó là một lời gọi, được báo cáo dưới đúng một tên này.
  */
 export const DSML_TAG = "dsml"
 const DSML = /^[｜|]DSML[｜|][ \t]*/
@@ -72,46 +72,46 @@ const DSML_PREFIXES = ["｜DSML｜", "|DSML|"]
 const KNOWN = new Set<string>([...HARNESS_TAGS, ...CALL_TAGS, ...NOTE_TAGS, DSML_TAG])
 const NOT_CALLS = new Set<string>([...HARNESS_TAGS, ...NOTE_TAGS])
 
-/** Whether a removed tag (MarkupFilter.tags) was a tool call written as text. */
+/** Một thẻ đã bị gỡ (MarkupFilter.tags) có phải là tool call viết dạng văn bản hay không. */
 export const isCallTag = (name: string) => !NOT_CALLS.has(name)
 
-/** The memory card is an answer part (memory/cards): its own filter takes it out, never this one. */
+/** Thẻ memory là một phần của câu trả lời (memory/cards): bộ lọc riêng của nó gỡ nó ra, không bao giờ là bộ lọc này. */
 const CARD_TAG = "the_goi_y"
 
-/** A tag name a tool could have: snake case or an MCP name. Known only when a JSON body follows. */
+/** Tên thẻ mà một tool có thể mang: snake case hoặc tên MCP. Chỉ được nhận khi theo sau là thân JSON. */
 const TOOL_LIKE = /^[a-z][a-z0-9]*(?:__?[a-z0-9]+)+$/
 
-/** An unclosed block opened mid-sentence goes back to being text past this many characters. */
+/** Một khối chưa đóng, mở giữa câu, sẽ trở lại thành văn bản khi vượt quá số ký tự này. */
 const MAX_INLINE_BLOCK = 4000
-/** Longest opening tag read ("<function=mcp__opentrading__vn_quote_history>"). */
+/** Thẻ mở dài nhất được đọc ("<function=mcp__opentrading__vn_quote_history>"). */
 const MAX_TOKEN = 200
 
 interface Opening {
   name: string
-  /** Length of the whole `<name …>` token. */
+  /** Độ dài của toàn bộ token `<name …>`. */
   length: number
   closing: boolean
-  /** How this tag's block ends when it is not the plain `</name>`. */
+  /** Cách khối của thẻ này kết thúc khi không phải là `</name>` thông thường. */
   close?: RegExp
 }
 
-/** The tag at the start of `text`: a token, "need more text", or not a tag at all. */
+/** Thẻ ở đầu `text`: một token, "cần thêm văn bản", hoặc hoàn toàn không phải thẻ. */
 function readTag(text: string): Opening | "more" | undefined {
   const closing = text[1] === "/"
   let at = closing ? 2 : 1
   const dsml = DSML.exec(text.slice(at))
   if (dsml) at += dsml[0].length
-  // "<｜DS" at the end of what has arrived: wait.
+  // "<｜DS" ở cuối phần đã nhận được: chờ.
   else if (text.length > at && DSML_PREFIXES.some((p) => p.startsWith(text.slice(at)))) return text.length <= MAX_TOKEN ? "more" : undefined
   const m = /^[a-z][a-z0-9_]*/.exec(text.slice(at))
   if (!m) {
-    // "<", "</", "<f…" at the end of what has arrived: wait.
+    // "<", "</", "<f…" ở cuối phần đã nhận được: chờ.
     return /^[a-z0-9_]*$/.test(text.slice(at)) && text.length <= MAX_TOKEN ? "more" : undefined
   }
   at += m[0].length
   const rest = text.slice(at)
   if (rest === "") return text.length <= MAX_TOKEN ? "more" : undefined
-  // `<function=name>`, `<parameter name="x">`, `<invoke name="x">`.
+  // Các dạng `<function=name>`, `<parameter name="x">`, `<invoke name="x">`.
   const attrs = /^(?:[\s=][^<>\n]*)?(>|$)/.exec(rest.slice(0, MAX_TOKEN))
   if (!attrs) return undefined
   if (attrs[1] === "") return text.length <= MAX_TOKEN ? "more" : undefined
@@ -121,23 +121,23 @@ function readTag(text: string): Opening | "more" | undefined {
 }
 
 export interface MarkupFilter {
-  /** Text of the next chunk that can be shown now. */
+  /** Phần văn bản của chunk tiếp theo có thể hiển thị ngay. */
   push(chunk: string): string
-  /** The rest, at the end of the step. */
+  /** Phần còn lại, ở cuối bước. */
   end(): string
-  /** Tag names removed so far. */
+  /** Tên các thẻ đã bị gỡ cho đến giờ. */
   readonly tags: ReadonlySet<string>
 }
 
-/** One per streamed step (or per stored text). */
+/** Mỗi bước stream (hoặc mỗi văn bản đã lưu) dùng một cái. */
 export function markupStreamFilter(): MarkupFilter {
   let buf = ""
   const tags = new Set<string>()
-  // Scan state of the text already let through.
+  // State quét của phần văn bản đã cho đi qua.
   let lineStart = true
   let fence = false
   let inline = false
-  // Inside a block: its tag, where it opened, and whether it opened its line.
+  // Bên trong một khối: thẻ của nó, chỗ nó mở, và nó có mở ở đầu dòng hay không.
   let block: { name: string; token: string; ownLine: boolean; close?: RegExp } | undefined
 
   function run(final: boolean): string {
@@ -157,7 +157,7 @@ export function markupStreamFilter(): MarkupFilter {
         const close = block.close ? (found?.index ?? -1) : buf.indexOf(`</${block.name}>`)
         if (close >= 0) {
           let after = close + (found ? found[0].length : block.name.length + 3)
-          // A block on its own line takes its line break with it: wait to see whether one follows.
+          // Một khối nằm riêng một dòng sẽ mang theo dấu xuống dòng của nó: chờ xem có dấu xuống dòng theo sau không.
           if (block.ownLine && after === buf.length && !final) return out
           tags.add(block.name)
           if (block.ownLine && buf[after] === "\n") after++
@@ -166,7 +166,7 @@ export function markupStreamFilter(): MarkupFilter {
           continue
         }
         if (!block.ownLine && !block.close && (buf.length > MAX_INLINE_BLOCK || final)) {
-          // Never closed, opened mid-sentence: it was text after all. (No prose names a DSML tag.)
+          // Không bao giờ đóng, mở giữa câu: hóa ra nó là văn bản. (Không câu văn nào nhắc tới thẻ DSML.)
           const token = block.token
           block = undefined
           buf = buf.slice(token.length)
@@ -174,7 +174,7 @@ export function markupStreamFilter(): MarkupFilter {
           continue
         }
         if (final) {
-          // Opened its own line and never closed: the rest of the step is that block.
+          // Mở ở dòng riêng và không bao giờ đóng: phần còn lại của bước chính là khối đó.
           tags.add(block.name)
           block = undefined
           buf = ""
@@ -182,7 +182,7 @@ export function markupStreamFilter(): MarkupFilter {
         return out
       }
       if (buf === "") return out
-      // Fences open and close at the start of a line.
+      // Khối fence mở và đóng ở đầu dòng.
       if (lineStart) {
         const lead = /^[ \t]*/.exec(buf)![0]
         const after = buf.slice(lead.length)
@@ -200,7 +200,7 @@ export function markupStreamFilter(): MarkupFilter {
         const nl = buf.indexOf("\n")
         if (nl < 0) {
           if (!final) {
-            // Hold a line that may still close the fence; anything else goes.
+            // Giữ lại dòng có thể vẫn đóng fence; mọi thứ khác cho đi qua.
             if (lineStart && /^[ \t]*$/.test(buf)) return out
             emit(buf)
             buf = ""
@@ -214,7 +214,7 @@ export function markupStreamFilter(): MarkupFilter {
         buf = buf.slice(nl + 1)
         continue
       }
-      // Plain text up to the next tag, backtick or line break.
+      // Văn bản thường cho tới thẻ, dấu backtick hoặc dấu xuống dòng tiếp theo.
       const next = buf.search(/[<`\n]/)
       if (next < 0) {
         emit(buf)
@@ -233,7 +233,7 @@ export function markupStreamFilter(): MarkupFilter {
         continue
       }
       if (ch === "`") {
-        // A run of backticks opens or closes inline code (a fence at line start is handled above).
+        // Một chuỗi backtick mở hoặc đóng inline code (fence ở đầu dòng đã được xử lý ở trên).
         const run = /^`+/.exec(buf)![0]
         if (!final && run.length === buf.length && lineStart) return out
         inline = !inline
@@ -261,7 +261,7 @@ export function markupStreamFilter(): MarkupFilter {
       }
       const token = buf.slice(0, tag.length)
       if (tag.closing) {
-        // A stray closing tag of a call or note: what is left of a fake call ("</parameter>").
+        // Một thẻ đóng lạc của lời gọi hoặc ghi chú: phần sót lại của một lời gọi giả ("</parameter>").
         if (KNOWN.has(tag.name)) {
           let after = tag.length
           if (lineStart && after === buf.length && !final) return out
@@ -280,7 +280,7 @@ export function markupStreamFilter(): MarkupFilter {
         continue
       }
       if (!KNOWN.has(tag.name)) {
-        // An unknown tag is a tool call written as text only when JSON follows it.
+        // Một thẻ lạ chỉ là tool call viết dạng văn bản khi theo sau nó là JSON.
         const body = buf.slice(tag.length).trimStart()
         if (!TOOL_LIKE.test(tag.name) || (body === "" && final) || (body !== "" && !/^[{[]/.test(body))) {
           emit(token)
@@ -309,7 +309,7 @@ export function markupStreamFilter(): MarkupFilter {
   }
 }
 
-/** The text without markup, and the tags taken out. */
+/** Văn bản đã bỏ markup, cùng các thẻ đã bị gỡ ra. */
 export function stripMarkup(text: string): { text: string; tags: string[] } {
   if (!text.includes("<")) return { text, tags: [] }
   const filter = markupStreamFilter()

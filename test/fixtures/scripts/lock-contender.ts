@@ -1,5 +1,5 @@
-// Child process for file-lock.test.ts: holds the lock on <file> for <holdMs>, logging
-// "enter <pid> <ms>" and "exit <pid> <ms>" to <log> while inside.
+// Process con cho file-lock.test.ts: giữ lock trên <file> trong <holdMs>, ghi log
+// "enter <pid> <ms>" và "exit <pid> <ms>" vào <log> trong khi ở bên trong.
 import { appendFile } from "node:fs/promises"
 import { withFileLock } from "../../../src/core/file-lock"
 

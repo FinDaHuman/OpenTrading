@@ -28,7 +28,7 @@ test("404 with an HTML page or no text gives the plain line; a long reason is ca
 test("an AbortSignal.timeout error reads in Vietnamese, not 'The operation timed out.'", () => {
   const timeout = new DOMException("The operation timed out.", "TimeoutError")
   expect(describeError(timeout)).toBe("Hết thời gian chờ phản hồi.")
-  // The user's own cancel stays as it was.
+  // Việc hủy do chính người dùng thực hiện vẫn giữ nguyên.
   expect(describeError(new DOMException("The operation was aborted.", "AbortError"))).toBe("Đã huỷ.")
 })
 
@@ -38,6 +38,6 @@ test("OpenRouter 403 for a harness-only model says so instead of blaming the key
   expect(text).toStartWith("Model này chỉ dùng được qua các app OpenRouter công nhận")
   expect(text).toContain("only available on agentic harnesses")
   expect(text).not.toContain("API key")
-  // A plain 403 still points at the key.
+  // Một lỗi 403 thông thường vẫn chỉ về phía key.
   expect(describeError(apiError(403, "Forbidden"))).toStartWith("API key không hợp lệ")
 })

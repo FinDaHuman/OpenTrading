@@ -1,12 +1,12 @@
 /**
- * How long a provider keeps a conversation's prompt cache with no request, where that is known.
+ * Một provider giữ prompt cache của cuộc hội thoại bao lâu khi không có request nào, ở nơi biết được điều đó.
  *
- * - Anthropic: cache_control "ephemeral" lives 5 minutes, refreshed by each hit (requestFor marks it).
- * - Gemini (implicit caching): the same 5-minute default.
- * - OpenRouter passes the model's own provider cache through: by the model id's vendor.
+ * - Anthropic: cache_control "ephemeral" sống 5 phút, được làm mới sau mỗi lần trúng (requestFor đánh dấu nó).
+ * - Gemini (implicit caching): cùng mặc định 5 phút.
+ * - OpenRouter chuyển tiếp cache của chính provider của model: theo vendor trong model id.
  *
- * Anything else is undefined: OpenAI keeps a prefix 5–10 minutes up to an hour, DeepSeek's disk cache
- * holds for hours, smaller hosts say nothing. A wrong number would only cry wolf, so no warning there.
+ * Mọi trường hợp khác là undefined: OpenAI giữ một prefix 5–10 phút tới một giờ, cache trên đĩa của DeepSeek
+ * giữ hàng giờ, các host nhỏ hơn không nói gì. Một con số sai chỉ gây báo động giả, nên ở đó không cảnh báo.
  */
 export const DEFAULT_CACHE_TTL_MS = 5 * 60_000
 

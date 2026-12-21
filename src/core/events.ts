@@ -6,50 +6,50 @@ import type { ChartData } from "./tools/chart/data"
 import type { Redaction, RedactItem } from "./memory/redaction/redact"
 
 /**
- * Everything the agent loop tells a UI. Tool events are correlated by `callId`.
- * Core never imports UI code; the TUI (or a future daemon/web client) just consumes these.
+ * Mọi thứ mà vòng lặp agent báo cho UI. Các tool event được liên kết với nhau bằng `callId`.
+ * Core không bao giờ import code UI; TUI (hoặc một daemon/web client trong tương lai) chỉ việc tiêu thụ các event này.
  */
 export type AgentEvent =
   | { type: "text-delta"; text: string }
-  /** `step`: the model request (1, 2, …) that made the call; calls of one step run together. */
+  /** `step`: request model (1, 2, …) đã tạo ra lời gọi; các lời gọi của cùng một step chạy cùng nhau. */
   | { type: "tool-start"; callId: string; name: string; label: string; input: unknown; step: number }
   | { type: "tool-end"; callId: string; ok: boolean; output: string; chart?: ChartData; durationMs: number }
-  /** Informational: step limit reached, model without tool support… */
+  /** Thông tin: đã chạm giới hạn step, model không hỗ trợ tool… */
   | { type: "notice"; text: string }
   /**
-   * The stop gate sent the model back and dropped the text of the last model request from
-   * history (dropFinalText): a UI takes what it showed of that request off the screen, so the
-   * user does not read two answers in a row. Text output (`ot -p`) and eval traces keep it.
-   * `steps`: how many of the last model requests that is: 2 when the last one wrote nothing and the
-   * text dropped is the preamble written beside the previous request's tool calls; 0 when the
-   * connection dropped mid-request and that unfinished request's text is written again.
+   * Stop gate đã gửi model quay lại và bỏ văn bản của request model cuối cùng khỏi
+   * lịch sử (dropFinalText): UI gỡ khỏi màn hình những gì nó đã hiển thị của request đó, để
+   * người dùng không đọc hai câu trả lời liên tiếp. Output dạng văn bản (`ot -p`) và eval trace vẫn giữ nó.
+   * `steps`: đó là bao nhiêu request model cuối cùng: 2 khi request cuối không viết gì và
+   * văn bản bị bỏ là phần mở đầu được viết cạnh các tool call của request trước đó; 0 khi
+   * kết nối bị đứt giữa request và văn bản của request dang dở đó được viết lại.
    */
   | { type: "retract"; steps: 0 | 1 | 2 }
-  /** A suggestion card the final answer ended with, checked, before "done" (spec 007); the TUI gives it an id. */
+  /** Một thẻ gợi ý mà câu trả lời cuối cùng kết thúc bằng nó, đã được kiểm tra, trước "done" (spec 007); TUI gán cho nó một id. */
   | { type: "card"; card: CardDraft }
   /**
-   * Start of a main-agent turn: memory blocks were masked. `kept` replaces the history (masks the store
-   * confirmed); `record` is what to write as one redact line; `temporary` says blocks were held in what is
-   * sent only. Sent only when `record` or `temporary` has something.
+   * Bắt đầu một lượt của agent chính: các khối memory đã được che (mask). `kept` thay thế lịch sử (các mask mà store
+   * đã xác nhận); `record` là những gì cần ghi thành một dòng redact; `temporary` cho biết các khối chỉ bị giữ lại trong
+   * phần được gửi đi. Chỉ gửi khi `record` hoặc `temporary` có nội dung.
    */
   | { type: "memory-redaction"; kept: ModelMessage[]; record: RedactItem[]; temporary?: Redaction["temporary"] }
   /**
-   * A model request failed and is retried after `delayMs` (retry `attempt` of `max`); the
-   * next attempt starts at `until` (epoch ms). Any later event means the wait is over.
+   * Một request model thất bại và được retry sau `delayMs` (lần retry `attempt` trên `max`); lần
+   * thử tiếp theo bắt đầu lúc `until` (epoch ms). Bất kỳ event nào sau đó nghĩa là việc chờ đã xong.
    */
   | { type: "retry"; attempt: number; max: number; delayMs: number; until: number; label: string }
   /**
-   * The turn failed; `done` still follows. `kind`: retry.ts's reading of the error, a stall,
-   * or "tool-choice" (the model ignored a required final tool).
+   * Lượt đã thất bại; `done` vẫn theo sau. `kind`: cách retry.ts đọc lỗi, một lần bị treo (stall),
+   * hoặc "tool-choice" (model phớt lờ một tool cuối bắt buộc).
    */
   | { type: "error"; message: string; kind?: FailureKind | "stall" | "tool-choice" }
-  /** One model request finished (every step, whether or not the provider reported usage). */
-  /** One finished model request; `servedBy` = the upstream provider that answered, when the gateway says (OpenRouter). */
+  /** Một request model đã xong (mọi step, dù provider có báo usage hay không). */
+  /** Một request model đã xong; `servedBy` = provider upstream đã trả lời, khi gateway cho biết (OpenRouter). */
   | { type: "step"; servedBy?: string }
-  /** Billed tokens of one model request (sent after each step that reported usage). */
+  /** Số token bị tính phí của một request model (gửi sau mỗi step có báo usage). */
   /**
-   * Parts of `inputTokens` (always the whole prompt), each only when the provider reports it:
-   * `cachedInputTokens` read from its prompt cache, `cacheWriteTokens` written to it, `noCacheTokens` neither.
+   * Các phần của `inputTokens` (luôn là toàn bộ prompt), mỗi phần chỉ có khi provider báo nó:
+   * `cachedInputTokens` đọc từ prompt cache của nó, `cacheWriteTokens` ghi vào cache, `noCacheTokens` không thuộc cả hai.
    */
   | {
       type: "step-usage"
@@ -58,35 +58,35 @@ export type AgentEvent =
       cachedInputTokens?: number
       cacheWriteTokens?: number
       noCacheTokens?: number
-      /** The tools the request declared, in the order sent: a change from the previous request is a full cache write (agent.ts sendOrder). */
+      /** Các tool mà request đã khai báo, theo thứ tự gửi: thay đổi so với request trước là một lần ghi cache toàn bộ (agent.ts sendOrder). */
       tools?: string[]
     }
-  /** The model is streaming reasoning: never shown, but it is progress (stall timer, subagent watchdog). */
+  /** Model đang stream reasoning: không bao giờ hiển thị, nhưng đó là tiến triển (bộ đếm stall, watchdog của subagent). */
   | { type: "progress" }
-  /** Messages to append to history. Never contains a tool call without its result. */
+  /** Các message cần nối vào lịch sử. Không bao giờ chứa một tool call mà thiếu kết quả của nó. */
   | {
       type: "done"
       messages: ModelMessage[]
       clock?: ClockSnapshot
       /**
-       * `contextTokens`: context size after this turn (the provider's count, or chars/4 when it
-       * gave none). `total`: billed tokens of every request in the turn, when reported.
+       * `contextTokens`: kích thước context sau lượt này (số đếm của provider, hoặc số ký tự/4 khi nó
+       * không cung cấp). `total`: số token bị tính phí của mọi request trong lượt, khi có báo.
        */
       usage?: { contextTokens: number; estimated: boolean; total?: { input: number; output: number } }
-      /** How the turn ended. Hook-blocked turns count as completed. */
+      /** Cách lượt kết thúc. Các lượt bị hook chặn được tính là completed. */
       outcome?: "completed" | "failed" | "aborted"
-      /** The stop gate sent the model back this many times, and why (loop/stop-gate.ts). */
+      /** Số lần stop gate đã gửi model quay lại, và lý do (loop/stop-gate.ts). */
       recoveries?: { kind: string; attempt: number }[]
-      /** Completed without an answer: the stop gate gave up (a notice says why). */
+      /** Completed mà không có câu trả lời: stop gate đã bỏ cuộc (một thông báo cho biết lý do). */
       unanswered?: boolean
-      /** That turn's answer was written by the harness: the data it lacked, no figure (loop/failures.ts gapsAnswer). */
+      /** Câu trả lời của lượt đó do harness viết: dữ liệu bị thiếu, không có con số (loop/failures.ts gapsAnswer). */
       fallback?: boolean
-      /** Items the model left open in this turn's list when it answered (the list was retired). */
+      /** Các item mà model còn để mở trong danh sách của lượt này khi nó trả lời (danh sách đã được cho nghỉ). */
       retiredTodos?: number
-      /** Tools whose data the turn did not get (loop/failures.ts). */
+      /** Các tool mà lượt không lấy được dữ liệu (loop/failures.ts). */
       dataGaps?: string[]
-      /** Figures of the answer that no tool result held (stop-gate.ts ungroundedInTurn): measured only. */
+      /** Các con số trong câu trả lời mà không tool result nào chứa (stop-gate.ts ungroundedInTurn): chỉ để đo lường. */
       ungrounded?: string[]
-      /** Harness markup taken out of the answer (loop/markup.ts): tag names, measured only. */
+      /** Markup của harness bị gỡ khỏi câu trả lời (loop/markup.ts): tên thẻ, chỉ để đo lường. */
       markup?: string[]
     }

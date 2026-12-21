@@ -6,10 +6,10 @@ import { writeJson } from "../../store"
 import { LOCAL_SOURCE, type ToolDef } from "../types"
 
 /**
- * Personal watchlists in `<home>/watchlists.json`: this user's own tracking, available
- * offline, as opposed to the MCP server's team-shared `watchlist_*` tools. The `/watchlist`
- * panel uses the same functions (the user's own edits there need no approval: they never
- * go through the model).
+ * Watchlist cá nhân trong `<home>/watchlists.json`: việc theo dõi riêng của người dùng này, dùng được
+ * khi offline, khác với các tool `watchlist_*` dùng chung cho nhóm của MCP server. Panel `/watchlist`
+ * dùng cùng các hàm này (các chỉnh sửa của chính người dùng ở đó không cần phê duyệt: chúng không bao giờ
+ * đi qua model).
  */
 
 export interface LocalWatchlist {
@@ -24,12 +24,12 @@ export const watchlistFile = (home: string) => path.join(home, "watchlists.json"
 
 const normName = (s: string) => s.trim().toUpperCase()
 
-/** VN tickers (FPT), indices (VNINDEX), futures (VN30F1M), crypto pairs (BTCUSDT), Yahoo codes (GC=F, ^GSPC). */
+/** Mã chứng khoán VN (FPT), chỉ số (VNINDEX), hợp đồng tương lai (VN30F1M), cặp crypto (BTCUSDT), mã Yahoo (GC=F, ^GSPC). */
 const SYMBOL = /^[A-Z0-9^][A-Z0-9.=^-]{0,19}$/
 
 /**
- * "VCB, hpg;FPT" → ["VCB", "HPG", "FPT"]. Models often pass one comma-separated string;
- * stored as is it became a single bogus symbol.
+ * "VCB, hpg;FPT" → ["VCB", "HPG", "FPT"]. Model thường truyền một chuỗi phân tách bằng dấu phẩy;
+ * nếu lưu nguyên như vậy thì nó trở thành một mã sai duy nhất.
  */
 export function parseSymbols(items: string[]) {
   const symbols: string[] = []
@@ -58,9 +58,9 @@ function isStore(value: unknown): value is WatchlistStore {
 }
 
 /**
- * Read the store. A missing file is an empty store; an unreadable or malformed one is an
- * error — never treated as empty, or the next save would wipe every list (LESSONS: refuse
- * a broken JSON file instead of overwriting it).
+ * Đọc kho lưu trữ. File không tồn tại là kho rỗng; file không đọc được hoặc sai định dạng là
+ * lỗi — không bao giờ coi là rỗng, nếu không lần lưu kế tiếp sẽ xóa sạch mọi danh sách (LESSONS: từ chối
+ * file JSON hỏng thay vì ghi đè lên nó).
  */
 export async function readWatchlists(home: string): Promise<WatchlistStore> {
   const file = watchlistFile(home)
@@ -83,19 +83,19 @@ export async function readWatchlists(home: string): Promise<WatchlistStore> {
   return parsed
 }
 
-// Writes are serialized per file: two tool calls in one step must not each read the old
-// store and overwrite the other's change. The queue orders this process's writes; the file
-// lock orders them against other processes (two TUIs, a headless run) on the same home.
+// Các thao tác ghi được tuần tự hóa theo từng file: hai tool call trong một bước không được cùng đọc
+// kho cũ rồi ghi đè thay đổi của nhau. Queue sắp thứ tự các lần ghi của tiến trình này; khóa file
+// sắp thứ tự chúng so với các tiến trình khác (hai TUI, một lần chạy headless) trên cùng thư mục home.
 const queues = new Map<string, Promise<unknown>>()
 
-/** Read-modify-write under the per-file queue and lock; `change` returns the message for the caller. */
+/** Đọc-sửa-ghi dưới queue và khóa theo từng file; `change` trả về thông điệp cho nơi gọi. */
 export function updateWatchlists<T>(home: string, change: (store: WatchlistStore) => T): Promise<T> {
   const file = watchlistFile(home)
   const run = (queues.get(file) ?? Promise.resolve()).catch(() => {}).then(() =>
     withFileLock(file, async (lock) => {
       const store = await readWatchlists(home)
       const result = change(store)
-      // A lock taken over meanwhile means another process wrote: fail rather than overwrite it.
+      // Khóa bị chiếm trong lúc đó nghĩa là một tiến trình khác đã ghi: báo lỗi thay vì ghi đè lên nó.
       await writeJson(file, store, false, { beforeCommit: lock.assertHeld })
       return result
     }),
@@ -116,7 +116,7 @@ function need(store: WatchlistStore, name: string) {
 }
 
 export const watchlistOps = {
-  /** `items`: symbols to hold from the start, in the same write (a create that dropped them left an empty list). */
+  /** `items`: các mã cần có ngay từ đầu, trong cùng lần ghi (một lần tạo bỏ sót chúng sẽ để lại danh sách rỗng). */
   async create(home: string, rawName: string, items: string[] = []) {
     const name = normName(rawName)
     if (!name) throw new Error("A watchlist name is required.")
@@ -230,9 +230,9 @@ function summarize(input: WatchlistInput) {
 }
 
 /**
- * One tool for the personal watchlists, the operation in `action` (as chart_render takes `kind`).
- * Seven tools cost about 3 KB of schema per request for a feature most turns never touch.
- * list/get run without approval; the others ask, `delete` on its own scope.
+ * Một tool cho các watchlist cá nhân, thao tác nằm trong `action` (giống như chart_render nhận `kind`).
+ * Bảy tool riêng sẽ tốn khoảng 3 KB schema mỗi request cho một tính năng mà phần lớn các lượt không bao giờ dùng.
+ * list/get chạy không cần phê duyệt; các thao tác khác thì hỏi, `delete` có phạm vi riêng.
  */
 export function localWatchlistTools(home: string): ToolDef[] {
   const fields = {

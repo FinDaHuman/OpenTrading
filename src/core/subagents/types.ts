@@ -2,90 +2,90 @@ import type { ModelMessage } from "ai"
 import type { FailureKind } from "../retry"
 
 /**
- * queued: waiting for a slot (subagents.maxConcurrent); running; completed: answered;
- * failed: the model or a setup step errored; stopped: aborted (Esc, stop_agent, exit).
+ * queued: đang chờ slot (subagents.maxConcurrent); running: đang chạy; completed: đã trả lời;
+ * failed: model hoặc một bước thiết lập bị lỗi; stopped: đã bị abort (Esc, stop_agent, thoát).
  */
 export type AgentStatus = "queued" | "running" | "completed" | "failed" | "stopped"
 
-/** One tool call made by a subagent, as its row shows it. */
+/** Một tool call do subagent thực hiện, như dòng của nó hiển thị. */
 export interface ChildToolView {
   callId: string
   name: string
   label: string
   status: "running" | "ok" | "error"
   durationMs?: number
-  /** The user's answer when the call needed approval ("✓ Đã cho phép"). */
+  /** Câu trả lời của người dùng khi lời gọi cần phê duyệt ("✓ Đã cho phép"). */
   decision?: string
 }
 
-/** What UIs see of a subagent; plain data, safe to copy into a store. */
+/** Những gì UI thấy về một subagent; dữ liệu thuần, an toàn để sao chép vào store. */
 export interface SubagentView {
-  /** "ag-" + 6 base36 characters; the model uses it to refer to the agent. */
+  /** "ag-" + 6 ký tự base36; model dùng nó để chỉ tới agent. */
   id: string
-  /** Agent type (e.g. nghien-cuu). */
+  /** Loại agent (ví dụ nghien-cuu). */
   type: string
   description: string
   prompt: string
-  /** Call id of the spawn_subagent call in the parent, when it came from one. */
+  /** Call id của lời gọi spawn_subagent ở agent cha, khi nó đến từ một lời gọi như vậy. */
   parentCallId?: string
   background: boolean
-  /** "Provider · model", for display. */
+  /** "Provider · model", để hiển thị. */
   model: string
   status: AgentStatus
   createdAt: number
   startedAt?: number
   endedAt?: number
-  /** The latest calls (at most MAX_TOOL_VIEWS); `toolCount` stays exact. */
+  /** Các lời gọi gần nhất (tối đa MAX_TOOL_VIEWS); `toolCount` vẫn chính xác. */
   tools: ChildToolView[]
   toolCount: number
-  /** Billed tokens over every request the subagent made. */
+  /** Số token bị tính phí trên mọi request mà subagent đã gửi. */
   usage: { input: number; output: number }
-  /** Model requests made (finished steps; free tiers count requests per day). */
+  /** Số request model đã gửi (các bước đã xong; gói miễn phí tính request theo ngày). */
   requests?: number
-  /** Finished steps per upstream provider that answered them (OpenRouter), when reported. */
+  /** Số bước đã xong theo từng provider upstream đã trả lời chúng (OpenRouter), khi có báo cáo. */
   servedBy?: Record<string, number>
-  /** Final answer (or the partial text after a failure or stop). */
+  /** Câu trả lời cuối cùng (hoặc phần văn bản dở dang sau khi thất bại hoặc bị dừng). */
   text: string
   error?: string
-  /** Something the user should know about the run (its model fell back to the session's). */
+  /** Điều người dùng nên biết về lần chạy (model của nó đã fallback về model của session). */
   notice?: string
-  /** Waiting to retry a failed model request; cleared by the next event of the run. */
+  /** Đang chờ retry một request model thất bại; bị xóa bởi sự kiện tiếp theo của lần chạy. */
   retry?: { attempt: number; max: number; until: number; label: string }
-  /** Session the run belongs to (UIs ignore runs of a session they no longer show). */
+  /** Session mà lần chạy thuộc về (UI bỏ qua các lần chạy của session mà chúng không còn hiển thị). */
   sessionId?: string
-  /** The ultradesk run that started it; such agents are shown as their run, not one by one. */
+  /** Lần chạy ultradesk đã khởi động nó; các agent như vậy được hiển thị như lần chạy của chúng, không riêng từng cái. */
   deskRunId?: string
 }
 
-/** Why a run failed: retry.ts's reading of the provider error, a stall, or no valid structured result. */
+/** Lý do một lần chạy thất bại: cách retry.ts đọc lỗi của provider, bị treo, hoặc không có structured result hợp lệ. */
 export type RunFailure = FailureKind | "stall" | "invalid-output"
 
 export interface SubagentResult {
   status: AgentStatus
   text: string
   error?: string
-  /** Set when status is failed: the kind of failure, for callers that treat them apart (quota vs. a bad answer). */
+  /** Được đặt khi status là failed: loại thất bại, cho các nơi gọi xử lý chúng riêng (quota so với câu trả lời tồi). */
   failure?: RunFailure
-  /** The validated structured result, for a run started with a schema. */
+  /** Structured result đã được kiểm tra, cho một lần chạy khởi động với schema. */
   data?: unknown
   /**
-   * Data tools (MCP, web) whose data the run did not get, by short name, as the harness saw
-   * them fail (loop/failures.ts), over every turn of this run. A run without a schema also
-   * says so at the end of `text`; a typed result cannot carry the line, so its caller (the
-   * desk) reads this (#325).
+   * Các data tool (MCP, web) mà lần chạy không lấy được dữ liệu, theo tên ngắn, như harness thấy
+   * chúng thất bại (loop/failures.ts), trên mọi lượt của lần chạy này. Một lần chạy không có schema cũng
+   * nói điều đó ở cuối `text`; một kết quả có kiểu không thể mang dòng đó, nên nơi gọi của nó (phía
+   * desk) đọc trường này (#325).
    */
   dataGaps?: string[]
   toolCount: number
   usage: { input: number; output: number }
-  /** Model requests of this run (see SubagentView.requests). */
+  /** Số request model của lần chạy này (xem SubagentView.requests). */
   requests?: number
   durationMs: number
 }
 
-/** A running or finished subagent inside the manager. */
+/** Một subagent đang chạy hoặc đã xong bên trong manager. */
 export interface SubagentRun extends SubagentView {
   controller: AbortController
-  /** The child's conversation (for continuing it later). */
+  /** Cuộc hội thoại của agent con (để tiếp tục sau này). */
   messages: ModelMessage[]
   done: Promise<SubagentResult>
 }

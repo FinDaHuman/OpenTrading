@@ -1,6 +1,6 @@
 /**
- * A tool label on one short line, for plain-text output (print mode, chat, export headings).
- * Labels keep the call's arguments uncut (up to LABEL_MAX in agent.ts) for the TUI's ctrl+o.
+ * Nhãn tool trên một dòng ngắn, cho đầu ra văn bản thuần (chế độ print, chat, tiêu đề khi xuất).
+ * Nhãn giữ nguyên đối số của lời gọi không cắt (tối đa LABEL_MAX trong agent.ts) cho ctrl+o của TUI.
  */
 export function shortLabel(text: string, max = 200) {
   const flat = text.replace(/\s+/g, " ")

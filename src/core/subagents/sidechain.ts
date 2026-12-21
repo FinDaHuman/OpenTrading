@@ -5,11 +5,11 @@ import { stripImages } from "../tools/registry"
 import type { AgentStatus } from "./types"
 
 /**
- * A subagent's own transcript, next to its parent session (Claude Code's sidechains):
+ * Transcript riêng của một subagent, nằm cạnh session cha (sidechain của Claude Code):
  *   sessions/YYYY/MM/<sessionId>/subagents/agent-<id>.jsonl
  *   sessions/YYYY/MM/<sessionId>/subagents/agent-<id>.meta.json
- * The parent file only holds the spawn_subagent call and its result. Session listing reads
- * index.jsonl, so these files never show up as sessions.
+ * File cha chỉ chứa lời gọi spawn_subagent và kết quả của nó. Việc liệt kê session đọc
+ * index.jsonl, nên các file này không bao giờ hiện ra như session.
  */
 export type SidechainEntry =
   | {
@@ -49,7 +49,7 @@ export interface SidechainMeta {
   toolCount: number
   usage: { input: number; output: number }
   parentCallId?: string
-  /** The ultradesk run that started the agent. */
+  /** Lần chạy ultradesk đã khởi động agent. */
   deskRunId?: string
 }
 
@@ -65,7 +65,7 @@ export class Sidechain {
     this.metaFile = path.join(sidechainDir(sessionDir), `agent-${agentId}.meta.json`)
   }
 
-  /** Append entries in order; a disk error is reported once through `onError`, never thrown. */
+  /** Ghi nối các entry theo thứ tự; lỗi đĩa được báo một lần qua `onError`, không bao giờ throw. */
   append(entries: SidechainEntry[], onError?: (error: unknown) => void) {
     this.writing = this.writing
       .then(async () => {

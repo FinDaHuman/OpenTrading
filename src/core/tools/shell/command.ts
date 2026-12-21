@@ -1,33 +1,33 @@
 import { namesProtected } from "../../fs/path-safety"
 
 /**
- * What the permission gate needs to know about a shell command before it runs, by string
- * analysis only (best effort — no shell parser; the plan relies on the user, and later the
- * classifier, for anything this does not catch):
- * - whether it is one simple command (no chaining, pipes, redirection, substitution), so a
- *   rule "always allow `git status …`" can never match `git status; Remove-Item …`;
- * - its prefix for such rules (opencode permission/arity.ts);
- * - whether it starts an interpreter (`python x.py`, `node -e`) — never offered "always";
- * - a recursive delete aimed at a drive root, home, a system folder or the workspace root
- *   (Claude Code "critical paths"; codex is_dangerous_command.rs) — never runs;
- * - whether it names a key file or OpenTrading's own config (asked every time).
+ * Những gì cổng quyền cần biết về một lệnh shell trước khi chạy, chỉ bằng phân tích
+ * chuỗi (cố gắng hết mức — không có parser shell; kế hoạch dựa vào người dùng, và sau này là
+ * bộ phân loại, cho mọi thứ phần này không bắt được):
+ * - nó có phải một lệnh đơn giản không (không nối lệnh, pipe, chuyển hướng, thay thế lệnh), để một
+ *   quy tắc "luôn cho phép `git status …`" không bao giờ khớp với `git status; Remove-Item …`;
+ * - tiền tố của nó cho các quy tắc như vậy (opencode permission/arity.ts);
+ * - nó có khởi động một trình thông dịch không (`python x.py`, `node -e`) — không bao giờ đề xuất "luôn cho phép";
+ * - lệnh xóa đệ quy nhắm vào gốc ổ đĩa, thư mục home, thư mục hệ thống hoặc gốc workspace
+ *   ("critical paths" của Claude Code; codex is_dangerous_command.rs) — không bao giờ chạy;
+ * - nó có nhắc tên một file khóa bí mật hoặc config riêng của OpenTrading không (lần nào cũng hỏi).
  */
 
-/** Characters that chain, pipe, redirect or substitute: such a command is not "simple". */
+/** Các ký tự dùng để nối lệnh, pipe, chuyển hướng hoặc thay thế: lệnh có chúng không phải lệnh "đơn giản". */
 const COMPOUND = /[;&|<>`\n\r]|\$\(|@\(|\$\{/
 
 export function isSimpleCommand(command: string) {
   return command.trim() !== "" && !COMPOUND.test(command)
 }
 
-/** Words of a simple command, quotes removed (good enough for prefixes and targets). */
+/** Các từ của một lệnh đơn giản, đã bỏ dấu nháy (đủ dùng cho tiền tố và đối tượng lệnh). */
 export function words(command: string): string[] {
   const out: string[] = []
   for (const m of command.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)) out.push(m[1] ?? m[2] ?? m[3]!)
   return out
 }
 
-/** How many words make a command's identity (git status, npm run build). Default 1. */
+/** Số từ tạo nên danh tính của một lệnh (git status, npm run build). Mặc định 1. */
 const ARITY: Record<string, number> = {
   git: 2,
   npm: 2,
@@ -54,7 +54,7 @@ const ARITY: Record<string, number> = {
   choco: 2,
 }
 
-/** Programs that run arbitrary code from their arguments: no "always" rule for them. */
+/** Các chương trình chạy mã tùy ý từ đối số của chúng: không có quy tắc "luôn cho phép" cho chúng. */
 const INTERPRETERS = new Set([
   "python", "python3", "python2", "py", "node", "deno", "bun", "bunx", "npx", "tsx", "ts-node", "ruby", "perl", "php", "lua", "rscript",
   "bash", "sh", "zsh", "fish", "pwsh", "powershell", "cmd", "wsl", "env", "sudo", "su", "runas", "xargs", "eval", "exec", "ssh",
@@ -65,9 +65,9 @@ const INTERPRETERS = new Set([
 const bare = (w: string) => w.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, "").replace(/^.*[\\/]/, "")
 
 /**
- * Commands that change or delete files, processes, settings or remote state: approving one
- * covers only that exact command, never its prefix (`Remove-Item x` must not approve
- * `Remove-Item -Recurse D:\BCTC`; `Set-Content` writes with no backup or protected check).
+ * Các lệnh thay đổi hoặc xóa file, tiến trình, thiết lập hoặc state từ xa: phê duyệt một lệnh
+ * chỉ áp dụng cho đúng lệnh đó, không bao giờ cho tiền tố của nó (`Remove-Item x` không được phê duyệt
+ * `Remove-Item -Recurse D:\BCTC`; `Set-Content` ghi mà không sao lưu hay kiểm tra vùng được bảo vệ).
  */
 const MUTATING = new Set([
   "rm", "rmdir", "rd", "del", "erase", "remove-item", "ri", "mv", "move", "move-item", "mi", "cp", "copy", "copy-item", "cpi", "xcopy", "robocopy",
@@ -77,7 +77,7 @@ const MUTATING = new Set([
   "set-executionpolicy", "curl", "wget", "invoke-webrequest", "iwr", "invoke-restmethod", "irm", "scp", "rsync", "ftp", "mklink", "new-psdrive",
 ])
 
-/** Second words that make a git / package-manager command change something. */
+/** Các từ thứ hai khiến một lệnh git / trình quản lý package thay đổi gì đó. */
 const MUTATING_SUB: Record<string, Set<string>> = {
   git: new Set(["push", "reset", "clean", "checkout", "switch", "restore", "rebase", "merge", "commit", "rm", "mv", "am", "apply", "cherry-pick", "revert", "stash", "tag", "branch", "remote", "config", "submodule", "gc", "prune", "filter-branch", "update-ref", "pull", "fetch", "clone", "init", "worktree"]),
   npm: new Set(["install", "i", "add", "uninstall", "remove", "rm", "update", "publish", "ci", "link", "exec", "run", "init"]),
@@ -93,9 +93,9 @@ const MUTATING_SUB: Record<string, Set<string>> = {
 }
 
 /**
- * `git status` for `git status -s`: the prefix a session / "always" approval may cover.
- * Undefined (exact command only) when the command is not simple, changes something, or puts
- * an option inside the prefix (`git -c core.hooksPath=x status` runs code through config).
+ * `git status` cho `git status -s`: tiền tố mà một phê duyệt theo session / "luôn cho phép" có thể bao phủ.
+ * Undefined (chỉ đúng lệnh đó) khi lệnh không đơn giản, có thay đổi gì đó, hoặc đặt
+ * một tùy chọn bên trong tiền tố (`git -c core.hooksPath=x status` chạy mã thông qua config).
  */
 export function commandPrefix(command: string): string | undefined {
   if (!isSimpleCommand(command)) return undefined
@@ -110,9 +110,9 @@ export function commandPrefix(command: string): string | undefined {
   return [first, ...rest].join(" ")
 }
 
-/** Programs that only list or print state, whatever their arguments (checked below for exceptions). */
+/** Các chương trình chỉ liệt kê hoặc in state, bất kể đối số (các ngoại lệ được kiểm tra bên dưới). */
 const LISTERS = new Set(["ls", "dir", "gci", "get-childitem", "pwd", "get-location", "where", "which", "get-command", "gcm", "whoami", "hostname", "get-process", "gps", "ps", "tasklist"])
-/** Second words that make these programs only read. */
+/** Các từ thứ hai khiến những chương trình này chỉ đọc. */
 const READ_SUB: Record<string, Set<string>> = {
   git: new Set(["status", "log", "diff", "show", "blame", "rev-parse", "ls-files", "shortlog", "describe"]),
   pip: new Set(["list", "show", "freeze"]),
@@ -120,20 +120,20 @@ const READ_SUB: Record<string, Set<string>> = {
   conda: new Set(["list", "info"]),
   npm: new Set(["ls", "list"]),
 }
-/** Programs whose `--version` is a plain read. */
+/** Các chương trình mà `--version` chỉ là thao tác đọc đơn thuần. */
 const VERSIONED = new Set(["python", "python3", "py", "node", "bun", "deno", "npm", "pnpm", "yarn", "pip", "pip3", "uv", "conda", "git", "dotnet", "java", "go", "cargo", "rustc", "gh"])
 /**
- * Arguments that turn a read into something else: git writing a file or running a configured
- * program (`--output`, `--ext-diff`, `--textconv`), a PowerShell provider drive other than a
- * disk (`env:` prints API keys, `HKLM:` the registry).
+ * Các đối số biến một thao tác đọc thành thứ khác: git ghi file hoặc chạy một chương trình
+ * đã cấu hình (`--output`, `--ext-diff`, `--textconv`), một ổ provider của PowerShell không phải
+ * ổ đĩa (`env:` in ra API key, `HKLM:` in registry).
  */
 const NOT_READ = /^(--output|--ext-diff|--textconv|-o$)|^[a-z]{2,}:/i
 
 /**
- * One simple command that only lists or prints state (git status, dir, pip list, python
- * --version): ▸▸ auto mode runs it without asking the classifier, like Claude Code's
- * read-only shell commands. Anything chained, redirected, naming a key file or reading file
- * contents is not one.
+ * Một lệnh đơn giản chỉ liệt kê hoặc in state (git status, dir, pip list, python
+ * --version): auto mode ▸▸ chạy nó mà không hỏi bộ phân loại, giống các lệnh shell chỉ đọc
+ * của Claude Code. Bất cứ lệnh nào có nối lệnh, chuyển hướng, nhắc tên file khóa bí mật hoặc đọc
+ * nội dung file đều không thuộc loại này.
  */
 export function readOnlyCommand(command: string): boolean {
   if (!isSimpleCommand(command) || mentionsSensitive(command)) return false
@@ -147,13 +147,13 @@ export function readOnlyCommand(command: string): boolean {
   return VERSIONED.has(first) && rest.length === 1 && /^(--version|-V|version)$/.test(rest[0]!)
 }
 
-/** The command starts an interpreter or a wrapper that runs other commands. */
+/** Lệnh khởi động một trình thông dịch hoặc một wrapper chạy các lệnh khác. */
 export function startsInterpreter(command: string) {
   const w = words(command.trim().replace(/^&\s*/, ""))
   return w.length > 0 && INTERPRETERS.has(bare(w[0]!))
 }
 
-/** Split into the commands a shell would run (on ; && || | and newlines). */
+/** Tách thành các lệnh mà shell sẽ chạy (theo ; && || | và dấu xuống dòng). */
 export function segments(command: string): string[] {
   return command
     .split(/\r?\n|;|&&|\|\||\|/)
@@ -163,37 +163,37 @@ export function segments(command: string): string[] {
 
 const RECURSIVE_DELETE = /^(?:sudo\s+)?(?:rm|rmdir|rd|del|erase|remove-item|ri)\b/i
 
-/** Flags that make a delete recursive: rm -r/-R/-rf, rd /s, del /s, Remove-Item -Recurse (any prefix of it). */
+/** Các flag khiến lệnh xóa thành đệ quy: rm -r/-R/-rf, rd /s, del /s, Remove-Item -Recurse (bất kỳ tiền tố nào của nó). */
 function recursive(w: string[]) {
   return w.slice(1).some((a) => /^-[a-z]*r[a-z]*$/i.test(a) || /^--recursive$/i.test(a) || /^\/s$/i.test(a) || /^-rec(u(r(s(e)?)?)?)?$/i.test(a))
 }
 
 export interface CriticalEnv {
-  /** Folders whose loss is unrecoverable: home, the workspace roots. */
+  /** Các thư mục mà mất đi thì không khôi phục được: home, các gốc workspace. */
   roots: string[]
   platform?: NodeJS.Platform
 }
 
-/** A target that names the filesystem root, a drive, home, a top-level folder, a workspace root or everything. */
+/** Đối tượng lệnh là gốc hệ thống file, một ổ đĩa, home, một thư mục cấp cao nhất, một gốc workspace hoặc tất cả. */
 function criticalTarget(raw: string, env: CriticalEnv): boolean {
   const t = raw.replace(/^["']|["']$/g, "").replace(/[\\/]+\*?$/, "").replace(/\*$/, "")
   if (t === "" || t === "*" || t === "." || t === ".." || t === "~" || t === "/") return true
   if (/^(\$home|\$env:userprofile|\$env:homedrive|%userprofile%|%homedrive%|\$\{?home\}?|~[\\/]?)$/i.test(t)) return true
   if (/^[a-z]:$/i.test(t)) return true // C:  C:\  C:\*
-  // A direct child of a root: C:\Windows, C:\Users, /usr, /home…
+  // Con trực tiếp của một gốc: C:\Windows, C:\Users, /usr, /home…
   if (/^([a-z]:)?[\\/][^\\/]+$/i.test(t)) return true
   const norm = (p: string) => p.replace(/[\\/]+$/, "").replace(/\\/g, "/").toLowerCase()
   return env.roots.some((root) => norm(root) === norm(t))
 }
 
-/** Why this command must never run, or undefined. */
+/** Lý do lệnh này không bao giờ được chạy, hoặc undefined. */
 export function criticalDelete(command: string, env: CriticalEnv): string | undefined {
   for (const raw of segments(command)) {
-    // `cmd /c rd /s …`, `& rm -rf …`: look at the command being wrapped.
+    // `cmd /c rd /s …`, `& rm -rf …`: xem xét lệnh được bọc bên trong.
     const segment = raw.replace(/^(&\s*|cmd(\.exe)?\s+\/[ck]\s+)+/i, "")
     if (!RECURSIVE_DELETE.test(segment)) continue
     const w = words(segment)
-    // Remove-Item treats a bare * or a path ending in \* as recursive enough on its own.
+    // Remove-Item tự coi một dấu * đứng riêng hoặc đường dẫn kết thúc bằng \* là đủ đệ quy.
     const isRemoveItem = /^(remove-item|ri)$/i.test(w[0] ?? "")
     const targets = w.slice(1).filter((a) => !a.startsWith("-") && !/^\/[a-z]$/i.test(a))
     if (!recursive(w) && !isRemoveItem) continue
@@ -203,11 +203,11 @@ export function criticalDelete(command: string, env: CriticalEnv): string | unde
   return undefined
 }
 
-/** Names of key files, OpenTrading's own data and login autostart, wherever they appear in a command. */
+/** Tên các file khóa bí mật, dữ liệu riêng của OpenTrading và mục tự khởi động khi đăng nhập, ở bất cứ đâu chúng xuất hiện trong lệnh. */
 const SENSITIVE =
   /(auth\.json|mcp-auth\.json|\.opentrading\b|[\\/]\.ssh\b|^\.ssh\b|\s\.ssh\b|\.aws[\\/]|\.git-credentials|\.netrc|id_rsa|id_ed25519|\.pem\b|(^|[\s\\/"'])\.env(\.[a-z]+)?\b|\$profile\b|start menu[\\/]programs[\\/]startup|currentversion[\\/]run|crontab|\.bashrc|\.zshrc|\.profile\b|launchagents|user data[\\/]default|register-scheduledtask|schtasks|new-service|set-mppreference|executionpolicy\s+bypass)/i
 
-/** What sensitive name the command mentions, or undefined: the pattern above, then each word against path-safety's lists. */
+/** Tên nhạy cảm mà lệnh nhắc tới, hoặc undefined: theo mẫu ở trên, rồi so từng từ với các danh sách của path-safety. */
 export function mentionsSensitive(command: string): string | undefined {
   const hit = command.match(SENSITIVE)?.[0]?.trim()
   if (hit) return hit

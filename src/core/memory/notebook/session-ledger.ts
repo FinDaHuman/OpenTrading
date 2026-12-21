@@ -3,22 +3,22 @@ import type { Tier } from "../../prompt/budget"
 import { REMINDER_TAG } from "../../reminder-tag"
 
 /**
- * The one thing the notebook provider keeps per session in RAM: which subjects are in focus (the typed
- * turns' window). What was sent, noted or pointed to is read from the history each turn
- * (history-blocks.ts), so a restart, a resumed session or a dropped turn never makes it wrong. The window
- * itself is rebuilt from the history too: a ledger that has seen no turn yet (after a restart, a resumed
- * session) is first seeded from the user's typed words in the history, so a follow-up question keeps the
- * subjects of the turns before it.
+ * Thứ duy nhất notebook provider giữ cho mỗi session trong RAM: những đối tượng nào đang được chú ý (cửa sổ các lượt
+ * được gõ). Những gì đã gửi, đã ghi chú hoặc đã trỏ tới được đọc từ lịch sử mỗi lượt
+ * (history-blocks.ts), nên một lần khởi động lại, một session được tiếp tục hay một lượt bị bỏ không bao giờ làm nó sai. Bản thân cửa sổ
+ * cũng được dựng lại từ lịch sử: một sổ ghi chưa thấy lượt nào (sau khi khởi động lại, một session được
+ * tiếp tục) trước tiên được gieo từ những chữ người dùng gõ trong lịch sử, để một câu hỏi tiếp nối giữ được
+ * các đối tượng của những lượt trước nó.
  */
 
-/** Typed turns kept for focus: this one and the two before. */
+/** Các lượt được gõ giữ lại cho sự chú ý: lượt này và hai lượt trước. */
 const WINDOW = 3
 
 /**
- * The index as this session's requests carry it. It sits in front of the first user message, so any change
- * to it re-sends the whole conversation uncached: it is rendered once and kept while its entries all still
- * exist. An entry added later is announced by a note in that turn's reminder (append-only); only a delete
- * (ADR 0002 accepts the cache cost there) or another model tier renders it again.
+ * Trang mục lục như các request của session này mang theo. Nó nằm trước user message đầu tiên, nên mọi thay đổi
+ * với nó sẽ gửi lại toàn bộ cuộc hội thoại không có cache: nó được render một lần và giữ nguyên chừng nào mọi mục của nó
+ * vẫn còn tồn tại. Một mục được thêm sau đó được thông báo bằng một ghi chú trong reminder của lượt đó (chỉ thêm vào cuối); chỉ một lần xóa
+ * (ADR 0002 chấp nhận chi phí cache ở đó) hoặc một tier model khác mới render lại nó.
  */
 export interface PinnedIndex {
   tier?: Tier
@@ -29,26 +29,26 @@ export interface PinnedIndex {
 
 export class SessionLedger {
   pinnedIndex?: PinnedIndex
-  /** The code of the newest compaction this session's history held at the last turn (provider.ts compactCode). */
+  /** Mã của lần compaction mới nhất mà lịch sử của session này chứa ở lượt trước (provider.ts compactCode). */
   lastCompact?: string
   private window: number[][] = []
   private lastText?: string
   private lastLength = -1
-  /** The current turn has no typed words: it picks no subject. */
+  /** Lượt hiện tại không có chữ nào được gõ: nó không chọn đối tượng nào. */
   private noticeTurn = false
 
   private seeded = false
 
   constructor(readonly id: string) {}
 
-  /** True until the first turn: the window has not been rebuilt from the history yet. */
+  /** True cho tới lượt đầu tiên: cửa sổ chưa được dựng lại từ lịch sử. */
   fresh(): boolean {
     return !this.seeded
   }
 
   /**
-   * Fills the window from earlier typed turns, oldest first (their subjects as `detect` finds them), keeping
-   * the turns before the current one. Called once, before the first beginTurn.
+   * Lấp đầy cửa sổ từ các lượt được gõ trước đó, cũ nhất trước (các đối tượng của chúng như `detect` tìm thấy), giữ
+   * các lượt trước lượt hiện tại. Được gọi một lần, trước beginTurn đầu tiên.
    */
   seed(pastTyped: readonly string[], detect: (text: string) => number[]): void {
     this.seeded = true
@@ -56,9 +56,9 @@ export class SessionLedger {
   }
 
   /**
-   * Starts a turn with the subjects spotted in what the user typed. `historyLength` is the length of the
-   * history the turn is sent with: the same words with no turn added since are the previous turn sent
-   * again (dropped for context), not a new one.
+   * Bắt đầu một lượt với các đối tượng phát hiện trong những gì người dùng gõ. `historyLength` là độ dài của
+   * lịch sử mà lượt được gửi kèm: cùng những chữ đó mà không có lượt nào được thêm từ đó tới giờ là lượt trước được gửi
+   * lại (bị bỏ vì context), không phải một lượt mới.
    */
   beginTurn(typed: { text: string; noticeOnly: boolean }, detected: readonly number[], historyLength: number): void {
     this.seeded = true
@@ -72,8 +72,8 @@ export class SessionLedger {
   }
 
   /**
-   * Subjects in focus, highest priority first: spotted this turn (in order of appearance), then those
-   * spotted in the previous typed turn, then the one before. Carried subjects are not carried again.
+   * Các đối tượng đang được chú ý, ưu tiên cao nhất trước: phát hiện ở lượt này (theo thứ tự xuất hiện), rồi những
+   * đối tượng phát hiện ở lượt được gõ trước đó, rồi lượt trước nữa. Đối tượng được mang sang không được mang sang lần nữa.
    */
   focus(): { subjectId: number; detected: boolean }[] {
     if (this.noticeTurn) return []
@@ -91,13 +91,13 @@ export class SessionLedger {
   }
 }
 
-// Attached files (mentions.ts) are not the user's words; kept as a literal to keep this module light.
+// File đính kèm (mentions.ts) không phải chữ của người dùng; giữ dưới dạng literal để module này nhẹ.
 const ATTACHMENT = "<tep_dinh_kem "
 
 /**
- * The user's typed words of each user message in `history`, oldest first: reminder blocks (memory, the
- * compaction marker) and attached files left out, messages with nothing typed skipped. Notifications are
- * still in; the caller strips them (typedText).
+ * Chữ người dùng gõ trong mỗi user message của `history`, cũ nhất trước: các khối reminder (memory,
+ * dấu compaction) và file đính kèm bị loại ra, các message không có chữ gõ bị bỏ qua. Các thông báo
+ * vẫn còn; nơi gọi tự loại bỏ chúng (typedText).
  */
 export function typedTurns(history: readonly ModelMessage[]): string[] {
   const out: string[] = []
@@ -113,7 +113,7 @@ export function typedTurns(history: readonly ModelMessage[]): string[] {
   return out
 }
 
-/** One window per session for the life of the app. */
+/** Mỗi session một cửa sổ trong suốt vòng đời ứng dụng. */
 export class Ledgers {
   private sessions = new Map<string, SessionLedger>()
 

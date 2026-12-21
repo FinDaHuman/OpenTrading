@@ -22,8 +22,8 @@ import { requestCap } from "./request-cap"
 import type { BreakerEvent } from "../../src/core/mcp/breaker"
 
 /**
- * Runs a question set through the real agent loop and writes a JSONL trace. Spends the user's
- * quota, so it calls a model only with --yes, and it is never run by the tests.
+ * Chạy một bộ câu hỏi qua agent loop thật và ghi ra một trace JSONL. Tốn quota của người dùng,
+ * nên nó chỉ gọi model khi có --yes, và không bao giờ được chạy bởi các test.
  *
  * Cách chạy: bun scripts/eval/run.ts --questions file.json --model provider/model
  *            [--only id1,id2] [--repeat 1] [--timeout-min 15] [--max-requests 500]
@@ -53,7 +53,7 @@ import type { BreakerEvent } from "../../src/core/mcp/breaker"
  */
 
 const REQUESTS_PER_QUESTION = 5
-/** The free daily quota of the models this is usually run on. */
+/** Quota miễn phí mỗi ngày của các model mà script này thường được chạy. */
 const DEFAULT_MAX_REQUESTS = 500
 
 const arg = (name: string) => {
@@ -99,7 +99,7 @@ const yolo = process.argv.includes("--yolo")
 const resultFiles = arg("--result-files")
 const effortArg = arg("--effort")
 if (effortArg !== undefined && !isEffort(effortArg)) stop(`--effort chỉ nhận ${EFFORT_LEVELS.join(", ")} (nhận "${effortArg}").`)
-// Only a level the model takes: a run never says xhigh while it ran as high.
+// Chỉ dùng mức mà model nhận: một lần chạy không bao giờ ghi xhigh trong khi thực tế chạy ở high.
 if (effortArg !== undefined) {
   const provider = (await loadCatalog())[model.provider]
   const levels = provider ? supportedEfforts({ provider, model: model.model }) : []
@@ -118,7 +118,7 @@ for (const warning of pin.warnings) console.log(`Cảnh báo: ${warning}`)
 const realHome = dataDir()
 const ledger = ledgerFile(realHome)
 console.log(`Dự kiến khoảng ${questions.length * repeat * REQUESTS_PER_QUESTION} request. Hôm nay đã dùng ${await spentToday(ledger, pick)}/${cap}.`)
-// Never spends quota by accident: without --yes it only prints the plan above.
+// Không bao giờ vô tình tiêu quota: không có --yes thì chỉ in ra kế hoạch ở trên.
 if (!process.argv.includes("--yes")) {
   console.log("Chỉ in ước tính. Thêm --yes để chạy thật (tốn quota của bạn).")
   process.exit(0)
@@ -133,7 +133,7 @@ await mkdir(work)
 const { investorSha256 } = await prepareHome(realHome, home, model, ablated, routing, { ...(effortArg ? { effort: effortArg as Effort } : {}), ...(investor ? { investor } : {}) })
 process.env.OPENTRADING_HOME = home
 const requests = await RequestLedger.open(ledger, pick, cap)
-// The home holds a copy of the keys, and requests already sent are spent quota.
+// Home chứa một bản sao các key, và các request đã gửi là quota đã tiêu.
 process.on("SIGINT", () => {
   void requests
     .flush()
@@ -148,14 +148,14 @@ const hardCap = httpCap === undefined ? undefined : requestCap(httpCap)
 try {
   setAgents(runtime, (await loadAgents(agentRoots(work, { project: false }))).agents)
   await runtime.mcp.start()
-  // A run with no data server only measures the model: stop before spending anything.
+  // Một lần chạy không có data server chỉ đo được model: dừng lại trước khi tiêu bất cứ thứ gì.
   if (!runtime.registry.list().some((t) => t.source?.startsWith("mcp:"))) throw new Error("Không có tool MCP nào: kiểm tra kết nối MCP.")
   const target = await resolveTarget(model)
   const { toolSearch, maxSteps } = await loadConfig()
   const effort = effortArg as Effort | undefined
-  // The shell decides which arithmetic form runs unasked (awk on bash/sh, expressions on PowerShell).
+  // Shell quyết định dạng phép tính nào được chạy mà không cần hỏi (awk trên bash/sh, biểu thức trên PowerShell).
   const settings = { effort, failure_thresholds: thresholds, ...(httpCap !== undefined ? { http_request_cap: httpCap } : {}), ...(investorSha256 ? { investor_sha256: investorSha256 } : {}), toolSearch, maxSteps, ablate, memory, shell: detectShell().kind, profile: profile ?? "terminal", ...(turnRequests !== undefined ? { turn_requests: turnRequests } : {}), permissions: yolo ? "bypass" : "unattended", ...(resultFiles ? { result_files: resultFiles } : {}), mcp: cassette?.mode ?? "live", ...(routing ? { openrouter_routing: routing } : {}), ...(tape ? { mcp_tape: path.basename(tape), mcp_answers: cassette!.size } : {}) }
-  // Tallied from this run's own answers: --out may name a file that already holds earlier runs.
+  // Đếm từ chính các câu trả lời của lần chạy này: --out có thể trỏ tới một file đã chứa các lần chạy trước.
   const answers: TraceEvent[] = []
   const toFile = traceFile(out)
   const write = (event: TraceEvent) => {

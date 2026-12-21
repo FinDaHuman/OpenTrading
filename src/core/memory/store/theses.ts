@@ -15,9 +15,9 @@ import {
 } from "./types"
 
 /**
- * Thesis versions of a subject. Versions are immutable and numbered from the subject's
- * last_version, which never goes down: a thesis deleted and rewritten continues the count, so an
- * old reference ("HPG bản 2") can never point at new text.
+ * Các version thesis của một subject. Version là bất biến và được đánh số từ
+ * last_version của subject, giá trị này không bao giờ giảm: thesis bị xoá rồi viết lại sẽ tiếp tục số đếm, nên một
+ * tham chiếu cũ ("HPG bản 2") không bao giờ có thể trỏ tới văn bản mới.
  */
 
 interface VersionRow {
@@ -38,7 +38,7 @@ const versionRow = (db: Database, subjectId: number, version: number) =>
     .query("SELECT * FROM thesis_versions WHERE subject_id = ? AND version = ?")
     .get(subjectId, version) as VersionRow | null
 
-/** Stored by this module only; anything else in the column means the file was damaged. */
+/** Chỉ module này lưu; bất cứ thứ gì khác trong cột nghĩa là file đã bị hỏng. */
 export function parseList(json: string | null): string[] {
   let value: unknown
   try {
@@ -66,13 +66,13 @@ function toVersion(r: VersionRow): ThesisVersion {
   }
 }
 
-/** A thesis version that exists and still has its content; used by decisions for their basis. */
+/** Một version thesis có tồn tại và vẫn còn nội dung; được quyết định dùng làm cơ sở. */
 export const liveThesisVersion = (db: Database, subjectId: number, version: number) => {
   const r = versionRow(db, subjectId, version)
   return r && r.deleted_at === null ? r : undefined
 }
 
-/** YYYY-MM-DD that is a real calendar day ("2026-02-30" is refused). */
+/** YYYY-MM-DD là một ngày có thật trên lịch ("2026-02-30" bị từ chối). */
 export function checkDate(label: string, value: string | undefined): string | undefined {
   if (value === undefined || !value.trim()) return undefined
   const day = value.trim()
@@ -86,7 +86,7 @@ export function checkDate(label: string, value: string | undefined): string | un
 export function thesisReads(ctx: StoreContext) {
   const { db } = ctx
   return {
-    /** The current version, or undefined when the subject has no thesis (never had one, or it was deleted). */
+    /** Version hiện tại, hoặc undefined khi subject không có thesis (chưa từng có, hoặc đã bị xoá). */
     thesis(subjectId: number): ThesisVersion | undefined {
       return ctx.read(() => {
         const s = subjectRow(db, subjectId)
@@ -104,12 +104,12 @@ export function thesisReads(ctx: StoreContext) {
   }
 }
 
-/** The moment a version stops being current: the next one's valid_from, or the deletion. */
+/** Thời điểm một version thôi là hiện tại: valid_from của version kế tiếp, hoặc lúc xoá. */
 function closeVersion(db: Database, subjectId: number, version: number, at: string) {
   db.query("UPDATE thesis_versions SET valid_to = ? WHERE subject_id = ? AND version = ?").run(at, subjectId, version)
 }
 
-/** The subject, checked against the thesis version the form read (null: "no thesis yet"). */
+/** Subject, được kiểm tra với version thesis mà form đã đọc (null: "chưa có thesis"). */
 function expectCurrent(db: Database, subjectId: number, expected: number | null) {
   const s = requireSubject(db, subjectId)
   if (s.current_version !== expected) {
@@ -154,7 +154,7 @@ export function thesisWrites(ctx: StoreContext) {
           at,
           source,
         )
-        // A new version puts a refuted or closed thesis back under watch; the state date moves only on a change.
+        // Version mới đưa một thesis đã bị bác bỏ hoặc đã đóng trở lại trạng thái theo dõi; ngày state chỉ đổi khi có thay đổi.
         db.query(
           `UPDATE subjects SET last_version = ?, current_version = ?,
              thesis_state_at = CASE WHEN thesis_state = 'watching' THEN thesis_state_at ELSE ? END,
@@ -166,11 +166,11 @@ export function thesisWrites(ctx: StoreContext) {
     },
 
     setThesisState(subjectId: number, expected: number, state: Exclude<ThesisState, "none">): void {
-      // "none" means "no thesis"; a live thesis cannot be put there (the type says so, callers may not).
+      // "none" nghĩa là "không có thesis"; một thesis còn sống không thể được đặt về đó (kiểu dữ liệu đã nói vậy, nơi gọi có thể không tuân).
       oneOf("trạng thái luận điểm", state, LIVE_THESIS_STATES)
       ctx.write(() => {
         const s = expectCurrent(db, subjectId, expected)
-        // The state date records a change; setting the same state again is not one.
+        // Ngày state ghi lại một thay đổi; đặt lại cùng state không phải là thay đổi.
         if (s.thesis_state === state) return
         db.query("UPDATE subjects SET thesis_state = ?, thesis_state_at = ? WHERE id = ?").run(
           state,
@@ -180,7 +180,7 @@ export function thesisWrites(ctx: StoreContext) {
       })
     },
 
-    /** Logical delete of the subject's whole thesis history; the version count stays for the next one. */
+    /** Xoá logic toàn bộ lịch sử thesis của subject; số đếm version được giữ cho thesis tiếp theo. */
     deleteThesis(subjectId: number, expected: number): void {
       ctx.write(() => {
         const s = expectCurrent(db, subjectId, expected)

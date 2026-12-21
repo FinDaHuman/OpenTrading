@@ -4,8 +4,8 @@ import { z } from "zod"
 import { pastEnterGrace } from "./helpers/clock"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// /watchlist and ultradesk: the keyword, /desk, the card, desk runs.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// /watchlist và ultradesk: từ khóa, /desk, thẻ, các lần chạy desk.
+// Tách từ tui.test.tsx (#348): file này khởi động app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { runtime, state, setState, reconcile, currentSession, command, show, disarmExit } = app
 let setup: TuiSetup
@@ -62,7 +62,7 @@ test("/watchlist <a name that is no list>: the lists open and r is a letter of t
   await setup.mockInput.typeText("r")
   const frame = await setup.waitForFrame((f) => f.includes("› r"))
   show(frame)
-  // One esc closes the dialog: there is no list view to step back from.
+  // Một lần esc đóng hộp thoại: không có view danh sách nào để lùi về.
   setup.mockInput.pressEscape()
   await setup.waitFor(() => state.dialog === undefined)
 })
@@ -163,14 +163,14 @@ test("/desk: ctrl+p/ctrl+x act on the run and leave the filter alone; a plain p 
     setup.mockInput.pressEnter()
     let frame = await setup.waitForFrame((f) => f.includes("Ultradesk · dk-keys01") && f.includes("phản biện HPG"))
     expect(frame).toContain("ctrl+p tạm dừng · ctrl+x dừng")
-    // Plain letters are the filter's: nothing happens to the run.
+    // Chữ cái thường thuộc về bộ lọc: lần chạy không bị ảnh hưởng gì.
     await setup.mockInput.typeText("px")
     frame = await setup.waitForFrame((f) => f.includes("› px"))
     expect(calls).toEqual([])
     setup.mockInput.pressBackspace()
     setup.mockInput.pressBackspace()
     await setup.waitForFrame((f) => f.includes("gõ để lọc"))
-    // ctrl+p, ctrl+x: the run acts, the filter stays empty. ctrl+r does nothing on a live run.
+    // ctrl+p, ctrl+x: lần chạy phản hồi, bộ lọc vẫn trống. ctrl+r không làm gì trên một lần chạy đang diễn ra.
     setup.mockInput.pressKey("p", { ctrl: true })
     setup.mockInput.pressKey("x", { ctrl: true })
     setup.mockInput.pressKey("r", { ctrl: true })
@@ -244,7 +244,7 @@ test("ultradesk card: ←→ change the size and its cost, a large run warns, en
   show(frame)
   expect(frame).toContain("Thu thập → Kiểm chứng → Tổng hợp")
   expect(frame).toContain("Chạy, không hỏi lại sang-loc")
-  // From "Chạy" up to the size row, then right twice: medium, then large (which warns).
+  // Từ "Chạy" lên tới dòng kích thước, rồi sang phải hai lần: medium, rồi large (có cảnh báo).
   setup.mockInput.pressArrow("up")
   setup.mockInput.pressArrow("up")
   setup.mockInput.pressArrow("right")
@@ -380,7 +380,7 @@ test("a desk run shows a live card under its desk_run row, folds to one line whe
     setup.mockInput.pressEscape()
     await setup.waitFor(() => state.dialog === undefined)
 
-    // Done: one line in the chat; ctrl+o shows the final card.
+    // Xong: một dòng trong chat; ctrl+o hiện thẻ cuối cùng.
     setState("deskRuns", "dk-card01", { ...run, status: "done", endedAt: t0 + 100_000, agents: run.agents.map((a) => ({ ...a, status: "done" as const })), phases: run.phases.map((p) => ({ ...p, done: p.total })) })
     frame = await setup.waitForFrame((f) => f.includes("◆ ultradesk sang-loc · xong"))
     expect(frame).not.toContain("◆ ultradesk · sang-loc · dk-card01")

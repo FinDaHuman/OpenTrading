@@ -19,7 +19,7 @@ export interface CallToolResultLike {
 
 const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i
 
-/** One MCP content block → text for the model, or an image it may be able to see. */
+/** Một khối nội dung MCP → văn bản cho model, hoặc một ảnh mà model có thể xem được. */
 export function blockToParts(block: ContentBlock): { text?: string; image?: ToolImage } {
   switch (block.type) {
     case "text":
@@ -43,10 +43,10 @@ export function blockToParts(block: ContentBlock): { text?: string; image?: Tool
 }
 
 /**
- * Flatten an MCP tool result into what the model reads: text, plus images for models that
- * can see them. `isError` becomes a thrown error (the AI SDK turns it into a tool-error),
- * cut to one short line that keeps its codes (#326).
- * Returns a plain string when there are no images, so text-only callers stay simple.
+ * Làm phẳng một tool result MCP thành thứ model đọc: văn bản, cùng ảnh cho các model
+ * xem được ảnh. `isError` trở thành một lỗi được throw (AI SDK biến nó thành tool-error),
+ * bị cắt còn một dòng ngắn nhưng giữ lại các mã của nó (#326).
+ * Trả về một chuỗi thường khi không có ảnh, để các nơi gọi chỉ dùng văn bản vẫn đơn giản.
  */
 export function resultToOutput(result: CallToolResultLike): string | ToolResult {
   const parts: string[] = []
@@ -63,7 +63,7 @@ export function resultToOutput(result: CallToolResultLike): string | ToolResult 
   return text || "(the tool returned no content)"
 }
 
-/** Text-only view of a result (tests, logs). */
+/** Dạng chỉ có văn bản của một kết quả (tests, log). */
 export function resultToText(result: CallToolResultLike): string {
   const out = resultToOutput(result)
   return typeof out === "string" ? out : out.output

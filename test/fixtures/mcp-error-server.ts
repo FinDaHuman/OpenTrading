@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 /**
- * Stdio MCP server whose tools fail the ugly ways real servers do (#326): a JSON-RPC error
- * carrying a whole HTML page, one carrying a stack trace, and an `isError` result with a
- * long explanation whose codes come last. Its resources fail too: listing them throws a stack
- * trace, reading one throws an HTML page.
+ * MCP server qua stdio có các tool thất bại theo những cách xấu xí như server thật (#326): một lỗi
+ * JSON-RPC mang cả một trang HTML, một lỗi mang stack trace, và một kết quả `isError` với
+ * phần giải thích dài mà các mã lỗi nằm ở cuối. Các resource của nó cũng thất bại: liệt kê chúng thì ném ra
+ * stack trace, đọc một resource thì ném ra một trang HTML.
  */
 import { Server } from "@modelcontextprotocol/sdk/server/index.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"

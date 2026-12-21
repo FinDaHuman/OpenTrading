@@ -33,10 +33,10 @@ import { countText, formatCount } from "./fields"
 import { createFormUi, FormFrame, type FormField, type FormStep, type FormUi } from "./frame"
 
 /**
- * The notebook's forms, docked in place of the prompt. Each reads what it shows through the notebook's
- * admin handle and writes only when the user confirms; the handle turns every store error into a result
- * here, so a form never guesses. A read that fails closes the form with the reason: an empty form in place
- * of the stored version would invite overwriting it with nothing.
+  * Các form của notebook, neo ở chỗ của prompt. Mỗi form đọc những gì nó hiển thị qua handle quản trị
+  * của notebook và chỉ ghi khi người dùng xác nhận; handle biến mọi lỗi store thành một kết quả
+  * ở đây, nên một form không bao giờ phải đoán. Một lần đọc thất bại sẽ đóng form kèm lý do: một form rỗng thay cho
+  * phiên bản đã lưu sẽ dễ dẫn đến việc ghi đè nó bằng rỗng.
  */
 
 export const FIGURE_GUIDE =
@@ -83,7 +83,7 @@ function Unavailable() {
   )
 }
 
-/** A read failed while opening: say why and close, after the current render. */
+/** Một lần đọc thất bại khi đang mở: nói lý do và đóng, sau lần render hiện tại. */
 function failOpen(message: string) {
   queueMicrotask(() => {
     say(message, "error")
@@ -92,14 +92,14 @@ function failOpen(message: string) {
   return null
 }
 
-/** What every form does with a save's result; the specific cases are the form's own. */
+/** Những gì mọi form làm với kết quả của một lần lưu; các trường hợp riêng là của từng form. */
 function settle(
   ui: FormUi,
   result: SaveResult,
   on: {
     conflict?: (current: Extract<SaveResult, { reason: "conflict" }>["current"]) => void
     deleted?: () => void
-    /** After a save that went through, before the form closes (a suggestion card is marked saved). */
+    /** Sau một lần lưu đã thành công, trước khi form đóng (một thẻ gợi ý được đánh dấu đã lưu). */
     saved?: (saved: { id: number }) => void
     partial?: (created: NonNullable<Extract<SaveResult, { partial?: unknown }>["partial"]>["created"]) => void
   } = {},
@@ -121,7 +121,7 @@ function settle(
   say(message, "warning")
 }
 
-/** Warnings to accept first; none, and the save goes on. */
+/** Các cảnh báo cần chấp nhận trước; không có cảnh báo nào thì việc lưu tiếp tục. */
 function warnFirst(ui: FormUi, warnings: readonly string[], next: () => void, extra: FormStep["choices"] = []) {
   if (warnings.length === 0) return next()
   ui.setStep({
@@ -134,7 +134,7 @@ function warnFirst(ui: FormUi, warnings: readonly string[], next: () => void, ex
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// /nho: a constraint or a presentation style.
+// /nho: một ràng buộc hoặc một phong cách trình bày.
 
 const KIND_OPTIONS = [
   { value: "constraint", label: "Ràng buộc", hint: "điều bạn không bao giờ muốn vi phạm; luôn gửi cho model, không bao giờ cắt" },
@@ -168,9 +168,9 @@ function ConstraintForm(props: { admin: NotebookAdmin; req: Request<"constraint"
     ? { kind: loaded.kind, text: loaded.text }
     : { kind: props.req.kind, text: props.req.text ?? "" }
   const [draft, setDraft] = createStore<ConstraintDraft>({ ...opened })
-  // Opened from a lesson: the sentence came from that form, so leaving must ask (it is not saved anywhere).
+  // Mở từ một bài học: câu văn đến từ form đó, nên rời đi phải hỏi (nó không được lưu ở đâu cả).
   if (props.req.fromLesson) opened.text = ""
-  // The version the form shows and an edit is checked against; undefined for a new entry.
+  // Phiên bản mà form hiển thị và một chỉnh sửa được kiểm tra so với nó; undefined cho một mục mới.
   const [base, setBase] = createSignal<{ draft: ConstraintDraft; id?: number; version?: number }>({
     draft: opened,
     id: loaded?.id,
@@ -292,7 +292,7 @@ function ConstraintForm(props: { admin: NotebookAdmin; req: Request<"constraint"
   )
 }
 
-/** Red lines for every field over its limit; labels only, never the text. */
+/** Các dòng đỏ cho mọi trường vượt giới hạn; chỉ label, không bao giờ là text. */
 function overLimits(counts: readonly FieldCount[]): string[] {
   return counts
     .filter((c) => c.over && c.field !== "total")
@@ -309,20 +309,20 @@ const splitList = (text: string) =>
     .map((s) => s.trim())
     .filter(Boolean)
 
-/** A ticker's code as the store keeps it. */
+/** Mã của một ticker theo cách store lưu nó. */
 const code = aliasKey
 
 
 /**
- * /luandiem and /quyetdinh without a code: the code comes first. Enter opens the subject's own form (its
- * current thesis, or a new subject), so nothing is ever written against a subject the user has not seen.
+  * /luandiem và /quyetdinh khi không có mã: mã được nhập trước. Enter mở form riêng của đối tượng (luận điểm
+  * hiện tại của nó, hoặc một đối tượng mới), nên không bao giờ có gì được ghi cho một đối tượng mà người dùng chưa thấy.
  */
 function CodeFirst(props: { group: "thesis" | "decision"; title: string }) {
   const ui = createFormUi()
   const [value, setValue] = createSignal("")
   const open = () => {
-    // A new object at the top level: setState("notebookForm", {...}) would merge into the open request, keep
-    // its identity, and the keyed form would never open the subject typed.
+    // Một object mới ở cấp cao nhất: setState("notebookForm", {...}) sẽ gộp vào request đang mở, giữ
+    // định danh của nó, và form có key sẽ không bao giờ mở đối tượng đã gõ.
     if (value().trim()) setState({ notebookForm: { group: props.group, alias: value().trim() } })
   }
   return (
@@ -340,7 +340,7 @@ function CodeFirst(props: { group: "thesis" | "decision"; title: string }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// /luandiem: a thesis, saved as a new version; for a code not in the notebook, the subject too.
+// /luandiem: một luận điểm, lưu thành một phiên bản mới; với một mã chưa có trong notebook, cả đối tượng nữa.
 
 const SUBJECT_KINDS = [
   { value: "ticker", label: "mã" },
@@ -372,7 +372,7 @@ const fromThesis = (t: ThesisDraft | undefined): ThesisFields => ({
   conditions: t && t.conditions.length > 0 ? [...t.conditions] : [""],
   reviewBy: t?.reviewBy ?? "",
 })
-/** What is saved: blank conditions dropped (clearing one removes it). */
+/** Những gì được lưu: các điều kiện trống bị bỏ đi (xoá trắng một điều kiện là loại bỏ nó). */
 const toThesis = (f: ThesisFields): ThesisDraft => ({
   text: f.text,
   detail: f.detail.trim() ? f.detail : undefined,
@@ -394,15 +394,15 @@ function ThesisForm(props: { admin: NotebookAdmin; req: Request<"thesis"> }) {
   const ui = createFormUi()
   const opened = fromThesis(thesis && thesisToDraft(thesis))
   const [draft, setDraft] = createStore<ThesisFields>(structuredClone(opened))
-  // The thesis version the form shows (an edit is checked against it), null when there is none yet.
+  // Phiên bản luận điểm mà form hiển thị (một chỉnh sửa được kiểm tra so với nó), null khi chưa có.
   const [expected, setExpected] = createSignal<number | null>(thesis?.version ?? null)
   const [base, setBase] = createSignal<ThesisDraft>(toThesis(opened))
-  // A subject made by a save whose thesis then failed: from then on it is an existing subject.
+  // Một đối tượng được tạo bởi một lần lưu mà sau đó luận điểm của nó thất bại: từ đó trở đi nó là một đối tượng đã tồn tại.
   const [made, setMade] = createSignal<{ id: number; display: string; aliases?: string[] }>()
   const [madeSector, setMadeSector] = createSignal<{ id: number; display: string }>()
   const [subject, setSubject] = createStore({ kind: "ticker" as SubjectKind, sector: "", others: "", upper: false })
   const isNew = () => !found && !made()
-  // A new ticker is stored in capitals, a sector or market as typed: the form names it the same way.
+  // Một ticker mới được lưu bằng chữ in hoa, ngành hoặc thị trường thì như đã gõ: form đặt tên nó theo cùng cách.
   const display = () => found?.display ?? (subject.kind === "ticker" ? code(alias) : alias.trim())
 
   const current = () => toThesis(draft)
@@ -630,8 +630,8 @@ function ThesisForm(props: { admin: NotebookAdmin; req: Request<"thesis"> }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// /quyetdinh: the decision log. Append-only, on this machine only; it rests on the thesis version the form
-// showed, never on one looked up at save time that the user has not seen.
+// /quyetdinh: nhật ký quyết định. Chỉ ghi thêm, chỉ trên máy này; nó dựa trên phiên bản luận điểm mà form
+// đã hiển thị, không bao giờ dựa trên một phiên bản tra cứu lúc lưu mà người dùng chưa thấy.
 
 const LOCAL_ONLY = "Nhật ký quyết định chỉ nằm trên máy này; không bao giờ được gửi cho model. Đây không phải lệnh giao dịch."
 const CONFIDENCE_OPTIONS = [
@@ -718,8 +718,8 @@ function DecisionForm(props: { admin: NotebookAdmin; req: Request<"decision"> })
     warnFirst(ui, warnings(), () => {
       const seen = shown()
       if (attach() === "none" || !seen || !found) return save("none")
-      // Read again at confirm time; the comparison runs outside the store's write, which accepts any live
-      // version, so a version saved in between is harmless: the decision still rests on the one seen.
+      // Đọc lại lúc xác nhận; phép so sánh chạy bên ngoài thao tác ghi của store, vốn chấp nhận bất kỳ phiên bản
+      // còn sống nào, nên một phiên bản được lưu xen giữa là vô hại: quyết định vẫn dựa trên phiên bản đã thấy.
       const now = admin.subject(found.id)
       if (!now.ok) return ui.setError(now.message)
       const current = now.value.thesis
@@ -832,8 +832,8 @@ function DecisionForm(props: { admin: NotebookAdmin; req: Request<"decision"> })
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// /baihoc: a lesson. Read by the model on demand only; a hard rule saved here would stop being always
-// applied, so the form says so and offers the constraint form instead.
+// /baihoc: một bài học. Chỉ được model đọc khi cần; một quy tắc cứng lưu ở đây sẽ không còn luôn được
+// áp dụng, nên form nói rõ điều đó và đề xuất form ràng buộc thay thế.
 
 interface LessonFields {
   title: string
@@ -867,14 +867,14 @@ function LessonForm(props: { admin: NotebookAdmin; req: Request<"lesson"> }) {
   })
   const opened = fieldsOf(loaded, props.req.title)
   const [draft, setDraft] = createStore<LessonFields>({ ...opened })
-  // Names already resolved to subjects: the loaded version's, and any created by a save that then failed.
+  // Các tên đã được phân giải thành đối tượng: của phiên bản đã nạp, và bất kỳ tên nào được tạo bởi một lần lưu mà sau đó thất bại.
   const known = new Map<string, SubjectRef>((loaded?.appliesTo ?? []).map((r) => [foldName(refName(r)), r]))
   const [base, setBase] = createSignal<{ draft: LessonDraft; version?: number }>({
     draft: loaded ? { ...loaded } : toLesson(opened),
     version: loaded?.version,
   })
 
-  /** The draft with names as they would resolve now: unknown names read as new sectors. */
+  /** Bản nháp với các tên như chúng sẽ được phân giải lúc này: tên không biết được hiểu là ngành mới. */
   function toLesson(f: LessonFields, refs?: SubjectRef[]): LessonDraft {
     return {
       title: f.title,
@@ -938,7 +938,7 @@ function LessonForm(props: { admin: NotebookAdmin; req: Request<"lesson"> }) {
     })
   }
 
-  /** Every "applies to" name as a subject: known ones, then the notebook; unknown ones are asked about. */
+  /** Mọi tên "áp dụng cho" dưới dạng đối tượng: các tên đã biết, rồi notebook; tên không biết sẽ được hỏi. */
   function resolve(next: (refs: SubjectRef[]) => void) {
     const refs: SubjectRef[] = []
     const unknown: string[] = []
@@ -974,8 +974,8 @@ function LessonForm(props: { admin: NotebookAdmin; req: Request<"lesson"> }) {
       ? [
           {
             label: "Lưu thành ràng buộc (chỉ giữ câu này)",
-            // A new object at the top level: setState("notebookForm", {...}) merged into the lesson's
-            // request and kept its edit: { id }, so the constraint form opened constraint #id.
+            // Một object mới ở cấp cao nhất: setState("notebookForm", {...}) đã gộp vào request của bài học
+            // và giữ edit: { id } của nó, nên form ràng buộc đã mở ràng buộc #id.
             run: () =>
               setState({
                 notebookForm: {

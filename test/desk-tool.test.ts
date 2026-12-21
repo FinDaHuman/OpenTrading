@@ -55,7 +55,7 @@ function harness(opts: { optIn?: DeskOptIn; mode?: PermissionMode } = {}) {
   const tool = deskRunTool({ engine, approvals, playbooks: () => [playbook], optIn: () => optIn, mode: () => opts.mode ?? "ask" })
   const ctx = { signal: new AbortController().signal, callId: "c1" }
   const prepare = (input: Record<string, unknown>) => tool.prepare!(input, ctx) as Promise<DeskDecision>
-  /** The card shows once prepare has loaded the config and the estimates. */
+  /** Thẻ hiện ra khi prepare đã nạp config và các ước tính. */
   const card = async () => {
     for (let i = 0; i < 200 && !approvals.head(); i++) await Bun.sleep(2)
     return approvals.head()

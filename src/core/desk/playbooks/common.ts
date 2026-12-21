@@ -1,7 +1,7 @@
 import { z } from "zod"
 import type { DeskContext, DeskSize } from "../types"
 
-/** A VN ticker as users type it ("fpt", " HPG "): trimmed, upper case, 3–5 letters or digits. */
+/** Mã cổ phiếu VN như người dùng gõ ("fpt", " HPG "): đã trim, viết hoa, 3–5 chữ cái hoặc chữ số. */
 export const Ticker = z
   .string()
   .trim()
@@ -9,8 +9,8 @@ export const Ticker = z
   .pipe(z.string().regex(/^[A-Z0-9]{3,5}$/, "a 3–5 character ticker, e.g. FPT"))
 
 /**
- * For AgentOpts.accept on a scorecard: the card must be about the ticker that was asked for
- * (case and spaces aside). A card for another ticker is rejected, never relabelled.
+ * Dùng cho AgentOpts.accept trên một scorecard: thẻ phải nói về đúng mã đã được hỏi
+ * (bỏ qua hoa thường và khoảng trắng). Thẻ cho mã khác bị từ chối, không bao giờ bị gắn nhãn lại.
  */
 export function cardFor(ticker: string) {
   return (card: { ticker?: unknown } | null | undefined): string | undefined => {
@@ -19,10 +19,10 @@ export function cardFor(ticker: string) {
   }
 }
 
-/** Typed playbooks treat "unrestricted" as their largest tier. */
+/** Các playbook có kiểu coi "unrestricted" là mức (tier) lớn nhất của chúng. */
 export const tierOf = (size: DeskSize): "small" | "medium" | "large" => (size === "unrestricted" ? "large" : size)
 
-/** Keeps the first `max` items and says what was left out (no silent caps). */
+/** Giữ `max` item đầu tiên và nói rõ những gì bị bỏ ra (không cắt ngầm). */
 export function capList<T>(ctx: Pick<DeskContext, "log">, items: readonly T[], max: number, what: string, name: (item: T) => string = String): T[] {
   if (items.length <= max) return [...items]
   const dropped = items.slice(max)
@@ -36,12 +36,12 @@ export function listSummary(items: readonly string[], unit: string, shown = 3) {
   return `${items.length} ${unit}: ${head}${items.length > shown ? `, … (+${items.length - shown})` : ""}`
 }
 
-/** A markdown table; cells are flattened to one line and pipes escaped. */
+/** Một bảng markdown; các ô được làm phẳng thành một dòng và ký tự pipe được escape. */
 export function table(header: string[], rows: (string | number | null | undefined)[][]): string {
   const cell = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? "—" : String(v).replace(/\s+/g, " ").replace(/\|/g, "\\|"))
   return [`| ${header.join(" | ")} |`, `| ${header.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n")
 }
 
-/** A number for a table: up to 2 decimals, comma as the decimal mark (Vietnamese). */
+/** Một số cho bảng: tối đa 2 chữ số thập phân, dấu phẩy làm dấu thập phân (kiểu Việt Nam). */
 export const num = (v: number | null | undefined, digits = 2) =>
   typeof v === "number" && Number.isFinite(v) ? Number(v.toFixed(digits)).toString().replace(".", ",") : undefined

@@ -1,29 +1,29 @@
 import { isRemote, type Scope, type ServerConfig } from "./config"
 
-/** Where the OpenTrading market-data server runs. */
+/** Nơi server dữ liệu thị trường OpenTrading chạy. */
 const DATA_HOST = "opentrading-mcp-web.onrender.com"
 
 /**
- * Popular MCP servers offered in /mcp under "Có sẵn". They are **off by default**: nothing
- * here is written to config or connected until the user enables an entry. Enabling writes
- * the entry's config to ~/.opentrading/mcp.json (merged) and its secret to mcp-auth.json.
+ * Các MCP server phổ biến được đề xuất trong /mcp dưới mục "Có sẵn". Chúng **mặc định tắt**: không có gì
+ * ở đây được ghi vào config hay kết nối cho đến khi người dùng bật một mục. Việc bật sẽ ghi
+ * config của mục đó vào ~/.opentrading/mcp.json (gộp vào) và secret của nó vào mcp-auth.json.
  *
- * Remote URLs checked on 2026-10-02 with `opentrading mcp debug` (initialize → 401 +
- * OAuth metadata; GitHub has no dynamic client registration, hence a PAT).
+ * Các URL remote đã kiểm tra ngày 2026-10-02 bằng `opentrading mcp debug` (initialize → 401 +
+ * metadata OAuth; GitHub không có đăng ký client động, vì thế dùng PAT).
  */
 
 export interface CatalogEntry {
-  /** Server name used in config and tool names (`mcp__<id>__…`). */
+  /** Tên server dùng trong config và trong tên tool (`mcp__<id>__…`). */
   id: string
   name: string
   description: string
-  /** How the user signs in. */
+  /** Cách người dùng đăng nhập. */
   auth: "none" | "oauth" | "token"
-  /** A token the user pastes; saved as a secret and referenced as `${env}`. */
+  /** Một token người dùng dán vào; được lưu như secret và được tham chiếu dưới dạng `${env}`. */
   secret?: { env: string; label: string; url?: string }
-  /** A program that must be installed (checked before enabling). */
+  /** Một chương trình phải được cài đặt (được kiểm tra trước khi bật). */
   requires?: { command: string; hint: string }
-  /** A folder the user picks (filesystem). */
+  /** Một thư mục người dùng chọn (filesystem). */
   folder?: { label: string }
   build(input: { folder?: string }): ServerConfig
 }
@@ -118,7 +118,7 @@ export const MCP_CATALOG: CatalogEntry[] = [
       type: "http",
       url: `https://${DATA_HOST}/mcp`,
       headers: { Authorization: "Bearer ${OPENTRADING_MCP_TOKEN}" },
-      // Render free tier cold-starts in 20–40s.
+      // Gói miễn phí của Render khởi động nguội mất 20–40s.
       startupTimeoutMs: 60_000,
       toolTimeoutMs: 180_000,
     }),
@@ -126,9 +126,9 @@ export const MCP_CATALOG: CatalogEntry[] = [
 ]
 
 /**
- * The OpenTrading market-data server, configured by the user (global scope) at its known
- * address: ▸▸ auto mode takes its tools' readOnlyHint at its word. Any other server's hint is
- * only what that server says about itself, so its "read-only" calls still go to the classifier.
+ * Server dữ liệu thị trường OpenTrading, do người dùng cấu hình (phạm vi global) tại địa chỉ
+ * đã biết của nó: ▸▸ auto mode tin readOnlyHint của các tool của nó. Hint của bất kỳ server nào khác
+ * chỉ là điều server đó tự nói về mình, nên các lời gọi "read-only" của nó vẫn đi qua bộ phân loại.
  */
 export function isDataServer(scope: Scope, config: ServerConfig | undefined) {
   if (scope !== "global" || !config || !isRemote(config)) return false
@@ -139,13 +139,13 @@ export function isDataServer(scope: Scope, config: ServerConfig | undefined) {
   }
 }
 
-/** Catalog entries the user has not configured yet (by server name). */
+/** Các mục catalog mà người dùng chưa cấu hình (theo tên server). */
 export function availableCatalog(configured: string[]) {
   const taken = new Set(configured)
   return MCP_CATALOG.filter((e) => !taken.has(e.id))
 }
 
-/** Whether the entry's required program is on PATH. */
+/** Chương trình bắt buộc của mục đó có trên PATH hay không. */
 export function missingRequirement(entry: CatalogEntry): string | undefined {
   if (!entry.requires) return undefined
   return Bun.which(entry.requires.command) ? undefined : entry.requires.hint

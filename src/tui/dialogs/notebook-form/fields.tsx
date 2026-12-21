@@ -5,12 +5,12 @@ import { normalizePaste, PROMPT_CURSOR } from "../../prompt/input"
 import { color } from "../../theme"
 
 /**
- * The pieces a notebook form is built from. Text goes into OpenTUI textareas, never through the chat
- * prompt, so nothing typed here reaches the prompt history. A one-line field takes Enter as "next field";
- * a multi-line field takes Enter as a new line. Neither ever saves: only the confirm button does.
+  * Các mảnh dựng nên một form notebook. Text đi vào textarea của OpenTUI, không bao giờ qua prompt
+  * chat, nên không gì gõ ở đây lọt vào lịch sử prompt. Trường một dòng hiểu Enter là "trường kế tiếp";
+  * trường nhiều dòng hiểu Enter là một dòng mới. Cả hai không bao giờ lưu: chỉ nút xác nhận mới lưu.
  */
 
-/** 1500 → "1.500", as Vietnamese writes thousands. */
+/** 1500 → "1.500", như cách tiếng Việt viết hàng nghìn. */
 export const formatCount = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".")
 
 export const countText = (c: FieldCount) => `${formatCount(c.count)}/${formatCount(c.max)}`
@@ -23,13 +23,13 @@ const ONE_LINE_KEYS: KeyBinding[] = [
 ]
 
 export function TextBox(props: {
-  /** Read once, at mount: the form remounts its fields to load another version. */
+  /** Đọc một lần, lúc mount: form mount lại các trường của nó để nạp một phiên bản khác. */
   initial: string
   multiline: boolean
   focused: boolean
   placeholder?: string
   onChange: (value: string) => void
-  /** Enter in a one-line field. */
+  /** Enter trong một trường một dòng. */
   onEnter?: () => void
 }) {
   let box: TextareaRenderable | undefined
@@ -60,7 +60,7 @@ export function TextBox(props: {
       onContentChange={() => props.onChange(box?.plainText ?? "")}
       onSubmit={() => props.onEnter?.()}
       onPaste={(event: PasteEvent) => {
-        // Same normalising as the chat prompt (CR-only line ends from ConPTY, tabs), but straight into the field.
+        // Chuẩn hoá giống prompt chat (kết thúc dòng chỉ có CR từ ConPTY, tab), nhưng đi thẳng vào trường.
         event.preventDefault()
         box?.insertText(normalizePaste(decodePasteBytes(event.bytes)))
       }}
@@ -68,7 +68,7 @@ export function TextBox(props: {
   )
 }
 
-/** A field's heading: its label, its count against the limit (red when over), and a hint. */
+/** Tiêu đề của một trường: label của nó, số đếm so với giới hạn (đỏ khi vượt), và một gợi ý. */
 export function FieldLabel(props: { label: string; focused: boolean; count?: FieldCount; hint?: string }) {
   return (
     <text wrapMode="none">
@@ -88,11 +88,11 @@ export function FieldLabel(props: { label: string; focused: boolean; count?: Fie
 export interface ChoiceOption {
   value: string
   label: string
-  /** What the choice means, shown under it (the sorting criteria of /nho). */
+  /** Ý nghĩa của lựa chọn, hiển thị bên dưới nó (các tiêu chí phân loại của /nho). */
   hint?: string
 }
 
-/** Options on one line; ←/→, space or the option's number picks. Nothing is chosen until the user picks. */
+/** Các tuỳ chọn trên một dòng; ←/→, phím cách hoặc số của tuỳ chọn để chọn. Không gì được chọn cho đến khi người dùng chọn. */
 export function ChoiceRow(props: {
   label: string
   focused: boolean
@@ -148,7 +148,7 @@ export function ButtonRow(props: { buttons: readonly { id: string; label: string
   )
 }
 
-/** Lines of plain text, each wrapped; for notes, lists and warnings. */
+/** Các dòng text thuần, mỗi dòng được ngắt dòng; dùng cho ghi chú, danh sách và cảnh báo. */
 export function Lines(props: { lines: readonly string[]; fg?: string }) {
   return (
     <For each={props.lines}>

@@ -4,17 +4,17 @@ import { loadCatalog } from "../catalog"
 import { resolveTarget, type Target } from "../chat"
 import { chatModels, isSupported } from "../providers"
 
-/** The config value that asks the harness to pick a small, cheap subagent model. */
+/** Giá trị config yêu cầu harness chọn một model subagent nhỏ, rẻ. */
 export const AUTO_MODEL = "auto"
 
-/** A subagent carries real research context: a lite model below this is not worth it. */
+/** Một subagent mang ngữ cảnh nghiên cứu thật: model lite dưới mức này không đáng dùng. */
 const MIN_CONTEXT = 64_000
 
 /**
- * Preferred lite models, in order: provider, then patterns tried in sequence against
- * tool-capable models of that provider. The first pattern with a match wins; among its
- * matches the newest release does. Edit this data to change the policy (the doc in
- * docs/subagents.md mirrors it).
+ * Các model lite ưu tiên, theo thứ tự: provider, rồi các mẫu được thử lần lượt trên các
+ * model hỗ trợ tool của provider đó. Mẫu đầu tiên có kết quả khớp sẽ thắng; trong các kết quả
+ * khớp của nó, bản phát hành mới nhất thắng. Sửa dữ liệu này để đổi chính sách (tài liệu trong
+ * docs/subagents.md phản ánh nó).
  */
 export const LITE_SHORTLIST: ReadonlyArray<readonly [string, ...RegExp[]]> = [
   ["google", /^gemini-3\.5-flash-lite$/, /^gemini-3\.1-flash-lite$/, /flash-lite$/],
@@ -29,8 +29,8 @@ export const LITE_SHORTLIST: ReadonlyArray<readonly [string, ...RegExp[]]> = [
 ]
 
 /**
- * The first shortlist match among connected providers (deterministic), or undefined when
- * nothing suitable is available. `restrictTo` limits the search to one provider.
+ * Kết quả khớp đầu tiên của danh sách rút gọn trong các provider đã kết nối (tất định), hoặc undefined khi
+ * không có gì phù hợp. `restrictTo` giới hạn việc tìm kiếm trong một provider.
  */
 export function pickAutoModel(catalog: Catalog, connected: readonly string[], restrictTo?: string): { provider: string; model: string } | undefined {
   for (const [providerId, ...patterns] of LITE_SHORTLIST) {
@@ -39,7 +39,7 @@ export function pickAutoModel(catalog: Catalog, connected: readonly string[], re
     const provider = catalog[providerId]
     if (!provider || !isSupported(provider)) continue
     for (const pattern of patterns) {
-      // chatModels sorts by name, which puts "Haiku 4.5" before "Haiku 5.5": newest first.
+      // chatModels sắp xếp theo tên, nên "Haiku 4.5" đứng trước "Haiku 5.5": sắp lại để mới nhất đứng trước.
       const match = chatModels(provider)
         .filter((m) => pattern.test(m.id) && (m.limit?.context ?? 0) >= MIN_CONTEXT)
         .sort((a, b) => (b.release_date ?? "").localeCompare(a.release_date ?? ""))[0]
@@ -49,7 +49,7 @@ export function pickAutoModel(catalog: Catalog, connected: readonly string[], re
   return undefined
 }
 
-/** The auto target for subagents (key resolved), or undefined when no candidate is connected. */
+/** Đích tự động cho subagent (đã resolve key), hoặc undefined khi không có ứng viên nào được kết nối. */
 export async function autoTarget(restrictTo?: string): Promise<Target | undefined> {
   const [catalog, connected] = await Promise.all([loadCatalog(), connectedProviders()])
   const picked = pickAutoModel(catalog, connected, restrictTo)

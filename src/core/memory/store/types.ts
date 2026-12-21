@@ -1,6 +1,6 @@
-/** Public shapes of the v5.1 memory store. Times are ISO 8601 UTC strings; dates are YYYY-MM-DD. */
+/** Các dạng public của memory store v5.1. Thời gian là chuỗi ISO 8601 UTC; ngày là YYYY-MM-DD. */
 
-/** How an entry got into the store. Only "manual" is written before the card (007) and import specs. */
+/** Cách một mục đi vào store. Chỉ "manual" được ghi trước các spec thẻ (007) và import. */
 export const SOURCES = ["manual", "card", "investor_import"] as const
 export type Source = (typeof SOURCES)[number]
 
@@ -8,13 +8,13 @@ export const CONSTRAINT_KINDS = ["constraint", "style"] as const
 export type ConstraintKind = (typeof CONSTRAINT_KINDS)[number]
 export const SUBJECT_KINDS = ["ticker", "sector", "market"] as const
 export type SubjectKind = (typeof SUBJECT_KINDS)[number]
-/** States a live thesis can be set to; "none" only means "no thesis". */
+/** Các state mà một thesis còn sống có thể được đặt; "none" chỉ có nghĩa là "không có thesis". */
 export const LIVE_THESIS_STATES = ["watching", "refuted", "closed"] as const
 export type ThesisState = "none" | (typeof LIVE_THESIS_STATES)[number]
 export const CONFIDENCES = ["low", "medium", "high"] as const
 export type Confidence = (typeof CONFIDENCES)[number]
 
-/** What reads return for an entry, or a version of it, whose content was deleted. */
+/** Những gì các lần đọc trả về cho một mục, hoặc một version của nó, có nội dung đã bị xoá. */
 export interface DeletedEntry {
   id: number
   deleted: true
@@ -44,12 +44,12 @@ export interface AliasEntry {
 export interface Subject {
   id: number
   kind: SubjectKind
-  /** The alias in use that was added last: a renamed ticker shows its new code. */
+  /** Alias đang dùng được thêm vào cuối cùng: mã cổ phiếu đã đổi tên hiển thị mã mới. */
   display: string
   aliases: AliasEntry[]
   sectorId?: number
   uppercaseOnly: boolean
-  /** Highest thesis version ever issued; never goes down, so a rewritten thesis continues the count. */
+  /** Version thesis cao nhất từng cấp; không bao giờ giảm, nên thesis viết lại tiếp tục số đếm. */
   lastVersion: number
   currentVersion?: number
   thesisState: ThesisState
@@ -81,14 +81,14 @@ export interface LessonVersion {
   createdAt: string
 }
 
-/** The thesis version a decision rested on, as the user saw it; "none" when there was no thesis. */
+/** Version thesis mà một quyết định dựa vào, như người dùng đã thấy; "none" khi không có thesis. */
 export type DecisionBasis = { version: number; deleted?: true } | "none"
 
 export interface Decision {
   id: number
   subjectId: number
   basis: DecisionBasis
-  /** The constraint-set counter at the moment the decision was written. */
+  /** Bộ đếm tập ràng buộc tại thời điểm quyết định được ghi. */
   constraintSet: number
   action: string
   reason: string
@@ -138,7 +138,7 @@ export interface LessonInput {
 
 export interface DecisionInput {
   subjectId: number
-  /** Optional: a decision may have no thesis behind it ("Bán VNM để cơ cấu"). */
+  /** Tuỳ chọn: một quyết định có thể không có thesis đứng sau ("Bán VNM để cơ cấu"). */
   thesisVersion?: number
   action: string
   reason: string

@@ -3,7 +3,7 @@ import type { ToolDef } from "../types"
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
-/** Vietnam wall-clock time. Deterministic, so the model never guesses "now". */
+/** Giờ địa phương Việt Nam. Tất định, để model không bao giờ phải đoán "bây giờ". */
 export function currentTimeTool(now: () => Date = () => new Date()): ToolDef<Record<string, never>> {
   return {
     name: "current_time",

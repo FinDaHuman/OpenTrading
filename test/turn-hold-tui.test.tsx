@@ -10,7 +10,7 @@ import { testClock } from "./helpers/memory-store"
 import { pastEnterGrace, realClock } from "./helpers/clock"
 import { renderedFrame, until } from "./helpers/tui"
 
-// Config, the store, sessions and the prompt history go to a scratch home, never ~/.opentrading.
+// Config, store, session và lịch sử prompt đi vào một home nháp, không bao giờ là ~/.opentrading.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-turn-hold-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -76,18 +76,18 @@ beforeEach(async () => {
   await saveConfig({ provider: "groq", model: "m", update: { check: false } })
   await setKey("groq", "gsk_test_1234567890abcdefgh")
   bodies.length = 0
-  // bun test runs every file in one process: the UI state may still hold another file's lines.
+  // bun test chạy mọi file trong một process: state của UI có thể vẫn còn chứa các dòng của file khác.
   setState({ lines: [], queue: [], notices: [], noticeHold: false, turnHold: undefined })
 })
 afterEach(async () => {
   realClock()
   for (const r of restores.splice(0)) r()
-  // A card left open would keep its turn waiting: answer it before the session goes.
+  // Một thẻ còn mở sẽ giữ turn của nó chờ: trả lời nó trước khi session kết thúc.
   state.turnHold?.choose("cancel")
   setup?.renderer.destroy()
   setup = undefined
   if (runtime) {
-    // A memory choice picked in /config may still be applying: closed first, the store would open after.
+    // Một lựa chọn bộ nhớ chọn trong /config có thể vẫn đang được áp dụng: đóng trước, store sẽ mở sau.
     await memorySettingsSettled(runtime)
     await startSession(runtime, "clear")
     closeMemory(runtime)
@@ -103,7 +103,7 @@ afterEach(async () => {
   rmSync(historyFile(), { force: true })
   rmSync(sessionsDir(), { recursive: true, force: true })
   rmSync(PROFILE, { recursive: true, force: true })
-  // Nothing may still hold the store: removing it fails on Windows otherwise.
+  // Không gì được phép còn giữ store: nếu không, việc xóa nó sẽ thất bại trên Windows.
   for (const name of readdirSync(home).filter((n) => n.startsWith("memory.db"))) rmSync(path.join(home, name))
 })
 afterAll(async () => {
@@ -113,7 +113,7 @@ afterAll(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-/** The spec's example store (#1 v2, #4, style #2…), written by "another window" and closed. */
+/** Store ví dụ của spec (#1 v2, #4, style #2…), được ghi bởi "một cửa sổ khác" rồi đóng lại. */
 function seedStore() {
   const store = openMemoryStore(STORE, { now: testClock(new Date("2026-10-20T03:00:00.000Z")).now })
   seedExample(store)
@@ -137,7 +137,7 @@ async function ask(text: string) {
   setup!.mockInput.pressEnter()
 }
 async function choose(row: 0 | 1 | 2) {
-  // The card ignores Enter for a moment after it appears (it was meant for the prompt).
+  // Thẻ bỏ qua Enter một lúc sau khi xuất hiện (phím đó vốn dành cho ô prompt).
   pastEnterGrace()
   for (let i = 0; i < row; i++) setup!.mockInput.pressArrow("down")
   setup!.mockInput.pressEnter()
@@ -145,14 +145,14 @@ async function choose(row: 0 | 1 | 2) {
 }
 const systemOf = (body: Body) => JSON.stringify(body.messages.filter((m) => m.role === "system"))
 const userLines = () => state.lines.filter((l) => l.kind === "user")
-/** Requests of answer turns (streamed); the session title request after a first turn is not one. */
+/** Các request của turn trả lời (stream); request tiêu đề session sau turn đầu không tính là một. */
 /**
- * The turn requests (streamed). "Nothing was sent" counts these: a request that does not stream, such
- * as the title of the previous test's session or its background result, can land after that test ended
- * when the machine is slow (60 ms per request was enough), in this test's `bodies`.
+ * Các request của turn (stream). "Không có gì được gửi" đếm những request này: một request không stream, như
+ * tiêu đề session của test trước hoặc kết quả nền của nó, có thể đến sau khi test đó kết thúc
+ * khi máy chậm (60 ms mỗi request là đủ), vào `bodies` của test này.
  */
 const turns = () => bodies.filter((b) => b.stream)
-/** Waits for `n` turn requests, then for the turn to end. */
+/** Chờ `n` request của turn, rồi chờ turn kết thúc. */
 async function answered(n: number) {
   await until(() => turns().length >= n)
   await until(() => !state.streaming && state.turnHold === undefined)
@@ -173,7 +173,7 @@ describe("a turn held because a source cannot be read", () => {
     expect(turns()).toHaveLength(0)
     setup!.mockInput.pressEscape()
     await until(() => state.turnHold === undefined)
-    // The box holds the question again (its placeholder only shows when it is empty).
+    // Ô nhập lại chứa câu hỏi (placeholder của nó chỉ hiện khi ô trống).
     const after = await frameWith((f) => f.includes("HPG thế nào?") && !f.includes("Chạy lượt này"))
     expect(turns()).toHaveLength(0)
     expect(userLines()).toHaveLength(0)
@@ -242,7 +242,7 @@ describe("a turn held because a source cannot be read", () => {
   })
 
   test("a message typed while the turn was reading goes back after the held one, in order", async () => {
-    // The read takes a moment, then fails: "so với HSG" is typed meanwhile and queued.
+    // Việc đọc mất một lúc, rồi thất bại: "so với HSG" được gõ trong lúc đó và xếp hàng.
     const read = spyOn(profileDisk, "readFile").mockImplementation(async () => {
       await new Promise((r) => setTimeout(r, 400))
       throw Object.assign(new Error("EACCES"), { code: "EACCES" })
@@ -276,7 +276,7 @@ describe("a turn held because a source cannot be read", () => {
     await until(() => state.streaming)
     setup!.mockInput.pressEscape()
     await until(() => !state.streaming)
-    // Past the read's end: the card must not come up late.
+    // Đã qua lúc việc đọc kết thúc: thẻ không được hiện lên muộn.
     await new Promise((r) => setTimeout(r, 600))
     expect(state.turnHold).toBeUndefined()
     const frame = await frameWith("Đã dừng.")
@@ -319,10 +319,10 @@ describe("a turn held because a source cannot be read", () => {
 })
 
 describe("the constraints still apply with the notebook off", () => {
-  // saveConfig merges: without this, a test after the one that switches to the notebook ran with it on,
-  // and its "no such line" held whatever the code did.
+  // saveConfig gộp: không có dòng này, một test chạy sau test chuyển sang notebook sẽ chạy với nó bật,
+  // và "không có dòng đó" của nó đúng bất kể code làm gì.
   beforeEach(() => saveConfig({ memory: { provider: "none" } }))
-  /** Reads of the constraint store the open screen started: "no such line" is only meaningful after them. */
+  /** Các lần đọc store ràng buộc mà màn hình mở đã bắt đầu: "không có dòng đó" chỉ có nghĩa sau khi chúng xong. */
   let constraintReads: Promise<unknown>[] = []
   async function openMemoryScreen() {
     runtime = initRuntime({ home, skills: () => [] })
@@ -365,8 +365,8 @@ describe("the constraints still apply with the notebook off", () => {
   test("/config → Memory, off, an empty store: no such line", async () => {
     openMemoryStore(STORE).close()
     await openMemoryScreen()
-    // The line comes from an asynchronous read of the store: check only once that read is over (a fixed
-    // 100 ms passed before it, so the check held even when the line was shown for 0 constraints).
+    // Dòng đến từ một lần đọc store bất đồng bộ: chỉ kiểm tra khi lần đọc đó đã xong (trước đây một khoảng
+    // 100 ms cố định trôi qua trước nó, nên kiểm tra vẫn đúng cả khi dòng được hiện cho 0 ràng buộc).
     await until(() => constraintReads.length > 0, 5_000, "the screen to read the constraints")
     await Promise.all(constraintReads)
     const frame = await frameWith("Có hiệu lực ngay")
@@ -405,7 +405,7 @@ describe("the profile template", () => {
     await ask("HPG thế nào?")
     await answered(1)
     expect(systemOf(turns()[0]!)).not.toContain("ho_so_nha_dau_tu")
-    // The bundled prompts say "(ví dụ" themselves: look for the template's own words instead.
+    // Các prompt đóng gói tự nói "(ví dụ": thay vào đó hãy tìm chữ riêng của template.
     for (const words of ["NĐT cá nhân, nghề chính", "Thêm ràng buộc bằng /nho", "Khung thời gian nắm giữ"]) {
       expect(JSON.stringify(turns()[0])).not.toContain(words)
     }

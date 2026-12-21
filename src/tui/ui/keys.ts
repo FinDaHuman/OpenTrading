@@ -5,8 +5,8 @@ type KeyHandler = Parameters<typeof useKeyboard>[0]
 type PasteHandler = Parameters<typeof usePaste>[0]
 
 /**
- * useKeyboard for panels and dialogs: ignores keys while an approval or a question covers
- * them, so they can stay mounted (keeping their state) under the prompt.
+ * useKeyboard cho các panel và dialog: bỏ qua phím khi có một yêu cầu phê duyệt hoặc một câu hỏi che
+ * lên chúng, để chúng có thể vẫn được mount (giữ nguyên state) bên dưới prompt.
  */
 export function useKeys(handler: KeyHandler, isBlocked: () => boolean = blocked) {
   useKeyboard((evt) => {

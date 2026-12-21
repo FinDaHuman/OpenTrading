@@ -4,22 +4,22 @@ import path from "node:path"
 import { isSecretDir, secretReason, type SafetyEnv } from "./path-safety"
 
 /**
- * Walk a folder for glob_files / grep_files. Folders nobody wants searched (VCS, package
- * caches, virtualenvs) are pruned, secret trees and key files are skipped silently, and the
- * walk stops after `maxEntries` so a search rooted at a huge folder cannot hang the turn.
+ * Duyệt một thư mục cho glob_files / grep_files. Các thư mục không ai muốn tìm (VCS, cache
+ * package, virtualenv) bị bỏ qua, cây bí mật và file key bị lặng lẽ bỏ qua, và
+ * việc duyệt dừng sau `maxEntries` để một lần tìm kiếm bắt đầu từ thư mục khổng lồ không làm treo lượt.
  */
 
 const PRUNE = new Set([".git", ".hg", ".svn", ".jj", "node_modules", ".venv", "venv", "__pycache__", ".mypy_cache", ".pytest_cache", ".next", ".cache", ".Trash", "$RECYCLE.BIN", "System Volume Information"])
 
 export interface WalkEntry {
   abs: string
-  /** Relative to the walk root, with `/` separators. */
+  /** Tương đối so với gốc duyệt, phân cách bằng `/`. */
   rel: string
 }
 
 export interface WalkResult {
   files: WalkEntry[]
-  /** The entry limit stopped the walk early. */
+  /** Giới hạn entry đã dừng việc duyệt sớm. */
   capped: boolean
 }
 
@@ -35,7 +35,7 @@ export async function walkFiles(root: string, opts: { signal?: AbortSignal; maxE
     try {
       entries = await readdir(dir, { withFileTypes: true })
     } catch {
-      continue // unreadable folder: skip, like rg
+      continue // thư mục không đọc được: bỏ qua, giống rg
     }
     entries.sort((a, b) => a.name.localeCompare(b.name))
     for (const entry of entries) {

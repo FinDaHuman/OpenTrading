@@ -4,30 +4,30 @@ import { compiled, prebundled } from "./build-info"
 import { dataDir } from "./home"
 
 /**
- * Where the files OpenTrading ships (skills/, agents/, prompts/, market/) are read from.
+ * Nơi đọc các file mà OpenTrading đóng gói kèm (skills/, agents/, prompts/, market/).
  *
- * Run from source: the checkout itself. In a binary built by scripts/build.ts there is no checkout:
- * the files are compiled in (OPENTRADING_ASSETS) and written out once per version to
- * ~/.opentrading/bundled/<version>-<hash>/, because the loaders walk real folders (readdir,
- * realpath, a skill's side files).
+ * Chạy từ mã nguồn: chính bản checkout. Trong binary build bởi scripts/build.ts thì không có checkout:
+ * các file được biên dịch vào (OPENTRADING_ASSETS) và ghi ra một lần cho mỗi phiên bản vào
+ * ~/.opentrading/bundled/<version>-<hash>/, vì các loader duyệt thư mục thật (readdir,
+ * realpath, các file phụ của một skill).
  */
 
-// Set by scripts/build.ts with `define`; absent when running the source.
+// Do scripts/build.ts gán bằng `define`; không có khi chạy từ mã nguồn.
 declare const OPENTRADING_ASSETS: Record<string, string> | undefined
 declare const OPENTRADING_ASSETS_ID: string | undefined
 
 const MARK = ".complete"
 
 /**
- * Write `assets` to `<base>/<id>/` unless a complete copy is already there; returns that folder.
- * Written to a temporary folder and renamed, so a crash never leaves a half copy that looks done.
- * The newest older copy is kept (a session of the previous version may still be open and read its
- * skills); older ones go.
+ * Ghi `assets` vào `<base>/<id>/` trừ khi đã có sẵn một bản đầy đủ ở đó; trả về thư mục đó.
+ * Ghi vào thư mục tạm rồi đổi tên, nên crash không bao giờ để lại bản dở dang trông như đã xong.
+ * Bản cũ mới nhất được giữ lại (một session của phiên bản trước có thể vẫn đang mở và đọc
+ * skill của nó); các bản cũ hơn bị xóa.
  */
 export function materialize(assets: Record<string, string>, id: string, base: string): string {
   const target = path.join(base, id)
   if (!existsSync(path.join(target, MARK))) {
-    // Not ours to keep (a copy someone emptied by hand): the rename below needs the name free.
+    // Không phải bản của ta để giữ (bản mà ai đó xóa rỗng bằng tay): lệnh đổi tên bên dưới cần tên này trống.
     rmSync(target, { recursive: true, force: true })
     const tmp = path.join(base, `.tmp-${id}-${process.pid}-${Date.now()}`)
     for (const [rel, text] of Object.entries(assets)) {
@@ -40,7 +40,7 @@ export function materialize(assets: Record<string, string>, id: string, base: st
       renameSync(tmp, target)
     } catch (error) {
       rmSync(tmp, { recursive: true, force: true })
-      // Another process won the race (Windows never renames onto an existing folder).
+      // Một tiến trình khác đã thắng cuộc đua (Windows không bao giờ đổi tên đè lên thư mục đã tồn tại).
       if (!existsSync(path.join(target, MARK))) throw error
     }
   }
@@ -55,27 +55,27 @@ function prune(base: string, keep: string) {
     const dir = path.join(base, name)
     try {
       if (name.startsWith(".tmp-")) {
-        // Left by a crash; a live writer finishes in well under an hour.
+        // Bị bỏ lại do crash; một tiến trình đang ghi sẽ xong trong chưa tới một giờ.
         if (now - statSync(dir).mtimeMs > 3_600_000) rmSync(dir, { recursive: true, force: true })
         continue
       }
       if (name !== keep) copies.push({ name, time: statSync(path.join(dir, MARK)).mtimeMs })
     } catch {
-      // not ours or already gone
+      // không phải của ta hoặc đã bị xóa
     }
   }
   for (const old of copies.sort((a, b) => b.time - a.time).slice(1)) {
     try {
       rmSync(path.join(base, old.name), { recursive: true, force: true })
     } catch {
-      // still in use (Windows): next start tries again
+      // vẫn đang được dùng (Windows): lần khởi động sau sẽ thử lại
     }
   }
 }
 
-/** Folder holding skills/, agents/, prompts/ and market/. */
+/** Thư mục chứa skills/, agents/, prompts/ và market/. */
 export const BUNDLED_ROOT = compiled
   ? materialize(OPENTRADING_ASSETS!, OPENTRADING_ASSETS_ID!, path.join(dataDir(), "bundled"))
-  : // From source this file is src/core/; in the shims' bundle every module is in
+  : // Từ mã nguồn thì file này nằm ở src/core/; trong bundle của các shim mọi module nằm ở
     // node_modules/.opentrading-dev/<key>/ (src/cli/dev-launch.ts).
     path.resolve(import.meta.dir, prebundled ? "../../.." : "../..")

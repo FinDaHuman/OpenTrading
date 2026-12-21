@@ -11,8 +11,8 @@ import { ToolRegistry } from "../src/core/tools/registry"
 import { startHttpServer } from "./fixtures/remote-mcp"
 
 /**
- * #326: whatever an MCP server fails with, the model reads one short English line that
- * keeps the HTTP status and the envelope's error_code / reason.
+ * #326: dù một MCP server thất bại vì lý do gì, model đọc một dòng tiếng Anh ngắn
+ * giữ lại HTTP status và error_code / reason của envelope.
  */
 
 const ERRORS = path.resolve(import.meta.dir, "fixtures/mcp-error-server.ts")
@@ -35,7 +35,7 @@ async function managerWith(servers: Record<string, unknown>) {
 
 const ctx = { signal: new AbortController().signal, callId: "c1" }
 
-/** What the model reads for a failed call: the thrown message after the agent's own cleaning. */
+/** Những gì model đọc được cho một lệnh gọi thất bại: thông điệp bị throw sau khi agent tự làm sạch. */
 async function modelReads(promise: unknown) {
   try {
     await promise
@@ -63,12 +63,12 @@ test("modelErrorText: HTML page → title, stack frames dropped, codes kept afte
   const python = modelErrorText('Traceback (most recent call last):\n  File "/srv/x.py", line 3, in <module>\n    fetch()\nValueError: bad symbol')
   expect(python).toBe("ValueError: bad symbol")
 
-  // The codes sit after 900 characters of prose: found before cutting, shown after it.
+  // Các mã nằm sau 900 ký tự văn xuôi: được tìm thấy trước khi cắt, hiển thị sau khi cắt.
   const long = modelErrorText(`${"words ".repeat(150)}{"ok":false,"error_code":"quota","reason":"upstream_down","retry_after_s":30}`)
   expect(long.length).toBeLessThanOrEqual(MAX_MODEL_ERROR)
   expect(long).toEndWith("… [error_code=quota, reason=upstream_down, retry_after_s=30]")
 
-  // A JSON-RPC error and a JSON body read as their message.
+  // Một lỗi JSON-RPC và một body JSON được đọc thành thông điệp của chúng.
   expect(modelErrorText("MCP error -32603: database is locked")).toBe("database is locked [code -32603]")
   expect(modelErrorText('{"error":"rate_limited","message":"Too many requests","retry_after":5}', { status: 429 })).toBe(
     "Too many requests [HTTP 429, error=rate_limited, retry_after=5]",
@@ -154,7 +154,7 @@ test("remote server: a rejected token reaches the model in English, without the 
   const error = await modelReads(registry.get("mcp__data__slow")!.execute({ ms: 1 }, ctx))
   expectClean(error)
   expect(error).toContain("rejected the credentials (HTTP 401)")
-  // The /mcp panel keeps its Vietnamese explanation for the user.
+  // Panel /mcp giữ phần giải thích tiếng Việt cho người dùng.
   expect(manager.status()[0]!.state).toBe("needs-auth")
   expect(manager.status()[0]!.error).toContain("Server từ chối token")
 }, 20_000)

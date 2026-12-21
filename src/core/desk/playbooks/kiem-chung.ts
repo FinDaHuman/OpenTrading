@@ -4,11 +4,11 @@ import type { DeskContext, DeskSize, Playbook } from "../types"
 import { capList, table, tierOf } from "./common"
 
 /**
- * kiem-chung: fact-check the numbers in a text (an answer, a report, a broker note). One agent
- * pulls out the checkable quantitative claims; each claim is checked against data by 1–3
- * independent voters with different lenses; code tallies the votes. A claim no voter could
- * check (errors, quota) is "chưa kiểm chứng" — never counted as wrong (Claude Code's
- * deep-research rule).
+ * kiem-chung: kiểm chứng các con số trong một văn bản (một câu trả lời, một báo cáo, một bản tin môi giới). Một agent
+ * rút ra các nhận định định lượng có thể kiểm chứng; mỗi nhận định được đối chiếu với dữ liệu bởi 1–3
+ * người bỏ phiếu độc lập với các góc nhìn khác nhau; code kiểm phiếu. Một nhận định mà không người bỏ phiếu nào
+ * kiểm được (lỗi, hết quota) là "chưa kiểm chứng" — không bao giờ bị tính là sai (quy tắc
+ * deep-research của Claude Code).
  */
 
 const Args = z.object({
@@ -59,7 +59,7 @@ const LENSES = [
 
 export type Outcome = "dung" | "sai" | "chua_kiem_chung"
 
-/** Votes → one outcome: a majority of the valid votes decides; no valid vote, or no majority, is unchecked. */
+/** Phiếu bầu → một kết quả: đa số trong các phiếu hợp lệ quyết định; không có phiếu hợp lệ, hoặc không có đa số, là chưa kiểm chứng. */
 export function tally(votes: (Check | null)[]): { outcome: Outcome; valid: number; errored: number; best?: Check } {
   const valid = votes.filter((v): v is Check => !!v)
   const errored = votes.length - valid.length
@@ -132,7 +132,7 @@ async function run(ctx: DeskContext<Args>): Promise<string> {
     effort: "low",
     maxSteps: STEPS.extract,
   })
-  // Most important first; the order within a level stays as in the text.
+  // Quan trọng nhất trước; thứ tự trong cùng một mức giữ nguyên như trong văn bản.
   const ordered = [...extracted.claims].sort((a, b) => IMPORTANCE.indexOf(a.muc_quan_trong) - IMPORTANCE.indexOf(b.muc_quan_trong))
   const claims = capList(ctx, ordered, tier.claims, "khẳng định", (c) => `${c.ma ?? ""} ${c.chi_tieu}`.trim())
   if (claims.length === 0) return "Không tìm thấy khẳng định định lượng nào kiểm chứng được trong văn bản."

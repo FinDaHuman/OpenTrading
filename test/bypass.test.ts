@@ -20,7 +20,7 @@ function store(lists: { deny?: { tool: string }[]; ask?: { tool: string }[] } = 
 const signal = () => new AbortController().signal
 const target: Target = { provider: { id: "groq", name: "Groq", npm: "@ai-sdk/groq", env: [], models: { m: { id: "m", name: "m" } } } as unknown as Target["provider"], model: "m", apiKey: "k" }
 
-/** A reviewer whose classifier counts its calls: bypass must never spend one. */
+/** Một reviewer có classifier đếm số lần gọi của nó: bypass không bao giờ được tiêu tốn lần nào. */
 function countingReviewer() {
   const calls = { n: 0 }
   const auto = new AutoReviewer({

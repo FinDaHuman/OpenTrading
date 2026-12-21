@@ -4,7 +4,7 @@ import type { Skill } from "./schema"
 
 const MAX_ENTRY_CHARS = 250
 
-/** Skills the model may see: every `requires_tools` entry matches some tool (see matchToolPattern). */
+/** Các skill mà model có thể thấy: mọi mục `requires_tools` đều khớp với một tool nào đó (xem matchToolPattern). */
 export function availableSkills(skills: Skill[], tools: ReadonlySet<string>) {
   return skills.filter((s) => (s.requires_tools ?? []).every((t) => tools.has(t) || matchToolPattern(t, tools).length > 0))
 }
@@ -17,8 +17,8 @@ function entry(skill: Skill, withDescription: boolean) {
 }
 
 /**
- * Catalog of model-invocable skills (`activation: auto`) within a token budget.
- * Over budget: shorten descriptions evenly, then fall back to names only.
+ * Danh mục các skill mà model có thể gọi (`activation: auto`) trong giới hạn ngân sách token.
+ * Vượt ngân sách: rút ngắn mô tả đều nhau, rồi fallback về chỉ còn tên.
  */
 export function renderCatalog(skills: Skill[], budgetTokens: number): { text: string; truncated: boolean } | undefined {
   const auto = skills.filter((s) => s.activation === "auto")
@@ -28,7 +28,7 @@ export function renderCatalog(skills: Skill[], budgetTokens: number): { text: st
   const full = [header, ...auto.map((s) => entry(s, true))].join("\n")
   if (estimateTokens(full) <= budgetTokens) return { text: full, truncated: false }
 
-  // Shrink every description to a common length that fits.
+  // Thu gọn mọi mô tả về một độ dài chung vừa đủ.
   const fixed = estimateTokens(header) + auto.length * 4
   const perEntry = Math.floor(((budgetTokens - fixed) * 4) / auto.length)
   if (perEntry >= 40) {
@@ -41,12 +41,12 @@ export function renderCatalog(skills: Skill[], budgetTokens: number): { text: st
   return { text: [header, ...auto.map((s) => entry(s, false))].join("\n"), truncated: true }
 }
 
-/** Lowercase, strip Vietnamese diacritics (including đ) so "phan bien" matches "phản biện". */
+/** Chuyển chữ thường, bỏ dấu tiếng Việt (kể cả đ) để "phan bien" khớp với "phản biện". */
 export function fold(text: string) {
   return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase()
 }
 
-/** Shared whole-word normalization for positive and negative keyword matches. */
+/** Chuẩn hóa nguyên từ dùng chung cho việc khớp từ khóa dương và từ khóa âm. */
 const keywordText = (text: string) => ` ${fold(text).replace(/[^\p{L}\p{N}+]+/gu, " ").trim()} `
 const hasKeyword = (text: string, keywords: string[]) => keywords.some((keyword) => {
   const key = keywordText(keyword).trim()
@@ -54,13 +54,13 @@ const hasKeyword = (text: string, keywords: string[]) => keywords.some((keyword)
 })
 const excluded = (text: string, skill: Skill) => hasKeyword(text, skill.triggers?.exclude_keywords ?? [])
 
-/** Pre-routing layer 1: skills whose trigger keywords appear in the user's message. */
+/** Tầng định tuyến trước 1: các skill có từ khóa kích hoạt xuất hiện trong message của người dùng. */
 export function matchTriggers(input: string, skills: Skill[]): Skill[] {
   const text = keywordText(input)
   return skills.filter((s) => s.activation !== "manual" && !excluded(text, s) && hasKeyword(text, s.triggers?.keywords ?? []))
 }
 
-/** Vietnamese function words (folded) that say nothing about which skill fits. */
+/** Các hư từ tiếng Việt (đã bỏ dấu) không nói lên được skill nào phù hợp. */
 const STOP_WORDS = new Set(
   "toi ban giup nhe vay khong co la cua va voi the nao gi cho duoc dang nay hay thi mot nhung cac de trong ra sao lai nhu khi neu se da con rat nhieu it hon nhat ve tu den o minh xem lam di oi a u nhi roi luon chi moi cai bao".split(
     " ",
@@ -72,14 +72,14 @@ const terms = (text: string) =>
     .filter((w) => w.length >= 2 && !STOP_WORDS.has(w))
 const pairs = (words: string[]) => words.slice(1).map((w, i) => `${words[i]} ${w}`)
 
-/** Soft routing only answers when the best skill scores this much… */
+/** Định tuyến mềm chỉ trả lời khi skill tốt nhất đạt được điểm này… */
 const SOFT_MIN_SCORE = 8
-/** …and beats the runner-up by this factor; otherwise the message is ambiguous. */
+/** …và hơn skill đứng thứ hai theo hệ số này; nếu không thì message là mơ hồ. */
 const SOFT_MARGIN = 1.5
 
 function skillIndex(skills: Skill[]) {
   const docs = skills.map((skill) => {
-    // Name, description, when_to_use and keywords only: the body made routing worse in the eval.
+    // Chỉ tên, description, when_to_use và keywords: phần thân làm việc định tuyến tệ hơn trong eval.
     const fields = [skill.name.replace(/-/g, " "), skill.match_text ?? skill.description, skill.when_to_use ?? "", ...(skill.triggers?.keywords ?? [])]
     return { skill, words: new Set(fields.flatMap(terms)), pairs: new Set(fields.flatMap((f) => pairs(terms(f)))) }
   })
@@ -93,15 +93,15 @@ function skillIndex(skills: Skill[]) {
 }
 
 /**
- * Pre-routing layer 2: the one skill whose name, description, when_to_use and keywords
- * share the most distinctive words and word pairs with the message (IDF-weighted), when
- * it clearly beats the runner-up. Catches phrasings no keyword lists ("đang ở pha nào",
- * "P/E là gì"); measured in test/routing-eval.test.ts.
+ * Tầng định tuyến trước 2: skill duy nhất có tên, description, when_to_use và keywords
+ * chung nhiều từ và cặp từ đặc trưng nhất với message (có trọng số IDF), khi
+ * nó vượt rõ ràng skill đứng thứ hai. Bắt được các cách diễn đạt mà không danh sách từ khóa nào có ("đang ở pha nào",
+ * "P/E là gì"); được đo trong test/routing-eval.test.ts.
  */
 export function matchSoft(input: string, skills: Skill[]): Skill | undefined {
   const candidates = skills.filter((s) => s.activation !== "manual")
   if (candidates.length === 0) return undefined
-  // Keep the original corpus for IDF: an exclusion must not rescore unrelated skills.
+  // Giữ corpus gốc cho IDF: một loại trừ không được chấm lại điểm các skill không liên quan.
   const index = skillIndex(candidates)
   const text = keywordText(input)
   const words = [...new Set(terms(input))]
@@ -119,7 +119,7 @@ export function matchSoft(input: string, skills: Skill[]): Skill | undefined {
   return best && best.score >= SOFT_MIN_SCORE && best.score >= SOFT_MARGIN * (next?.score ?? 0) ? best.skill : undefined
 }
 
-/** Skills to suggest for a message: every keyword hit, plus the soft match when there is one. */
+/** Các skill để gợi ý cho một message: mọi lần trúng từ khóa, cộng với kết quả khớp mềm nếu có. */
 export function suggestSkills(input: string, skills: Skill[]): Skill[] {
   const hits = matchTriggers(input, skills)
   const soft = matchSoft(input, skills)

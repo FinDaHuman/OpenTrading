@@ -3,8 +3,8 @@ import { readdir } from "node:fs/promises"
 import path from "node:path"
 
 /**
- * Write <dir>/SHA256SUMS for every opentrading-* archive in <dir>, in `sha256sum` format
- * ("<hex>  <name>"), which install.sh, install.ps1 and `opentrading update` check.
+ * Ghi <dir>/SHA256SUMS cho mọi archive opentrading-* trong <dir>, theo định dạng `sha256sum`
+ * ("<hex>  <name>"), là thứ mà install.sh, install.ps1 và `opentrading update` kiểm tra.
  * Cách chạy: bun scripts/checksums.ts dist/release
  */
 const dir = path.resolve(process.argv[2] ?? "dist/release")

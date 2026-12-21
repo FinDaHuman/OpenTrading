@@ -2,14 +2,14 @@ import { escapeMemoryText } from "../notebook/escape"
 import type { ConstraintLine, SourceFailure } from "./constraints"
 
 /**
- * Every text of the turn binding: the constraint block (same bytes for the main agent and every
- * sub-agent, same as the notebook used to send), the note to the model when the user ran without a
- * source, and what the user or the main agent is told when a turn is held.
+ * Mọi văn bản của phần binding lượt: khối ràng buộc (cùng byte cho agent chính và mọi
+ * sub-agent, giống như notebook từng gửi), ghi chú cho model khi người dùng chạy không có một
+ * nguồn, và những gì người dùng hoặc agent chính được báo khi một lượt bị giữ.
  */
 
 export type BoundSource = "profile" | "constraints"
 
-/** Why a turn was not sent. */
+/** Lý do một lượt không được gửi. */
 export type TurnHold =
   | { kind: "unreadable"; profile?: SourceFailure; constraints?: SourceFailure }
   | { kind: "too-large"; model: string }
@@ -17,15 +17,15 @@ export type TurnHold =
 export const CONSTRAINT_HEADING = "Ràng buộc của người dùng (người dùng tự ghi, luôn áp dụng):"
 
 /**
- * A heading, then one "- [#id · bản N] text" line per entry, escaped; nothing at all for no entry. The one
- * format of the constraint block and of the notebook's style list, so both read the same to the model.
+ * Một tiêu đề, rồi mỗi mục một dòng "- [#id · bản N] text", đã escape; không có gì cả khi không có mục nào. Đây là
+ * format duy nhất của khối ràng buộc và của danh sách phong cách trong notebook, để cả hai đọc giống nhau với model.
  */
 export function labelledList(heading: string, items: readonly ConstraintLine[]): string[] {
   if (items.length === 0) return []
   return [heading, ...items.map((c) => escapeMemoryText(`- [#${c.id} · bản ${c.version}] `, c.text))]
 }
 
-/** With no constraint there is no heading at all: an empty list could read as "the user set no limits". */
+/** Không có ràng buộc thì không có tiêu đề nào: danh sách rỗng có thể bị hiểu là "người dùng không đặt giới hạn". */
 export function renderConstraints(lines: readonly ConstraintLine[]): string | undefined {
   return lines.length === 0 ? undefined : labelledList(CONSTRAINT_HEADING, lines).join("\n")
 }
@@ -40,7 +40,7 @@ function sourceNames(sources: readonly BoundSource[]) {
   return { note: "Ràng buộc của người dùng", label: "ràng buộc" }
 }
 
-/** A fixed sentence from the code (not prompt content): the model must not read a missing source as "no limits". */
+/** Một câu cố định từ code (không phải nội dung prompt): model không được hiểu nguồn bị thiếu là "không có giới hạn". */
 export function unreadNote(sources: readonly BoundSource[]): string {
   return (
     `${sourceNames(sources).note} không nạp được ở lượt này; người dùng đã chọn chạy tiếp. ` +
@@ -52,7 +52,7 @@ export function waiveLabel(sources: readonly BoundSource[]): string {
   return `Chạy lượt này không có ${sourceNames(sources).label}`
 }
 
-/** /context: a source the next turn could not read; it would be held, not sent without it. */
+/** /context: một nguồn mà lượt tiếp theo không đọc được; lượt đó sẽ bị giữ, không gửi khi thiếu nó. */
 export function unreadableLine(source: BoundSource, reason: string): string {
   return `Không đọc được ${source === "profile" ? "hồ sơ nhà đầu tư" : "ràng buộc"} (${reason}); lượt sau sẽ bị hoãn.`
 }
@@ -61,7 +61,7 @@ export function stillApplyLine(count: number): string {
   return `${count} ràng buộc vẫn áp dụng khi tắt Sổ ghi nhớ. Bật Sổ ghi nhớ để xem, sửa hoặc xoá.`
 }
 
-/** A lasting store error gets a way out; the app itself never deletes or repairs the file. */
+/** Lỗi kho dữ liệu kéo dài thì được chỉ cách thoát; bản thân ứng dụng không bao giờ xóa hay sửa file. */
 function wayOut(failure: SourceFailure | undefined): string[] {
   if (!failure?.lasting) return []
   const move = "nếu không cần các ràng buộc trong kho này nữa, chuyển file trên ra chỗ khác."
@@ -79,7 +79,7 @@ export function holdMessage(hold: TurnHold, role: "main" | "subagent"): string {
           "Chọn model có ngữ cảnh lớn hơn cho loại agent này."
   }
   if (role === "subagent") {
-    // A sub-agent never reads the profile; its result goes to the main agent, not to the user's screen.
+    // Sub-agent không bao giờ đọc hồ sơ; kết quả của nó đi tới agent chính, không tới màn hình người dùng.
     const reason = hold.constraints?.reason ?? hold.profile?.reason ?? "lỗi không rõ"
     return `Agent con không chạy: không đọc được ràng buộc của người dùng (${reason}).`
   }

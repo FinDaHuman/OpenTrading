@@ -7,8 +7,8 @@ import { useKeys } from "./ui/keys"
 import { pad, truncate, width as cells } from "./ui/text"
 
 /**
- * "?" on an empty prompt: the keys at a glance, in three columns (Claude Code's
- * PromptInputHelpMenu). Any key closes it; a typed character goes on into the prompt.
+ * "?" trên prompt trống: các phím trong nháy mắt, chia ba cột (PromptInputHelpMenu của
+ * Claude Code). Phím bất kỳ sẽ đóng nó; ký tự đã gõ tiếp tục đi vào prompt.
  */
 
 const PASTE_IMAGE = process.platform === "win32" ? "alt+v" : "ctrl+v"

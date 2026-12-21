@@ -7,11 +7,11 @@ import pkg from "../package.json"
 import { TARGETS, targetName, type Target } from "./targets"
 
 /**
- * Build standalone binaries (Bun runtime inside, nothing else to install) into
+ * Build các binary độc lập (có sẵn Bun runtime bên trong, không cần cài gì thêm) vào
  * dist/opentrading-<os>-<arch>[-baseline]/bin/opentrading[.exe].
  * Cách chạy: bun run build [--single | --targets linux-x64,linux-arm64]
- *   --single: only this machine's platform; --targets: those (release.yml splits them per runner).
- * The binary for this machine's platform is smoke-tested (--version, --self-check).
+ *   --single: chỉ nền tảng của máy này; --targets: các nền tảng đó (release.yml chia chúng theo từng runner).
+ * Binary cho nền tảng của máy này được smoke test (--version, --self-check).
  */
 
 const root = path.resolve(import.meta.dir, "..")
@@ -25,8 +25,8 @@ const targets = single ? TARGETS.filter(isHost) : only ? TARGETS.filter((t) => o
 if (only && targets.length !== only.length) throw new Error(`Unknown target in ${only.join(",")}; known: ${TARGETS.map(targetName).join(", ")}`)
 if (targets.length === 0) throw new Error(`No build target for ${process.platform}-${process.arch}`)
 
-// Files read at run time (skills, agents, prompts, market calendar) go inside the binary;
-// src/core/bundle.ts writes them out once per version. Tracked files only: no local leftovers.
+// Các file được đọc lúc chạy (skills, agents, prompts, lịch thị trường) được đóng vào trong binary;
+// src/core/bundle.ts ghi chúng ra một lần cho mỗi phiên bản. Chỉ lấy file được git theo dõi: không lẫn đồ thừa ở máy.
 const listed = Bun.spawnSync(["git", "ls-files", "-z", "skills", "agents", "prompts", "market"], { cwd: root, stdout: "pipe" })
 if (!listed.success) throw new Error("git ls-files failed")
 const files = listed.stdout.toString().split("\0").filter(Boolean).sort()
@@ -37,14 +37,14 @@ for (const file of files) {
   assets[file] = text
   hash.update(file).update("\0").update(text).update("\0")
 }
-// OPENTRADING_BUILD_VERSION: CI builds a "next" version to exercise `opentrading update` end to end.
+// OPENTRADING_BUILD_VERSION: CI build một phiên bản "next" để chạy thử `opentrading update` từ đầu đến cuối.
 const version = process.env.OPENTRADING_BUILD_VERSION ?? pkg.version
 const assetsId = `${version}-${hash.digest("hex").slice(0, 8)}`
 
 const commit = Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"], { cwd: root, stdout: "pipe" }).stdout.toString().trim()
 
 if (!single) {
-  // OpenTUI's native library comes as one optional package per platform; fetch them all.
+  // Thư viện native của OpenTUI đi kèm dưới dạng một package optional cho mỗi nền tảng; tải về tất cả.
   const install = Bun.spawnSync([process.execPath, "install", "--os=*", "--cpu=*", `@opentui/core@${pkg.dependencies["@opentui/core"]}`], { cwd: root, stdout: "inherit", stderr: "inherit" })
   if (!install.success) throw new Error("bun install of every @opentui/core native package failed")
 }
@@ -63,8 +63,8 @@ for (const target of targets) {
     entrypoints: ["./src/index.tsx", workerFile],
     files: { [workerFile]: worker },
     plugins: [createSolidTransformPlugin()],
-    // OpenTUI loads these only when OPENTUI_LIBC=musl; our Linux binaries target glibc, and
-    // `bun install` skips musl packages on a glibc runner, so they would not resolve.
+    // OpenTUI chỉ nạp các package này khi OPENTUI_LIBC=musl; binary Linux của ta nhắm tới glibc, và
+    // `bun install` bỏ qua các package musl trên runner glibc, nên chúng sẽ không resolve được.
     external: ["@opentui/core-linux-x64-musl", "@opentui/core-linux-arm64-musl"],
     conditions: ["bun", "node"],
     format: "esm",
@@ -72,7 +72,7 @@ for (const target of targets) {
     splitting: true,
     root,
     compile: {
-      // A folder's own bunfig.toml (preload = code) or .env must never reach the binary.
+      // bunfig.toml riêng của một thư mục (preload = code) hoặc .env không bao giờ được lọt vào binary.
       autoloadBunfig: false,
       autoloadDotenv: false,
       target: `bun-${targetName(target)}` as Bun.Build.CompileTarget,
@@ -108,9 +108,9 @@ for (const target of targets) {
 }
 
 /**
- * Download another platform's Bun runtime with the CLI first. Bun 1.3.14's Bun.build fails on
- * Windows with "Failed to extract executable" when it has to fetch one itself; once the CLI has
- * cached it, Bun.build uses the cache.
+ * Tải Bun runtime của nền tảng khác bằng CLI trước. Bun.build của Bun 1.3.14 bị lỗi trên
+ * Windows với "Failed to extract executable" khi phải tự tải runtime; khi CLI đã
+ * cache sẵn, Bun.build sẽ dùng cache đó.
  */
 async function fetchRuntime(target: Target) {
   const dir = path.join(root, "dist", ".runtime-probe")

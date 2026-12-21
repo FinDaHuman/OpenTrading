@@ -3,12 +3,12 @@ import path from "node:path"
 import { loadConfig, saveConfig } from "../config"
 
 /**
- * The legacy memory ("Memory cũ", provider "file": a model tool that proposed memories and a hook that saved
- * "Ghi nhớ: …") was removed in spec 007. A config still naming it is read as the notebook everywhere
- * (memoryChoiceOf); the TUI calls this once at startup to write "notebook" back and say so, in one step, so
- * the notice shows exactly once. The old files are never touched.
+ * Memory cũ ("Memory cũ", provider "file": một tool của model đề xuất ghi nhớ và một hook lưu
+ * "Ghi nhớ: …") đã bị gỡ trong spec 007. Config vẫn còn ghi tên nó được đọc là notebook ở mọi nơi
+ * (memoryChoiceOf); TUI gọi hàm này một lần lúc khởi động để ghi "notebook" trở lại và báo điều đó, trong một bước, để
+ * thông báo hiện đúng một lần. Các file cũ không bao giờ bị động tới.
  *
- * Returns the notice, or undefined when there was nothing to move.
+ * Trả về thông báo, hoặc undefined khi không có gì để chuyển.
  */
 export async function migrateLegacyMemory(home: string): Promise<string | undefined> {
   if ((await loadConfig()).memory?.provider !== "file") return undefined

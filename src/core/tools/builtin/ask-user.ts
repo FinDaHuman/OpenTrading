@@ -29,9 +29,9 @@ export const AskUserInput = z
 type Input = z.infer<typeof AskUserInput>
 
 /**
- * `ask_user`: the model asks the user 1–4 multiple-choice questions. The wait happens in
- * `prepare` (before the tool's timer and lock), so thinking time never times the tool out
- * and never blocks other tools; `execute` only formats the answers.
+ * `ask_user`: model hỏi người dùng 1–4 câu hỏi trắc nghiệm. Việc chờ diễn ra trong
+ * `prepare` (trước bộ đếm thời gian và lock của tool), nên thời gian suy nghĩ không bao giờ làm tool bị timeout
+ * và không bao giờ chặn các tool khác; `execute` chỉ định dạng các câu trả lời.
  */
 export function askUserTool(broker: AskBroker): ToolDef<Input> {
   return {

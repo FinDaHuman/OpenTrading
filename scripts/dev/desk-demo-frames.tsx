@@ -1,10 +1,10 @@
 /**
- * The desk demo without a terminal: drives the real App headless and writes text frames of
- * the approval card, the live card, the finished run and /desk to `<out>/*.txt`.
+ * Bản demo desk không cần terminal: điều khiển App thật ở chế độ headless và ghi các khung text của
+ * thẻ phê duyệt, thẻ live, lần chạy đã xong và /desk vào `<out>/*.txt`.
  *
  *   bun scripts/dev/desk-demo-frames.tsx <out-dir> [--medium]
  *
- * --medium picks the medium size on the approval card (more agents, a refute phase).
+ * --medium chọn quy mô medium trên thẻ phê duyệt (nhiều agent hơn, có pha refute).
  */
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import os from "node:os"
@@ -57,7 +57,7 @@ await until(() => Boolean(state.deskApproval), 20_000)
 await save("1-approval")
 await sleep(500)
 if (process.argv.includes("--medium")) {
-  // The card opens on "Chạy"; size is two rows up.
+  // Thẻ mở ra ở "Chạy"; mục quy mô nằm cao hơn hai dòng.
   setup.mockInput.pressArrow("up")
   setup.mockInput.pressArrow("up")
   setup.mockInput.pressArrow("right")
@@ -70,7 +70,7 @@ await until(() => !state.deskApproval, 10_000)
 await until(() => Object.values(state.deskRuns).some((r) => r.agents.some((a) => a.status === "running")))
 await sleep(2500)
 await save("2-running")
-// A later phase at work (the refute phase at medium), else whatever is running.
+// Một pha sau đang chạy (pha refute ở quy mô medium), nếu không thì bất kỳ pha nào đang chạy.
 await until(() => Object.values(state.deskRuns).some((r) => r.status === "running" && r.agents.some((a) => a.status === "running" && a.phase !== r.phases[0]?.title)), 240_000).catch(() => {})
 await save("3-later")
 setup.mockInput.typeText("/desk")

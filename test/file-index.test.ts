@@ -23,7 +23,7 @@ const git = (cwd: string, ...args: string[]) => Bun.spawnSync(["git", ...args], 
 
 beforeAll(async () => {
   base = await mkdtemp(path.join(os.tmpdir(), "ot-file-index-"))
-  // The plain (non-git) tree several tests read: made here, not by whichever test ran first.
+  // Cây thư mục thường (không phải git) mà nhiều test đọc: được tạo ở đây, không phải bởi test nào chạy trước.
   await tree(path.join(base, "plain"))
 })
 afterAll(async () => {
@@ -40,14 +40,14 @@ describe("indexFiles", () => {
     const { paths } = await indexFiles(root)
     const rels = paths.map((p) => p.rel)
     expect(rels).toContain("README.md")
-    // Untracked, and with a Vietnamese name (git would quote it without -z).
+    // Chưa được track, và có tên tiếng Việt (git sẽ đặt nó trong dấu ngoặc kép nếu không có -z).
     expect(rels).toContain("báo-cáo.md")
     expect(rels).toContain("src/tui/transcript.tsx")
-    // Folders come from the file paths.
+    // Các thư mục được suy ra từ đường dẫn file.
     expect(rels).toContain("src/")
     expect(rels).toContain("src/tui/")
     expect(rels.some((r) => r.startsWith("node_modules") || r.startsWith("build"))).toBe(false)
-    // Key files are never offered.
+    // Các key file không bao giờ được gợi ý.
     expect(rels).not.toContain(".env")
   })
 
@@ -108,16 +108,16 @@ test("#345: @ finds files in /add-dir folders too, by absolute path; a root adde
   expect(await index.refresh()).toBe(true)
   const hit = matchPaths(index.current(), "fpt", 10)
   expect(hit.map((p) => p.rel)).toEqual([`${extra.split(path.sep).join("/")}/du-lieu-fpt.csv`])
-  // The first root keeps its relative paths.
+  // Root đầu tiên giữ các đường dẫn tương đối của nó.
   expect(matchPaths(index.current(), "bao-cao", 10).map((p) => p.rel)).toEqual(["bao-cao.md"])
-  // Same build, same array: no remapping on every key press.
-  expect(index.current()).not.toBe(index.current()) // concatenated per call…
-  expect(index.current()[1]).toBe(index.current()[1]) // …but extra entries are cached
-  // Its folder lists by its absolute path, as typed after @ (either slash).
+  // Cùng bản build, cùng mảng: không ánh xạ lại mỗi lần nhấn phím.
+  expect(index.current()).not.toBe(index.current()) // được nối lại mỗi lần gọi…
+  expect(index.current()[1]).toBe(index.current()[1]) // …nhưng các mục thêm vào được cache
+  // Thư mục của nó được liệt kê theo đường dẫn tuyệt đối, như khi gõ sau @ (dấu gạch chéo nào cũng được).
   const abs = extra.split(path.sep).join("/")
   expect(matchPaths(index.current(), `${abs}/`, 10).map((p) => p.rel)).toEqual([`${abs}/du-lieu-fpt.csv`])
   expect(matchPaths(index.current(), `${extra}${path.sep}`, 10).map((p) => p.rel)).toEqual([`${abs}/du-lieu-fpt.csv`])
-  // A query matches what is under the root, never the root's own path (every file there would).
+  // Một truy vấn khớp với những gì nằm dưới root, không bao giờ khớp đường dẫn của chính root (vì mọi file ở đó đều sẽ khớp).
   expect(matchPaths(index.current(), "ot-idx-extra", 10)).toEqual([])
   expect(matchPaths(index.current(), "src/", 10)).toEqual([])
   roots.pop()

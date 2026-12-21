@@ -3,31 +3,31 @@ import path from "node:path"
 import type { Scratchpad } from "./scratch"
 
 /**
- * Size and age of the scratchpad folders (scratch.ts). Claude Code never cleans its temp
- * folders, so they grow without bound; here old sessions go after `keepDays` and the user
- * hears when the project's folders pass a size.
+ * Kích thước và tuổi của các thư mục scratchpad (scratch.ts). Claude Code không bao giờ dọn các thư mục temp
+ * của nó, nên chúng phình ra không giới hạn; ở đây các session cũ bị xoá sau `keepDays` và người dùng
+ * được báo khi các thư mục của project vượt quá một kích thước.
  *
- * Every walk uses lstat and never enters a link: a junction in a session folder may point at
- * home, and neither counting nor deleting may follow it.
+ * Mọi lần duyệt đều dùng lstat và không bao giờ đi vào link: một junction trong thư mục session có thể trỏ về
+ * home, và cả việc đếm lẫn việc xoá đều không được đi theo nó.
  */
 
 export const SCRATCH_KEEP_DAYS = 30
 export const SCRATCH_WARN_MB = 1024
-/** At most one size walk this often (it runs in the background, after a turn starts). */
+/** Tối đa một lần duyệt kích thước trong khoảng thời gian này (nó chạy ở nền, sau khi một lượt bắt đầu). */
 export const SCAN_INTERVAL_MS = 30 * 60_000
-/** Entries one walk looks at; past that the size is "at least". */
+/** Số entry một lần duyệt xem xét; vượt quá thì kích thước là "ít nhất". */
 const MAX_ENTRIES = 50_000
 
 export interface TreeSize {
   bytes: number
   files: number
-  /** Newest mtime seen (files and folders), ms. */
+  /** mtime mới nhất thấy được (file và thư mục), ms. */
   newest: number
-  /** Stopped at MAX_ENTRIES: the numbers are a lower bound. */
+  /** Dừng ở MAX_ENTRIES: các con số là cận dưới. */
   partial: boolean
 }
 
-/** Bytes, files and newest mtime under `dir`, links not followed; zeros when it is missing. */
+/** Số byte, số file và mtime mới nhất dưới `dir`, không đi theo link; bằng 0 khi thư mục không tồn tại. */
 export async function treeSize(dir: string, maxEntries = MAX_ENTRIES): Promise<TreeSize> {
   const size: TreeSize = { bytes: 0, files: 0, newest: 0, partial: false }
   const stack = [dir]
@@ -54,13 +54,13 @@ export async function treeSize(dir: string, maxEntries = MAX_ENTRIES): Promise<T
     try {
       for (const name of await readdir(current)) stack.push(path.join(current, name))
     } catch {
-      // unreadable: count what we can
+      // không đọc được: đếm những gì có thể
     }
   }
   return size
 }
 
-/** Delete `p`; a link is removed as a link, its target untouched (a junction too). */
+/** Xoá `p`; một link bị xoá như một link, đích của nó không bị đụng tới (junction cũng vậy). */
 export async function removeTree(p: string): Promise<void> {
   let info
   try {
@@ -69,7 +69,7 @@ export async function removeTree(p: string): Promise<void> {
     return
   }
   if (info.isSymbolicLink()) {
-    // Windows: a directory link or junction goes with rmdir, a file link with unlink.
+    // Windows: link thư mục hoặc junction xoá bằng rmdir, link file xoá bằng unlink.
     await unlink(p).catch(() => rmdir(p))
     return
   }
@@ -78,7 +78,7 @@ export async function removeTree(p: string): Promise<void> {
   await rmdir(p)
 }
 
-/** A real folder of ours (POSIX: owned by this user), never a link. */
+/** Một thư mục thật của chúng ta (POSIX: thuộc sở hữu của người dùng này), không bao giờ là link. */
 async function ownedDir(p: string): Promise<boolean> {
   try {
     const info = await lstat(p)
@@ -97,9 +97,9 @@ async function children(dir: string): Promise<string[]> {
 }
 
 /**
- * Delete session folders untouched for `days` (newest mtime anywhere inside), in every
- * project under `base`, then the projects left empty. `skip`: folders kept anyway (this
- * session). A walk that hit the entry limit keeps its folder: its newest file may be unseen.
+ * Xoá các thư mục session không bị đụng tới trong `days` ngày (mtime mới nhất ở bất kỳ đâu bên trong), trong mọi
+ * project dưới `base`, rồi xoá các project còn trống. `skip`: các thư mục vẫn được giữ lại (session
+ * hiện tại). Lần duyệt chạm giới hạn entry sẽ giữ thư mục của nó: file mới nhất có thể chưa được thấy.
  */
 export async function pruneScratch(base: string, days = SCRATCH_KEEP_DAYS, opts: { now?: number; skip?: string[] } = {}): Promise<number> {
   const now = opts.now ?? Date.now()
@@ -116,7 +116,7 @@ export async function pruneScratch(base: string, days = SCRATCH_KEEP_DAYS, opts:
         await removeTree(session)
         removed++
       } catch {
-        // in use by another process
+        // đang được tiến trình khác sử dụng
       }
     }
     if ((await children(project)).length === 0) await rmdir(project).catch(() => {})
@@ -124,12 +124,12 @@ export async function pruneScratch(base: string, days = SCRATCH_KEEP_DAYS, opts:
   return removed
 }
 
-/** Another OpenTrading window in the same folder may be using a session folder changed this recently. */
+/** Một cửa sổ OpenTrading khác trong cùng thư mục có thể đang dùng thư mục session thay đổi gần đây như thế này. */
 export const CLEAR_SPARE_MS = 60 * 60_000
 
 /**
- * /scratch clear: delete the project's other session folders not changed in the last hour
- * (another window in the same folder may be live); `current` also deletes this session's.
+ * /scratch clear: xoá các thư mục session khác của project không thay đổi trong giờ vừa qua
+ * (một cửa sổ khác trong cùng thư mục có thể đang chạy); `current` xoá luôn cả thư mục của session này.
  */
 export async function clearScratch(pad: Scratchpad, opts: { current?: boolean; now?: number } = {}): Promise<{ removed: number; spared: number }> {
   const now = opts.now ?? Date.now()
@@ -157,7 +157,7 @@ export async function clearScratch(pad: Scratchpad, opts: { current?: boolean; n
   return { removed, spared }
 }
 
-/** "820 MB", "1,3 GB" (Vietnamese decimal comma). */
+/** "820 MB", "1,3 GB" (dấu phẩy thập phân kiểu Việt Nam). */
 export function formatSize(bytes: number): string {
   const mb = bytes / 1024 / 1024
   if (mb < 1) return `${Math.max(0, Math.round(bytes / 1024))} KB`
@@ -168,11 +168,11 @@ export function formatSize(bytes: number): string {
 export interface ScratchUsage {
   project: TreeSize
   session: TreeSize
-  /** Session folders in the project. */
+  /** Các thư mục session trong project. */
   sessions: number
 }
 
-/** The project's folders and this session's, for /scratch and the size warning. */
+/** Các thư mục của project và của session này, cho /scratch và cảnh báo kích thước. */
 export async function scratchUsage(pad: Scratchpad): Promise<ScratchUsage> {
   const dir = pad.dir()
   const [project, session, sessions] = await Promise.all([
@@ -184,9 +184,9 @@ export async function scratchUsage(pad: Scratchpad): Promise<ScratchUsage> {
 }
 
 /**
- * The size warning under an answer: a background walk when a turn starts (at most once per
- * SCAN_INTERVAL_MS), read when the turn ends. Each step of `warnBytes` is reported once
- * (1 GB, then 2 GB…); dropping below the first step resets it.
+ * Cảnh báo kích thước dưới câu trả lời: một lần duyệt ở nền khi một lượt bắt đầu (tối đa một lần mỗi
+ * SCAN_INTERVAL_MS), được đọc khi lượt kết thúc. Mỗi bậc của `warnBytes` được báo một lần
+ * (1 GB, rồi 2 GB…); giảm xuống dưới bậc đầu tiên thì reset lại.
  */
 export class ScratchMonitor {
   private lastStart = Number.NEGATIVE_INFINITY
@@ -202,7 +202,7 @@ export class ScratchMonitor {
     },
   ) {}
 
-  /** A turn started: walk the folders in the background if the last walk is old enough. */
+  /** Một lượt đã bắt đầu: duyệt các thư mục ở nền nếu lần duyệt trước đã đủ cũ. */
   start(): void {
     const now = this.opts.now?.() ?? Date.now()
     if (!this.pad.active || this.pending || now - this.lastStart < (this.opts.intervalMs ?? SCAN_INTERVAL_MS)) return
@@ -216,12 +216,12 @@ export class ScratchMonitor {
       .finally(() => (this.pending = undefined))
   }
 
-  /** Wait for a walk in flight (tests). */
+  /** Chờ một lần duyệt đang chạy (cho test). */
   async settled(): Promise<void> {
     await this.pending
   }
 
-  /** The warning to show under this turn's answer, once per step crossed; undefined otherwise. */
+  /** Cảnh báo hiển thị dưới câu trả lời của lượt này, một lần cho mỗi bậc vượt qua; nếu không thì undefined. */
   takeWarning(): string | undefined {
     const usage = this.latest
     if (!usage) return undefined

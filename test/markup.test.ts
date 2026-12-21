@@ -10,7 +10,7 @@ import { NOTICE_TAG } from "../src/core/subagents/notification"
 import { META_TAG } from "../src/core/subagents/result"
 import { MENTION_TAG } from "../src/core/mentions"
 
-/** Every way of cutting `text` into two or three chunks gives what the whole text gives. */
+/** Mọi cách cắt `text` thành hai hoặc ba mẩu đều cho ra kết quả giống như toàn bộ văn bản. */
 function streamed(text: string, cuts: number[]) {
   const f = markupStreamFilter()
   let out = ""
@@ -31,7 +31,7 @@ function expectStreamAgrees(text: string) {
   }
 }
 
-// --- Real samples (13/11 eval m6, 08/11 40a, stored sessions) ---
+// --- Mẫu thật (eval m6 13/11, 40a 08/11, các session đã lưu) ---
 
 const M6 =
   "<nhac_nho>\nViệc cần làm: Lấy giá đóng cửa HPG ngày 31/10/2026 và 30/09/2026. Sau đó trả lời câu hỏi của người dùng.\n</nhac_nho>\n<nhac_nho>\nDanh sách việc của bạn:\n- [in_progress] Lấy giá đóng cửa HPG ngày 31/10/2026 và 30/09/2026\n- [pending] Tính % thay đổi và tổng tiền mua 1.500 cổ phiếu\n</nhac_nho>"
@@ -57,11 +57,11 @@ test("fake tool calls in Hermes/Qwen/GLM form go, stray closing tags too", () =>
   expect(stripMarkup("T the the réforme\n</parameter>\n>\n</function>\n").text).toBe("T the the réforme\n>")
 })
 
-// --- DeepSeek DSML (issue #268 bug 2, issue #278 R2): the bar is U+FF5C, a space may follow it ---
+// --- DeepSeek DSML (issue #268 bug 2, issue #278 R2): thanh dọc là U+FF5C, có thể có dấu cách theo sau ---
 
 const DSML_268 =
   'Kết quả:\n<｜DSML｜function_calls>\n<｜DSML｜invoke name="calculate">\n<｜DSML｜parameter name="expression" string="true">1+2</｜DSML｜parameter>\n</｜DSML｜invoke>\n</｜DSML｜function_calls>'
-/** The final text of trial c1-chg-402, cut where the benchmark cut it. */
+/** Văn bản cuối của lần thử c1-chg-402, bị cắt tại chỗ benchmark đã cắt. */
 const DSML_278 =
   '<｜DSML｜ calls>\n<｜DSML｜ invoke name="calculate">\n<｜DSML｜ parameter name="expression" string="true">(52.7 - 58.2) * 1000</｜DSML｜ parameter>\n'
 
@@ -69,9 +69,9 @@ test("a DeepSeek DSML tool call goes, closed or cut, with or without the space",
   expect(stripMarkup(DSML_268)).toEqual({ text: "Kết quả:", tags: ["dsml"] })
   expect(stripMarkup(DSML_278)).toEqual({ text: "", tags: ["dsml"] })
   expect(isEmptyAnswer(DSML_278)).toBe(true)
-  // Opened mid-sentence and never closed: still a call, no prose names such a tag.
+  // Mở ra giữa câu và không bao giờ đóng lại: vẫn là một lệnh gọi, không có văn xuôi nào gọi tên một tag như thế.
   expect(stripMarkup('Để tính: <｜DSML｜ invoke name="shell"> python3 -c "print(1)"').text).toBe("Để tính:")
-  // What is left of a call: closing tags alone, and the ASCII bar.
+  // Phần còn lại của một lệnh gọi: chỉ các tag đóng, và thanh dọc ASCII.
   expect(stripMarkup("Xong.\n</｜DSML｜ parameter>\n</｜DSML｜ invoke>").text).toBe("Xong.")
   expect(stripMarkup('<|DSML|invoke name="shell">x</|DSML|invoke>FPT tăng.').text).toBe("FPT tăng.")
   expect(stripMarkup("Thẻ `<｜DSML｜ invoke>` là cú pháp của DeepSeek.").tags).toEqual([])
@@ -143,7 +143,7 @@ test("a memory card block is left for the card filter, whatever its body looks l
   }
 })
 
-// --- The tag lists stay in step with what the harness sends ---
+// --- Danh sách tag luôn khớp với những gì harness gửi ---
 
 test("HARNESS_TAGS holds every tag the harness emits and every tag in prompts/", () => {
   const listed = new Set<string>(HARNESS_TAGS)
@@ -153,6 +153,6 @@ test("HARNESS_TAGS holds every tag the harness emits and every tag in prompts/",
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
     for (const m of readFileSync(path.join(dir, file), "utf8").matchAll(/<([a-z][a-z_]{2,30})>/g)) expect(listed.has(m[1]!)).toBe(true)
   }
-  // The memory card is an answer part (cards/stream.ts), never markup.
+  // Thẻ memory là một phần của câu trả lời (cards/stream.ts), không bao giờ là markup.
   expect([...HARNESS_TAGS, ...CALL_TAGS, ...NOTE_TAGS]).not.toContain("the_goi_y")
 })

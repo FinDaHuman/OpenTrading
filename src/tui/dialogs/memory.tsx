@@ -18,17 +18,17 @@ const TABS: readonly MemoryTab[] = ["cards", "notebook", "settings"]
 const TAB_HINT = "←/→ đổi tab · esc đóng"
 
 /**
- * /memory, Claude Code's Settings style: three tabs on one row.
- *   Gợi ý       the suggestion cards still waiting (spec 007): enter opens the form filled in, x dismisses;
- *   Sổ ghi nhớ  the notebook itself (notebook.tsx);
- *   Cài đặt     memory on or off and the suggestion-card switch (also in /config › Memory).
- * It opens on Gợi ý while a card waits, else on Sổ ghi nhớ (app.tsx). ←/→ and tab/shift+tab switch tabs from
- * a list; never while an entry is open or a delete or a state change is being confirmed.
+  * /memory, theo phong cách Settings của Claude Code: ba tab trên một hàng.
+  *   Gợi ý       các thẻ gợi ý vẫn đang chờ (spec 007): enter mở form đã điền sẵn, x để bỏ qua;
+  *   Sổ ghi nhớ  chính notebook (notebook.tsx);
+  *   Cài đặt     memory bật hoặc tắt và công tắc thẻ gợi ý (cũng có trong /config › Memory).
+  * Nó mở ở Gợi ý khi có thẻ đang chờ, nếu không thì ở Sổ ghi nhớ (app.tsx). ←/→ và tab/shift+tab chuyển tab từ
+  * một danh sách; không bao giờ khi một mục đang mở hoặc đang xác nhận xoá hay đổi trạng thái.
  */
 export function MemoryDialog(props: { runtime: Runtime }) {
-  // A tab with a view of its own open (an entry, a confirmation) keeps the keys.
+  // Một tab đang mở view riêng (một mục, một xác nhận) giữ lại các phím.
   const [locked, setLocked] = createSignal(false)
-  // The runtime's memory is replaced in place by the Cài đặt tab: `changed` makes the tabs read it again.
+  // Memory của runtime được tab Cài đặt thay tại chỗ: `changed` khiến các tab đọc lại nó.
   const [changed, setChanged] = createSignal(0)
   const admin = createMemo(() => (changed(), notebookAdmin(props.runtime.memory)))
 
@@ -46,11 +46,11 @@ export function MemoryDialog(props: { runtime: Runtime }) {
     if (evt.eventType === "release" || locked() || evt.ctrl || evt.meta) return
     const to = nextTab(TABS, state.memoryTab, evt)
     if (to) {
-      // The list's filter must not move its cursor or take the tab.
+      // Bộ lọc của danh sách không được di chuyển con trỏ của nó hay chiếm phím tab.
       evt.preventDefault()
       return setState("memoryTab", to)
     }
-    // The notebook tab answers Esc itself (it also closes an open entry).
+    // Tab notebook tự trả lời Esc (nó cũng đóng một mục đang mở).
     if (evt.name === "escape" && state.memoryTab !== "notebook") closeDialog()
   })
 
@@ -87,14 +87,14 @@ function NotebookOff(props: { header: JSX.Element }) {
   )
 }
 
-/** The pending cards, oldest first; the highlighted one shows what the user said. */
+/** Các thẻ đang chờ, cũ nhất trước; thẻ đang được tô sáng hiển thị điều người dùng đã nói. */
 function CardsTab(props: { runtime: Runtime; header: JSX.Element }) {
   const dims = useTerminalDimensions()
   const cards = () => pendingCards()
   const [index, setIndex] = createSignal(0)
-  // A dismissed or saved card leaves the list: the highlight stays in range.
+  // Một thẻ đã bỏ qua hoặc đã lưu rời khỏi danh sách: vùng tô sáng vẫn nằm trong phạm vi.
   const at = () => Math.min(index(), Math.max(0, cards().length - 1))
-  // Enter right after /memory was typed belongs to the prompt.
+  // Enter ngay sau khi gõ /memory thuộc về prompt.
   const inGrace = enterGrace()
 
   useKeys((evt) => {
@@ -106,7 +106,7 @@ function CardsTab(props: { runtime: Runtime; header: JSX.Element }) {
     else if (evt.name === "down") setIndex((at() + 1) % list.length)
     else if (evt.name === "return") {
       if (inGrace()) return
-      // The form's first field takes focus under this key press: it must not also get the Enter.
+      // Trường đầu tiên của form nhận focus dưới lần bấm phím này: nó không được nhận luôn cả Enter.
       evt.preventDefault()
       openCard(props.runtime.memory, card.id)
     } else if (evt.name === "x" && !evt.ctrl && !evt.meta) dismissCard(card.id)

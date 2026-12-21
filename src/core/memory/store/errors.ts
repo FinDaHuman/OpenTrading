@@ -1,7 +1,7 @@
 /**
- * The one place SQLite errors become memory-store errors. Callers (the /memory UI in a later
- * spec) switch on `kind`; `message` is Vietnamese. A message may quote user text only after it
- * passed the input checks (text.ts), which refuse secrets; anything unchecked is never quoted.
+ * Nơi duy nhất lỗi SQLite trở thành lỗi memory-store. Nơi gọi (UI /memory trong một spec
+ * sau) switch theo `kind`; `message` là tiếng Việt. Một message chỉ được trích văn bản người dùng sau khi nó
+ * đã qua các bước kiểm tra đầu vào (text.ts), vốn từ chối bí mật; thứ chưa kiểm tra thì không bao giờ được trích.
  */
 
 export type MemoryStoreErrorKind =
@@ -25,7 +25,7 @@ export class MemoryStoreError extends Error {
   constructor(
     readonly kind: MemoryStoreErrorKind,
     message: string,
-    /** The current record on a conflict, so the form can show a diff. */
+    /** Bản ghi hiện tại khi có conflict, để form có thể hiển thị diff. */
     readonly current?: unknown,
   ) {
     super(message)
@@ -45,7 +45,7 @@ const busy = () =>
 const corrupt = (error: unknown) =>
   new MemoryStoreError("corrupt", `Dữ liệu trong kho memory bị hỏng: ${detail(error)}`)
 
-/** An error while opening, checking or migrating the store file. */
+/** Lỗi khi mở, kiểm tra hoặc migrate file store. */
 export function openError(error: unknown, file: string): MemoryStoreError {
   if (error instanceof MemoryStoreError) return error
   const code = sqliteCode(error)
@@ -60,12 +60,12 @@ export function openError(error: unknown, file: string): MemoryStoreError {
   return new MemoryStoreError("open_failed", `Không mở được kho memory ${file}: ${detail(error)}`)
 }
 
-/** An error inside a read or a write transaction. */
+/** Lỗi bên trong một transaction đọc hoặc ghi. */
 export function storeError(error: unknown): MemoryStoreError {
   if (error instanceof MemoryStoreError) return error
   const code = sqliteCode(error)
   if (isBusy(code)) return busy()
-  // A list column that does not parse was damaged outside the store: say so, never read it as empty.
+  // Cột danh sách không parse được là đã bị hỏng từ bên ngoài store: nói rõ ra, không bao giờ đọc nó như rỗng.
   if (isCorrupt(code) || code === "SQLITE_NOTADB" || error instanceof SyntaxError) return corrupt(error)
   return new MemoryStoreError("write_failed", `Kho memory báo lỗi: ${detail(error)}`)
 }

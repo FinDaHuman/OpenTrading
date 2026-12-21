@@ -1,28 +1,28 @@
 version: 2
 updates:
-  # The app is TypeScript on Bun (bun.lock); the old pip entry pointed at nothing.
+  # Ứng dụng viết bằng TypeScript chạy trên Bun (bun.lock); mục pip cũ không trỏ tới gì cả.
   - package-ecosystem: bun
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
-      # Every @ai-sdk/* package pins its own @ai-sdk/provider; bumping one alone
-      # leaves `ai` on an older provider and breaks typecheck (#188-#190).
+      # Mỗi gói @ai-sdk/* ghim một phiên bản @ai-sdk/provider riêng; nâng riêng một gói
+      # sẽ để `ai` ở provider cũ hơn và làm hỏng typecheck (#188-#190).
       ai-sdk:
         patterns:
           - "ai"
           - "@ai-sdk/*"
           - "@openrouter/ai-sdk-provider"
-      # @opentui/solid pins an exact @opentui/core; bumping core alone splits
-      # KeyEvent and renderable types into two copies (#193).
+      # @opentui/solid ghim chính xác một phiên bản @opentui/core; nâng riêng core sẽ tách
+      # các kiểu KeyEvent và renderable thành hai bản sao (#193).
       opentui:
         patterns:
           - "@opentui/*"
     ignore:
-      # @opentui/solid declares solid-js ^1.9 (0.9.7 still does): Solid 2 removes
-      # solid-js/store, createResource, onMount and the JSX namespace it needs (#405).
-      # Lift this once @opentui/solid supports Solid 2.
+      # @opentui/solid khai báo solid-js ^1.9 (bản 0.9.7 vẫn vậy): Solid 2 bỏ
+      # solid-js/store, createResource, onMount và namespace JSX mà nó cần (#405).
+      # Gỡ giới hạn này khi @opentui/solid hỗ trợ Solid 2.
       - dependency-name: "solid-js"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions

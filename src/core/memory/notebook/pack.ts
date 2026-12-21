@@ -2,14 +2,14 @@ import { BUDGETS, type Tier } from "../../prompt/budget"
 import { MEMORY_INDEX_MAX_CHARS, MEMORY_RECALL_MAX_CHARS, MEMORY_RECALL_MAX_ITEMS } from "../types"
 
 /**
- * Fits the reminder part of a turn under the memory budget of the tier the turn is sent to (the smallest
- * tier when it is not known), so the core never cuts a labelled block, a note or the index.
- * Lengths are measured exactly as the core prints recalled items: "- " before each, one new line between.
+ * Xếp phần reminder của một lượt vừa trong ngân sách memory của tier mà lượt đó được gửi tới (tier nhỏ nhất
+ * khi không biết), để core không bao giờ cắt một khối có nhãn, một ghi chú hay trang mục lục.
+ * Độ dài được đo đúng như core in các mục được gợi lại: "- " trước mỗi mục, một dòng mới giữa chúng.
  */
 
 /**
- * The memory budget of `tier` in characters (the core estimates 4 characters a token); with no tier, the
- * smallest budget over the tiers, which fits every model.
+ * Ngân sách memory của `tier` tính theo ký tự (core ước lượng 4 ký tự một token); khi không có tier, là
+ * ngân sách nhỏ nhất trên các tier, vừa với mọi model.
  */
 function memoryChars(tier?: Tier) {
   const own = tier === undefined ? undefined : BUDGETS.memory?.[tier]
@@ -31,25 +31,25 @@ export interface PackLine {
 export interface PackBlock {
   key: string
   text: string
-  /** Lines to send when the block fits the cap but not this turn (case a). */
+  /** Các dòng gửi khi khối vừa giới hạn nhưng không vừa lượt này (trường hợp a). */
   ifRoomless: PackLine[]
-  /** Lines to send when the block alone is longer than the cap (case b). */
+  /** Các dòng gửi khi riêng khối đó đã dài hơn giới hạn (trường hợp b). */
   ifTooLong: PackLine[]
 }
 export interface PackResult {
   items: string[]
-  /** Keys of the blocks placed, roomless, too long. */
+  /** Key của các khối đã được đặt, không còn chỗ, quá dài. */
   placed: string[]
   roomless: string[]
   tooLong: string[]
-  /** Keys of the lines sent in item 1, and of those left for a later turn. */
+  /** Key của các dòng được gửi trong mục 1, và của những dòng để lại cho lượt sau. */
   lines: string[]
   deferred: string[]
 }
 
 /**
- * Item 1 holds every note and pointer; each block is an item of its own. Order is priority: the notes
- * first, then blocks as given (the caller puts subjects spotted this turn before those carried over).
+ * Mục 1 chứa mọi ghi chú và con trỏ; mỗi khối là một mục riêng. Thứ tự là độ ưu tiên: các ghi chú
+ * trước, rồi tới các khối theo thứ tự được đưa vào (nơi gọi đặt các đối tượng phát hiện ở lượt này trước những đối tượng được mang sang).
  */
 export function packRecall(
   input: { lines: readonly PackLine[]; blocks: readonly PackBlock[] },
@@ -60,7 +60,7 @@ export function packRecall(
     return items.length <= limits.items && recalledLength(items) <= limits.chars
   }
   const deferred: string[] = []
-  // Notes first, each only if it fits with those before it.
+  // Ghi chú trước, mỗi ghi chú chỉ khi nó vừa cùng với những ghi chú trước nó.
   let lines: PackLine[] = []
   for (const line of input.lines) {
     if (fits([...lines, line], [])) lines.push(line)
@@ -81,7 +81,7 @@ export function packRecall(
       pointers.push(...block.ifRoomless)
     }
   }
-  // Pointers come last: a placed block outranks a pointer to another one.
+  // Con trỏ đứng cuối: một khối đã được đặt xếp trên một con trỏ tới khối khác.
   const texts = placed.map((b) => b.text)
   for (const line of pointers) {
     if (fits([...lines, line], texts)) lines = [...lines, line]

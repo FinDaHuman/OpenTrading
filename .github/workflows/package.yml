@@ -1,10 +1,10 @@
 name: Package
 
-# The installers (install.sh / install.ps1, `ot update`) and the npm packages on 3 OSes: 6 jobs,
-# each building the binary for its own platform first (scripts/build.ts runs --version and
-# --self-check). They run on every push to main and on a pull request that touches what they
-# check, not on every pull request (ci.yml builds the Linux binary for those).
-# Not required by branch protection, so a pull request this skips can still merge.
+# Các trình cài đặt (install.sh / install.ps1, `ot update`) và các gói npm trên 3 hệ điều hành: 6 job,
+# mỗi job trước tiên build binary cho nền tảng của nó (scripts/build.ts chạy --version và
+# --self-check). Chúng chạy ở mỗi lần push lên main và trên pull request động tới những gì chúng
+# kiểm tra, không chạy trên mọi pull request (ci.yml build binary Linux cho các pull request đó).
+# Không bắt buộc bởi branch protection, nên pull request mà workflow này bỏ qua vẫn merge được.
 
 on:
   push:
@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   install:
-    # install.sh / install.ps1 against a local copy of a release: download, checksum, PATH, `ot`, uninstall.
+    # install.sh / install.ps1 chạy trên bản sao cục bộ của một release: tải về, checksum, PATH, `ot`, gỡ cài đặt.
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -49,9 +49,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
-          # The version in package.json "packageManager", the same on CI and every machine.
+          # Phiên bản trong "packageManager" của package.json, giống nhau trên CI và mọi máy.
           bun-version-file: package.json
-      # Bun's download cache, keyed on the lockfile; bun install then only links.
+      # Cache tải về của Bun, khóa theo lockfile; khi đó bun install chỉ cần liên kết.
       - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
@@ -92,7 +92,7 @@ jobs:
       - name: PATH written where a new shell reads it (Unix)
         if: runner.os != 'Windows'
         run: |
-          # -s: not every startup file exists; the line must be in the one the installer chose.
+          # -s: không phải file khởi động nào cũng tồn tại; dòng đó phải nằm trong file mà trình cài đặt đã chọn.
           lines=$(grep -sh -A1 "OpenTrading installer" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.zshrc" "$HOME/.profile" || true)
           echo "$lines"
           echo "$lines" | grep -F ".opentrading/bin"
@@ -123,7 +123,7 @@ jobs:
           if ($raw -notlike "*%TEMP%\ot-probe*") { throw "uninstall rewrote the other entries: $raw" }
 
   npm:
-    # The npm packages for each runner's platform, installed globally into a temp prefix.
+    # Các gói npm cho nền tảng của từng runner, cài global vào một prefix tạm.
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -137,9 +137,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
-          # The version in package.json "packageManager", the same on CI and every machine.
+          # Phiên bản trong "packageManager" của package.json, giống nhau trên CI và mọi máy.
           bun-version-file: package.json
-      # Bun's download cache, keyed on the lockfile; bun install then only links.
+      # Cache tải về của Bun, khóa theo lockfile; khi đó bun install chỉ cần liên kết.
       - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache

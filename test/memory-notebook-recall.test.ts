@@ -70,7 +70,7 @@ describe("packing the reminder part under the smallest tier's budget", () => {
   test("reminders come before blocks; a reminder with no room waits for a later turn", () => {
     const long = (key: string) => ({ key, text: key.padEnd(500, "n") })
     const out = packRecall({ lines: [long("r1"), long("r2"), long("r3")], blocks: [block("HPG", 300)] }, LIMITS)
-    // The block's short pointer still fits after the third reminder is left for later.
+    // Con trỏ ngắn của block vẫn vừa sau khi lời nhắc thứ ba được để lại cho sau.
     expect(out.lines).toEqual(["r1", "r2", "HPG:a"])
     expect(out.deferred).toEqual(["r3"])
     expect(out.roomless).toEqual(["HPG"])
@@ -141,7 +141,7 @@ describe("session ledger: the focus window only (what was sent is read from the 
   })
 })
 
-// ── The provider: system part and index (Story 1, Story 2) ─────────────────────────────────────
+// ── Provider: phần system và index (Story 1, Story 2) ─────────────────────────────────────
 
 const nb = useNotebookDir()
 const SID = { sessionId: "s1" }
@@ -252,11 +252,11 @@ describe("index (Story 2)", () => {
   })
 })
 
-// ── The provider: blocks and notes over a chain of turns (Story 3, Story 4) ─────────────────────
+// ── Provider: các block và ghi chú qua một chuỗi lượt (Story 3, Story 4) ─────────────────────
 
 /**
- * A notebook and turns as the core runs them: the history masked, then recall gets it, and a turn that ended
- * adds its user message (with the reminder as the agent loop builds it) and an answer to that history.
+ * Một notebook và các lượt theo cách core chạy chúng: lịch sử được che, sau đó recall nhận nó, và một lượt đã kết thúc
+ * thêm tin nhắn người dùng của nó (với lời nhắc như vòng lặp agent dựng lên) và một câu trả lời vào lịch sử đó.
  */
 function chain() {
   const other = nb.store()
@@ -265,7 +265,7 @@ function chain() {
   const histories = new Map<string, ModelMessage[]>()
   const turn = async (query: string, o: { sessionId?: string; ended?: boolean } = {}) => {
     const sessionId = o.sessionId ?? "s1"
-    // As the agent loop does first: blocks of items the store confirms deleted are masked in the history.
+    // Như vòng lặp agent làm đầu tiên: các block của những mục mà store xác nhận đã xoá sẽ bị che trong lịch sử.
     const masked = await redactHistory(histories.get(sessionId) ?? [], createRedactionCheck(nb.file()))
     const history = masked.kept
     const items = (await notebook.recall(query, { sessionId, history: masked.sent })).map((i) => i.text)
@@ -344,7 +344,7 @@ describe("blocks over a chain of turns (Story 3)", () => {
     const { other, turn } = chain()
     const vnm = other.writer.createSubject({ kind: "ticker", alias: "VNM" }).id
     other.writer.saveThesis(vnm, null, { text: "Bản 1", conditions: [] })
-    // About 960 characters: fits the cap alone, not together with HPG's block (about 290).
+    // Khoảng 960 ký tự: một mình thì vừa giới hạn, không vừa khi đi cùng block của HPG (khoảng 290).
     other.writer.saveThesis(vnm, 1, { text: "v".repeat(350), conditions: ["a".repeat(160), "b".repeat(160), "c".repeat(160)] })
     const t1 = await turn("So sánh HPG và VNM")
     expect(t1).toEqual([
@@ -549,7 +549,7 @@ describe("code review fixes, round 3", () => {
     await turn("So sánh HSG với HPG")
     other.writer.setThesisState(ids.hpg, 3, "closed")
     other.writer.setThesisState(ids.hsg, 1, "watching")
-    // Both notes go in one item, the way pack.ts puts every note line together.
+    // Cả hai ghi chú nằm trong một mục, theo cách pack.ts gộp mọi dòng ghi chú lại với nhau.
     const t = await turn("a")
     expect(t.length).toBe(1)
     expect(t[0]).toContain("Luận điểm HPG (bản 3) đã chuyển sang trạng thái")
@@ -575,7 +575,7 @@ describe("code review fixes, round 3", () => {
     other.writer.setThesisState(ids.hpg, 3, "refuted")
     expect(await turn("a")).toEqual(["[Memory · nhắc] Luận điểm HPG (bản 3) đã chuyển sang trạng thái: đã bị bác bỏ."])
     other.writer.setThesisState(ids.hpg, 3, "watching")
-    // A later memory_read shows the block with the state as it is now: watching.
+    // Một lần memory_read sau đó hiển thị block với trạng thái như hiện tại: watching.
     const block = (await nb.notebook().tools()[0]!.execute({ subject: "HPG" }, { signal: new AbortController().signal, callId: "c" })) as string
     set([
       ...history(),
@@ -620,7 +620,7 @@ describe("code review fixes", () => {
     other.writer.addAlias(ids.hpg, "HPX")
     other.writer.retireAlias(ids.hpg, "HPG")
     expect(await turn("Còn ACB?")).toEqual([])
-    // Typed words still match the codes in use only: HPX is found, HPG no longer is.
+    // Các từ được gõ vẫn chỉ khớp với các mã đang dùng: HPX được tìm thấy, HPG thì không còn nữa.
     expect(await turn("HPX thế nào?")).toEqual([])
     expect(await turn("HPG thì sao?", { sessionId: "s2" })).toEqual([])
   })
@@ -638,8 +638,8 @@ describe("speed (TC-012)", () => {
       })
       w.addLesson({ title: `Bài học ${i}`, summary: `Tóm tắt ${i}`, tags: ["định giá"] })
     }
-    // Three cold builds, each by a fresh provider on the same store; the fastest counts. One measure on a
-    // slow CI machine, paused by a garbage collection or a virus scan, would fail at random.
+    // Ba lần build nguội, mỗi lần bởi một provider mới trên cùng store; lần nhanh nhất được tính. Một lần đo trên một
+    // máy CI chậm, bị tạm dừng bởi garbage collection hoặc một lần quét virus, sẽ thất bại ngẫu nhiên.
     const runs: number[] = []
     for (let run = 0; run < 3; run++) {
       const notebook = nb.notebook()
@@ -652,9 +652,9 @@ describe("speed (TC-012)", () => {
       notebook.close()
     }
     console.log(`TC-012: memory part built cold in ${runs.map((ms) => ms.toFixed(1)).join(", ")} ms (100 theses, 100 lessons)`)
-    // 50 ms is the target, checked on a developer machine. On CI every CPU runs another test file and the
-    // Windows runner stalls for seconds at a time (#341: failed there while the same build measured 8 ms):
-    // the check there only catches a build that got an order of magnitude slower.
+    // 50 ms là mục tiêu, được kiểm tra trên máy của developer. Trên CI mỗi CPU chạy một file test khác và
+    // runner Windows bị đứng hàng giây mỗi lần (#341: thất bại ở đó trong khi cùng bản build đo được 8 ms):
+    // ở đó check chỉ bắt được một bản build chậm đi cả một bậc độ lớn.
     expect(Math.min(...runs)).toBeLessThan(process.env.CI ? 500 : 50)
   })
 })

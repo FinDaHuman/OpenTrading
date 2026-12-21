@@ -2,10 +2,10 @@ import type { ModelMessage } from "ai"
 import { OPEN_TAG, stripCardBlocks, type RawCardBlock } from "./block"
 
 /**
- * A turn's messages with every card block taken out of the assistant's text (spec 007 YC-017), on every turn,
- * cards on or off: a model that imitates a block never gets one into history. `last` is the block that ends
- * the final answer: the last message is the assistant's, has no tool call, and its last text part ends with
- * the only block of the turn. Messages nothing changed are the same objects.
+ * Các message của một lượt với mọi khối thẻ đã bị lấy ra khỏi văn bản của assistant (spec 007 YC-017), ở mọi lượt,
+ * dù bật hay tắt thẻ: model bắt chước một khối không bao giờ đưa được nó vào lịch sử. `last` là khối kết thúc
+ * câu trả lời cuối cùng: message cuối là của assistant, không có tool call, và phần văn bản cuối của nó kết thúc bằng
+ * khối duy nhất của lượt. Các message không bị thay đổi gì vẫn là cùng object.
  */
 export function stripCardMessages(messages: readonly ModelMessage[]): { messages: ModelMessage[]; last?: RawCardBlock } {
   let blocks = 0
@@ -34,6 +34,6 @@ export function stripCardMessages(messages: readonly ModelMessage[]): { messages
     })
     return changed ? ({ ...message, content } as ModelMessage) : message
   })
-  // Two blocks in the turn, wherever they are: no card (design-v5 §6, one structure only).
+  // Hai khối trong lượt, dù ở đâu: không có thẻ (design-v5 §6, chỉ một cấu trúc).
   return { messages: out, last: blocks === 1 ? last : undefined }
 }

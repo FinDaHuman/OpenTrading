@@ -2,7 +2,7 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { withFileLock } from "./file-lock"
 
-/** JSON text as editors save it: Notepad and PowerShell 5 put a UTF-8 BOM first, which JSON.parse rejects. */
+/** Văn bản JSON theo cách trình soạn thảo lưu: Notepad và PowerShell 5 đặt UTF-8 BOM ở đầu, thứ mà JSON.parse từ chối. */
 export const stripBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
 
 export async function readJson<T>(file: string, fallback: T): Promise<T> {
@@ -13,15 +13,15 @@ export async function readJson<T>(file: string, fallback: T): Promise<T> {
   }
 }
 
-/** A file another handle has open for a moment on Windows (a reader, an antivirus scan). */
+/** Một file bị handle khác mở trong chốc lát trên Windows (một trình đọc, một lần quét antivirus). */
 const busy = (error: unknown) => ["EPERM", "EBUSY", "EACCES"].includes((error as { code?: string }).code ?? "")
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
- * Read a JSON object that is about to be changed and written back. Unlike readJson, only a
- * missing file counts as `fallback`: a file that is locked, unreadable, not JSON or not an
- * object throws, so a save never replaces what it could not read (codex config/edit.rs does
- * the same). Briefly locked files are retried, as writeJson does.
+ * Đọc một đối tượng JSON sắp được thay đổi rồi ghi lại. Khác với readJson, chỉ
+ * file bị thiếu mới tính là `fallback`: một file bị khóa, không đọc được, không phải JSON hoặc không phải
+ * đối tượng thì throw, để một lần lưu không bao giờ thay thế thứ nó không đọc được (codex config/edit.rs cũng
+ * làm vậy). File bị khóa trong thời gian ngắn được retry, như writeJson làm.
  */
 export async function readJsonForUpdate<T extends object>(file: string, fallback: T): Promise<T> {
   let text: string
@@ -52,15 +52,15 @@ export async function readJsonForUpdate<T extends object>(file: string, fallback
 const unreadable = (file: string, why: string) =>
   new Error(`Không đọc được ${file} (${why}): chưa ghi để không mất dữ liệu cũ. Sửa hoặc xoá file này.`)
 
-/** The rename writeJson retries; a seam so tests can make an attempt fail with EBUSY on any OS. */
+/** Thao tác rename mà writeJson retry; một điểm nối để test có thể làm một lần thử thất bại với EBUSY trên mọi OS. */
 export const jsonFiles = {
   rename: (from: string, to: string) => rename(from, to),
 }
 
 /**
- * Write via a temp file + rename so a crash mid-write never leaves half a JSON file behind.
- * `beforeCommit` (a file lock's assertHeld) runs before every rename attempt: when it throws,
- * the temp file is removed and the target is left as it was.
+ * Ghi qua một file tạm + rename để crash giữa lúc ghi không bao giờ để lại nửa file JSON.
+ * `beforeCommit` (assertHeld của một file lock) chạy trước mỗi lần thử rename: khi nó throw,
+ * file tạm bị xóa và file đích được giữ nguyên như cũ.
  */
 export async function writeJson(
   file: string,
@@ -74,13 +74,13 @@ export async function writeJson(
     await writeFile(tmp, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", mode: secret ? 0o600 : 0o644 })
     if (secret && process.platform !== "win32") await chmod(tmp, 0o600)
   } catch (error) {
-    // A half-written temp copy goes too (every failure below removes it as well).
+    // Một bản sao tạm ghi dở cũng bị xóa (mọi lỗi bên dưới cũng xóa nó).
     await rm(tmp, { force: true })
     throw error
   }
-  // Windows refuses to replace a file another handle has open for a moment (a reader, an
-  // antivirus scan): EPERM/EBUSY. Retry briefly instead of failing the save. The lock can be
-  // lost while waiting, hence the check inside the loop.
+  // Windows từ chối thay thế một file bị handle khác mở trong chốc lát (một trình đọc, một
+  // lần quét antivirus): EPERM/EBUSY. Retry trong thời gian ngắn thay vì làm lần lưu thất bại. Lock có thể
+  // bị mất trong lúc chờ, vì vậy có phần kiểm tra bên trong vòng lặp.
   for (let attempt = 0; ; attempt++) {
     if (opts.beforeCommit) {
       try {
@@ -94,7 +94,7 @@ export async function writeJson(
       return await jsonFiles.rename(tmp, file)
     } catch (error) {
       if (attempt >= 9 || !busy(error)) {
-        // Never leave the temp copy behind: for auth.json it holds the key.
+        // Không bao giờ để lại bản sao tạm: với auth.json nó chứa key.
         await rm(tmp, { force: true }).catch(() => {})
         throw error
       }
@@ -106,9 +106,9 @@ export async function writeJson(
 const updates = new Map<string, Promise<unknown>>()
 
 /**
- * Read-modify-write of a JSON file: in order within this process, under a lock file across
- * processes (file-lock.ts), from what is on disk inside the lock, and never over a file that
- * could not be read (readJsonForUpdate). Resolves with what was written.
+ * Đọc-sửa-ghi một file JSON: theo thứ tự trong tiến trình này, dưới một file lock giữa các
+ * tiến trình (file-lock.ts), từ những gì có trên đĩa bên trong lock, và không bao giờ ghi đè một file
+ * không đọc được (readJsonForUpdate). Resolve với những gì đã được ghi.
  */
 export function updateJson<T extends object>(file: string, fallback: T, change: (current: T) => T, opts: { secret?: boolean } = {}): Promise<T> {
   const run = (updates.get(file) ?? Promise.resolve())
@@ -116,7 +116,7 @@ export function updateJson<T extends object>(file: string, fallback: T, change: 
     .then(() =>
       withFileLock(file, async (lock) => {
         const next = change(await readJsonForUpdate(file, fallback))
-        // Re-check the lock right before the rename: a lock taken over while we waited must not be overwritten.
+        // Kiểm tra lại lock ngay trước khi rename: một lock bị chiếm trong lúc ta chờ thì không được ghi đè.
         await writeJson(file, next, opts.secret, { beforeCommit: lock.assertHeld })
         return next
       }),

@@ -15,11 +15,11 @@ import type { RedactionCheck } from "../memory/redaction/check"
 import { applyCheck, applyRedactLines, mergeItems, type Redaction, type RedactItem } from "../memory/redaction/redact"
 
 /**
- * Session transcripts as append-only JSONL, one file per session (the Claude Code / Codex
- * approach): crash-safe, human-readable, and the file is only created once a real turn
- * happens. `index.jsonl` lists sessions for the picker; the last record per id wins. No line
- * reported saved is ever changed; the one exception is a failed append, cut back to where it
- * started (or, when that fails too, the file takes no more writes).
+ * Transcript của session dưới dạng JSONL chỉ ghi nối thêm, mỗi session một file (cách làm của Claude Code / Codex):
+ * an toàn khi crash, người đọc được, và file chỉ được tạo khi có một lượt thật sự
+ * diễn ra. `index.jsonl` liệt kê các session cho bộ chọn; bản ghi cuối cùng của mỗi id được dùng. Không dòng nào
+ * đã báo là đã lưu lại bị thay đổi; ngoại lệ duy nhất là một lần ghi nối thêm thất bại, được cắt về chỗ nó
+ * bắt đầu (hoặc, khi việc đó cũng thất bại, file không nhận thêm lần ghi nào nữa).
  *
  *   ~/.opentrading/sessions/2026/09/20260930-101500-a1b2.jsonl
  *   ~/.opentrading/sessions/index.jsonl
@@ -34,63 +34,63 @@ export type SessionEntry =
       id: string
       createdAt: string
       cwd: string
-      /** Hash of prompts/*.md at creation, to tell which prompt version produced a session. */
+      /** Hash của prompts/*.md lúc tạo, để biết phiên bản prompt nào đã tạo ra một session. */
       promptVersion?: string
       skills?: { name: string; version?: string }[]
     }
   | {
       type: "message"
       ts: string
-      /** User images are a text placeholder here; `images` names the stored copies (images.ts, #344). */
+      /** Ảnh của người dùng ở đây là placeholder văn bản; `images` đặt tên các bản sao đã lưu (images.ts, #344). */
       message: ModelMessage
       images?: ImageRef[]
     }
   | {
       type: "turn_end"
       ts: string
-      /** The turn's number, given when it was queued (a turn written late keeps it). Absent before format 006. */
+      /** Số thứ tự của lượt, được gán khi nó vào hàng đợi (một lượt được ghi muộn vẫn giữ số này). Không có trước format 006. */
       turn?: number
       provider?: string
       model?: string
       contextTokens?: number
-      /** The stop gate sent the model back (loop/stop-gate.ts); absent when it never did. */
+      /** Stop gate đã gửi model quay lại (loop/stop-gate.ts); không có khi điều đó chưa từng xảy ra. */
       recoveries?: { kind: string; attempt: number }[]
-      /** The turn ended without an answer. */
+      /** Lượt kết thúc mà không có câu trả lời. */
       unanswered?: boolean
-      /** Items left open when the model answered (the list was retired, items unconfirmed). */
+      /** Các mục còn mở khi model trả lời (danh sách đã bị bỏ, các mục chưa được xác nhận). */
       retiredTodos?: number
-      /** Tools whose data the turn did not get (loop/failures.ts). */
+      /** Các tool mà lượt không lấy được dữ liệu (loop/failures.ts). */
       dataGaps?: string[]
       ungrounded?: string[]
     }
   /**
-   * The history was compacted: `messages` replaces everything before it for the model. The
-   * earlier `message` entries stay in the file, so the transcript can still show them.
+   * Lịch sử đã được compaction: `messages` thay thế mọi thứ trước nó đối với model. Các
+   * mục `message` trước đó vẫn ở trong file, nên transcript vẫn có thể hiển thị chúng.
    */
   | { type: "compact"; ts: string; trigger: "auto" | "manual"; before: number; after: number; messages: ModelMessage[]; images?: ImageRef[] }
   /**
-   * A chart drawn for a tool call: the model only got a summary (and a `from_call` chart's
-   * input holds just a ref), so the picture is kept here for the transcript on resume.
+   * Một biểu đồ được vẽ cho một tool call: model chỉ nhận được bản tóm tắt (và input của biểu đồ
+   * `from_call` chỉ chứa một ref), nên hình được giữ ở đây cho transcript khi resume.
    */
   | { type: "chart"; ts: string; callId: string; data: ChartData }
-  /** A user turn's text that the harness wrote (an MCP prompt's template): not the user's words for auto mode. */
+  /** Văn bản lượt của người dùng mà harness đã viết (template của một MCP prompt): không phải lời của người dùng đối với auto mode. */
   | { type: "harness"; ts: string; text: string }
   /**
-   * Memory items the user deleted: every block of these items and versions written before this line is
-   * masked when the file is read. Appended, never a change to an earlier line; holds no memory content.
-   * A build that does not know the type skips it (and does not mask).
+   * Các mục memory người dùng đã xóa: mọi khối của các mục này và các phiên bản được ghi trước dòng này đều
+   * bị che khi đọc file. Được ghi nối thêm, không bao giờ sửa một dòng trước đó; không chứa nội dung memory.
+   * Một bản build không biết loại này thì bỏ qua nó (và không che).
    */
   | { type: "redact"; ts: string; items: RedactItem[] }
   /**
-   * A suggestion card (spec 007): the model never sees it. The line that creates it carries the card and
-   * `state: "pending"`, written with its turn; each change of state is another line with the id. The last
-   * line of an id wins. A build that does not know the type skips it.
+   * Một thẻ gợi ý (spec 007): model không bao giờ thấy nó. Dòng tạo ra thẻ mang theo thẻ và
+   * `state: "pending"`, được ghi cùng lượt của nó; mỗi lần đổi trạng thái là một dòng khác có id. Dòng
+   * cuối cùng của một id được dùng. Một bản build không biết loại này thì bỏ qua nó.
    */
   | ({ type: "card"; ts: string; id: string; state: CardState; saved?: CardOutcome["saved"] } & Partial<Omit<Card, "id">>)
 
 export interface SessionSummary {
   id: string
-  /** Path relative to the sessions directory. */
+  /** Đường dẫn tương đối so với thư mục sessions. */
   file: string
   title: string
   createdAt: string
@@ -98,14 +98,14 @@ export interface SessionSummary {
   provider?: string
   model?: string
   turns: number
-  /** Folder OpenTrading was opened in. Index lines written before it existed lack it (read from the meta line). */
+  /** Thư mục mà OpenTrading được mở trong đó. Các dòng index được ghi trước khi trường này tồn tại thì không có (đọc từ dòng meta). */
   cwd?: string
 }
 
 /**
- * An index line that can be listed: id, file and both dates are strings (they are sorted and
- * sliced), a missing title or turn count gets a default. Anything else is skipped, so one bad
- * line never takes the whole /sessions list down.
+ * Một dòng index có thể được liệt kê: id, file và cả hai ngày đều là chuỗi (chúng được sắp xếp và
+ * cắt lát), tiêu đề hoặc số lượt bị thiếu thì nhận giá trị mặc định. Mọi thứ khác bị bỏ qua, nên một dòng
+ * hỏng không bao giờ làm sập cả danh sách /sessions.
  */
 function asSummary(value: unknown): SessionSummary | undefined {
   if (!value || typeof value !== "object") return undefined
@@ -118,9 +118,9 @@ function asSummary(value: unknown): SessionSummary | undefined {
 const ROLES = new Set(["system", "user", "assistant", "tool"])
 
 /**
- * A stored message the loader can hand on: a known role, and content that is text or a list of
- * typed parts (tool results always a list). A structural check only, on purpose: the AI SDK's
- * own schema would also reject older but valid shapes (image parts before SDK v7).
+ * Một message đã lưu mà loader có thể chuyển tiếp: một role đã biết, và content là văn bản hoặc danh sách
+ * các part có kiểu (tool result luôn là danh sách). Chỉ là kiểm tra cấu trúc, có chủ đích: schema riêng của
+ * AI SDK cũng sẽ từ chối các dạng cũ hơn nhưng hợp lệ (image part trước SDK v7).
  */
 export function isStoredMessage(value: unknown): value is ModelMessage {
   if (!value || typeof value !== "object") return false
@@ -138,7 +138,7 @@ export function newSessionId(now = new Date()) {
   return `${stamp}-${Math.random().toString(36).slice(2, 6)}`
 }
 
-/** Plain user text: string content, or text parts that are not reminder blocks. */
+/** Văn bản thuần của người dùng: content dạng chuỗi, hoặc các text part không phải khối reminder. */
 function userText(message: ModelMessage) {
   if (message.role !== "user") return ""
   if (typeof message.content === "string") return splitNotices(message.content).rest
@@ -155,12 +155,12 @@ export interface SessionInfo {
 }
 
 /**
- * The disk operations the session writer uses, gathered so tests can make one of them fail
- * (a full disk, a file another process holds on Windows) on any OS.
+ * Các thao tác đĩa mà bộ ghi session dùng, gom lại để test có thể làm một trong số chúng thất bại
+ * (đĩa đầy, một file bị tiến trình khác giữ trên Windows) trên mọi OS.
  */
 export const sessionFiles = {
   append: (file: string, text: string) => appendFile(file, text, "utf8"),
-  /** 0 when the file does not exist yet. */
+  /** 0 khi file chưa tồn tại. */
   size: (file: string) =>
     stat(file).then(
       (s) => s.size,
@@ -172,7 +172,7 @@ export const sessionFiles = {
   async lastByte(file: string, size: number): Promise<number | undefined> {
     return (await sessionFiles.readRange(file, size - 1, size))[0]
   },
-  /** Bytes [start, end) of the file (fewer when it is shorter). */
+  /** Các byte [start, end) của file (ít hơn khi file ngắn hơn). */
   async readRange(file: string, start: number, end: number): Promise<Buffer> {
     const handle = await open(file, "r")
     try {
@@ -189,47 +189,47 @@ export const sessionFiles = {
   },
 }
 
-/** What a write call achieved. Writes never reject: the TUI reports from this instead. */
+/** Kết quả một lệnh ghi đạt được. Lệnh ghi không bao giờ reject: TUI báo cáo dựa vào đây. */
 export interface SaveReceipt {
-  /** Turns this call wrote, including earlier ones it caught up on. */
+  /** Các lượt mà lệnh gọi này đã ghi, kể cả các lượt trước đó nó ghi bù. */
   saved: number[]
-  /** Turns still waiting, oldest first. */
+  /** Các lượt vẫn đang chờ, cũ nhất trước. */
   pending: number[]
-  /** Compactions still waiting. */
+  /** Các lần compaction vẫn đang chờ. */
   pendingCompactions: number
-  /** Redact lines still waiting. */
+  /** Các dòng redact vẫn đang chờ. */
   pendingRedactions: number
-  /** The index line could not be written; retried on the next write. */
+  /** Không ghi được dòng index; sẽ retry ở lần ghi tiếp theo. */
   indexPending: boolean
   /**
-   * A failed write could not be cut back (truncating failed, or the file had lines from another
-   * writer after ours): nothing more goes into this file.
+   * Một lần ghi thất bại không cắt về được (truncate thất bại, hoặc file có các dòng từ một
+   * bộ ghi khác sau các dòng của ta): không ghi thêm gì vào file này nữa.
    */
   stopped: boolean
-  /** The latest attempt's error, when anything is still pending or stopped. */
+  /** Lỗi của lần thử gần nhất, khi vẫn còn thứ đang chờ hoặc đã dừng. */
   error?: Error
 }
 
-/** What one turn's turn_end entry records. */
+/** Những gì mục turn_end của một lượt ghi lại. */
 export interface TurnInfo {
   provider?: string
   model?: string
   contextTokens?: number
-  /** The stop gate sent the model back (loop/stop-gate.ts); absent when it never did. */
+  /** Stop gate đã gửi model quay lại (loop/stop-gate.ts); không có khi điều đó chưa từng xảy ra. */
   recoveries?: { kind: string; attempt: number }[]
-  /** The turn ended without an answer. */
+  /** Lượt kết thúc mà không có câu trả lời. */
   unanswered?: boolean
-  /** Items left open when the model answered (the list was retired, items unconfirmed). */
+  /** Các mục còn mở khi model trả lời (danh sách đã bị bỏ, các mục chưa được xác nhận). */
   retiredTodos?: number
   dataGaps?: string[]
   ungrounded?: string[]
 }
 
 /**
- * One write waiting in a session's queue: a turn or a compaction, its lines built when it was
- * queued. A turn keeps its first user text (the fallback title), not its messages.
+ * Một lệnh ghi đang chờ trong hàng đợi của session: một lượt hoặc một lần compaction, các dòng của nó được dựng khi nó
+ * vào hàng đợi. Một lượt giữ văn bản đầu tiên của người dùng (tiêu đề fallback), không giữ các message của nó.
  */
-/** A line whose user images are written with it, and get their refs once on disk (images.ts). */
+/** Một dòng mà ảnh của người dùng được ghi cùng với nó, và nhận ref của chúng khi đã nằm trên đĩa (images.ts). */
 type LineImages = { line: SessionEntry & { images?: ImageRef[] }; pending: PendingImage[] }
 
 type Part =
@@ -238,7 +238,7 @@ type Part =
   | { kind: "redact"; lines: SessionEntry[] }
   | { kind: "card"; lines: SessionEntry[] }
 
-/** A failed append could not be cut back: the file may end in a partial write we cannot remove. */
+/** Một lần ghi nối thêm thất bại không cắt về được: file có thể kết thúc bằng một phần ghi dở mà ta không xóa được. */
 class StoppedError extends Error {
   constructor(readonly cause: Error) {
     super(cause.message)
@@ -248,8 +248,8 @@ class StoppedError extends Error {
 const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
 
 /**
- * A read right after a failed write, retried briefly: the same moment a scanner or sync client
- * holds the file for the write tends to hold it for the read too. Undefined when it kept failing.
+ * Một lần đọc ngay sau một lần ghi thất bại, được retry trong thời gian ngắn: chính lúc một trình quét hoặc client đồng bộ
+ * giữ file khi ghi thì cũng thường giữ nó khi đọc. Undefined khi việc đọc cứ thất bại.
  */
 async function retried<T>(read: () => Promise<T>): Promise<T | undefined> {
   for (let attempt = 0; ; attempt++) {
@@ -263,10 +263,10 @@ async function retried<T>(read: () => Promise<T>): Promise<T | undefined> {
 }
 
 /**
- * After a failed append: remove what of it landed, but only when the bytes after `size` are a
- * prefix of what we sent. Another writer's lines there (a second window on the same session)
- * are never cut; the file then takes no more writes from us. A size we cannot read is the same:
- * we cannot tell what landed, so we cut nothing.
+ * Sau một lần ghi nối thêm thất bại: xóa phần đã ghi xuống của nó, nhưng chỉ khi các byte sau `size` là một
+ * tiền tố của thứ ta đã gửi. Các dòng của bộ ghi khác ở đó (cửa sổ thứ hai trên cùng session)
+ * không bao giờ bị cắt; khi đó file không nhận thêm lần ghi nào từ ta. Một size mà ta không đọc được cũng vậy:
+ * ta không biết phần nào đã ghi xuống, nên không cắt gì cả.
  */
 async function cutBack(file: string, size: number, body: string, error: Error) {
   const after = await retried(() => sessionFiles.size(file))
@@ -286,10 +286,10 @@ async function cutBack(file: string, size: number, body: string, error: Error) {
 }
 
 /**
- * Append `text` as whole lines. A file left ending mid-line (a crash during an earlier write)
- * gets a newline first, so the torn line stays alone and unreadable instead of swallowing the
- * first line of this write. With `truncateOnError`, a failed append is cut back to the size
- * before it, so no line that was never reported saved stays in the file.
+ * Ghi nối `text` thành các dòng trọn vẹn. Một file bị bỏ lại kết thúc giữa dòng (crash trong một lần ghi trước)
+ * được thêm một ký tự xuống dòng trước, để dòng bị rách đứng riêng và không đọc được thay vì nuốt mất
+ * dòng đầu tiên của lần ghi này. Với `truncateOnError`, một lần ghi nối thêm thất bại được cắt về kích thước
+ * trước nó, để không dòng nào chưa từng được báo là đã lưu còn ở lại trong file.
  */
 async function appendLines(file: string, text: string, truncateOnError: boolean) {
   await sessionFiles.mkdir(path.dirname(file))
@@ -305,45 +305,45 @@ async function appendLines(file: string, text: string, truncateOnError: boolean)
 }
 
 export class Session {
-  /** Turns on disk. */
+  /** Các lượt đã nằm trên đĩa. */
   turns: number
   title: string
   private createdAt: string
-  /** Turns queued so far (on disk or waiting): the next turn's number is this plus one. */
+  /** Các lượt đã vào hàng đợi cho đến nay (trên đĩa hoặc đang chờ): số của lượt tiếp theo là số này cộng một. */
   private queuedTurns: number
   private queue: Part[] = []
-  /** The writes, one after another; never rejects, so a failed write never blocks the next. */
+  /** Các lệnh ghi, lần lượt từng cái một; không bao giờ reject, nên một lần ghi thất bại không chặn lần tiếp theo. */
   private chain: Promise<unknown> = Promise.resolve()
   /**
-   * Requests to (re)write the index line (a turn landed, the title changed) and the latest one
-   * a written line covers. Counted, not a flag: a title that arrives while a line is being
-   * written must not be cleared by that older line.
+   * Các yêu cầu (ghi lại) dòng index (một lượt đã ghi xuống, tiêu đề đã đổi) và yêu cầu gần nhất
+   * mà một dòng đã ghi bao phủ. Đếm số, không dùng flag: một tiêu đề đến trong lúc một dòng đang được
+   * ghi không được phép bị dòng cũ hơn đó xóa đi.
    */
   private indexWanted = 0
   private indexWritten = 0
   private get indexPending() {
     return this.indexWanted > this.indexWritten
   }
-  /** What the index line says besides the counts, from the last turn on disk. */
+  /** Những gì dòng index ghi ngoài các số đếm, lấy từ lượt cuối cùng trên đĩa. */
   private indexInfo: { updatedAt: string; provider?: string; model?: string; cwd: string } | undefined
   private stopped = false
   private lastError: Error | undefined
-  /** Bytes in this session's image folder; read from disk at the first image written. */
+  /** Số byte trong thư mục ảnh của session này; được đọc từ đĩa khi ghi ảnh đầu tiên. */
   private imageBytes: number | undefined
 
   private constructor(
     readonly id: string,
-    /** Relative path; undefined until the first turn is on disk. */
+    /** Đường dẫn tương đối; undefined cho đến khi lượt đầu tiên nằm trên đĩa. */
     public file: string | undefined,
     summary?: SessionSummary,
     createdAt = new Date(),
     lastTurn?: number,
   ) {
-    // The file's count wins over a lagging index; the index wins when the file's turn_end lines are unreadable.
+    // Số đếm của file thắng một index bị chậm; index thắng khi các dòng turn_end của file không đọc được.
     this.turns = Math.max(lastTurn ?? 0, summary?.turns ?? 0)
     this.queuedTurns = this.turns
     this.title = summary?.title ?? ""
-    // The folder (YYYY/MM) must agree with the id's timestamp, so both come from one clock.
+    // Thư mục (YYYY/MM) phải khớp với timestamp của id, nên cả hai đến từ cùng một đồng hồ.
     this.createdAt = summary?.createdAt ?? createdAt.toISOString()
   }
 
@@ -352,32 +352,32 @@ export class Session {
   }
 
   /**
-   * Keep appending to an existing session file after resume. `lastTurn` is the file's own count
-   * (LoadedSession.lastTurn): the index line can lag behind it when its write failed.
+   * Tiếp tục ghi nối vào một file session có sẵn sau khi resume. `lastTurn` là số đếm riêng của file
+   * (LoadedSession.lastTurn): dòng index có thể chậm hơn nó khi lần ghi index thất bại.
    */
   static continue(summary: SessionSummary, lastTurn?: number) {
     return new Session(summary.id, summary.file, summary, undefined, lastTurn)
   }
 
-  /** Replace the fallback title with a generated one, written to the index right away. */
+  /** Thay tiêu đề fallback bằng một tiêu đề được sinh ra, ghi vào index ngay lập tức. */
   setTitle(title: string): Promise<SaveReceipt> {
     const clean = title.trim()
     if (!clean) return Promise.resolve(this.receipt([]))
     this.title = clean
-    // Always queued, even while the first index line is being written: that line may already
-    // carry the fallback title. Before any turn landed there is nothing to write yet, and the
-    // first turn's index line uses this title.
+    // Luôn được đưa vào hàng đợi, kể cả khi dòng index đầu tiên đang được ghi: dòng đó có thể đã
+    // mang tiêu đề fallback. Trước khi có lượt nào được ghi xuống thì chưa có gì để ghi, và
+    // dòng index của lượt đầu tiên dùng tiêu đề này.
     this.indexWanted++
-    // Also writes whatever else waits: the receipt says so, like any other write.
+    // Đồng thời ghi bất cứ thứ gì khác đang chờ: biên nhận sẽ cho biết điều đó, như mọi lệnh ghi khác.
     return this.drain()
   }
 
-  /** Something is still to be written: a turn, a compaction or a redact line queued, or the index line. */
+  /** Vẫn còn thứ cần ghi: một lượt, một lần compaction hoặc một dòng redact trong hàng đợi, hoặc dòng index. */
   get hasPending(): boolean {
     return this.queue.length > 0 || this.indexWaiting
   }
 
-  /** Number of the last turn queued, on disk or waiting. */
+  /** Số của lượt cuối cùng trong hàng đợi, trên đĩa hoặc đang chờ. */
   get lastTurn() {
     return this.queuedTurns
   }
@@ -386,7 +386,7 @@ export class Session {
     return this.file ? path.join(sessionsDir(), this.file) : undefined
   }
 
-  /** Folder for this session's side files (subagent transcripts); exists before the first turn is written. */
+  /** Thư mục cho các file phụ của session này (transcript của subagent); tồn tại trước khi lượt đầu tiên được ghi. */
   get dir() {
     return path.join(sessionsDir(), this.createdAt.slice(0, 4), this.createdAt.slice(5, 7), this.id)
   }
@@ -395,17 +395,17 @@ export class Session {
   private pendingHarness: string[] = []
   private pendingCards: Card[] = []
 
-  /** The number the next queued turn gets (a card made this turn is named after it). */
+  /** Số mà lượt tiếp theo trong hàng đợi sẽ nhận (thẻ được tạo trong lượt này được đặt tên theo nó). */
   get nextTurn() {
     return this.queuedTurns + 1
   }
 
-  /** A suggestion card the current turn ended with; written with the turn, before turn_end (spec 007). */
+  /** Một thẻ gợi ý mà lượt hiện tại kết thúc cùng; được ghi cùng lượt, trước turn_end (spec 007). */
   noteCard(card: Card) {
     this.pendingCards.push(card)
   }
 
-  /** A card was saved or dismissed: one more line with its id, after whatever waits. */
+  /** Một thẻ đã được lưu hoặc bỏ qua: thêm một dòng có id của nó, sau bất cứ thứ gì đang chờ. */
   appendCardState(id: string, state: CardState, saved?: CardOutcome["saved"]): Promise<SaveReceipt> {
     if (!this.file && this.queuedTurns === 0) return Promise.resolve(this.receipt([]))
     const line: SessionEntry = { type: "card", ts: new Date().toISOString(), id, state, ...(saved ? { saved } : {}) }
@@ -413,50 +413,50 @@ export class Session {
     return this.drain()
   }
 
-  /** The next turn's user text came from the harness; written with that turn. */
+  /** Văn bản người dùng của lượt tiếp theo đến từ harness; được ghi cùng lượt đó. */
   noteHarness(text: string) {
     this.pendingHarness.push(text)
   }
 
-  /** A chart drawn during the current turn; written with the turn. */
+  /** Một biểu đồ được vẽ trong lượt hiện tại; được ghi cùng lượt. */
   noteChart(callId: string, data: ChartData) {
     this.pendingCharts.push({ callId, data })
   }
 
-  /** Record a compaction. Nothing to do before any turn was queued (nothing to compact). */
+  /** Ghi lại một lần compaction. Không có gì để làm trước khi có lượt nào vào hàng đợi (không có gì để compaction). */
   appendCompact(entry: Omit<Extract<SessionEntry, { type: "compact" }>, "type" | "ts">): Promise<SaveReceipt> {
     if (!this.file && this.queuedTurns === 0) return Promise.resolve(this.receipt([]))
     const ts = new Date().toISOString()
     const line: SessionEntry = { type: "compact", ts, ...entry, messages: stripImages(entry.messages) }
     const pending = userImages(entry.messages)
-    // A stopped session never writes again: count the compaction, keep none of its content.
+    // Một session đã dừng không bao giờ ghi nữa: đếm lần compaction, không giữ nội dung nào của nó.
     this.queue.push({ kind: "compact", lines: this.stopped ? [] : [line], images: pending.length > 0 ? [{ line, pending }] : undefined })
     return this.drain()
   }
 
   /**
-   * Record that these memory items were deleted. Queued after whatever waits, so the line always
-   * follows the turns whose blocks it masks, a turn still waiting to be written included.
+   * Ghi lại rằng các mục memory này đã bị xóa. Được đưa vào hàng đợi sau bất cứ thứ gì đang chờ, nên dòng này luôn
+   * đi sau các lượt có khối mà nó che, kể cả một lượt vẫn đang chờ được ghi.
    */
   appendRedaction(items: RedactItem[]): Promise<SaveReceipt> {
     if (items.length === 0 || (!this.file && this.queuedTurns === 0)) return Promise.resolve(this.receipt([]))
     const line: SessionEntry = { type: "redact", ts: new Date().toISOString(), items }
-    // A stopped session never writes again: count the line, keep nothing of it.
+    // Một session đã dừng không bao giờ ghi nữa: đếm dòng này, không giữ gì của nó.
     this.queue.push({ kind: "redact", lines: this.stopped ? [] : [line] })
     return this.drain()
   }
 
-  /** Writes whatever is waiting; resolves when the attempt is over. */
+  /** Ghi bất cứ thứ gì đang chờ; resolve khi lần thử kết thúc. */
   flush(): Promise<SaveReceipt> {
     return this.drain()
   }
 
-  /** Queue one completed turn and write the queue. Turns are written in order, each once. */
+  /** Đưa một lượt đã hoàn tất vào hàng đợi và ghi hàng đợi. Các lượt được ghi theo thứ tự, mỗi lượt một lần. */
   appendTurn(messages: ModelMessage[], info: SessionInfo & TurnInfo): Promise<SaveReceipt> {
     const ts = new Date().toISOString()
     const lines: SessionEntry[] = []
     const images: LineImages[] = []
-    // Screenshots would bloat the file by megabytes per turn: a text placeholder, and the image in its own file.
+    // Ảnh chụp màn hình sẽ làm file phình thêm hàng megabyte mỗi lượt: một placeholder văn bản, còn ảnh nằm trong file riêng.
     const stripped = stripImages(messages)
     stripped.forEach((message, i) => {
       const line: SessionEntry = { type: "message", ts, message }
@@ -482,7 +482,7 @@ export class Session {
       ...(info.ungrounded?.length ? { ungrounded: info.ungrounded } : {}),
     })
     const firstText = messages.map(userText).find((t) => t.trim()) ?? ""
-    // A stopped session never writes again: keep the turn's number for the receipt, not its content.
+    // Một session đã dừng không bao giờ ghi nữa: giữ số của lượt cho biên nhận, không giữ nội dung của nó.
     this.queue.push({ kind: "turn", turn, ts, firstText, info, lines: this.stopped ? [] : lines, images: images.length > 0 && !this.stopped ? images : undefined })
     return this.drain()
   }
@@ -493,14 +493,14 @@ export class Session {
     return run.catch((error) => this.receipt([], asError(error)))
   }
 
-  /** An index line that could be written but is not yet (none can be before a turn landed). */
+  /** Một dòng index có thể được ghi nhưng chưa được ghi (không dòng nào ghi được trước khi có lượt ghi xuống). */
   private get indexWaiting() {
     return this.indexPending && this.file !== undefined && this.indexInfo !== undefined
   }
 
   private receipt(saved: number[], error?: Error): SaveReceipt {
     const pending = this.queue.flatMap((p) => (p.kind === "turn" ? [p.turn] : []))
-    // Counted by kind: a redact line waiting is not a compaction waiting.
+    // Đếm theo loại: một dòng redact đang chờ không phải là một lần compaction đang chờ.
     const count = (kind: Part["kind"]) => this.queue.filter((p) => p.kind === kind).length
     const failing = this.stopped || this.indexWaiting || this.queue.length > 0
     return {
@@ -514,7 +514,7 @@ export class Session {
     }
   }
 
-  /** Writes the user images of a part next to the session and gives each line the refs of what is stored. */
+  /** Ghi các ảnh của người dùng trong một part cạnh session và gán cho mỗi dòng ref của những gì đã được lưu. */
   private async storeImages(file: string, images: LineImages[]) {
     if ((await loadConfig()).sessions?.images === false) return
     const dir = path.join(sessionsDir(), imagesDirOf(file))
@@ -530,16 +530,16 @@ export class Session {
     const saved: number[] = []
     let partError: Error | undefined
     let indexError: Error | undefined
-    // A loop: a turn, compaction, redact or card line queued while the index line is being written
-    // is written here too. Nothing failed for it, so the receipt must not count it as unsaved, and
-    // flush() must not resolve (session switched, file read back) before it is on disk.
+    // Một vòng lặp: một dòng lượt, compaction, redact hoặc thẻ được đưa vào hàng đợi trong lúc dòng index đang được ghi
+    // cũng được ghi ở đây. Không có gì thất bại đối với nó, nên biên nhận không được tính nó là chưa lưu, và
+    // flush() không được resolve (session đã chuyển, file đã được đọc lại) trước khi nó nằm trên đĩa.
     do {
-      // Once a failed write could not be cut back, appending more would build on a partial line.
+      // Khi một lần ghi thất bại không cắt về được, ghi nối thêm nữa sẽ xây trên một dòng dở dang.
       while (!this.stopped && this.queue.length > 0) {
         const part = this.queue[0]!
         const lines = [...part.lines]
         const file = this.file ?? path.join(this.createdAt.slice(0, 4), this.createdAt.slice(5, 7), `${this.id}.jsonl`)
-        // The meta line goes with the first write that succeeds, so the file always starts with it.
+        // Dòng meta đi cùng lần ghi đầu tiên thành công, nên file luôn bắt đầu bằng nó.
         if (!this.file && part.kind === "turn") {
           const { info } = part
           lines.unshift({
@@ -552,7 +552,7 @@ export class Session {
             skills: info.skills,
           })
         }
-        // The images first, so a line names only what is on disk. Failing to store one never fails the turn.
+        // Ảnh trước, để một dòng chỉ nêu tên những gì đã nằm trên đĩa. Lưu một ảnh thất bại không bao giờ làm lượt thất bại.
         if ((part.kind === "turn" || part.kind === "compact") && part.images) {
           await this.storeImages(file, part.images).catch(() => {})
           part.images = undefined
@@ -578,13 +578,13 @@ export class Session {
           this.indexWanted++
         }
       }
-      // Only the latest attempt counts: the index line is written again after each round of parts.
+      // Chỉ lần thử gần nhất được tính: dòng index được ghi lại sau mỗi vòng các part.
       indexError = undefined
-      // Written even when a later part failed, so the turns already on disk show in /sessions.
-      // A loop: a title that arrives while a line is being written (setTitle from the first turn's
-      // fire-and-forget retitle) leaves the index pending after a successful write. Writing again
-      // here, with the new title, keeps this receipt from reporting an index failure that never
-      // happened (#396). It stops at the first failed write; that one is retried on the next write.
+      // Được ghi kể cả khi một part sau đó thất bại, để các lượt đã nằm trên đĩa hiện trong /sessions.
+      // Một vòng lặp: một tiêu đề đến trong lúc một dòng đang được ghi (setTitle từ lần đặt lại tiêu đề
+      // fire-and-forget của lượt đầu tiên) khiến index còn chờ sau một lần ghi thành công. Ghi lại
+      // ở đây, với tiêu đề mới, giúp biên nhận này không báo một lỗi index chưa từng
+      // xảy ra (#396). Nó dừng ở lần ghi thất bại đầu tiên; lần đó được retry ở lần ghi tiếp theo.
       while (this.indexPending && this.file && this.indexInfo) {
         const covers = this.indexWanted
         const summary: SessionSummary = {
@@ -596,10 +596,10 @@ export class Session {
           turns: this.turns,
         }
         try {
-          // Not cut back on failure: a duplicate index line is harmless (the last one per id wins).
-          // Limit: two windows appending to index.jsonl at once, A may read the last byte while B
-          // is mid-line and put a newline into B's line. That line heals on B's next turn, since
-          // every turn writes its index line again.
+          // Không cắt về khi thất bại: một dòng index trùng lặp là vô hại (dòng cuối cùng của mỗi id được dùng).
+          // Giới hạn: hai cửa sổ cùng ghi nối vào index.jsonl một lúc, A có thể đọc byte cuối trong khi B
+          // đang ở giữa dòng và chèn một ký tự xuống dòng vào dòng của B. Dòng đó tự lành ở lượt tiếp theo của B, vì
+          // mỗi lượt đều ghi lại dòng index của nó.
           await appendLines(indexFile(), JSON.stringify(summary) + "\n", false)
           this.indexWritten = covers
         } catch (caught) {
@@ -607,17 +607,17 @@ export class Session {
           break
         }
       }
-      // A part that could not be written blocks those behind it until the next write.
+      // Một part không ghi được sẽ chặn các part phía sau nó cho đến lần ghi tiếp theo.
     } while (!partError && !this.stopped && this.queue.length > 0)
     const error = partError ?? indexError
     if (error) this.lastError = error
-    // Nothing left failing: an old error must not show up in a later receipt.
+    // Không còn gì thất bại: một lỗi cũ không được xuất hiện trong biên nhận sau này.
     else if (!this.stopped && !this.indexWaiting && this.queue.length === 0) this.lastError = undefined
     return this.receipt(saved, error)
   }
 }
 
-/** The folder in a session file's meta line (its first line), for index lines older than `cwd`. */
+/** Thư mục trong dòng meta (dòng đầu tiên) của một file session, cho các dòng index cũ hơn `cwd`. */
 async function cwdFromMeta(file: string): Promise<string | undefined> {
   try {
     const head = await Bun.file(path.join(sessionsDir(), file)).slice(0, 8192).text()
@@ -630,9 +630,9 @@ async function cwdFromMeta(file: string): Promise<string | undefined> {
 }
 
 /**
- * Newest first. Malformed index lines and sessions whose file is gone are skipped. With `cwd`,
- * only sessions opened in that folder (same path rules as the workspace: case-insensitive on
- * Windows and macOS), like Claude Code's per-project sessions.
+ * Mới nhất trước. Các dòng index sai định dạng và các session có file đã mất bị bỏ qua. Với `cwd`,
+ * chỉ các session được mở trong thư mục đó (cùng quy tắc đường dẫn như workspace: không phân biệt hoa thường trên
+ * Windows và macOS), giống các session theo từng project của Claude Code.
  */
 export async function listSessions(opts: { cwd?: string } = {}): Promise<SessionSummary[]> {
   const all = await allSessions()
@@ -649,15 +649,15 @@ async function allSessions(): Promise<SessionSummary[]> {
     try {
       const summary = asSummary(JSON.parse(line))
       if (!summary) continue
-      // Re-insert so the map's order is the order of the last write.
+      // Chèn lại để thứ tự của map là thứ tự của lần ghi cuối.
       byId.delete(summary.id)
       byId.set(summary.id, summary)
     } catch {
-      // a torn last line after a crash: ignore
+      // một dòng cuối bị rách sau crash: bỏ qua
     }
   }
-  // Two writes in the same millisecond tie on updatedAt: the one written later (later in the
-  // index) comes first, since the sort is stable over the reversed write order.
+  // Hai lần ghi trong cùng một mili giây sẽ bằng nhau ở updatedAt: lần ghi sau (nằm sau trong
+  // index) đứng trước, vì phép sắp xếp là ổn định trên thứ tự ghi đã đảo ngược.
   const all = [...byId.values()].reverse().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   const exists = await Promise.all(all.map((s) => Bun.file(path.join(sessionsDir(), s.file)).exists()))
   const kept = all.filter((_, i) => exists[i])
@@ -667,36 +667,36 @@ async function allSessions(): Promise<SessionSummary[]> {
 export interface LoadedSession {
   summary: SessionSummary
   meta?: Extract<SessionEntry, { type: "meta" }>
-  /** History for the model: from the last compaction on. */
+  /** Lịch sử cho model: từ lần compaction cuối trở đi. */
   messages: ModelMessage[]
-  /** Everything for the transcript, with each compaction's marker and summary where it happened. */
+  /** Mọi thứ cho transcript, với marker và phần tóm tắt của mỗi lần compaction tại chỗ nó xảy ra. */
   display: ModelMessage[]
-  /** Charts drawn per tool call id. */
+  /** Các biểu đồ được vẽ theo từng tool call id. */
   charts: Map<string, ChartData>
-  /** User turn texts the harness wrote (ActionLog.markHarness on resume). */
+  /** Văn bản lượt của người dùng mà harness đã viết (ActionLog.markHarness khi resume). */
   harness: string[]
-  /** Context size after the last turn or compaction, if recorded. */
+  /** Kích thước ngữ cảnh sau lượt hoặc lần compaction cuối, nếu có ghi lại. */
   contextTokens?: number
-  /** Tool calls that had no result and were closed with an "interrupted" result. */
+  /** Các tool call không có kết quả và đã được đóng bằng một kết quả "interrupted". */
   patched: number
-  /** The last turn's number from the file's own turn_end lines (the index line may lag behind). */
+  /** Số của lượt cuối cùng từ chính các dòng turn_end của file (dòng index có thể chậm hơn). */
   lastTurn: number
   /**
-   * The session's suggestion cards, last state each, in file order. `at`: how many `display` messages come
-   * before the card (the card follows its turn's answer).
+   * Các thẻ gợi ý của session, mỗi thẻ ở trạng thái cuối, theo thứ tự trong file. `at`: số message `display` đứng
+   * trước thẻ (thẻ đi sau câu trả lời của lượt của nó).
    */
   cards: LoadedCard[]
   /**
-   * The "! N nguồn lỗi" line of each turn that recorded data gaps, in file order. `at`: how many `display`
-   * messages come before it (it follows its turn's answer, before that turn's card).
+   * Dòng "! N nguồn lỗi" của mỗi lượt có ghi lại thiếu hụt dữ liệu, theo thứ tự trong file. `at`: số message `display`
+   * đứng trước nó (nó đi sau câu trả lời của lượt của nó, trước thẻ của lượt đó).
    */
   gaps: LoadedGaps[]
   redaction: {
-    /** Redact lines in the file that were applied. */
+    /** Các dòng redact trong file đã được áp dụng. */
     fromFile: number
-    /** Items the store confirmed deleted that no line masked yet: the caller may record them (resume does). */
+    /** Các mục store xác nhận đã xóa nhưng chưa có dòng nào che: nơi gọi có thể ghi lại chúng (resume làm vậy). */
     confirmed: RedactItem[]
-    /** Blocks held in `display` (no store, unreadable, content differs); `messages` keeps them. */
+    /** Các khối được giữ lại trong `display` (không có store, không đọc được, nội dung khác); `messages` vẫn giữ chúng. */
     temporary?: Redaction["temporary"]
   }
 }
@@ -725,11 +725,11 @@ const isRedactItem = (value: unknown): value is RedactItem => {
 }
 
 /**
- * Read a session back. Unreadable lines (e.g. a write cut by a crash) are skipped. Each redact line
- * masks the blocks before it, where it stands (a compaction's history counts from the compact line).
- * With `check`, the store is asked once about the blocks left: blocks of items it confirms deleted are
- * masked in both lists; blocks it cannot vouch for are held in `display` only, since `messages` goes back
- * into a live session whose every request is checked again. Reading never writes.
+ * Đọc lại một session. Các dòng không đọc được (vd. một lần ghi bị crash cắt ngang) bị bỏ qua. Mỗi dòng redact
+ * che các khối đứng trước nó, tại chỗ nó đứng (lịch sử của một lần compaction được tính từ dòng compact).
+ * Với `check`, store được hỏi một lần về các khối còn lại: khối của các mục mà nó xác nhận đã xóa thì
+ * bị che trong cả hai danh sách; khối mà nó không thể bảo đảm thì chỉ bị giữ lại trong `display`, vì `messages` quay lại
+ * một session đang chạy mà mọi request của nó đều được kiểm tra lại. Việc đọc không bao giờ ghi.
  */
 export async function loadSession(id: string, opts: { check?: RedactionCheck } = {}): Promise<LoadedSession> {
   const summary = (await listSessions()).find((s) => s.id === id || s.id.startsWith(id))
@@ -752,22 +752,22 @@ export async function loadSession(id: string, opts: { check?: RedactionCheck } =
       const entry = JSON.parse(line) as SessionEntry
       if (entry.type === "meta") meta = entry
       else if (entry.type === "message") {
-        // A damaged message is dropped alone; the rest of the session still loads.
+        // Một message bị hỏng thì bị bỏ riêng; phần còn lại của session vẫn được nạp.
         if (!isStoredMessage(entry.message)) continue
-        // The user's images back where their placeholders are (#344); a missing file keeps the placeholder.
+        // Ảnh của người dùng trở lại chỗ placeholder của chúng (#344); file bị thiếu thì giữ placeholder.
         const message = entry.images ? restoreImages([entry.message], entry.images, imagesDir)[0]! : entry.message
         raw.push(message)
         shown.push(message)
       } else if (entry.type === "compact" && Array.isArray(entry.messages)) {
-        // Refs index the stored list: restored before damaged messages are dropped.
+        // Ref đánh chỉ mục theo danh sách đã lưu: được khôi phục trước khi các message hỏng bị bỏ.
         if (entry.images) entry.messages = restoreImages(entry.messages, entry.images, imagesDir)
         entry.messages = entry.messages.filter(isStoredMessage)
         raw = [...entry.messages]
-        // The marker and summary (absent when only tool results were pruned).
+        // Marker và phần tóm tắt (không có khi chỉ các tool result bị cắt tỉa).
         if (entry.messages[0] && isCompactMarker(entry.messages[0])) shown.push(...entry.messages.slice(0, 2))
         contextTokens = entry.after
       } else if (entry.type === "turn_end") {
-        // A line with its number says it; an older one is the previous number plus one.
+        // Một dòng có số của nó thì tự nói ra; dòng cũ hơn thì lấy số trước đó cộng một.
         lastTurn = Number.isInteger(entry.turn) && entry.turn! > 0 ? entry.turn! : lastTurn + 1
         if (entry.contextTokens !== undefined) contextTokens = entry.contextTokens
         const names = Array.isArray(entry.dataGaps) ? entry.dataGaps.filter((g): g is string => typeof g === "string") : []
@@ -790,14 +790,14 @@ export async function loadSession(id: string, opts: { check?: RedactionCheck } =
         fromFile++
       }
     } catch {
-      // skip
+      // bỏ qua
     }
   }
   const redaction: LoadedSession["redaction"] = { fromFile, confirmed: [] }
   const rawBlocks = opts.check ? memoryLines(raw).blocks : []
   const shownBlocks = opts.check ? memoryLines(shown).blocks : []
   if (opts.check && rawBlocks.length + shownBlocks.length > 0) {
-    // One look at the store for both lists; each list is masked with its own block objects.
+    // Tra store một lần cho cả hai danh sách; mỗi danh sách được che bằng chính các đối tượng khối của nó.
     const result = await opts.check.check([...rawBlocks, ...shownBlocks])
     const model = applyCheck(raw, rawBlocks, result)
     const view = applyCheck(shown, shownBlocks, result)
@@ -809,7 +809,7 @@ export async function loadSession(id: string, opts: { check?: RedactionCheck } =
   }
   const { messages, patched } = closeDanglingToolCalls(raw)
   const display = closeDanglingToolCalls(shown).messages
-  // Closing dangling calls may insert results: a card stays after the message it followed.
+  // Việc đóng các lệnh gọi treo có thể chèn thêm kết quả: thẻ vẫn nằm sau message mà nó đi theo.
   const place = <T extends { at: number; after?: ModelMessage }>({ after, ...c }: T) => {
     const i = after ? display.indexOf(after) : -1
     return { ...c, at: i >= 0 ? i + 1 : Math.min(c.at, display.length) }
@@ -819,10 +819,10 @@ export async function loadSession(id: string, opts: { check?: RedactionCheck } =
 }
 
 /**
- * Every tool call must have exactly one result or providers reject the next request.
- * Add an "interrupted" error result right after any call left without one (Codex
- * `ensure_call_outputs_present`), and drop results whose call is missing. `reason`
- * lets an aborted turn say so instead of blaming a finished session.
+ * Mỗi tool call phải có đúng một kết quả, nếu không provider sẽ từ chối request tiếp theo.
+ * Thêm một kết quả lỗi "interrupted" ngay sau mọi lệnh gọi bị bỏ lại không có kết quả (Codex
+ * `ensure_call_outputs_present`), và bỏ các kết quả mà lệnh gọi của nó bị thiếu. `reason`
+ * cho phép một lượt bị abort nói rõ điều đó thay vì đổ lỗi cho một session đã kết thúc.
  */
 export function closeDanglingToolCalls(messages: ModelMessage[], reason = "Tool interrupted because the previous session ended midway."): { messages: ModelMessage[]; patched: number } {
   const results = new Set<string>()

@@ -2,8 +2,8 @@ import { beforeAll, expect, test } from "bun:test"
 import path from "node:path"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// /config, /effort and the effort step of /model.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// /config, /effort và bước effort của /model.
+// Tách từ tui.test.tsx (#348): file này khởi động app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { home, runtime, memory, CATALOG, state, setState, unwrap, loadConfig, saveConfig, show, connect } = app
 let setup: TuiSetup
@@ -16,7 +16,7 @@ test("/config turns memory on and off without a restart", async () => {
   await setup.mockInput.typeText("/config")
   setup.mockInput.pressEnter()
   await setup.waitForFrame((f) => f.includes("Cài đặt") && f.includes("Memory"))
-  // Memory has two choices (off, the notebook): enter opens them, type to pick.
+  // Bộ nhớ có hai lựa chọn (tắt, notebook): enter mở chúng, gõ để chọn.
   setup.mockInput.pressEnter()
   await setup.waitForFrame((f) => f.includes("Sổ ghi nhớ"))
   await setup.mockInput.typeText("so ghi")
@@ -98,7 +98,7 @@ test("/config: the auto-compaction threshold is a preset % and an optional token
   expect(state.compactCap).toBe(200_000)
   expect((await configJson()).compactWindow).toBe(200_000)
 
-  // "Bỏ trần token" appears once a cap is set and goes back to the model's whole window.
+  // "Bỏ trần token" xuất hiện khi đã đặt mức trần và đưa về toàn bộ cửa sổ của model.
   await setup.mockInput.typeText("nguong")
   setup.mockInput.pressEnter()
   await setup.waitForFrame((f) => f.includes("Bỏ trần token"))
@@ -136,15 +136,15 @@ test("/config: subagent limit is a number ≥ 1 applied live; subagent model lis
   setup.mockInput.pressEnter()
   frame = await setup.waitForFrame((f) => f.includes("Theo model của phiên (mặc định)") && f.includes("Tự động (chọn model lite rẻ)"))
   show(frame)
-  // Row 2 is "auto": the harness picks a lite model per run.
+  // Dòng 2 là "auto": harness chọn một model lite cho mỗi lần chạy.
   setup.mockInput.pressArrow("down")
   setup.mockInput.pressEnter()
-  // Wait for the list to show the choice, then read the file once (reading while it is
-  // being replaced is what Windows refuses).
+  // Chờ danh sách hiện lựa chọn, rồi đọc file một lần (đọc trong lúc file đang
+  // bị thay thế là điều Windows từ chối).
   await setup.waitForFrame((f) => f.includes("Cài đặt") && /Model cho subagent\s+Tự động/.test(f))
   expect((await Bun.file(path.join(home, "config.json")).json()).subagents).toEqual({ maxConcurrent: 3, model: "auto" })
-  // Row 3 onward are the tool-capable models of connected providers (groq, connected by the
-  // /connect test above); picking one replaces "auto".
+  // Từ dòng 3 trở đi là các model hỗ trợ tool của các provider đã kết nối (groq, được kết nối bởi
+  // test /connect ở trên); chọn một model sẽ thay cho "auto".
   await setup.mockInput.typeText("model cho subagent")
   setup.mockInput.pressEnter()
   frame = await setup.waitForFrame((f) => f.includes("Theo model của phiên (mặc định)") && f.includes("● Tự động"))
@@ -163,7 +163,7 @@ test("/config: subagent limit is a number ≥ 1 applied live; subagent model lis
   setup.mockInput.pressEnter()
   await setup.waitForFrame((f) => f.includes("Theo model của phiên (mặc định)"))
   setup.mockInput.pressEnter()
-  // Back on the settings list (the sub-view closes after saving) before Esc closes the dialog.
+  // Quay lại danh sách thiết lập (view con đóng sau khi lưu) trước khi Esc đóng hộp thoại.
   await setup.waitForFrame((f) => f.includes("Cài đặt") && f.includes("Theo model của phiên · enter"))
   expect((await Bun.file(path.join(home, "config.json")).json()).subagents?.model).toBeUndefined()
   setup.mockInput.pressEscape()
@@ -173,11 +173,11 @@ test("/config: subagent limit is a number ≥ 1 applied live; subagent model lis
 })
 
 test("/effort: ←→ offer only the model's levels and save at once; /effort <level> refuses one it lacks; ctrl+t steps through them", async () => {
-  // The app's startup (catalog, config) must not overwrite what this test sets.
+  // Phần khởi động của app (catalog, config) không được ghi đè những gì test này đặt.
   await setup.waitFor(() => Object.keys(state.catalog).length > 0)
   const saved = { provider: state.provider, model: state.model }
   const groq = state.catalog.groq ? structuredClone(unwrap(state.catalog.groq)) : undefined
-  // A model with an effort knob (gpt-oss on Groq takes low/medium/high).
+  // Một model có núm effort (gpt-oss trên Groq nhận low/medium/high).
   const gptOss = { id: "openai/gpt-oss-120b", name: "GPT-OSS 120B", reasoning: true, tool_call: true, modalities: { input: ["text"], output: ["text"] }, limit: { context: 131072 } }
   setState("catalog", "groq", { ...(groq ?? CATALOG.groq), models: { ...(groq ?? CATALOG.groq).models, "openai/gpt-oss-120b": gptOss } } as never)
   setState({ provider: "groq", model: "openai/gpt-oss-120b", effort: undefined, effortSettings: {} })
@@ -188,14 +188,14 @@ test("/effort: ←→ offer only the model's levels and save at once; /effort <l
     let frame = await setup.waitForFrame((f) => f.includes("Effort · Groq · openai/gpt-oss-120b") && f.includes("Quy mô ultradesk"))
     show(frame)
     expect(frame).toMatch(/❯ Phiên chính\s+◂ auto ▸\s+model nhận: low · medium · high · lưu riêng cho model này/)
-    // gpt-oss cannot stop reasoning: → goes from auto straight to low, never to off.
+    // gpt-oss không thể tắt suy luận: → đi từ auto thẳng tới low, không bao giờ tới off.
     setup.mockInput.pressArrow("right")
     await setup.waitFor(() => state.effort === "low")
     frame = await setup.waitForFrame((f) => /Phiên chính\s+◂ ○ low ▸/.test(f))
     expect(frame).not.toContain("chạy như")
-    // The subagent row follows the session's model here: its levels only.
+    // Dòng subagent ở đây theo model của session: chỉ các mức của nó.
     expect(frame).toMatch(/Subagent\s+◂ theo model ▸\s+mức của openai\/gpt-oss-120b: low · medium · high/)
-    // Down to Ultradesk: ← from "như subagent" wraps to high, the model's top level (not max).
+    // Xuống tới Ultradesk: ← từ "như subagent" quay vòng tới high, mức cao nhất của model (không phải max).
     setup.mockInput.pressArrow("down")
     setup.mockInput.pressArrow("down")
     setup.mockInput.pressArrow("left")
@@ -212,7 +212,7 @@ test("/effort: ←→ offer only the model's levels and save at once; /effort <l
     expect(config.effort).toBeUndefined()
     await setup.waitForFrame((f) => /gpt-oss-120b ○ low/.test(f))
 
-    // /effort xhigh: a level gpt-oss lacks is refused, with the ones it takes; nothing changes.
+    // /effort xhigh: một mức gpt-oss không có bị từ chối, kèm các mức nó nhận; không có gì thay đổi.
     await setup.mockInput.typeText("/effort xhigh")
     setup.mockInput.pressEnter()
     await setup.waitFor(() => state.notification?.level === "error")
@@ -231,7 +231,7 @@ test("/effort: ←→ offer only the model's levels and save at once; /effort <l
     await setup.waitFor(() => state.effort === "low")
     expect((await loadConfig()).efforts).toEqual({ groq: { "openai/gpt-oss-120b": "low" } })
 
-    // A model without a knob: ctrl+t says so and changes nothing.
+    // Một model không có núm: ctrl+t báo như vậy và không thay đổi gì.
     setState({ model: "test-model" })
     setup.mockInput.pressKey("t", { ctrl: true })
     await setup.waitFor(() => state.notification?.text.includes("không có mức effort") === true)
@@ -247,7 +247,7 @@ test("ctrl+t on an OpenRouter model steps through the levels its catalog entry l
   await setup.waitFor(() => Object.keys(state.catalog).length > 0)
   const saved = { provider: state.provider, model: state.model }
   const before = state.catalog.openrouter ? structuredClone(unwrap(state.catalog.openrouter)) : undefined
-  // z-ai/glm-5.3 lists low/high/max (highest first here, as OpenRouter's own API does).
+  // z-ai/glm-5.3 liệt kê low/high/max (ở đây mức cao nhất trước, giống API của chính OpenRouter).
   const glm = {
     id: "z-ai/glm-5.3",
     name: "Z.ai: GLM 5.3",
@@ -270,7 +270,7 @@ test("ctrl+t on an OpenRouter model steps through the levels its catalog entry l
     expect(seen).toEqual(["low", "high", "max", undefined])
     setup.mockInput.pressKey("t", { ctrl: true })
     await setup.waitForFrame((f) => /glm-5\.3 ○ low/.test(f))
-    // medium is not a level of GLM 5.3: refused, never saved as medium and sent as low.
+    // medium không phải một mức của GLM 5.3: bị từ chối, không bao giờ lưu là medium rồi gửi đi là low.
     await setup.mockInput.typeText("/effort medium")
     setup.mockInput.pressEnter()
     await setup.waitFor(() => state.notification?.level === "error")
@@ -310,7 +310,7 @@ test("ctrl+t goes through off where the model can stop reasoning; a model with o
     expect((await loadConfig()).efforts).toEqual({ openrouter: { "openai/gpt-5.5": "low" } })
 
     const { rememberedEffort } = await import("../src/tui/dialogs/effort")
-    // nemotron has nothing saved: it opens on auto (gpt-5.5's low is not carried over); ctrl+t toggles auto ↔ off.
+    // nemotron chưa lưu gì: nó mở ở auto (low của gpt-5.5 không được mang sang); ctrl+t chuyển auto ↔ off.
     setState({ model: "nvidia/nemotron-3.5-lightning:free" })
     setState("effort", rememberedEffort(state.provider, state.model))
     expect(state.effort).toBeUndefined()
@@ -319,7 +319,7 @@ test("ctrl+t goes through off where the model can stop reasoning; a model with o
     await setup.waitForFrame((f) => /lightning:free ⊘ off/.test(f))
     setup.mockInput.pressKey("t", { ctrl: true })
     await setup.waitFor(() => state.effort === undefined)
-    // Back on gpt-5.5: its own low again.
+    // Quay lại gpt-5.5: lại là low của chính nó.
     expect(rememberedEffort("openrouter", "openai/gpt-5.5")).toBe("low")
     expect((await loadConfig()).efforts).toEqual({ openrouter: { "openai/gpt-5.5": "low", "nvidia/nemotron-3.5-lightning:free": "auto" } })
   } finally {
@@ -353,7 +353,7 @@ test("/model → a model with effort levels → the effort step; esc goes back, 
     expect(state.model).toBe(saved.model)
     setup.mockInput.pressEnter()
     await setup.waitForFrame((f) => f.includes("Effort cho openai/gpt-oss-120b"))
-    setup.mockInput.pressArrow("up") // auto → high (wraps)
+    setup.mockInput.pressArrow("up") // auto → high (quay vòng)
     setup.mockInput.pressEnter()
     await setup.waitFor(() => state.dialog === undefined)
     expect({ provider: state.provider, model: state.model, effort: state.effort }).toEqual({ provider: "groq", model: "openai/gpt-oss-120b", effort: "high" })

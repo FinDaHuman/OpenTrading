@@ -6,7 +6,7 @@ import { readEnvelope } from "../src/core/tools/envelope"
 import type { ToolDef } from "../src/core/tools/types"
 import { provenanceOf, RwLock, runTool } from "../src/core/tools/wrap"
 
-// The shape units.py and make_envelope send (opentrading-mcp main e551964).
+// Dạng mà units.py và make_envelope gửi (opentrading-mcp main e551964).
 const quote = JSON.stringify({
   units: { "o, h, l, c, last, high, low": "nghìn đồng/cổ phiếu (64,27 = 64.270 đ)", v: "cổ phiếu" },
   data: { symbol: "FPT", candles: [{ t: "2026-10-09", c: 64.27, v: 100 }] },

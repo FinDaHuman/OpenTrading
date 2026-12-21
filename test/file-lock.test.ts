@@ -15,7 +15,7 @@ const tokenOf = (text: string) => /"token":"([^"]+)"/.exec(text)?.[1]
 const windows = process.platform === "win32"
 const root = process.getuid?.() === 0
 const EVERYONE = "*S-1-1-0"
-// pid 2^22+1 is not running anywhere we test.
+// pid 2^22+1 không chạy ở bất kỳ máy nào chúng ta test.
 const deadLock = JSON.stringify({ pid: 4194305, at: Date.now() })
 let home = ""
 
@@ -24,7 +24,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  // Windows may still hold a handle a child process or a scanner opened a moment ago.
+  // Windows có thể vẫn giữ một handle mà một process con hoặc một trình quét đã mở cách đây một lát.
   await removeTempDir(home, { maxRetries: 10, retryDelay: 100 })
 })
 
@@ -52,8 +52,8 @@ test("a holder that stopped refreshing loses the lock and its write is refused b
   const inside = new Promise<void>((r) => (entered = r))
   let releaseB!: () => void
   const bMayRelease = new Promise<void>((r) => (releaseB = r))
-  // A learns it lost the lock as soon as B takes it over, which can be before B's write lands (#341):
-  // every check of B's write waits for this.
+  // A biết mình mất lock ngay khi B chiếm nó, điều này có thể xảy ra trước khi lệnh ghi của B hoàn tất (#341):
+  // mọi lần kiểm tra lệnh ghi của B đều chờ điều này.
   let bWrote!: () => void
   const bWritten = new Promise<void>((r) => (bWrote = r))
   let bToken: string | undefined
@@ -82,12 +82,12 @@ test("a holder that stopped refreshing loses the lock and its write is refused b
     await expect(a).rejects.toThrow("bị tiến trình khác chiếm")
     await bWritten
     expect(JSON.parse(await readFile(file, "utf8"))).toBe("B")
-    // A's release left B's lock alone (scenario 4).
+    // Việc nhả lock của A không đụng đến lock của B (kịch bản 4).
     expect(bToken).toBeDefined()
     expect(tokenOf(await readFile(`${file}.lock`, "utf8"))).toBe(bToken)
     expect((await readdir(home)).filter((f) => f.endsWith(".tmp"))).toEqual([])
   } finally {
-    // Released even when a check above failed: a B still writing would land in the next test's folder.
+    // Được nhả ngay cả khi một kiểm tra ở trên thất bại: một B còn đang ghi sẽ ghi vào thư mục của test kế tiếp.
     releaseB()
     await b
   }
@@ -96,7 +96,7 @@ test("a holder that stopped refreshing loses the lock and its write is refused b
 
 test("a lock without a token left by a dead process is still taken over", async () => {
   const file = path.join(home, "x.json")
-  // pid 2^22+1 is not running anywhere we test.
+  // pid 2^22+1 không chạy ở bất kỳ máy nào chúng ta test.
   await writeFile(`${file}.lock`, JSON.stringify({ pid: 4194305, at: Date.now() }))
   expect(await withFileLock(file, async () => "ok")).toBe("ok")
   expect(await Bun.file(`${file}.lock`).exists()).toBe(false)
@@ -113,7 +113,7 @@ test("the ownership check runs before every rename attempt, not once before the 
   const file = path.join(home, "watchlists.json")
   const before = await readFile(file, "utf8")
   const rename = spyOn(store.jsonFiles, "rename").mockImplementationOnce(async () => {
-    // B takes the lock over while A waits to retry a rename Windows refused.
+    // B chiếm lock trong khi A đang chờ retry một lệnh rename mà Windows đã từ chối.
     await writeFile(`${file}.lock`, JSON.stringify({ pid: process.pid, at: Date.now(), token: "b7" }))
     throw Object.assign(new Error("resource busy or locked"), { code: "EBUSY" })
   })
@@ -135,20 +135,20 @@ test("R25: a lock file that cannot be read for a moment (a scanner holds it) is 
   const file = path.join(home, "x.json")
   const read = spyOn(lockModule.lockFiles, "read")
   try {
-    // The check right before the rename fails once: retried, the write goes through.
+    // Lần kiểm tra ngay trước rename thất bại một lần: được retry, lệnh ghi thành công.
     read.mockImplementationOnce(async () => {
       throw busy()
     })
     await withFileLock(file, async (lock) => store.writeJson(file, "A", false, { beforeCommit: lock.assertHeld }), { refreshMs: 60_000 })
     expect(JSON.parse(await readFile(file, "utf8"))).toBe("A")
     expect(await Bun.file(`${file}.lock`).exists()).toBe(false)
-    // The read on release fails once: still released, not left for others to wait on.
+    // Lần đọc khi nhả lock thất bại một lần: vẫn được nhả, không bị bỏ lại để người khác phải chờ.
     read.mockImplementationOnce(async () => {
       throw busy()
     })
     await withFileLock(file, async () => {}, { refreshMs: 60_000 })
     expect(await Bun.file(`${file}.lock`).exists()).toBe(false)
-    // A refresh tick that cannot read skips that tick; the lock is still held afterwards.
+    // Một nhịp refresh không đọc được thì bỏ qua nhịp đó; lock vẫn được giữ sau đó.
     read.mockImplementationOnce(async () => {
       throw busy()
     })
@@ -182,12 +182,12 @@ test("R26: a lock whose content could not be written is removed, not left empty"
 test("review 2 #6: an owner that refreshes between the staleness check and the removal keeps its lock", async () => {
   const file = path.join(home, "x.json")
   const lock = `${file}.lock`
-  // A live owner (our parent process), late: its lock looks a minute old.
+  // Một owner còn sống (process cha của chúng ta), bị trễ: lock của nó trông như đã cũ một phút.
   await writeFile(lock, JSON.stringify({ pid: process.ppid, at: Date.now(), token: "owner" }))
   const old = new Date(Date.now() - 60_000)
   await utimes(lock, old, old)
   const realRead = lockModule.lockFiles.read
-  // The owner's refresh lands right after the contender decided the lock was stale.
+  // Lần refresh của owner đến ngay sau khi bên tranh chấp đã quyết định lock là cũ (stale).
   const read = spyOn(lockModule.lockFiles, "read").mockImplementationOnce(async (l: string) => {
     const now = new Date()
     await utimes(l, now, now)
@@ -205,7 +205,7 @@ test("review 2 #7: the refresh period follows a short staleMs, so a live holder 
   const file = path.join(home, "x.json")
   let entered!: () => void
   const inside = new Promise<void>((r) => (entered = r))
-  // No refreshMs given: the holder must refresh well within its own staleMs.
+  // Không truyền refreshMs: bên giữ lock phải refresh sớm hơn nhiều so với staleMs của chính nó.
   const a = withFileLock(
     file,
     async () => {
@@ -220,8 +220,8 @@ test("review 2 #7: the refresh period follows a short staleMs, so a live holder 
   expect(await a).toBe("A")
 })
 
-// Windows-only behaviour since main's df31792; off Windows the permission error is real, covered by the test below.
-/** Runs `body` as if on `platform`: the lock reads process.platform when an error arrives. */
+// Hành vi chỉ có trên Windows kể từ df31792 của main; ngoài Windows thì lỗi quyền là lỗi thật, được test bên dưới bao phủ.
+/** Chạy `body` như thể đang ở trên `platform`: lock đọc process.platform khi có lỗi xảy ra. */
 async function asPlatform<T>(platform: NodeJS.Platform, body: () => Promise<T>): Promise<T> {
   const real = Object.getOwnPropertyDescriptor(process, "platform")!
   Object.defineProperty(process, "platform", { ...real, value: platform })
@@ -232,7 +232,7 @@ async function asPlatform<T>(platform: NodeJS.Platform, body: () => Promise<T>):
   }
 }
 
-// Both branches run on every OS (the platform is simulated), so neither is checked by one CI runner only.
+// Cả hai nhánh đều chạy trên mọi hệ điều hành (platform được giả lập), nên không nhánh nào chỉ được kiểm tra bởi một CI runner.
 for (const platform of ["win32", "linux"] as const) {
   const onWindows = platform === "win32"
   test(`R40 (${platform}): creating the lock fails with EPERM, EACCES, EBUSY: ${onWindows ? "waits (Windows still deletes the old one), not fails" : "the real error at once, no wait"}`, async () => {
@@ -252,7 +252,7 @@ for (const platform of ["win32", "linux"] as const) {
           }
         }
         if (onWindows) {
-          // Still refused after the wait: the real error, not "another process holds the lock".
+          // Vẫn bị từ chối sau khi chờ: lỗi thật, không phải "một process khác đang giữ lock".
           create.mockImplementation(async () => {
             throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" })
           })
@@ -294,7 +294,7 @@ async function waitFor(check: () => Promise<boolean>, ms = 15_000) {
 
 const logText = (log: string) => readFile(log, "utf8").catch(() => "")
 
-// staleMs well above any stall a loaded CI runner may cause (antivirus on a new bun.exe), still below the hold.
+// staleMs cao hơn nhiều so với mọi lần khựng mà một CI runner đang tải nặng có thể gây ra (antivirus trên một bun.exe mới), nhưng vẫn thấp hơn thời gian giữ.
 test("TN3: three processes, the first holding past staleMs while refreshing; no two are ever inside at once (TC-005)", async () => {
   const file = path.join(home, "x.json")
   const log = path.join(home, "log.txt")
@@ -328,7 +328,7 @@ test("a holder killed mid-hold leaves a lock the next process takes over within 
   expect((await logText(log)).match(/enter/g)).toHaveLength(2)
 }, 60_000)
 
-/** Runs `body` with nothing in `dir` creatable or deletable, and restores it afterwards. */
+/** Chạy `body` khi không có gì trong `dir` có thể tạo hay xóa được, và khôi phục lại sau đó. */
 async function readOnly<T>(dir: string, body: () => Promise<T>) {
   if (windows) execFileSync("icacls", [dir, "/deny", `${EVERYONE}:(WD,AD,DC)`], { stdio: "ignore" })
   else await chmod(dir, 0o555)
@@ -340,7 +340,7 @@ async function readOnly<T>(dir: string, body: () => Promise<T>) {
   }
 }
 
-/** Marks `file` for deletion through a handle that stays open: Windows keeps it, delete-pending, until `close()`. */
+/** Đánh dấu `file` để xóa qua một handle vẫn còn mở: Windows giữ nó ở trạng thái chờ xóa cho đến khi `close()`. */
 async function deletePending(file: string) {
   const { dlopen, FFIType, ptr } = await import("bun:ffi")
   const { symbols } = dlopen("kernel32.dll", {

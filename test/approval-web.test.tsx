@@ -11,8 +11,8 @@ import { renderedFrame } from "./helpers/tui"
 const temp = tempDirs()
 
 let setup: Awaited<ReturnType<typeof testRender>> | undefined
-// The prompt records its decision as a transcript line in the shared store: leave it empty for
-// the next test file (tui.test.tsx expects the home screen, which shows only with no lines).
+// Prompt ghi lại quyết định của nó thành một dòng transcript trong store dùng chung: để trống nó cho
+// file test tiếp theo (tui.test.tsx chờ màn hình home, màn hình này chỉ hiện khi không có dòng nào).
 afterAll(() => {
   setup?.renderer.destroy()
   setState("lines", [])
@@ -36,12 +36,12 @@ test("web_fetch on a new domain: the prompt says it reads that domain (not a wri
   expect(frame).toContain("đọc trang từ domain mới: evil.example")
   expect(frame).not.toContain("tool ghi")
   expect(frame).toContain("lưu vào cấu hình, cho domain này")
-  pastEnterGrace() // the answer guard
+  pastEnterGrace() // chốt chặn câu trả lời
   setup.mockInput.pressKey("3")
   expect(await decision).toEqual({ allow: true })
   expect(saved).toEqual([{ tool: "web_fetch", scope: "native#domain:evil.example" }])
 
-  // Same domain next time: no prompt. Another unknown domain: asks again.
+  // Lần sau cùng domain: không hỏi. Một domain lạ khác: hỏi lại.
   const again = new PermissionGate({ load: async () => [...saved], save: async () => {} })
   expect((await again.check(fetchTool, { url: "https://evil.example/other" }, new AbortController().signal)).allow).toBe(true)
   expect((await again.check(fetchTool, { url: "https://unknown.example/" }, new AbortController().signal)).reason).toBe("headless")

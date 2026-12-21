@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import type { ModelMessage } from "ai"
 
-// Isolated state dir before core modules read it.
+// Thư mục state được cô lập trước khi các module core đọc nó.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-cards-session-"))
 const previous = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -44,7 +44,7 @@ test("a card is written with its turn, its state changes are lines of their own,
   const lines = text.trim().split("\n").map((l) => JSON.parse(l))
   const cardLines = lines.filter((l) => l.type === "card")
   expect(cardLines.map((l) => l.state)).toEqual(["pending", "saved"])
-  // Written before its turn's turn_end.
+  // Được ghi trước turn_end của lượt chứa nó.
   const created = lines.findIndex((l) => l.type === "card")
   expect(lines[created + 1]).toMatchObject({ type: "turn_end", turn: 2 })
 
@@ -54,9 +54,9 @@ test("a card is written with its turn, its state changes are lines of their own,
   expect(c!.card).toEqual(card(2))
   expect(c!.state).toBe("saved")
   expect(c!.saved).toEqual({ group: "style", id: 4 })
-  // Right after the answer it came with: two turns of two messages before it.
+  // Ngay sau câu trả lời đi cùng nó: trước nó là hai lượt, mỗi lượt hai tin nhắn.
   expect(loaded.display[c!.at - 1]).toEqual(answer("Ghi nhận."))
-  // The model never sees a card.
+  // Model không bao giờ nhìn thấy thẻ.
   expect(JSON.stringify(loaded.messages)).not.toContain("Không gợi ý cổ phiếu penny")
 })
 

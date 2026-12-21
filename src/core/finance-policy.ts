@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { parseResult, recallResult } from "./tools/refs"
 import { financialValue } from "./tools/financial-source"
-/** Opt-in native read-only finance safeguards. No task IDs, oracle or financial gold. */
+/** Các biện pháp bảo vệ tài chính native chỉ-đọc, phải bật mới dùng (opt-in). Không có task ID, oracle hay đáp án tài chính chuẩn. */
 import Ajv from "ajv"
 import type { JSONSchema7 } from "@ai-sdk/provider"
 import type { ToolDef } from "./tools/types"
@@ -14,7 +14,7 @@ export interface FinancePolicyOptions { enabled: true; machineResponse?: boolean
 const ajv = new Ajv({ strict: false, strictSchema: true, allErrors: true, coerceTypes: false, useDefaults: false, removeAdditional: false, validateFormats: false })
 for (const keyword of ["x-opentrading-schema-profile", "x-repair-fields", "x-finite-request-variants", "x-scope-aliases"]) ajv.addKeyword({ keyword, valid: true })
 const schemaValidators = new WeakMap<object, ReturnType<typeof ajv.compile>>()
-/** The same authoritative request validation applies to both financial benchmark arms. */
+/** Cùng một bước kiểm tra request có thẩm quyền được áp dụng cho cả hai nhánh benchmark tài chính. */
 export function validateAuthoritativeInput(schema: unknown, value: unknown) {
   if (!obj(schema)) return {success:false as const,error:new Error("invalid_tool_schema: MCP input contract must be an object; arguments were not executed.")}
   let validate = schemaValidators.get(schema)
@@ -41,7 +41,7 @@ interface Intent {
   args: Set<string>; eligible: boolean; attempts: number; correctionUsed: number
   status: "pending" | "failed" | "succeeded"; message: string
 }
-/** Structured error fields are authoritative. Bare legacy errors use only an anchored code. */
+/** Các trường lỗi có cấu trúc là nguồn có thẩm quyền. Lỗi legacy dạng trần chỉ dùng mã lỗi được neo ở đầu chuỗi. */
 function correctionEligible(def: ToolDef, error: unknown): boolean {
   if (!def.readOnly) return false
   const raw = obj(error) ? error.structuredError ?? error : undefined
@@ -53,8 +53,8 @@ function correctionEligible(def: ToolDef, error: unknown): boolean {
     return allowed.has(code) && retry !== false
   }
   const message = (error instanceof Error ? error.message : String(error)).trim()
-  // Some legacy tools prefix a second machine failure with invalid_argument. Only
-  // that immediate code position is considered, never auth/no-data words in prose.
+  // Một số tool legacy đặt invalid_argument trước một lỗi máy thứ hai. Chỉ xét
+  // đúng vị trí mã lỗi liền sau đó, không bao giờ xét các từ auth/no-data trong văn xuôi.
   if (/^(?:invalid[_. ]argument|invalid[_. ]request)[:\s]+(?:unauthorized|forbidden|permission_denied|no_data|not_found|unavailable)(?:\b|:)/i.test(message)) return false
   return /^(?:invalid[_. ]argument|invalid[_. ]request|invalid_tool_input|unsupported_snapshot_query|not[_. ]recorded|invalid_derivation|schema(?:[_. ]validation)?|parse)(?:\b|:)/i.test(message.trim())
 }
@@ -68,7 +68,7 @@ export class FinancePolicyState {
   private acquisitionAllowedTools?: ReadonlySet<string>
   get acquisitionTools(): readonly string[] | undefined { return this.acquisitionAllowedTools ? [...this.acquisitionAllowedTools] : undefined }
   readonly successes: { tool: string; canonical: string; value: unknown }[] = []
-  /** Retained for the complete turn, including successful corrections: no identity reset. */
+  /** Được giữ suốt cả lượt, kể cả các lần sửa thành công: không reset định danh. */
   readonly failures = new Map<string, Intent>()
   private activeCalls = new Map<string, Intent>()
   private serial = 0
@@ -86,21 +86,21 @@ export class FinancePolicyState {
         if(typeof v.from_call === "string") {
           try {const leaf=financialValue({...v,from_call:v.from_call,path:typeof v.path==="string"?v.path.replace(/\/+$/, ""):v.path} as {from_call:string});return {...v,path:leaf.path,field:leaf.metric,at:undefined,entity:leaf.entity,period:leaf.period,scope:leaf.scope,unit:leaf.unit}}catch{}
         }
-        // An ambiguous/invalid selector retains every byte; no broad operands relaxation.
+        // Selector mơ hồ/không hợp lệ được giữ nguyên từng byte; không nới lỏng operands một cách rộng rãi.
         return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,stable(x)]))
       }
       return key(stable(withDefaults))
     }
     const entries = Object.entries(withDefaults).filter(([name])=>!repairFields.has(name)).map(([name,value])=> {
-      // Equivalent scalar/list forms are compared only for public entity selectors.
+      // Dạng scalar/list tương đương chỉ được so sánh với các selector thực thể công khai.
       if (/symbol|ticker|currency|entity|peers/i.test(name)) {
         const normalized = (Array.isArray(value) ? value : [value]).map(x=>typeof x === "string" ? x.trim().toUpperCase() : x)
         return [name, [...new Set(normalized)].sort()] as const
       }
       const declared = properties[name]
       let compared:unknown=value
-      // Lossless representation equivalence only; never discard an invalid financial
-      // selector or collapse different invalid values into a single intent.
+      // Chỉ coi là tương đương khi biểu diễn không mất thông tin; không bao giờ bỏ một selector
+      // tài chính không hợp lệ hay gộp các giá trị không hợp lệ khác nhau thành một intent.
       if(obj(declared)) {
         const branches=[declared,...(Array.isArray(declared.anyOf) ? declared.anyOf.filter(obj) : []),...(Array.isArray(declared.oneOf) ? declared.oneOf.filter(obj) : [])]
         const types=branches.flatMap(branch=>Array.isArray(branch.type) ? branch.type : [branch.type])
@@ -109,8 +109,8 @@ export class FinancePolicyState {
         }
         if(types.includes("array") && /^(columns|metrics|statements)$/i.test(name) && typeof value === "string") compared=[value]
       }
-      // Domain aliases must be declared publicly by the tool contract, never guessed
-      // from a failed value, task ID, answer or golden request.
+      // Alias miền phải được khai báo công khai trong hợp đồng của tool, không bao giờ đoán
+      // từ một giá trị bị lỗi, task ID, câu trả lời hay request chuẩn (golden).
       const aliases=obj(schema["x-scope-aliases"]) ? schema["x-scope-aliases"][name] : undefined
       if(obj(aliases) && typeof compared === "string" && Object.prototype.hasOwnProperty.call(aliases,compared)) compared=aliases[compared]
       return [name, schema["x-opentrading-schema-profile"] === "finite-replay-c2" ? comparisonValue(compared) : compared] as const
@@ -136,8 +136,8 @@ export class FinancePolicyState {
     return {origin_sdk_call_id:callId,origin_provider_request_index:context.provider_request_index,origin_memory_session:context.memory_session,origin_memory_turn:context.memory_turn,origin_native_session_id:context.native_session_id}
   }
   private occurrence(origin:FinanceAuditOrigin):string {
-    // Older non-instrumented callers have no generation metadata. Benchmark
-    // callbacks always supply it; SDK identifiers alone never scope those calls.
+    // Các nơi gọi cũ chưa được đo đạc không có metadata về lượt sinh. Callback của
+    // benchmark luôn cung cấp nó; riêng định danh SDK không bao giờ đủ để giới hạn phạm vi các lời gọi đó.
     return origin.origin_provider_request_index === undefined && origin.origin_memory_session === undefined && origin.origin_native_session_id === undefined ? origin.origin_sdk_call_id : key({origin_sdk_call_id:origin.origin_sdk_call_id,origin_provider_request_index:origin.origin_provider_request_index,origin_memory_session:origin.origin_memory_session,origin_memory_turn:origin.origin_memory_turn,origin_native_session_id:origin.origin_native_session_id})
   }
   noteLocalRejection(callId:string,row:Omit<FinancePolicyState["localRejections"] extends Map<string,infer V> ? V : never,keyof FinanceAuditOrigin>) {
@@ -157,8 +157,8 @@ export class FinancePolicyState {
   beginOutputCorrection() {
     this.endAcquisition();this.repairIntentIds=new Set();this.repairAllowedTools=new Set()
   }
-  /** A stop decision uses only the public response contract, candidate and actual calls.
-   * It cannot establish evaluator coverage or whether a refusal is financially correct.
+  /** Quyết định dừng chỉ dùng hợp đồng response công khai, các lời gọi ứng viên và lời gọi thực tế.
+   * Nó không thể xác định phạm vi bao phủ của bộ đánh giá hay việc từ chối có đúng về mặt tài chính hay không.
    */
   beginAcquisition(tools: readonly string[]) {
     this.acquisitionUsed=true;this.acquisitionActive=true
@@ -191,7 +191,7 @@ export class FinancePolicyState {
     let f = callId ? this.activeCalls.get(this.occurrence(origin)) : undefined
     f ??= this.find(def,input)
     if (!f) f=this.create(def,input,callId ?? `validation-${++this.serial}`)
-    // Validation happens before execute. Reserve its correction once, with actual SDK ID.
+    // Kiểm tra hợp lệ diễn ra trước khi execute. Dành sẵn lượt sửa của nó một lần, với SDK ID thực tế.
     const id=callId ?? f.originalCallId
     if(f.status === "succeeded") {this.record(f,id,this.repairIntentIds ? "bounded_finance_correction" : this.acquisitionActive ? "bounded_finance_acquisition" : "initial","invalid_duplicate_after_success; successful intent retained",origin);return}
     if (!this.activeCalls.has(this.occurrence(origin)) && f.status === "failed" && !f.args.has(this.requestKey(def,input))) {
@@ -209,8 +209,8 @@ export class FinancePolicyState {
     if(f){f.status="succeeded";f.eligible=false;this.activeCalls.delete(this.occurrence(origin));this.record(f,callId!,this.repairIntentIds ? "bounded_finance_correction" : this.acquisitionActive ? "bounded_finance_acquisition" : f.correctionUsed ? "correction" : "initial","execution_succeeded",origin)}
     const text = typeof value === "string" ? value : obj(value) && typeof value.output === "string" ? value.output : undefined
     let parsed: unknown = value
-    // runTool adds a local [ref rN] prefix and may cap the visible body. Read the
-    // intact original only when this exact SDK call and registered tool own it.
+    // runTool thêm tiền tố cục bộ [ref rN] và có thể cắt bớt phần thân hiển thị. Chỉ đọc
+    // bản gốc nguyên vẹn khi đúng lời gọi SDK này và tool đã đăng ký sở hữu nó.
     const ref = text && /^\[ref (r\d+)\]\s*/.exec(text)?.[1]
     const stored = ref ? recallResult(ref) : undefined
     const raw = stored && callId && stored.callId === callId && stored.tool === def.name && stored.rawText && createHash("sha256").update(stored.rawText).digest("hex") === stored.rawSha256 ? stored.rawText : undefined
@@ -218,15 +218,15 @@ export class FinancePolicyState {
     this.successes.push({tool:def.name, canonical:def.canonicalName ?? def.name, value:immutableClone(parsed)})
   }
   correctionTools() { return [...new Set([...this.failures.values()].filter(f=>f.status === "failed" && f.eligible && f.correctionUsed < 1 && (!this.repairIntentIds || this.repairIntentIds.has(f.id))).map(f=>f.tool))] }
-  /** Contract keys come from user-provided JSON examples, including appended evidence mapping. */
+  /** Các key của hợp đồng lấy từ ví dụ JSON do người dùng cung cấp, kể cả phần ánh xạ evidence được nối thêm. */
   issues(text: string, defs: ToolDef[]): string[] {
     if (!this.options.machineResponse) return []
     let value: unknown
     try { value = JSON.parse(text) } catch {
-      // v4.6-update: a SOLE fenced JSON with whitespace outside is equivalent
-      // to the bare object — matches the grounded metric's fence acceptance
-      // (the endpoint previously enforced the strict bare-object form, killing
-      // grounded-acceptable fenced answers from fence-style models).
+      // v4.6-update: một khối JSON DUY NHẤT trong fence, bên ngoài chỉ có khoảng trắng, tương đương
+      // với object trần — khớp với cách metric grounded chấp nhận fence
+      // (trước đây endpoint ép dạng object trần nghiêm ngặt, làm hỏng
+      // các câu trả lời trong fence vốn được grounded chấp nhận từ các model hay dùng fence).
       const fence = /^\s*```(?:json)?\s*([\s\S]+?)\s*```\s*$/.exec(text)
       const inner = fence ? fence[1]! : text
       try { value = JSON.parse(inner) } catch { return ["Final response must be exactly one JSON object, without markdown or surrounding prose."] }
@@ -256,8 +256,8 @@ export class FinancePolicyState {
         if (obj(e)) for (const k of Object.keys(e)) {
           const optional = typeof e[k] === "string" && /tuỳ chọn|tùy chọn|optional/i.test(e[k])
           if (!(k in value)) { if (!optional) issues.push(`Missing requested field: ${k}`); continue }
-          // JSON examples declare public field shapes; null refusal remains permitted
-          // only when the user explicitly discusses null in the requested contract.
+          // Ví dụ JSON khai báo hình dạng công khai của các trường; từ chối bằng null chỉ được phép
+          // khi người dùng nói rõ về null trong hợp đồng được yêu cầu.
           if (k === "source" && typeof e[k] === "string" && defs.some(d=>e[k] === (d.canonicalName ?? d.name))) sourceContract = true
           if (value[k] === null && nullable.has(k)) continue
           const shape = (v: unknown) => Array.isArray(v) ? "array" : v === null ? "null" : typeof v
@@ -268,7 +268,7 @@ export class FinancePolicyState {
     const names = new Set(defs.map(d=>d.canonicalName ?? d.name))
     const sourceNames = typeof value.source === "string" ? value.source.split(/[,;+|]+/).map(s=>s.trim()) : Array.isArray(value.source) ? value.source : []
     if (!refusal && sourceContract && !(value.source === null && nullable.has("source")) && (!sourceNames.length || !sourceNames.every(s=>typeof s === "string" && names.has(s)))) issues.push("source must use exact registered tool names, not provider names or invented aliases.")
-    // Parse public evidence field mapping supplied by caller/user, never a hidden grader schema.
+    // Parse ánh xạ trường evidence công khai do nơi gọi/người dùng cung cấp, không bao giờ là schema chấm điểm ẩn.
     const mappings = [...this.input.matchAll(/\{[^{}]*"tool"\s*:[^{}]*\}/g)].map(m=>{try{return JSON.parse(m[0])}catch{return undefined}}).filter(obj)
     const mapping = mappings.find(m=>Object.values(m).some(v=>typeof v === "string" && v.includes(".")))
     if (mapping) {

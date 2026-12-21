@@ -140,7 +140,7 @@ test("enter opens the exact text of a block; esc goes back to the list", async (
   await open(preview())
   await key("right")
   await renderedFrame(setup!, "① SYSTEM PROMPT")
-  // Down to the MCP instructions row.
+  // Đi xuống tới hàng hướng dẫn MCP.
   const rows = preview().sections[0]!.rows.map((r) => r.id)
   await key("down", rows.indexOf("huong_dan_mcp"))
   await key("return")
@@ -194,7 +194,7 @@ test("a short terminal: Tổng quan and Lịch sử scroll; every row is reachab
   const top = show(await captureIdle(setup!))
   expect(top).toContain("↓")
   expect(top).toContain("↑↓ cuộn")
-  // Down to the end: the cache split and the turn's sum, which do not fit at first.
+  // Đi xuống tới cuối: phần chia cache và tổng của lượt, những thứ lúc đầu không vừa.
   await key("down", 30)
   const end = show(await captureIdle(setup!))
   expect(end).toContain("uncached")

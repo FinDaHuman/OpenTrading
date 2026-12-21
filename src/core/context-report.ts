@@ -7,32 +7,32 @@ import { estimateTokens } from "./prompt/budget"
 import { REMINDER_TAG } from "./reminder-tag"
 
 /**
- * What /context shows: the next request in the order it goes out, plus what the history is made of.
- * Display only — the request itself is built by assemble() and requestFor(), never from this.
+ * Những gì /context hiển thị: request kế tiếp theo đúng thứ tự nó được gửi đi, cùng thành phần của lịch sử.
+ * Chỉ để hiển thị — bản thân request được dựng bởi assemble() và requestFor(), không bao giờ từ đây.
  *
- * Wire order: the system prompt (its blocks in assemble order), the tool definitions (a request field of
- * their own; Anthropic puts them ahead of the system prompt in its cache prefix), then the messages: the
- * context block on the first user message (withContext), the history, and the new message with its
- * reminder block first (userMessage).
+ * Thứ tự trên đường truyền: system prompt (các khối theo thứ tự assemble), các định nghĩa tool (một trường riêng
+ * của request; Anthropic đặt chúng trước system prompt trong prefix cache của nó), rồi tới các tin nhắn: khối
+ * context trên tin nhắn người dùng đầu tiên (withContext), lịch sử, và tin nhắn mới với khối
+ * nhắc nhở ở đầu (userMessage).
  */
 
 export type SectionKind = "system" | "tools" | "messages"
 
 export interface ContextRow {
-  /** A layer id from assemble, a tool group (`tools:<source>`), or `history` / `input`. */
+  /** Một layer id từ assemble, một nhóm tool (`tools:<source>`), hoặc `history` / `input`. */
   id: string
-  /** Estimated tokens (chars/4); undefined for what is only known once the message is typed. */
+  /** Số token ước tính (chars/4); undefined với phần chỉ biết được khi tin nhắn đã gõ. */
   tokens?: number
   channel?: Channel
   truncated?: boolean
-  /** Left out: over its budget. */
+  /** Bị bỏ ra: vượt ngân sách của nó. */
   dropped?: boolean
   note?: string
-  /** The text sent, for the block viewer. */
+  /** Nội dung được gửi, cho trình xem khối. */
   text?: string
-  /** Computed when the message is sent (recall, skill hints, what the user types). */
+  /** Được tính khi tin nhắn được gửi (recall, gợi ý skill, những gì người dùng gõ). */
   pending?: boolean
-  /** Tool groups: how many definitions this row holds. */
+  /** Nhóm tool: số định nghĩa mà dòng này chứa. */
   count?: number
 }
 
@@ -42,9 +42,9 @@ export interface ContextSection {
   rows: ContextRow[]
 }
 
-/** One tool group's definitions: built-in tools, memory tools, or one MCP server's. */
+/** Các định nghĩa của một nhóm tool: tool có sẵn, tool bộ nhớ, hoặc của một MCP server. */
 export interface ToolGroup {
-  /** "builtin", "memory", "mcp:<server>" or "mcp:resources". */
+  /** "builtin", "memory", "mcp:<server>" hoặc "mcp:resources". */
   source: string
   tools: { name: string; tokens: number; text: string }[]
 }
@@ -52,18 +52,18 @@ export interface ToolGroup {
 export interface WireInput {
   report: LayerReport[]
   blocks: AssembledBlock[]
-  /** Anthropic: the tool definitions come first in the cache prefix. */
+  /** Anthropic: các định nghĩa tool đứng đầu trong prefix cache. */
   toolsFirst: boolean
-  /** Visible tool definitions by group; empty when the model takes no tools. */
+  /** Các định nghĩa tool hiển thị theo nhóm; rỗng khi model không nhận tool. */
   toolGroups: ToolGroup[]
-  /** The tool_schemas note (counts, hidden, share of the window). */
+  /** Ghi chú tool_schemas (số lượng, số bị ẩn, tỉ lệ trong cửa sổ context). */
   toolNote?: string
   history: readonly ModelMessage[]
-  /** Rows the next turn adds once the message is known. */
+  /** Các dòng mà lượt kế tiếp thêm vào khi đã biết tin nhắn. */
   pending: string[]
 }
 
-/** Report rows matched to their block text: both lists are appended in the same order, dropped rows have no block. */
+/** Các dòng báo cáo được ghép với nội dung khối của chúng: cả hai danh sách được nối thêm theo cùng thứ tự, dòng bị bỏ thì không có khối. */
 function rowsOf(report: LayerReport[], blocks: AssembledBlock[], channel: Channel): ContextRow[] {
   const queue = blocks.filter((b) => b.channel === channel)
   const rows: ContextRow[] = []
@@ -76,7 +76,7 @@ function rowsOf(report: LayerReport[], blocks: AssembledBlock[], channel: Channe
   return rows
 }
 
-/** Turns counted as the Lịch sử tab counts them (a compaction summary is not a turn). */
+/** Số lượt đếm theo cách tab Lịch sử đếm (bản tóm tắt nén không phải là một lượt). */
 function historyNote(history: readonly ModelMessage[]) {
   const summary = history.length > 0 && isCompactMarker(history[0]!)
   return `${historyTurns(history)} lượt${summary ? " + tóm tắt" : ""} · ${history.length} tin nhắn`
@@ -100,7 +100,7 @@ export function wireSections(input: WireInput): ContextSection[] {
   if (toolRows.length > 0 && input.toolNote) toolRows[0]!.note = input.toolNote
 
   const context = rowsOf(input.report, input.blocks, "context")
-  // Reminders known now and those computed at send time, in the order assemble() emits them.
+  // Các nhắc nhở biết được ngay và những cái tính lúc gửi, theo thứ tự assemble() phát ra chúng.
   const rank = (id: string) => {
     const at = (REMINDER_ORDER as readonly string[]).indexOf(id)
     return at < 0 ? REMINDER_ORDER.length : at
@@ -110,7 +110,7 @@ export function wireSections(input: WireInput): ContextSection[] {
     .sort((a, b) => rank(a.row.id) - rank(b.row.id) || a.i - b.i)
     .map((x) => x.row)
   const messages: ContextRow[] = [
-    // Empty history: the context rides the new message itself, still ahead of its reminders.
+    // Lịch sử rỗng: context đi kèm chính tin nhắn mới, vẫn đứng trước các nhắc nhở của nó.
     ...context.map((r) => ({ ...r, note: r.note ?? (input.history.length > 0 ? "đầu tin nhắn đầu tiên" : "đầu tin nhắn mới") })),
     ...(input.history.length > 0 ? [{ id: "history", tokens: tokensOf(input.history), note: historyNote(input.history) }] : []),
     ...reminders,
@@ -126,7 +126,7 @@ export function wireSections(input: WireInput): ContextSection[] {
   return sections
 }
 
-/** Where a tool comes from, as a group key (the TUI names it). */
+/** Nguồn gốc của một tool, dưới dạng key nhóm (TUI đặt tên cho nó). */
 export function toolSource(source: string | undefined): string {
   if (!source) return "builtin"
   if (source === "mcp:resources" || source.startsWith("mcp:")) return source
@@ -134,7 +134,7 @@ export function toolSource(source: string | undefined): string {
   return "builtin"
 }
 
-/** Groups in a stable order: built-in, memory, MCP servers (by name), MCP resources. */
+/** Các nhóm theo thứ tự ổn định: có sẵn, bộ nhớ, MCP server (theo tên), MCP resource. */
 export function groupTools(tools: { name: string; source?: string; tokens: number; text: string }[]): ToolGroup[] {
   const groups = new Map<string, ToolGroup["tools"]>()
   for (const t of tools) {
@@ -147,7 +147,7 @@ export function groupTools(tools: { name: string; source?: string; tokens: numbe
     .map(([source, list]) => ({ source, tools: list }))
 }
 
-/** One tool definition as text, with its rough cost (name + description + schema, chars/4: registry.estimateTokens). */
+/** Một định nghĩa tool dạng văn bản, kèm chi phí ước lượng (tên + mô tả + schema, chars/4: registry.estimateTokens). */
 export function toolText(name: string, description: string, schema: unknown) {
   const json = JSON.stringify(schema)
   return { tokens: Math.ceil((name.length + description.length + json.length) / 4), text: `${name}\n${description}\n${json}` }
@@ -156,19 +156,19 @@ export function toolText(name: string, description: string, schema: unknown) {
 export interface HistoryBreakdown {
   turns: number
   messages: number
-  /** Estimated tokens of the whole history (tokensOf). */
+  /** Số token ước tính của toàn bộ lịch sử (tokensOf). */
   total: number
-  /** The compaction marker and its summary, when the history starts with one. */
+  /** Marker nén và bản tóm tắt của nó, khi lịch sử bắt đầu bằng một marker như vậy. */
   summary?: number
-  /** What the user typed (and @-attached). */
+  /** Những gì người dùng gõ (và đính kèm bằng @). */
   user: number
-  /** Reminder blocks kept in history (each turn's `<nhac_nho>`). */
+  /** Các khối nhắc nhở được giữ trong lịch sử (`<nhac_nho>` của mỗi lượt). */
   reminders: number
-  /** Assistant text and reasoning. */
+  /** Văn bản và suy luận của assistant. */
   assistant: number
   toolCalls: { count: number; tokens: number }
   toolResults: { count: number; tokens: number; pruned: number }
-  /** Tool results per tool, heaviest first. */
+  /** Tool result theo từng tool, nặng nhất trước. */
   byTool: { name: string; count: number; tokens: number }[]
   images: number
 }
@@ -246,30 +246,30 @@ export interface McpDetail {
   server: string
   chars: number
   tokens: number
-  /** Cut at connect time (MAX_INSTRUCTIONS): the server sent more than the cap. */
+  /** Bị cắt lúc kết nối (MAX_INSTRUCTIONS): server đã gửi nhiều hơn mức trần. */
   cut: boolean
 }
 
 export function mcpDetail(instructions: { server: string; text: string }[]): McpDetail[] {
   return instructions.map((i) => {
     const cut = i.text.endsWith(INSTRUCTIONS_CUT_MARK)
-    // Count what the server sent up to the cap, not the cut mark.
+    // Đếm những gì server gửi tới mức trần, không đếm dấu cắt.
     const chars = cut ? Math.min(MAX_INSTRUCTIONS, i.text.length - INSTRUCTIONS_CUT_MARK.length) : i.text.length
     return { server: i.server, chars, tokens: estimateTokens(i.text), cut }
   })
 }
 
-/** The cache split of one request's input, each part only when the provider reports it. */
+/** Phân tách cache của đầu vào một request, mỗi phần chỉ có khi provider báo về. */
 export function cacheDetails(usage: LanguageModelUsage | undefined): { cachedInputTokens?: number; cacheWriteTokens?: number; noCacheTokens?: number } {
   const d = usage?.inputTokenDetails
   if (!d) return {}
   const out: { cachedInputTokens?: number; cacheWriteTokens?: number; noCacheTokens?: number } = {}
   if (d.cacheReadTokens !== undefined) out.cachedInputTokens = d.cacheReadTokens
   if (d.cacheWriteTokens !== undefined) out.cacheWriteTokens = d.cacheWriteTokens
-  // The three parts split the whole prompt: total = noCache + cacheRead + cacheWrite, as the AI SDK's own
-  // providers compute it (anthropic, openai, alibaba, perplexity). The OpenRouter SDK computes
-  // noCache = prompt − cacheRead, which still holds the tokens written to the cache, so uncached is derived
-  // from the total whenever a cache part is known; the provider's noCache only when nothing else is.
+  // Ba phần chia toàn bộ prompt: total = noCache + cacheRead + cacheWrite, như các provider của chính AI SDK
+  // tính (anthropic, openai, alibaba, perplexity). OpenRouter SDK tính
+  // noCache = prompt − cacheRead, vẫn còn chứa các token được ghi vào cache, nên phần không cache được suy ra
+  // từ total mỗi khi biết một phần cache; chỉ dùng noCache của provider khi không biết gì khác.
   const total = usage?.inputTokens
   if (total !== undefined && (d.cacheReadTokens !== undefined || d.cacheWriteTokens !== undefined)) {
     out.noCacheTokens = Math.max(0, total - (d.cacheReadTokens ?? 0) - (d.cacheWriteTokens ?? 0))

@@ -7,12 +7,12 @@ import { stableJson } from "../../src/core/tools/loop-guard"
 import { readSourceState } from "../../src/core/tools/outcome"
 
 /**
- * MCP answers kept in a file, so every run of a question set sees the same data and costs no
- * MCP quota. One JSON line per answer, so a killed recording keeps what it wrote. The format is
- * the protocol's own request and result, which a proxy for other harnesses can read too.
+ * Các câu trả lời MCP được giữ trong một file, để mọi lần chạy một bộ câu hỏi thấy cùng dữ liệu và không tốn
+ * quota MCP. Mỗi câu trả lời một dòng JSON, để một lần ghi bị kill vẫn giữ được những gì đã ghi. Định dạng là
+ * request và result của chính giao thức, thứ mà một proxy cho các harness khác cũng đọc được.
  *
- * `record` reads through: a known request is answered from the file, and only a new one goes
- * to the server, so the first answer stays. `replay` never touches the network.
+ * `record` đọc xuyên qua: một request đã biết được trả lời từ file, và chỉ request mới được gửi
+ * tới server, nên câu trả lời đầu tiên được giữ lại. `replay` không bao giờ chạm tới mạng.
  */
 export type CassetteMode = "record" | "replay"
 
@@ -26,7 +26,7 @@ interface Tape {
   at: string
 }
 
-/** Request metadata (progress tokens) differs per call and says nothing about the answer. */
+/** Metadata của request (progress token) khác nhau mỗi lần gọi và không nói gì về câu trả lời. */
 function essence(method: string, params: unknown) {
   if (method === "initialize" || !params || typeof params !== "object") return method === "initialize" ? undefined : params
   const { _meta: _, ...rest } = params as Record<string, unknown>
@@ -40,7 +40,7 @@ interface CallResult {
   content?: { type: string; text?: string }[]
 }
 
-/** An outage must not become the benchmark's data: a failed call is passed on but not kept. */
+/** Một sự cố mất kết nối không được biến thành dữ liệu của benchmark: lời gọi lỗi được chuyển tiếp nhưng không được lưu. */
 function worthKeeping(method: string, result: unknown) {
   if (method !== "tools/call") return true
   const call = result as CallResult
@@ -51,7 +51,7 @@ function worthKeeping(method: string, result: unknown) {
 }
 
 export class Cassette {
-  /** Requests a replay could not answer: a run with any is not on fixed data. */
+  /** Các request mà một lần replay không trả lời được: lần chạy nào có chúng thì không chạy trên dữ liệu cố định. */
   misses = 0
   private tapes = new Map<string, unknown>()
 
@@ -92,7 +92,7 @@ export class Cassette {
     appendFileSync(this.file, `${JSON.stringify(tape)}\n`)
   }
 
-  /** What `McpManagerOptions.transport` takes. */
+  /** Thứ mà `McpManagerOptions.transport` nhận. */
   transport(server: string, real: () => Transport): Transport {
     return new CassetteTransport(server, this, this.mode === "record" ? real() : undefined)
   }
@@ -138,14 +138,14 @@ class CassetteTransport implements Transport {
   async send(message: JSONRPCMessage, options?: TransportSendOptions) {
     if (!("method" in message) || !("id" in message)) return this.real?.send(message, options)
     const { id, method, params } = message
-    // A recording needs a real session; a replay's server is always there.
+    // Một lần ghi cần một session thật; server của một lần replay thì luôn có sẵn.
     if (this.real && (method === "initialize" || method === "ping")) return this.forward(message, options)
     const known = this.cassette.get(this.server, method, params)
     if (known !== undefined) return this.answer({ jsonrpc: "2.0", id, result: known as never })
     if (this.real) return this.forward(message, options)
     if (method === "ping") return this.answer({ jsonrpc: "2.0", id, result: {} })
     this.cassette.misses++
-    // A tool error reaches the model and the trace; a protocol error would look like a dead server.
+    // Lỗi tool tới được model và trace; lỗi giao thức thì trông như một server đã chết.
     if (method === "tools/call") {
       const text = `${REPLAY_MISS}: ${stableJson(params)}`
       return this.answer({ jsonrpc: "2.0", id, result: { isError: true, content: [{ type: "text", text }] } })
@@ -163,7 +163,7 @@ class CassetteTransport implements Transport {
     return this.real!.send(message, options)
   }
 
-  /** After the caller's `send` returns, as a real answer would be. */
+  /** Sau khi `send` của nơi gọi trả về, như một câu trả lời thật. */
   private answer(message: JSONRPCMessage) {
     queueMicrotask(() => this.onmessage?.(message))
   }

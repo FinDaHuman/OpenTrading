@@ -9,13 +9,13 @@ import { readSourceState, SOURCE_FAILED_PREFIX } from "../../src/core/tools/outc
 import { sessionFiles } from "./session-files"
 
 /**
- * Run the tool failure rules over every saved turn, offline: no model, no key, no quota. Shows how
- * often each kind of failure happens, whether repeating the same call worked, and how many turns
- * would get a reminder, lose their tools or report a data gap. Prints counts only, so the output
- * holds nothing from the conversations.
+ * Chạy các quy tắc xử lý tool lỗi trên mọi lượt đã lưu, offline: không cần model, không key, không tốn quota. Cho thấy
+ * mỗi loại lỗi xảy ra thường xuyên đến đâu, việc lặp lại cùng lời gọi có hiệu quả không, và bao nhiêu lượt
+ * sẽ nhận nhắc nhở, bị mất tool hoặc báo thiếu dữ liệu. Chỉ in số đếm, nên output
+ * không chứa gì từ các cuộc hội thoại.
  *
- * Sessions saved before the notice existed hold the bare envelope; those results are read as if
- * they carried it. What a real model would have done differently cannot be replayed.
+ * Các session được lưu trước khi có thông báo (notice) chỉ chứa phong bì trần; các result đó được đọc như thể
+ * chúng có kèm thông báo. Những gì một model thật lẽ ra đã làm khác đi thì không thể chạy lại.
  *
  * Cách chạy: bun scripts/dev/tool-failure-replay.ts [--dir <thư mục sessions>]
  */
@@ -36,7 +36,7 @@ function textOf(output: Output | undefined) {
   return ""
 }
 
-/** A result saved before the notice existed, as it would read now. */
+/** Một result được lưu trước khi có thông báo, đọc như bây giờ nó sẽ được đọc. */
 function withNotice(message: ModelMessage): ModelMessage {
   if (message.role !== "tool") return message
   const content = message.content.map((part) => {
@@ -57,7 +57,7 @@ function sessionMessages(file: string): ModelMessage[] {
       if (entry.type === "message" && entry.message) out.push(withNotice(entry.message))
     } catch {}
   }
-  // Old sessions carry the SDK's "AI_…Error: Error: …" prefixes.
+  // Các session cũ mang tiền tố "AI_…Error: Error: …" của SDK.
   return cleanToolErrors(out)
 }
 
@@ -113,7 +113,7 @@ for (const file of sessionFiles(dir)) {
       row.repeated++
       if (repeat.outcome === "ok") row.repeatWorked++
     })
-    // Every prefix of the turn, as prepareStep sees it.
+    // Mọi tiền tố của lượt, như prepareStep nhìn thấy.
     let worst = 0
     turn.forEach((message, i) => {
       if (message.role === "tool") worst = Math.max(worst, turnFailures(turn.slice(0, i + 1)).streak)

@@ -12,9 +12,9 @@ import {
 } from "./types"
 
 /**
- * Subjects have an internal id; a ticker code is only an alias with a history (a renamed code is
- * a new alias on the same subject). Lookups ignore case; the "uppercase only" flag matters only
- * when a later spec spots subjects in what the user typed.
+ * Subject có một id nội bộ; mã cổ phiếu chỉ là một alias có lịch sử (mã được đổi tên là
+ * một alias mới trên cùng subject). Tra cứu không phân biệt hoa thường; flag "uppercase only" chỉ có ý nghĩa
+ * khi một spec sau này nhận diện subject trong những gì người dùng gõ.
  */
 
 interface Row {
@@ -43,7 +43,7 @@ export const subjectRow = (db: Database, id: number) =>
     )
     .get(id) as Row | null
 
-/** The alias in use that was added last: after a rename, the new code. */
+/** Alias đang dùng được thêm vào cuối cùng: sau khi đổi tên, đó là mã mới. */
 export const displayOf = (db: Database, id: number) =>
   (
     db
@@ -72,7 +72,7 @@ function toSubject(db: Database, r: Row): Subject {
   }
 }
 
-/** The subject or not_found. */
+/** Subject hoặc not_found. */
 export function requireSubject(db: Database, id: number): Row {
   const r = subjectRow(db, id)
   if (!r) throw new MemoryStoreError("not_found", `Không có chủ đề #${id}.`)
@@ -116,7 +116,7 @@ export function subjectReads(ctx: StoreContext) {
         return r ? toSubject(db, r) : undefined
       })
     },
-    /** Aliases in use only, case ignored: "hpg" finds HPG. */
+    /** Chỉ các alias đang dùng, không phân biệt hoa thường: "hpg" tìm ra HPG. */
     subjectByAlias(alias: string): Subject | undefined {
       return ctx.read(() => {
         const hit = db
@@ -167,7 +167,7 @@ export function subjectWrites(ctx: StoreContext) {
           .all(subjectId) as { id: number; alias_key: string }[]
         const hit = inUse.find((a) => a.alias_key === aliasKey(alias))
         if (!hit) {
-          // Not quoted: this text never went through the input checks, and a pasted key would come back here.
+          // Không trích dẫn: văn bản này chưa từng qua các bước kiểm tra đầu vào, và một key bị dán vào sẽ hiện lại ở đây.
           throw new MemoryStoreError("not_found", `Chủ đề #${subjectId} không có bí danh đang dùng như vừa nhập.`)
         }
         if (inUse.length === 1) {

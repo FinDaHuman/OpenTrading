@@ -20,16 +20,16 @@ import { sessionsDir } from "../../src/core/session/store"
 import { sessionFiles } from "./session-files"
 
 /**
- * Run the stop gate's text checks over every saved turn's final answer, offline: no model, no
- * key, no quota. Shows which past answers the gate would have sent back (only echoed todo lines,
- * or nothing) and which real answers lose lines to stripEchoes, so a pattern that misfires on
- * real answers is caught before it ships.
+ * Chạy các kiểm tra văn bản của stop gate trên câu trả lời cuối của mọi lượt đã lưu, offline: không cần model, không
+ * key, không tốn quota. Cho thấy những câu trả lời cũ nào gate sẽ trả lại (chỉ lặp lại các dòng todo,
+ * hoặc không có gì) và những câu trả lời thật nào bị stripEchoes cắt mất dòng, để một pattern bắn nhầm trên
+ * câu trả lời thật được phát hiện trước khi được phát hành.
  *
- * The unfetched-figures check is measured three ways. Real turns where no data tool ran are what
- * it would have sent back. The two stress rows reuse answers from turns where a tool did run:
- * without their tool results they stand in for an invented answer (how much it catches), and
- * with them they stand in for a follow-up that repeats fetched figures (how often it misfires,
- * an upper bound: a real follow-up also has the earlier answer in its history).
+ * Kiểm tra số liệu-chưa-fetch được đo theo ba cách. Các lượt thật mà không có data tool nào chạy là những gì
+ * nó sẽ trả lại. Hai hàng stress dùng lại câu trả lời từ các lượt mà có tool đã chạy:
+ * khi không kèm tool result, chúng đóng vai một câu trả lời bịa (đo xem nó bắt được bao nhiêu), và
+ * khi có kèm, chúng đóng vai một câu hỏi nối tiếp lặp lại số liệu đã fetch (đo xem nó bắn nhầm bao thường xuyên,
+ * là cận trên: một câu hỏi nối tiếp thật còn có câu trả lời trước đó trong lịch sử).
  *
  * Cách chạy: bun scripts/dev/stop-gate-replay.ts [--dir <thư mục sessions>] [--show 20]
  */
@@ -51,29 +51,29 @@ let turns = 0
 const empty: string[] = []
 const stripped: string[] = []
 const promises: string[] = []
-/** Final answers the promise check could misfire on: short, no tool call. */
+/** Các câu trả lời cuối mà kiểm tra lời hứa (promise check) có thể bắn nhầm: ngắn, không có tool call. */
 let short = 0
-/** Real preambles (text beside a tool call): how many the promise check recognises. */
+/** Các đoạn mở đầu thật (text đi kèm một tool call): kiểm tra lời hứa nhận ra được bao nhiêu. */
 let preambles = 0
 const missed: string[] = []
 const fragments: string[] = []
 const unfetched: string[] = []
-/** Turns where no data tool ran, and those among them that claim fetched data. */
+/** Các lượt không có data tool nào chạy, và những lượt trong số đó tự nhận là đã fetch dữ liệu. */
 let noData = 0
 let claiming = 0
-/** Answers with a claim and figures from turns with a data tool: the stress rows. */
+/** Các câu trả lời có lời khẳng định và số liệu từ các lượt có data tool: các hàng stress. */
 let cited = 0
 let caught = 0
 const misfired: string[] = []
-/** Final answers of turns without any tool call: the group the fragment check judges. */
+/** Câu trả lời cuối của các lượt không có tool call nào: nhóm mà kiểm tra fragment đánh giá. */
 let toolless = 0
-/** Answers of turns with a tool result, and those holding figures no result or earlier turn has. */
+/** Câu trả lời của các lượt có tool result, và những câu chứa số liệu không có trong result hay lượt trước nào. */
 let judged = 0
 const ungrounded: string[] = []
 for (const file of sessionFiles(dir)) {
   let last: ModelMessage | undefined
   let toolsInTurn = false
-  /** Earlier turns, then this turn's messages so far. */
+  /** Các lượt trước, rồi đến các message của lượt này tính đến hiện tại. */
   const history: ModelMessage[] = []
   let turn: ModelMessage[] = []
   for (const line of readFileSync(file, "utf8").split("\n")) {
@@ -103,7 +103,7 @@ for (const file of sessionFiles(dir)) {
     turns++
     const text = textOf(last)
     const where = `${path.relative(dir, file)}: ${text.replace(/\s+/g, " ").trim().slice(0, 100)}`
-    // Only a final step without tool calls is judged as a promise (the gate's rule).
+    // Chỉ một bước cuối không có tool call mới bị đánh giá là lời hứa (quy tắc của gate).
     const calls = typeof last.content !== "string" && last.content.some((p) => p.type === "tool-call")
     if (isEmptyAnswer(text)) empty.push(where)
     else {
@@ -115,7 +115,7 @@ for (const file of sessionFiles(dir)) {
         if (isFragment(text)) fragments.push(where)
       }
       if (!calls) {
-        // The turn as the gate sees it: history and the user's message, no tool results of its own.
+        // Lượt đó như gate nhìn thấy: lịch sử và tin nhắn của người dùng, không có tool result của chính nó.
         const asked = figureSources([...history, ...turn.filter((m) => m.role === "user")])
         const missing = asked === undefined ? [] : unfetchedFigures(text, asked)
         if (!ranDataTool(turn)) {
@@ -169,8 +169,8 @@ console.log(`
 Câu dạo đầu thật (kèm gọi tool) nhận ra là lời hứa: ${preambles - missed.length}/${preambles}`)
 for (const line of missed.slice(0, show)) console.log(`  sót: ${line}`)
 
-// Harness markup (loop/markup.ts) over every assistant text of every step, subagents included:
-// what it takes out, so a real answer that loses text shows up here before the filter ships.
+// Markup của harness (loop/markup.ts) trên mọi text của assistant ở mọi bước, kể cả subagents:
+// những gì nó cắt bỏ, để một câu trả lời thật bị mất text hiện ra ở đây trước khi bộ lọc được phát hành.
 const markupHits: string[] = []
 let assistantTexts = 0
 for (const file of sessionFiles(dir)) {

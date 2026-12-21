@@ -5,8 +5,8 @@ import { until } from "./helpers/tui"
 import path from "node:path"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// Home screen, the slash-command list, /connect, /model and a first streamed answer.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// Màn hình chính, danh sách lệnh slash, /connect, /model và câu trả lời stream đầu tiên.
+// Tách từ tui.test.tsx (#348): file này khởi động app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: false })
 const { home, chatCalls, copied, state, say, readJson, setKey, command, show, connect } = app
 let setup: TuiSetup
@@ -24,11 +24,11 @@ test("home screen shows branding and connect hint", async () => {
 test("the slash-command list: one line per command, straight columns, wraps with the arrow keys", async () => {
   const { COMMANDS, withPlaybooks } = await import("../src/tui/commands")
   const { PLAYBOOKS } = await import("../src/core/desk/playbooks")
-  // Playbook commands sit right after /desk.
+  // Các lệnh playbook nằm ngay sau /desk.
   const listed = withPlaybooks(COMMANDS, PLAYBOOKS.map((p) => ({ name: p.meta.name, description: "" })))
   await setup.mockInput.typeText("/")
-  // List rows: after the 2-cell margin (where the animated background may draw), " ❯ /x" or
-  // "   /x". Home's own tips are indented much further.
+  // Các dòng danh sách: sau lề 2 ô (nơi nền động có thể vẽ), " ❯ /x" hoặc
+  // "   /x". Các mẹo riêng của màn hình chính thụt vào xa hơn nhiều.
   const listRows = (f: string) =>
     f
       .split("\n")
@@ -36,19 +36,19 @@ test("the slash-command list: one line per command, straight columns, wraps with
       .filter((line) => /^ (❯ |  )\/[a-z]/.test(line))
   let frame = await setup.waitForFrame((f) => f.includes("enter chạy · tab điền"))
   show(frame)
-  // Regression: rows were squeezed onto the same line ("/newsions", "/helpr").
+  // Regression: các dòng bị ép chung một dòng ("/newsions", "/helpr").
   expect(frame).not.toContain("/newsions")
   expect(frame).not.toContain("/helpr")
   const rows = listRows(frame)
   expect(rows).toHaveLength(8)
   expect(rows.map((r) => r.trim().replace(/^❯ /, "").split(" ")[0])).toEqual(listed.slice(0, 8).map((c) => `/${c.name}`))
-  // The description column starts at the same cell on every row.
+  // Cột mô tả bắt đầu tại cùng một ô trên mọi dòng.
   const starts = rows.map((r) => r.search(/\/\S+( \S+)*? {2,}\S/) + (/\/\S+( \S+)*? {2,}/.exec(r)?.[0].length ?? 0))
   expect(new Set(starts).size).toBe(1)
   expect(frame).toMatch(/❯ \/connect/)
   expect(frame).toMatch(/1\/\d+ · còn \d+ lệnh/)
 
-  // ↑ from the first row wraps to the last command.
+  // ↑ từ dòng đầu quay vòng xuống lệnh cuối.
   setup.mockInput.pressArrow("up")
   frame = await setup.waitForFrame((f) => f.includes("❯ /exit"))
   show(frame)
@@ -76,16 +76,16 @@ test("esc closes the '/' list until the draft changes; tab then does nothing", a
   setup.mockInput.pressEscape()
   let frame = await setup.waitForFrame((f) => !f.includes("enter chạy · tab điền"))
   expect(frame).toContain("› /mo")
-  setup.mockInput.pressTab() // no autofill while dismissed
+  setup.mockInput.pressTab() // không tự điền khi đã bị đóng
   frame = await setup.waitForFrame((f) => f.includes("› /mo"))
   expect(frame).not.toContain("› /model")
-  // Typing reopens it.
+  // Gõ phím sẽ mở lại nó.
   await setup.mockInput.typeText("d")
   await setup.waitForFrame((f) => f.includes("❯ /model") && f.includes("enter chạy · tab điền"))
   for (let i = 0; i < 4; i++) setup.mockInput.pressBackspace()
   await setup.waitForFrame((f) => !f.includes("enter chạy · tab điền"))
 
-  // Dismissing "/" itself must not disable the list for good: delete it, type "/" again.
+  // Đóng chính "/" không được tắt danh sách vĩnh viễn: xóa nó, gõ "/" lần nữa.
   await setup.mockInput.typeText("/")
   await setup.waitForFrame((f) => f.includes("enter chạy · tab điền"))
   setup.mockInput.pressEscape()
@@ -118,7 +118,7 @@ test("another harness's name for a command finds it: /resume lists /sessions, an
   expect(frame).not.toContain("Không có lệnh")
   setup.mockInput.pressEscape()
   await setup.waitForFrame((f) => f.includes("Hỏi về thị trường"))
-  // With arguments the list is closed: the alias still runs as its command ("/quit" is /exit's, not tried here).
+  // Khi có đối số thì danh sách đóng: alias vẫn chạy như lệnh của nó ("/quit" là của /exit, không thử ở đây).
   await setup.mockInput.typeText("/sesion ")
   setup.mockInput.pressEnter()
   frame = await setup.waitForFrame((f) => f.includes("Không có lệnh /sesion"))
@@ -145,10 +145,10 @@ test("chat before connecting shows a readable error instead of crashing", async 
 })
 
 test("tab completes a partial command, enter opens it", async () => {
-  // "/con" ranks /config first (same prefix, shorter name — as in Claude Code); "/conn" is /connect.
+  // "/con" xếp /config lên đầu (cùng tiền tố, tên ngắn hơn — như trong Claude Code); "/conn" là /connect.
   await setup.mockInput.typeText("/conn")
   await setup.waitForFrame((f) => f.includes("❯ /connect"))
-  setup.mockInput.pressTab() // fills "/connect " and closes the list, without running it
+  setup.mockInput.pressTab() // điền "/connect " và đóng danh sách, mà không chạy nó
   await setup.waitForFrame((f) => !f.includes("enter chạy · tab điền"))
   expect(state.dialog).toBeUndefined()
   const frame = await setup.waitForFrame((f) => f.includes("› /connect "))
@@ -157,7 +157,7 @@ test("tab completes a partial command, enter opens it", async () => {
   const list = await setup.waitForFrame((f) => f.includes("Kết nối provider"))
   expect(list).toContain("Groq")
   expect(list).toContain("Nvidia")
-  expect(list).not.toContain("Azure Hidden") // unsupported providers are not shown
+  expect(list).not.toContain("Azure Hidden") // các provider không được hỗ trợ thì không hiện
   show(list)
   setup.mockInput.pressEscape()
   await setup.waitFor(() => state.dialog === undefined)
@@ -174,16 +174,16 @@ test("enter on a partial command runs the highlighted suggestion", async () => {
 test("/connect saves a masked key and lists that provider's chat models", async () => {
   await connect("groq", "gsk_test_1234567890abcd")
   const auth = await readJson<Record<string, unknown>>(path.join(home, "auth.json"), {})
-  expect(auth.groq).toEqual({ type: "api", key: "gsk_test_1234567890abcd" }) // gitleaks:allow (fake key)
+  expect(auth.groq).toEqual({ type: "api", key: "gsk_test_1234567890abcd" }) // gitleaks:allow (key giả)
   const list = await setup.waitForFrame((f) => f.includes("Test Model"))
-  expect(list).not.toContain("Whisper X") // audio-only models are filtered out
+  expect(list).not.toContain("Whisper X") // các model chỉ có audio bị lọc bỏ
   setup.mockInput.pressEnter()
   await setup.waitFor(() => state.model === "test-model" && state.dialog === undefined)
 })
 
 test("/model lists models from every connected provider", async () => {
   await connect("nvidia", "nvapi-test-0987654321")
-  expect(state.provider).toBe("groq") // connecting a second provider keeps the current default
+  expect(state.provider).toBe("groq") // kết nối provider thứ hai vẫn giữ mặc định hiện tại
   setup.mockInput.pressEscape()
   await setup.waitFor(() => state.dialog === undefined)
   await setup.mockInput.typeText("/model")
@@ -199,13 +199,13 @@ test("a reply streams into the transcript with wrapping", async () => {
   const before = state.history.length
   await setup.mockInput.typeText("Giải thích T+2.5")
   setup.mockInput.pressEnter()
-  // The whole answer can take longer than waitForFrame's 20 frames on a busy machine.
+  // Toàn bộ câu trả lời có thể lâu hơn 20 khung hình của waitForFrame trên một máy bận.
   const answered = () => state.history.length > before && JSON.stringify(state.history.at(-1)?.content ?? "").includes("HẾT-CÂU-TRẢ-LỜI")
   await until(() => !state.streaming && answered(), 15_000, "the answer")
   const frame = await setup.waitForFrame((f) => f.includes("HẾT-CÂU-TRẢ-LỜI"))
   expect(chatCalls.at(-1)).toContain("api.groq.com")
   expect(frame).toContain("T+2.5 là chu kỳ thanh toán.")
-  expect(frame).toContain("điểm-cuối-dòng-dài") // long line wrapped, not clipped
+  expect(frame).toContain("điểm-cuối-dòng-dài") // dòng dài được xuống dòng, không bị cắt
   expect(frame).toContain("Groq · test-model")
   await setup.waitFor(() => !state.streaming)
 })
@@ -220,7 +220,7 @@ test("switching to an OpenAI-compatible provider routes to its base URL", async 
   const before = chatCalls.length
   await setup.mockInput.typeText("Chào NVIDIA")
   setup.mockInput.pressEnter()
-  // The previous session's title request (fire-and-forget, Groq) may land in between.
+  // Request tiêu đề của session trước (gửi rồi bỏ mặc, Groq) có thể đến xen giữa.
   const nvidia = "https://integrate.api.nvidia.com/v1/chat/completions"
   await setup.waitFor(() => chatCalls.slice(before).includes(nvidia) && !state.streaming)
   expect(chatCalls.slice(before)).toContain(nvidia)
@@ -252,7 +252,7 @@ test("a new copy of the catalog reaches the running TUI: dropped models go, a ne
     expect(state.catalog.groq?.models["vision-model"]).toBeDefined()
     expect((await refreshCatalog({ force: true })).ok).toBe(true)
     await setup.waitFor(() => state.connected.includes("deepinfra"))
-    // Replaced, not merged: the model the new copy dropped is gone.
+    // Thay thế, không gộp: model mà bản mới bỏ đi đã biến mất.
     expect(state.catalog.groq?.models["vision-model"]).toBeUndefined()
     expect(state.catalog.deepinfra?.name).toBe("DeepInfra")
   } finally {

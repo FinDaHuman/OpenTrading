@@ -6,7 +6,7 @@ import type { ModelMessage } from "ai"
 import { DECISION_MARKER, HPG_BLOCK_V3, seedExample, useNotebookDir } from "./helpers/memory-notebook"
 import { chunkFor, sse } from "./helpers/chat"
 
-// Isolated state dir before core modules read it; no retry waits.
+// Thư mục state được cô lập trước khi các module core đọc nó; không chờ retry.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-notebook-agent-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -26,7 +26,7 @@ const CATALOG = {
 
 type Body = { messages: { role: string; content?: unknown }[]; tools?: { function?: { name?: string } }[]; stream?: boolean }
 const bodies: Body[] = []
-/** Tool calls the fake model makes, one per request, before it answers in text. */
+/** Các tool call mà model giả thực hiện, mỗi request một cái, trước khi nó trả lời bằng văn bản. */
 let calls: { tool: string; args: object }[] = []
 
 const chunk = chunkFor("m")
@@ -80,7 +80,7 @@ beforeEach(async () => {
 
 const nb = useNotebookDir()
 
-/** The notebook wired the way switchMemory wires a provider: its tools under memory:<id>, its hooks. */
+/** Notebook được nối dây theo cách switchMemory nối một provider: các tool của nó dưới memory:<id>, các hook của nó. */
 function wired() {
   const notebook = nb.notebook()
   const registry = new ToolRegistry()
@@ -92,7 +92,7 @@ function wired() {
   const turn = async (input: string) => {
     const from = bodies.length
     const events: AgentEvent[] = []
-    // The constraints reach the model through the turn binding, as runtime.constraints wires it.
+    // Các ràng buộc tới model thông qua binding của lượt, như runtime.constraints nối dây nó.
     const constraints = createConstraintReader(nb.file())
     for await (const e of runAgent({ history, input, skills: [], registry, memory: notebook, hooks, sessionId: "s1", constraints })) {
       events.push(e)
@@ -104,7 +104,7 @@ function wired() {
   return { notebook, registry, turn }
 }
 
-/** Every text the request carries, one string per message part. */
+/** Mọi đoạn văn bản mà request mang theo, mỗi phần tin nhắn một chuỗi. */
 function texts(body: Body): string[] {
   const out: string[] = []
   for (const m of body.messages) {
@@ -153,14 +153,14 @@ describe("what the core actually sends (three tiers)", () => {
       }
       expect(JSON.stringify(body)).not.toContain("cắt bớt")
       expect(lastUserText(body)).toContain("[Memory · luận điểm · HPG · bản 1")
-      // A ~1,700-character thesis is longer than the small tier's budget, not the others': there the first
-      // one is injected and the rest wait for room (a pointer now, or on a later turn).
+      // Một thesis ~1.700 ký tự dài hơn ngân sách của tier nhỏ, nhưng không vượt ngân sách của các tier khác: ở đó cái đầu tiên
+      // được chèn vào và phần còn lại chờ có chỗ (một con trỏ ngay bây giờ, hoặc ở một lượt sau).
       for (const code of ["AAA", "BBB", "CCC", "DDD", "EEE"]) {
         if (tier === "small") expect(lastUserText(body)).toContain(`Luận điểm ${code} (bản 1) dài hơn giới hạn tự chèn`)
         else expect(lastUserText(body)).not.toContain(`Luận điểm ${code} (bản 1) dài hơn giới hạn tự chèn`)
       }
       if (tier !== "small") expect(lastUserText(body)).toContain("[Memory · luận điểm · AAA · bản 1")
-      // The big tier's index has room for all 60 lessons; the others count the oldest left out.
+      // Index của tier lớn có chỗ cho cả 60 lesson; các tier khác đếm số lesson cũ nhất bị bỏ ra.
       if (tier === "big") expect(texts(body).join("\n")).toContain("#1 Bài học số 1 ")
       else expect(texts(body).join("\n")).toMatch(/… còn \d+ bài, tìm bằng memory_read/)
       expect(texts(body).join("\n")).toContain("#60 Bài học số 60 ")
@@ -200,7 +200,7 @@ describe("across turns", () => {
     const t3 = await turn("Còn gì nữa không?")
     expect(index(t3)).toBe(index(t1))
     expect(lastUser(t3)).not.toContain(`bài học #${added}, chưa có trong mục lục`)
-    // Deleting an entry the index shows renders it again, with the entry added since.
+    // Xoá một mục mà index đang hiển thị sẽ render lại nó, kèm mục được thêm từ đó tới nay.
     w.deleteLesson(3, 1)
     const t4 = await turn("Tóm tắt lại giúp tôi.")
     expect(index(t4)).not.toContain("#3 Quản trị rủi ro khi giải ngân")
@@ -274,7 +274,7 @@ describe("stored text stays data (Story 8)", () => {
     expect(children.length).toBeGreaterThanOrEqual(1)
     for (const body of children) {
       const all = JSON.stringify(body)
-      // constraint: yes; style, thesis, lesson (index or block), decision: never (policy table, "subagent" role).
+      // constraint: có; style, thesis, lesson (index hoặc block), decision: không bao giờ (bảng policy, vai trò "subagent").
       expect(between(systemOf(body), "rang_buoc")).toContain("- [#1 · bản 2] Không dùng margin, kể cả T+0")
       for (const absent of ["Trả lời ngắn, có bảng", "Hưởng lợi từ đầu tư công", "Định giá ngân hàng", "[Sổ ghi nhớ", DECISION_MARKER]) {
         expect(all).not.toContain(absent)

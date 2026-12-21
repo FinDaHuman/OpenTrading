@@ -1,10 +1,10 @@
 /**
- * Questions from the model to the user (the `ask_user` tool), modelled on Claude Code's
- * AskUserQuestion, opencode's question tool and Codex's request_user_input: a few
- * multiple-choice questions, answered in a prompt that takes the input's place.
+ * Câu hỏi từ model gửi tới người dùng (tool `ask_user`), mô phỏng AskUserQuestion của Claude Code,
+ * question tool của opencode và request_user_input của Codex: vài câu hỏi trắc nghiệm,
+ * được trả lời trong một prompt thay chỗ ô nhập liệu.
  *
- * Same shape as PermissionGate: one request shown at a time, aborting the turn cancels
- * what waits, and with no UI attached the model is told to ask in plain text instead.
+ * Cùng dạng với PermissionGate: mỗi lúc chỉ hiện một request, hủy lượt sẽ hủy những gì
+ * đang chờ, và khi không gắn UI thì model được báo hãy hỏi bằng văn bản thường.
  */
 
 export interface AskOption {
@@ -13,7 +13,7 @@ export interface AskOption {
 }
 
 export interface AskQuestion {
-  /** Short chip label (≤ 12 characters), e.g. "Khung thời gian". */
+  /** Nhãn chip ngắn (≤ 12 ký tự), ví dụ "Khung thời gian". */
   header: string
   question: string
   options: AskOption[]
@@ -22,7 +22,7 @@ export interface AskQuestion {
 
 export interface AskRequest {
   id: number
-  /** Tool call this belongs to, so the transcript can show "waiting for you". */
+  /** Tool call mà câu hỏi này thuộc về, để transcript có thể hiện "đang chờ bạn". */
   callId?: string
   questions: AskQuestion[]
 }
@@ -41,9 +41,9 @@ export class AskBroker {
   private queue: Pending[] = []
   private listeners = new Set<(head: AskRequest | undefined) => void>()
   private nextId = 1
-  /** Set by the TUI. Without it the model is told to ask in plain text. */
+  /** Do TUI gán. Không có nó thì model được báo hãy hỏi bằng văn bản thường. */
   interactive = false
-  /** The user's answers as they come (the auto-mode classifier counts them as the user's words). */
+  /** Câu trả lời của người dùng khi chúng đến (bộ phân loại auto mode coi chúng là lời của người dùng). */
   onAnswered?: (questions: AskQuestion[], answers: Record<string, string>) => void
 
   head(): AskRequest | undefined {
@@ -76,7 +76,7 @@ export class AskBroker {
     })
   }
 
-  /** The user's answers (question text → answer), or undefined when they declined. */
+  /** Câu trả lời của người dùng (nội dung câu hỏi → câu trả lời), hoặc undefined khi họ từ chối. */
   respond(id: number, answers: Record<string, string> | undefined) {
     const index = this.queue.findIndex((p) => p.request.id === id)
     if (index < 0) return
@@ -97,10 +97,10 @@ export class AskBroker {
   }
 }
 
-/** What the model reads back. */
+/** Những gì model đọc lại. */
 export function formatAskResult(result: AskResult) {
   if (result.answered) {
-    // JSON strings, so a typed answer containing " cannot break the format.
+    // Chuỗi JSON, để câu trả lời gõ vào có chứa " không thể làm hỏng định dạng.
     const pairs = Object.entries(result.answers).map(([q, a]) => `${JSON.stringify(q)}=${JSON.stringify(a)}`)
     return `The user answered: ${pairs.join(", ")}. Carry on based on these answers.`
   }

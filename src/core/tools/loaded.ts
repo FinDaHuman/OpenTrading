@@ -3,10 +3,10 @@ import { compactCarry, isCompactMarker } from "../compact-marker"
 import { toolErrorText } from "./errors"
 import { loadedPrefixOf } from "./search"
 
-/** A call that makes other deferred tools callable: a spawned subagent can be messaged or stopped. */
+/** Lời gọi làm cho các tool bị hoãn khác gọi được: subagent đã tạo ra có thể được nhắn tin hoặc dừng lại. */
 const IMPLIES: Record<string, string[]> = { spawn_subagent: ["send_message", "stop_agent"] }
 
-/** Tools whose results may announce loaded tools on their first line. */
+/** Các tool mà kết quả có thể thông báo những tool đã nạp ở dòng đầu tiên. */
 const LOADERS = new Set(["tool_search", "load_skill"])
 
 function firstText(output: unknown): string | undefined {
@@ -26,10 +26,10 @@ function errorText(output: unknown): string | undefined {
 }
 
 /**
- * Deferred tools the conversation has made callable, in order of first appearance: tools
- * named in a `Tools loaded:` line (`Đã nạp tool:` before 20/11/2026) of a tool_search / load_skill result, plus every tool the
- * model called. Derived from history alone, so resumed sessions recover it and the set only
- * grows — a tool that appears in history is always declared again.
+ * Các tool bị hoãn mà cuộc hội thoại đã làm cho gọi được, theo thứ tự xuất hiện đầu tiên: các tool
+ * được nêu trong dòng `Tools loaded:` (`Đã nạp tool:` trước 20/11/2026) của kết quả tool_search / load_skill, cộng mọi tool mà
+ * model đã gọi. Chỉ suy ra từ lịch sử, nên session được mở lại khôi phục được nó và tập này chỉ
+ * tăng lên — tool nào đã xuất hiện trong lịch sử luôn được khai báo lại.
  */
 export function loadedTools(messages: readonly ModelMessage[]): string[] {
   return activationOrder(messages)
@@ -38,19 +38,19 @@ export function loadedTools(messages: readonly ModelMessage[]): string[] {
 const textOf = (message: ModelMessage) => (typeof message.content === "string" ? message.content : JSON.stringify(message.content))
 
 export interface ActivationOptions {
-  /** Tools that become callable once any message names them (agent.ts ON_MENTION_TOOLS). */
+  /** Các tool trở nên gọi được khi có bất kỳ message nào nhắc tên chúng (agent.ts ON_MENTION_TOOLS). */
   onMention?: readonly string[]
-  /** Tools this turn makes callable up front (ultradesk's desk_run), counted from message `preloadAt`: the turn's user message. */
+  /** Các tool mà lượt này cho gọi được ngay từ đầu (desk_run của ultradesk), tính từ message `preloadAt`: message người dùng của lượt. */
   preload?: readonly string[]
   preloadAt?: number
 }
 
 /**
- * Every tool the conversation has made callable, in the order it first became so: loads and calls
- * (loadedTools), a turn's preloaded tools at its user message, and on-mention tools at the first message
- * that names them. A function of the messages alone: a later step or turn only adds messages, so it only
- * appends — the order the tools are sent in (agent.ts sendOrder), and with it the provider's prompt cache,
- * never moves.
+ * Mọi tool mà cuộc hội thoại đã làm cho gọi được, theo thứ tự lần đầu chúng trở nên gọi được: nạp và gọi
+ * (loadedTools), các tool nạp sẵn của một lượt tại message người dùng của lượt đó, và các tool on-mention tại message đầu tiên
+ * nhắc tên chúng. Chỉ là hàm của các message: bước hay lượt sau chỉ thêm message, nên nó chỉ
+ * nối thêm vào cuối — thứ tự gửi các tool (agent.ts sendOrder), và cùng với đó là prompt cache của provider,
+ * không bao giờ xê dịch.
  */
 export function activationOrder(messages: readonly ModelMessage[], opts: ActivationOptions = {}): string[] {
   const seen = new Set<string>()
@@ -59,7 +59,7 @@ export function activationOrder(messages: readonly ModelMessage[], opts: Activat
   }
   messages.forEach((message, index) => {
     if (index === opts.preloadAt) preload()
-    // A compacted history starts with a marker listing what the summarized head had loaded.
+    // Lịch sử đã nén bắt đầu bằng một dấu mốc liệt kê những gì phần đầu đã tóm tắt từng nạp.
     if (isCompactMarker(message)) for (const name of compactCarry(message).tools) seen.add(name)
     if (typeof message.content !== "string") readParts(message, seen)
     for (const name of opts.onMention ?? []) if (!seen.has(name) && textOf(message).includes(name)) seen.add(name)
@@ -68,16 +68,16 @@ export function activationOrder(messages: readonly ModelMessage[], opts: Activat
   return [...seen]
 }
 
-/** Tools a message's parts make callable: its tool calls, and the names a loader's result announces. */
+/** Các tool mà các phần của một message làm cho gọi được: các tool call của nó, và các tên mà kết quả của tool nạp thông báo. */
 function readParts(message: ModelMessage, seen: Set<string>) {
   for (const part of message.content as { type: string; toolName?: string; output?: unknown }[]) {
     if (part.type === "tool-call" && part.toolName) {
       seen.add(part.toolName)
       for (const name of IMPLIES[part.toolName] ?? []) seen.add(name)
     }
-    // A loader's result, or the error for a deferred tool called before it was loaded
-    // (agent.ts repairCall), which loads it — read through the SDK's prefixes, which
-    // sessions saved before errors were cleaned still carry.
+    // Kết quả của tool nạp, hoặc lỗi của một tool bị hoãn được gọi trước khi nạp
+    // (agent.ts repairCall), lỗi này sẽ nạp nó — đọc xuyên qua các tiền tố của SDK, thứ mà
+    // các session lưu trước khi lỗi được làm sạch vẫn còn mang.
     const loads = part.type === "tool-result" && part.toolName && (LOADERS.has(part.toolName) || errorText(part.output) !== undefined)
     if (loads) {
       const text = firstText(part.output) ?? errorText(part.output)

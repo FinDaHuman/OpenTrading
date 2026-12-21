@@ -4,16 +4,16 @@ import { createNotebookAdmin, grantNotebookAdmin } from "./admin"
 import { NotebookMemory, type NotebookSource } from "./provider"
 
 /**
- * Opens the notebook store and hands out its two sides: the provider (model-facing, the policy-checked
- * read path only) and, for the /memory screen, the user's read and delete. A store that fails to open
- * still yields a provider, in an error state that says why on every channel; the file is never touched.
+ * Mở notebook store và trao ra hai mặt của nó: provider (hướng về model, chỉ có đường đọc đã được
+ * policy kiểm tra) và, cho màn hình /memory, việc đọc và xóa của người dùng. Một store mở thất bại
+ * vẫn cho ra một provider, ở state lỗi nói rõ lý do trên mọi kênh; file không bao giờ bị động tới.
  */
 
 export interface NotebookOptions {
   now?: () => Date
-  /** Lock wait for the first open (default: the store's 1 s). */
+  /** Thời gian chờ khóa cho lần mở đầu tiên (mặc định: 1 s của store). */
   busyTimeoutMs?: number
-  /** Lock wait when retrying an open that failed as busy; short, since it runs at the start of a turn. */
+  /** Thời gian chờ khóa khi retry một lần mở thất bại vì bận; ngắn, vì nó chạy ở đầu một lượt. */
   retryBusyTimeoutMs?: number
 }
 
@@ -35,7 +35,7 @@ export function openNotebook(file: string, opts: NotebookOptions = {}): Notebook
   }
   open(opts.busyTimeoutMs)
 
-  // Closures over the store: whoever holds `source` can reach the gate, never the writer.
+  // Closure trên store: ai giữ `source` có thể chạm tới cổng kiểm tra, không bao giờ tới phần ghi.
   const source: NotebookSource = Object.freeze({
     path: file,
     gate: () => store?.gate,
@@ -43,13 +43,13 @@ export function openNotebook(file: string, opts: NotebookOptions = {}): Notebook
     problem: () => error,
     closed: () => closed,
     retryIfBusy() {
-      // Only "busy" passes on its own (another window migrating the store); a newer schema, a foreign or
-      // damaged file stays as it is until the user acts, so retrying every turn would only repeat the error.
+      // Chỉ "busy" tự qua đi (một cửa sổ khác đang migrate store); một schema mới hơn, một file lạ hoặc
+      // bị hỏng vẫn giữ nguyên cho tới khi người dùng hành động, nên retry mỗi lượt chỉ lặp lại lỗi.
       if (!closed && !store && error?.kind === "busy") open(opts.retryBusyTimeoutMs ?? RETRY_BUSY_MS)
     },
     fail(e: unknown) {
       const failure = e instanceof MemoryStoreError ? e : storeError(e)
-      // Closed now so Windows releases the file; reopening is the user's call (or the next busy retry).
+      // Đóng ngay để Windows nhả file; mở lại là quyết định của người dùng (hoặc lần retry khi bận tiếp theo).
       store?.close()
       store = undefined
       error = failure

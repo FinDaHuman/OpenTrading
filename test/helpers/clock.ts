@@ -1,9 +1,9 @@
 import { ENTER_GRACE_MS, now, setClockForTests } from "../../src/tui/ui/clock"
 
 /**
- * Move the TUI clock past the Enter grace of a card or prompt just shown (ui/clock.ts
- * `enterGrace`), instead of sleeping through it. The clock keeps running from there; a file
- * that calls this puts it back with {@link realClock} after each test.
+ * Đẩy đồng hồ của TUI vượt qua khoảng ân hạn Enter của một thẻ hoặc prompt vừa hiện (ui/clock.ts
+ * `enterGrace`), thay vì ngủ chờ hết nó. Đồng hồ tiếp tục chạy từ đó; một file
+ * gọi hàm này sẽ đặt nó lại bằng {@link realClock} sau mỗi test.
  */
 export function pastEnterGrace() {
   const ahead = now() + ENTER_GRACE_MS

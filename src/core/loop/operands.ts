@@ -2,66 +2,66 @@ import type { ModelMessage } from "ai"
 import { sourceNumbers, valueTracesTo } from "./figures"
 
 /**
- * The numbers a model typed into an arithmetic command, checked against what it had read: the
- * question, earlier tool results, earlier command output. Issue #278 N2: with `calculate` gone the
- * operands are retyped, so a dropped zero (`21500000` for `215000000`, 15/11 run) computes a wrong
- * answer from a command that ran fine. The eval's shell-metrics measures it; the loop sends a
- * one-step note after such a command (never blocks it).
+ * Các con số mà model gõ vào một lệnh tính toán, được đối chiếu với những gì nó đã đọc: câu
+ * hỏi, các tool result trước đó, output của các lệnh trước đó. Issue #278 N2: khi không còn `calculate`, các
+ * toán hạng phải gõ lại, nên một chữ số 0 bị rớt (`21500000` thay cho `215000000`, lần chạy 15/11) cho ra kết quả
+ * sai từ một lệnh chạy hoàn toàn bình thường. shell-metrics của eval đo điều này; vòng lặp gửi một
+ * ghi chú một bước sau lệnh như vậy (không bao giờ chặn nó).
  */
 
 /**
- * Numbers nobody has to fetch: small counts, percent and unit factors, trading days in a year.
- * A typed operand outside this list should be somewhere in what the model read.
+ * Những con số không ai cần phải lấy về: số đếm nhỏ, hệ số phần trăm và đơn vị, số ngày giao dịch trong năm.
+ * Một toán hạng được gõ nằm ngoài danh sách này phải có ở đâu đó trong những gì model đã đọc.
  */
 const CONSTANTS = new Set([0, 1, 2, 3, 4, 10, 12, 100, 250, 252, 365])
 export const isConstant = (value: number) => CONSTANTS.has(value) || (value >= 1000 && Number.isInteger(Math.log10(value)))
 
 /**
- * Scales an operand may differ from its source by: a unit change (đồng, nghìn, triệu, tỷ), and a
- * percent typed as a fraction (40% as 0.40). Not ×100: with it `21500000` traced to `215000` (a
- * reading of `215.000.000`), so a dropped zero passed for a copied figure (15/11 run).
+ * Các tỷ lệ mà một toán hạng có thể chênh so với nguồn của nó: đổi đơn vị (đồng, nghìn, triệu, tỷ), và
+ * phần trăm gõ dưới dạng phân số (40% thành 0.40). Không có ×100: nếu có thì `21500000` truy được về `215000` (một
+ * cách đọc của `215.000.000`), khiến một chữ số 0 bị rớt lại lọt qua như một số liệu chép đúng (lần chạy 15/11).
  */
 export const OPERAND_SCALES = [1, 0.01, 1e3, 1e-3, 1e6, 1e-6, 1e9, 1e-9]
 
-/** A number literal that is not part of a name (`log10`, `$x2`) or of a format (`%.2f` is inside quotes). */
+/** Một literal số không thuộc về một tên (`log10`, `$x2`) hay một định dạng (`%.2f` nằm trong dấu nháy). */
 const LITERAL = /(?<![\w.$])\d+(?:\.\d+)?(?:[eE][+-]?\d{1,3})?(?![\w.])/g
-/** An array index (`data[6]`, `$prices[$i-1]`): a position, not a figure. */
+/** Chỉ số mảng (`data[6]`, `$prices[$i-1]`): là vị trí, không phải số liệu. */
 const INDEX = /([A-Za-z_]\w*)\s*\[[^\]\n]*\]/g
 /**
- * A slice (`c[-61:]`, `[...][1:]` after INDEX took the name, `[a:b:2]`): positions too. Only slice syntax
- * (numbers or names around the colons), so a list of dicts (`[{"p": 21500000}]`) keeps its figures.
+ * Một slice (`c[-61:]`, `[...][1:]` sau khi INDEX đã lấy đi tên, `[a:b:2]`): cũng là vị trí. Chỉ khớp cú pháp slice
+ * (số hoặc tên quanh dấu hai chấm), nên một danh sách dict (`[{"p": 21500000}]`) vẫn giữ các số liệu của nó.
  */
 const BOUND = String.raw`\s*-?(?:\d+|[A-Za-z_]\w*)?\s*`
 const SLICE = new RegExp(String.raw`\[${BOUND}:${BOUND}(?::${BOUND})?\]`, "g")
 /**
- * A quoted file path (`open('/tmp/…/ket-qua/r3.json')`): only path characters, a separator and a letter. Its
- * digits (a session id, a date) are no operands (#311 review F4). Code in quotes (`python3 -c "…"`) keeps its
- * parentheses or spaces, so it never matches.
+ * Một đường dẫn file trong dấu nháy (`open('/tmp/…/ket-qua/r3.json')`): chỉ gồm ký tự đường dẫn, một dấu phân cách và một chữ cái. Các
+ * chữ số của nó (session id, ngày tháng) không phải toán hạng (#311 review F4). Code trong dấu nháy (`python3 -c "…"`) vẫn có
+ * dấu ngoặc hoặc dấu cách, nên không bao giờ khớp.
  */
 const PATH_STRING = /(['"])(?=[^'"\n]*[A-Za-z])(?:[A-Za-z]:)?[\w.~:\\/-]*[\\/][\w.~:\\/-]*\1/g
-/** The digits argument of round (`round(v, 6)`, `[math]::Round($x, 2)`): a precision, not a figure. */
+/** Đối số số chữ số của round (`round(v, 6)`, `[math]::Round($x, 2)`): là độ chính xác, không phải số liệu. */
 const ROUND_DIGITS = /(\bround\s*\((?:[^()\n]|\([^()\n]*\))*?),\s*\d{1,2}\s*\)/gi
 
 /**
- * A one-shot Python computation: `python3 -c "…"`, a heredoc fed to Python, or a heredoc written to a
- * .py file and run in the same command. With bypass (--yolo, a sandboxed benchmark) the model computes
- * series in Python, and its typed literals are re-typed figures like awk's (issue #309 A3).
+ * Một phép tính Python chạy một lần: `python3 -c "…"`, một heredoc đưa vào Python, hoặc một heredoc ghi ra một
+ * file .py rồi chạy trong cùng lệnh. Với bypass (--yolo, một benchmark chạy trong sandbox) model tính
+ * các chuỗi số bằng Python, và các literal nó gõ là số liệu gõ lại giống như của awk (issue #309 A3).
  */
 const PYTHON_RUN = /^\s*(?:(?:python3?|py)(?:\s+-[A-Za-z]+)*\s+(?:-c\b|-?\s*<<)|cat\s+>\s*\S+\.py\s+<<[\s\S]*\n\s*python3?\s+\S+\.py)/
 export const pythonComputation = (command: string) => PYTHON_RUN.test(command)
 
 /**
- * awk or Python, where a quoted text may be a printf format or a file path. Anything else is PowerShell
- * arithmetic (math.ts), whose strings are labels: a figure typed in one (`"ROE % = 25.7"`, `"P/E: 12.4"`)
- * comes back as the command's output, so it is checked like an operand.
+ * awk hoặc Python, nơi một đoạn văn bản trong dấu nháy có thể là định dạng printf hoặc đường dẫn file. Mọi thứ khác là phép tính
+ * PowerShell (math.ts), mà chuỗi của nó là nhãn: một số liệu gõ trong đó (`"ROE % = 25.7"`, `"P/E: 12.4"`)
+ * sẽ quay lại thành output của lệnh, nên nó được kiểm tra như một toán hạng.
  */
 const FORMATS_AND_PATHS = /^\s*(?:awk|python3?|py|cat)\b/
-/** A value's place in a -f format (`{5:N2}`, `{12:N0}`): a position, not a figure. */
+/** Vị trí của một giá trị trong định dạng -f (`{5:N2}`, `{12:N0}`): là vị trí, không phải số liệu. */
 const FORMAT_ITEM = /\{\d{1,2}(?::[A-Za-z]\d{0,2})?\}/g
 
-/** The numbers typed into an arithmetic command, with the decimals they were written with. */
+/** Các con số được gõ vào một lệnh tính toán, kèm số chữ số thập phân mà chúng được viết. */
 export function operandsOf(command: string): { text: string; value: number; decimals: number }[] {
-  // A printf format is not an operand ("%.2f"); other quoted text may be the code (python -c "…").
+  // Định dạng printf không phải toán hạng ("%.2f"); văn bản khác trong dấu nháy có thể là code (python -c "…").
   const bare = FORMATS_AND_PATHS.test(command) ? command.replace(PATH_STRING, '""').replace(/"[^"]*%[^"]*"/g, '""') : command.replace(FORMAT_ITEM, "")
   const code = bare
     .replace(ROUND_DIGITS, "$1)")
@@ -74,17 +74,17 @@ export function operandsOf(command: string): { text: string; value: number; deci
   })
 }
 
-/** An operand found in `known`: a decimal may be the source rounded as typed; an integer must be the number itself. */
+/** Một toán hạng có trong `known`: số thập phân có thể là nguồn đã làm tròn như khi gõ; số nguyên phải đúng là chính con số đó. */
 export function operandTraces(operand: { value: number; decimals: number }, known: Set<number>) {
   if (isConstant(operand.value)) return true
   const near = operand.decimals > 0 ? 0.5 * 10 ** -operand.decimals + 1e-9 : 1e-9
   return valueTracesTo(operand.value, near, known, OPERAND_SCALES)
 }
 
-/** The shell's own first line (`[mã thoát 0 · 0.2s · /w]`): exit code, seconds, folder digits are no data. */
+/** Dòng đầu tiên của chính shell (`[mã thoát 0 · 0.2s · /w]`): mã thoát, số giây, chữ số trong thư mục không phải dữ liệu. */
 export const withoutShellStatus = (text: string) => text.replace(/^\[[^\n]*\]\n?/, "")
 
-/** A tool result's text as the model read it. */
+/** Văn bản của một tool result đúng như model đã đọc. */
 function outputText(output: unknown): string {
   if (typeof output === "string") return output
   if (!output || typeof output !== "object") return ""
@@ -99,11 +99,11 @@ const textOf = (message: ModelMessage) =>
   typeof message.content === "string" ? message.content : message.content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n")
 
 /**
- * Operands of the arithmetic commands in the last assistant step that ran and that nothing the
- * model read before holds: the messages before that step, and `sources` (what the user gave the
- * harness outside the messages: the investor profile, the constraints, the memory index; not the
- * whole system prompt, whose examples hold numbers of their own). `isArithmetic` says which shell commands count (the
- * grammar of the shell that ran them). At most `max`, each once.
+ * Các toán hạng của những lệnh tính toán trong bước assistant cuối cùng đã chạy mà không có trong bất cứ thứ gì
+ * model đã đọc trước đó: các message trước bước đó, và `sources` (những gì người dùng đưa cho
+ * harness bên ngoài các message: hồ sơ nhà đầu tư, các ràng buộc, chỉ mục memory; không phải
+ * toàn bộ system prompt, vì các ví dụ trong đó có số riêng của chúng). `isArithmetic` cho biết lệnh shell nào được tính (theo
+ * ngữ pháp của shell đã chạy chúng). Tối đa `max`, mỗi cái một lần.
  */
 export function untracedOperands(messages: readonly ModelMessage[], isArithmetic: (command: string) => boolean, sources = "", max = 5): string[] {
   const at = messages.findLastIndex((m) => m.role === "assistant")
@@ -112,11 +112,11 @@ export function untracedOperands(messages: readonly ModelMessage[], isArithmetic
   if (typeof step.content === "string") return []
   const calls = step.content.flatMap((p) => (p.type === "tool-call" && p.toolName === "shell" ? [p] : []))
   if (calls.length === 0) return []
-  // What the user told the harness rides outside the messages (profile, constraints, memory
-  // index). The caller passes them.
+  // Những gì người dùng nói với harness nằm bên ngoài các message (hồ sơ, ràng buộc, chỉ mục
+  // memory). Nơi gọi truyền chúng vào.
   const known = sourceNumbers(sources)
   for (const message of messages.slice(0, at)) {
-    // An earlier answer's figures count too: a follow-up computes on them.
+    // Số liệu của câu trả lời trước cũng được tính: câu hỏi tiếp theo có thể tính toán trên chúng.
     if (message.role === "user" || message.role === "system" || message.role === "assistant") for (const n of sourceNumbers(textOf(message))) known.add(n)
     if (message.role !== "tool") continue
     for (const part of message.content) {
@@ -140,7 +140,7 @@ export function untracedOperands(messages: readonly ModelMessage[], isArithmetic
   return out
 }
 
-/** The one-step note after such a command: the command ran, the model decides. */
+/** Ghi chú một bước sau lệnh như vậy: lệnh đã chạy, model tự quyết định. */
 export function operandNote(values: readonly string[]): string {
   return `<nhac_nho>\nThe number(s) ${values.join(", ")} in the last calculation do not appear in the data so far (the question, tool results, earlier command output). If they were copied, check them against the source and rerun the command before using the result; if they are constants or values you chose, ignore this note.\n</nhac_nho>`
 }

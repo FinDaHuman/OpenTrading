@@ -1,25 +1,25 @@
 import { clip } from "./transcript"
 
 /**
- * Context the auto-mode classifier gets besides the transcript (Claude Code's classifier
- * sees the repo's remotes as the trusted repo and the git state before destructive git
- * commands, and reads CLAUDE.md as the user's intent):
- * - the workspace's git remotes, branch and uncommitted changes;
- * - the user's INVESTOR.md (in the OpenTrading data folder, which the agent cannot write).
- * Nothing is read from the project folder as instructions: a downloaded repo must not be able
- * to steer the classifier.
+ * Ngữ cảnh mà classifier của auto mode nhận ngoài transcript (classifier của Claude Code
+ * xem các remote của repo là repo tin cậy và xem state git trước các lệnh git phá huỷ,
+ * và đọc CLAUDE.md như ý định của người dùng):
+ * - các git remote, branch và thay đổi chưa commit của workspace;
+ * - INVESTOR.md của người dùng (trong thư mục dữ liệu OpenTrading, nơi agent không thể ghi).
+ * Không gì được đọc từ thư mục dự án như chỉ dẫn: một repo tải về không được phép
+ * điều khiển classifier.
  */
 
-/** How long one workspace's git facts are reused: a review per call must not spawn git each time. */
+/** Thông tin git của một workspace được dùng lại trong bao lâu: mỗi lần review một lần gọi không được spawn git mỗi lần. */
 export const GIT_CACHE_MS = 30_000
 const GIT_TIMEOUT_MS = 3_000
 
 export type GitRun = (cwd: string, args: string[]) => Promise<string | undefined>
 
-/** `git <args>` in `cwd`; undefined when git is missing, fails or is slow. */
+/** `git <args>` trong `cwd`; undefined khi thiếu git, git thất bại hoặc chậm. */
 const runGit: GitRun = async (cwd, args) => {
   try {
-    // A repo's own config could run a program on `git status` (core.fsmonitor): turned off.
+    // Config riêng của một repo có thể chạy một chương trình khi `git status` (core.fsmonitor): tắt đi.
     const proc = Bun.spawn(["git", "-c", "core.fsmonitor=false", "--no-optional-locks", ...args], { cwd, stdout: "pipe", stderr: "ignore", stdin: "ignore" })
     const timer = setTimeout(() => proc.kill(), GIT_TIMEOUT_MS)
     const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
@@ -31,15 +31,15 @@ const runGit: GitRun = async (cwd, args) => {
 }
 
 /**
- * One environment line about the git repo at `root`, or undefined when it is not one.
- * `remotes` is `git remote -v` taken earlier (GitContext keeps it per conversation).
+ * Một dòng môi trường về git repo tại `root`, hoặc undefined khi đó không phải repo.
+ * `remotes` là `git remote -v` đã lấy trước đó (GitContext giữ nó theo từng cuộc hội thoại).
  */
 export async function gitFacts(root: string, run: GitRun = runGit, remotes: Promise<string | undefined> = run(root, ["remote", "-v"])): Promise<string | undefined> {
   const [status, remoteList] = await Promise.all([run(root, ["status", "--porcelain=v1", "--branch", "--untracked-files=no"]), remotes])
   return status === undefined ? undefined : formatGitFacts(root, status, remoteList)
 }
 
-/** The line from `git status --porcelain=v1 --branch` and `git remote -v` output (the eval builds it too). */
+/** Dòng được tạo từ output của `git status --porcelain=v1 --branch` và `git remote -v` (eval cũng dựng nó). */
 export function formatGitFacts(root: string, status: string, remoteList: string | undefined): string {
   const [head = "", ...changes] = status.split(/\r?\n/).filter((l) => l.trim())
   const branch = head.replace(/^##\s*/, "").trim() || "unknown"
@@ -53,9 +53,9 @@ export function formatGitFacts(root: string, status: string, remoteList: string 
 }
 
 /**
- * Git facts per workspace root, cached for GIT_CACHE_MS. The remotes are taken once per
- * conversation: the trusted repo is what it was when the user started, so a remote the agent
- * adds later (`git remote add`) never becomes trusted. reset() on /new, /clear, resume.
+ * Thông tin git theo từng root của workspace, được cache trong GIT_CACHE_MS. Các remote được lấy một lần mỗi
+ * cuộc hội thoại: repo tin cậy là repo như lúc người dùng bắt đầu, nên một remote mà agent
+ * thêm vào sau (`git remote add`) không bao giờ trở thành tin cậy. reset() khi /new, /clear, resume.
  */
 export class GitContext {
   private cache = new Map<string, { at: number; line: Promise<string | undefined> }>()
@@ -83,7 +83,7 @@ export class GitContext {
   }
 }
 
-/** INVESTOR.md as the classifier reads it: comments dropped, bounded. */
+/** INVESTOR.md như classifier đọc nó: bỏ các comment, giới hạn kích thước. */
 export function profileForClassifier(text: string | undefined): string | undefined {
   const plain = text?.replace(/<!--[\s\S]*?-->/g, "").trim()
   return plain ? clip(plain, 3_000) : undefined

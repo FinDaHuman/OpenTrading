@@ -25,7 +25,7 @@ test("the eval set: ~20 real questions, 5 per playbook, args valid for each play
   expect(caseProblems(cases)).toEqual([])
   const per = Object.fromEntries(["sang-loc", "kiem-chung", "tranh-bien", "nganh"].map((p) => [p, cases.filter((c) => c.playbook === p).length]))
   expect(per).toEqual({ "sang-loc": 5, "kiem-chung": 5, "tranh-bien": 5, nganh: 5 })
-  // The judge has no tools: a fact-check case is only scored for accuracy against a reference.
+  // Giám khảo không có tool: một case kiểm chứng dữ kiện chỉ được chấm độ chính xác so với một đáp án tham chiếu.
   expect(cases.filter((c) => c.playbook === "kiem-chung" && !c.tham_chieu?.trim()).map((c) => c.id)).toEqual([])
   expect(caseProblems([{ id: 1, playbook: "sang-loc", question: "so sánh FPT", args: { tickers: ["FPT"] } }])).toEqual(["#1: args sai cho sang-loc"])
 })
@@ -48,8 +48,8 @@ test("parseJudge reads a fenced or bare JSON verdict; anything else is no verdic
 
 test("runDeskEval maps the blind verdict back to desk vs single, skips the judge when an arm failed", async () => {
   const cases: DeskEvalCase[] = [
-    { id: 1, playbook: "sang-loc", question: "q1 xếp hạng", args: {} }, // desk is A
-    { id: 2, playbook: "sang-loc", question: "q2 xếp hạng", args: {} }, // desk is B
+    { id: 1, playbook: "sang-loc", question: "q1 xếp hạng", args: {} }, // desk là A
+    { id: 2, playbook: "sang-loc", question: "q2 xếp hạng", args: {} }, // desk là B
     { id: 3, playbook: "kiem-chung", question: "q3 kiểm tra", args: {} },
   ]
   const prompts: string[] = []
@@ -58,7 +58,7 @@ test("runDeskEval maps the blind verdict back to desk vs single, skips the judge
     desk: async (c) => arm(`DESK-${c.id}`, 30),
     judge: async (prompt) => {
       prompts.push(prompt)
-      // The judge always prefers whichever answer says DESK.
+      // Giám khảo luôn ưu tiên câu trả lời nào nói DESK.
       const deskFirst = prompt.indexOf("DESK") < prompt.indexOf("SINGLE")
       return { text: JSON.stringify({ a: score(deskFirst ? 0.9 : 0.4), b: score(deskFirst ? 0.4 : 0.9), tot_hon: deskFirst ? "a" : "b", ly_do: "x" }), requests: 1 }
     },
@@ -87,7 +87,7 @@ test("blindText strips what gives the desk away from a real sang-loc result, kee
     nguon: ["vn_fundamentals"],
   })
   const table = rankingTable(rank([card("FPT"), card("MWG")]))
-  // What sang-loc returns: the referee's text, then the code-built table under its heading.
+  // Những gì sang-loc trả về: văn bản của trọng tài, rồi bảng do code dựng ra dưới tiêu đề của nó.
   const desk = `Bảng xếp hạng FPT dẫn đầu nhờ ROE 18%.\n\n**Bảng điểm (tính bằng code, để đối chiếu):**\n\n${table}\n\nRun bị cắt trước bước tổng hợp. Chạy tiếp bằng /desk resume dk-abc123`
   const blind = blindText(desk)
   expect(blind).not.toMatch(/tính bằng code|desk resume|Run bị cắt|dk-abc123/)
@@ -133,8 +133,8 @@ test("worth needs both a clear score gap and a win rate", () => {
     scores: { desk, single },
     winner: (desk > single ? "desk" : desk < single ? "single" : "tie") as "desk" | "single" | "tie",
   })
-  expect(summarize([row(1, 0.8, 0.75), row(2, 0.8, 0.75)]).worth).toBe(false) // gap 0.05
-  expect(summarize([row(1, 0.9, 0.5), row(2, 0.4, 0.6), row(3, 0.4, 0.6)]).worth).toBe(false) // 1/3 wins
+  expect(summarize([row(1, 0.8, 0.75), row(2, 0.8, 0.75)]).worth).toBe(false) // chênh lệch 0.05
+  expect(summarize([row(1, 0.9, 0.5), row(2, 0.4, 0.6), row(3, 0.4, 0.6)]).worth).toBe(false) // thắng 1/3
   expect(summarize([row(1, 0.9, 0.6), row(2, 0.8, 0.6), row(3, 0.5, 0.6)]).worth).toBe(true)
   expect(summarize([]).worth).toBe(false)
 })

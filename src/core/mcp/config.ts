@@ -4,24 +4,24 @@ import { z } from "zod"
 import { stripBom, writeJson } from "../store"
 
 /**
- * MCP server config, in the same `{ "mcpServers": { ... } }` shape Claude Code uses,
- * so one `.mcp.json` works in both tools. OpenTrading-only fields are optional.
+ * Config của MCP server, theo cùng dạng `{ "mcpServers": { ... } }` mà Claude Code dùng,
+ * để một file `.mcp.json` dùng được ở cả hai công cụ. Các trường riêng của OpenTrading là tùy chọn.
  */
 const Common = {
   enabled: z.boolean().optional(),
-  /** Connect + initialise timeout. Default 30s. */
+  /** Timeout cho kết nối + khởi tạo. Mặc định 30s. */
   startupTimeoutMs: z.number().int().positive().optional(),
-  /** Per tool call timeout. Default 60s. */
+  /** Timeout cho mỗi tool call. Mặc định 60s. */
   toolTimeoutMs: z.number().int().positive().optional(),
-  /** Tool calls in flight at once to this server (main agent and subagents together); the rest queue. Default 4. */
+  /** Số tool call chạy đồng thời tới server này (agent chính và các subagent cộng lại); phần còn lại vào queue. Mặc định 4. */
   maxConcurrent: z.number().int().positive().optional(),
-  /** Only these tools are exposed (wildcard `*` allowed). Unset = all. */
+  /** Chỉ các tool này được mở ra (cho phép wildcard `*`). Không đặt = tất cả. */
   enabledTools: z.array(z.string()).optional(),
-  /** These tools are hidden (wildcard `*` allowed); applied after `enabledTools`. */
+  /** Các tool này bị ẩn (cho phép wildcard `*`); áp dụng sau `enabledTools`. */
   disabledTools: z.array(z.string()).optional(),
-  /** Per-result output cap in characters. */
+  /** Giới hạn output cho mỗi kết quả, tính bằng ký tự. */
   maxOutputChars: z.number().int().positive().optional(),
-  /** Always send this server's tools to the model, even when tool search defers MCP tools. */
+  /** Luôn gửi các tool của server này cho model, kể cả khi tool search hoãn các MCP tool. */
   alwaysLoad: z.boolean().optional(),
 }
 
@@ -48,14 +48,14 @@ const Stdio = z.object({
 const Remote = {
   url: z.string().url(),
   headers: z.record(z.string(), z.string()).optional(),
-  /** OAuth settings; `false` never attempts OAuth even when the server asks for it. */
+  /** Thiết lập OAuth; `false` thì không bao giờ thử OAuth kể cả khi server yêu cầu. */
   oauth: OAuth.optional(),
   ...Common,
 }
 const Http = z.object({ type: z.literal("http"), ...Remote })
 const Sse = z.object({ type: z.literal("sse"), ...Remote })
 
-/** A bare `{ url }` (common in copied snippets) means Streamable HTTP. */
+/** Một `{ url }` trần (thường gặp trong các đoạn mẫu được sao chép) nghĩa là Streamable HTTP. */
 const withDefaultType = (value: unknown) =>
   value && typeof value === "object" && "url" in value && !("type" in value) ? { ...value, type: "http" } : value
 
@@ -71,10 +71,10 @@ export type Scope = "global" | "project"
 export interface ServerEntry {
   name: string
   scope: Scope
-  /** File the entry came from, for error messages. */
+  /** File mà mục này đến từ đó, dùng cho thông báo lỗi. */
   file: string
   config?: ServerConfig
-  /** Set when the entry is invalid; the server shows as failed with this message. */
+  /** Được đặt khi mục không hợp lệ; server hiển thị là lỗi kèm thông báo này. */
   error?: string
 }
 
@@ -82,7 +82,7 @@ export const DEFAULT_STARTUP_TIMEOUT_MS = 30_000
 export const DEFAULT_TOOL_TIMEOUT_MS = 60_000
 export const DEFAULT_MAX_CONCURRENT = 4
 
-/** Server names become part of tool names and config keys. */
+/** Tên server trở thành một phần của tên tool và khóa config. */
 export const SERVER_NAME = /^[A-Za-z0-9_-]{1,48}$/
 
 export function configFiles(home: string, cwd: string) {
@@ -93,8 +93,8 @@ export function configFiles(home: string, cwd: string) {
 }
 
 async function readServers(file: string, scope: Scope): Promise<ServerEntry[]> {
-  // A missing file is no servers; a file that does not parse is an error the user sees in
-  // /mcp and `mcp list`, never "no servers configured".
+  // File không tồn tại nghĩa là không có server; file không parse được là một lỗi người dùng thấy trong
+  // /mcp và `mcp list`, không bao giờ là "no servers configured".
   let text: string
   try {
     text = await readFile(file, "utf8")
@@ -120,7 +120,7 @@ async function readServers(file: string, scope: Scope): Promise<ServerEntry[]> {
   })
 }
 
-/** Global servers first, then project ones; a project entry replaces a global one of the same name. */
+/** Server global trước, sau đó tới server của project; một mục của project thay thế mục global cùng tên. */
 export async function loadServers(home: string, cwd: string): Promise<ServerEntry[]> {
   const files = configFiles(home, cwd)
   const [global, project] = await Promise.all([readServers(files.global, "global"), readServers(files.project, "project")])
@@ -130,15 +130,15 @@ export async function loadServers(home: string, cwd: string): Promise<ServerEntr
 }
 
 /**
- * Read a config file for editing. A missing file is an empty config; a file that exists
- * but does not parse is an error — we never overwrite what we could not read.
+ * Đọc một file config để chỉnh sửa. File không tồn tại là config rỗng; file có tồn tại
+ * nhưng không parse được là lỗi — chúng ta không bao giờ ghi đè thứ mình không đọc được.
  */
 async function readForEdit(file: string): Promise<Record<string, unknown> & { mcpServers: Record<string, unknown> }> {
   let text: string
   try {
     text = await readFile(file, "utf8")
   } catch (error) {
-    // Only a missing file is empty: one that is locked or unreadable is not overwritten.
+    // Chỉ file không tồn tại mới là rỗng: file bị khóa hoặc không đọc được thì không bị ghi đè.
     if ((error as { code?: string }).code === "ENOENT") return { mcpServers: {} }
     throw new Error(`Không đọc được ${file} (${(error as { code?: string }).code ?? (error as Error).message}). Thử lại; chưa ghi gì.`)
   }
@@ -157,7 +157,7 @@ async function readForEdit(file: string): Promise<Record<string, unknown> & { mc
   return { ...obj, mcpServers: (servers as Record<string, unknown>) ?? {} }
 }
 
-/** Add or replace one server, keeping every other key and server in the file. */
+/** Thêm hoặc thay thế một server, giữ nguyên mọi khóa và server khác trong file. */
 export async function putServer(file: string, name: string, config: ServerConfig) {
   if (!SERVER_NAME.test(name)) throw new Error(`Tên server "${name}" chỉ được dùng chữ, số, "_" và "-" (tối đa 48 ký tự).`)
   const parsed = ServerConfig.safeParse(config)
@@ -170,7 +170,7 @@ export async function putServer(file: string, name: string, config: ServerConfig
   await writeJson(file, data)
 }
 
-/** Remove one server; returns false when it was not there. */
+/** Xóa một server; trả về false khi nó không có ở đó. */
 export async function deleteServer(file: string, name: string) {
   const data = await readForEdit(file)
   if (!(name in data.mcpServers)) return false
@@ -179,7 +179,7 @@ export async function deleteServer(file: string, name: string) {
   return true
 }
 
-/** Flip `enabled` on one server without touching anything else. */
+/** Đảo `enabled` của một server mà không động tới thứ gì khác. */
 export async function setServerEnabled(file: string, name: string, enabled: boolean) {
   const data = await readForEdit(file)
   const current = data.mcpServers[name]
@@ -194,9 +194,9 @@ export async function setServerEnabled(file: string, name: string, enabled: bool
 type Env = Record<string, string | undefined>
 
 /**
- * Expand `${VAR}` and `${VAR:-default}`. Real environment variables win; `secrets`
- * (values saved with `opentrading mcp add --secret` / the /mcp dialog) fill the rest.
- * Unset variables without a default are reported so the user sees exactly what to set.
+ * Khai triển `${VAR}` và `${VAR:-default}`. Biến môi trường thật được ưu tiên; `secrets`
+ * (các giá trị lưu bằng `opentrading mcp add --secret` / hộp thoại /mcp) điền phần còn lại.
+ * Các biến chưa đặt và không có giá trị mặc định sẽ được báo lại để người dùng thấy chính xác cần đặt gì.
  */
 export function expandEnv(value: string, env: Env = process.env, secrets: Env = {}) {
   const missing: string[] = []
@@ -210,7 +210,7 @@ export function expandEnv(value: string, env: Env = process.env, secrets: Env = 
   return { value: expanded, missing }
 }
 
-/** Expand every string field of a server config; returns the variables that were missing. */
+/** Khai triển mọi trường chuỗi của một config server; trả về các biến bị thiếu. */
 export function expandConfig(config: ServerConfig, env: Env = process.env, secrets: Env = {}) {
   const missing = new Set<string>()
   const one = (v: string) => {
@@ -226,8 +226,8 @@ export function expandConfig(config: ServerConfig, env: Env = process.env, secre
 }
 
 /**
- * What a server would receive from us once approved: header names, env keys and every
- * `${VAR}` it references (env vars or saved secrets). Shown before approving a project server.
+ * Những gì một server sẽ nhận từ chúng ta khi được chấp thuận: tên header, khóa env và mọi
+ * `${VAR}` mà nó tham chiếu (biến env hoặc secret đã lưu). Hiển thị trước khi chấp thuận một server của project.
  */
 export function exposure(config: ServerConfig) {
   const strings = isRemote(config)
@@ -242,13 +242,13 @@ export function exposure(config: ServerConfig) {
   }
 }
 
-/** `*` matches any run of characters; everything else is literal. */
+/** `*` khớp với bất kỳ chuỗi ký tự nào; mọi thứ khác là literal. */
 function wildcard(pattern: string) {
   const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")
   return new RegExp(`^${escaped}$`)
 }
 
-/** Whether a server-side tool name passes the server's `enabledTools` / `disabledTools`. */
+/** Một tên tool phía server có vượt qua `enabledTools` / `disabledTools` của server hay không. */
 export function toolAllowed(config: ServerConfig, tool: string) {
   if (config.enabledTools && !config.enabledTools.some((p) => wildcard(p).test(tool))) return false
   if (config.disabledTools?.some((p) => wildcard(p).test(tool))) return false

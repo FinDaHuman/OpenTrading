@@ -5,28 +5,28 @@ import { DESK_SIZES } from "../../src/core/desk/types"
 import { PLAYBOOKS } from "../../src/core/desk/playbooks"
 
 /**
- * Ultradesk eval (ADR 0006): does a playbook answer better than one agent, and at what cost?
- * Anthropic's method for its research system: ~20 real questions, an LLM judge with one
- * prompt scoring factual accuracy, citations, completeness and grounding 0–1, small samples
- * first. The baseline ("single") is today's default path without ultradesk: the main agent
- * with every tool, including the subagents a skill may spawn (their requests count too). The
- * two answers are shown blind as A and B (blindText strips what would give the desk away);
- * which arm is A alternates by case so position bias averages out. The offline test checks this file; scripts/dev/desk-eval.ts
- * runs the arms and the judge on real models (the user's quota, never the tests).
+ * Eval Ultradesk (ADR 0006): một playbook có trả lời tốt hơn một agent đơn lẻ không, và với chi phí bao nhiêu?
+ * Phương pháp của Anthropic cho hệ thống research của họ: ~20 câu hỏi thật, một LLM giám khảo với một
+ * prompt chấm điểm độ chính xác sự kiện, trích dẫn, độ đầy đủ và độ có căn cứ từ 0–1, chạy mẫu nhỏ
+ * trước. Đường cơ sở ("single") là đường mặc định hiện nay khi không có ultradesk: agent chính
+ * với mọi tool, bao gồm các subagent mà một skill có thể tạo ra (request của chúng cũng được tính). Hai
+ * câu trả lời được hiển thị ẩn danh là A và B (blindText loại bỏ những gì có thể làm lộ desk);
+ * nhánh nào là A được luân phiên theo từng ca để thiên lệch vị trí được trung bình hóa. Test offline kiểm tra file này; scripts/dev/desk-eval.ts
+ * chạy các nhánh và giám khảo trên model thật (quota của người dùng, không bao giờ là của test).
  */
 
 export const DeskEvalCase = z.object({
   id: z.number().int().positive(),
   playbook: z.string(),
-  /** What the user would type; the single agent gets exactly this. */
+  /** Những gì người dùng sẽ gõ; agent đơn lẻ nhận đúng điều này. */
   question: z.string().min(10),
-  /** What desk_run would get for the same question. */
+  /** Những gì desk_run sẽ nhận cho cùng câu hỏi. */
   args: z.record(z.string(), z.unknown()),
   size: z.enum(DESK_SIZES as [string, ...string[]]).optional(),
   /**
-   * Reference facts the judge may rely on (the judge has no tools): without them, accuracy on
-   * a fact-check case measures how sure an answer sounds, not whether it is right. Filled in
-   * by the user from a source they trust; never guessed.
+   * Các sự kiện tham chiếu mà giám khảo có thể dựa vào (giám khảo không có tool): không có chúng, độ chính xác trên
+   * một ca kiểm chứng sự kiện chỉ đo câu trả lời nghe chắc chắn đến đâu, chứ không đo nó có đúng không. Được
+   * người dùng điền vào từ một nguồn họ tin cậy; không bao giờ đoán.
    */
   tham_chieu: z.string().optional(),
 })
@@ -37,7 +37,7 @@ export function loadDeskCases(root: string): DeskEvalCase[] {
   return raw.map((c) => DeskEvalCase.parse(c))
 }
 
-/** A case's args must be valid for its playbook (the desk arm would refuse them otherwise). */
+/** Các args của một ca phải hợp lệ với playbook của nó (nếu không thì nhánh desk sẽ từ chối chúng). */
 export function caseProblems(cases: DeskEvalCase[]): string[] {
   const problems: string[] = []
   const ids = new Set<number>()
@@ -53,7 +53,7 @@ export function caseProblems(cases: DeskEvalCase[]): string[] {
 
 export interface ArmResult {
   text: string
-  /** Model requests the arm made (the judge's are counted apart). */
+  /** Các request model mà nhánh đã thực hiện (request của giám khảo được đếm riêng). */
   requests: number
   tokens: number
   seconds: number
@@ -65,12 +65,12 @@ const Score = z.object(Object.fromEntries(CRITERIA.map((k) => [k, z.number().min
 export const JudgeVerdict = z.object({ a: Score, b: Score, tot_hon: z.enum(["a", "b", "hoa"]), ly_do: z.string() })
 export type JudgeVerdict = z.infer<typeof JudgeVerdict>
 
-/** Odd ids show the desk answer as A, even ids as B. */
+/** Id lẻ hiển thị câu trả lời của desk là A, id chẵn là B. */
 export const deskIsA = (id: number) => id % 2 === 1
 
 /**
- * What would tell the judge which answer is the desk's: the code-built table headings, resume
- * and cut notes, product words. Applied to both answers alike.
+ * Những gì có thể cho giám khảo biết câu trả lời nào là của desk: tiêu đề bảng do code dựng, ghi chú resume
+ * và ghi chú cắt, các từ ngữ sản phẩm. Được áp dụng như nhau cho cả hai câu trả lời.
  */
 const GIVEAWAYS = [
   /^\*\*Bảng điểm[^\n]*\(tính bằng code[^\n]*\*\*\s*$/gim,
@@ -101,7 +101,7 @@ export function judgePrompt(c: DeskEvalCase, a: string, b: string): string {
   ].join("\n")
 }
 
-/** The judge's JSON, from a fenced block or the first {...}; undefined when it is not valid. */
+/** JSON của giám khảo, lấy từ một khối có rào (fenced) hoặc {...} đầu tiên; undefined khi nó không hợp lệ. */
 export function parseJudge(text: string): JudgeVerdict | undefined {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(text)?.[1]
   const start = text.indexOf("{")
@@ -112,7 +112,7 @@ export function parseJudge(text: string): JudgeVerdict | undefined {
       const parsed = JudgeVerdict.safeParse(JSON.parse(candidate))
       if (parsed.success) return parsed.data
     } catch {
-      // try the next candidate
+      // thử ứng viên tiếp theo
     }
   }
   return undefined
@@ -125,7 +125,7 @@ export interface Row {
   playbook: string
   single?: ArmResult
   desk?: ArmResult
-  /** Overall 0–1 per arm, when the judge answered. */
+  /** Điểm tổng 0–1 cho mỗi nhánh, khi giám khảo đã trả lời. */
   scores?: { desk: number; single: number }
   winner?: "desk" | "single" | "tie"
   reason?: string
@@ -141,14 +141,14 @@ export interface EvalDeps {
 
 const failed = (error: unknown): ArmResult => ({ text: "", requests: 0, tokens: 0, seconds: 0, error: error instanceof Error ? error.message : String(error) })
 
-/** One case at a time (free tiers count requests per minute): single, desk, then the judge. */
+/** Mỗi lần một ca (các gói miễn phí đếm request theo phút): single, desk, rồi đến giám khảo. */
 export async function runDeskEval(cases: DeskEvalCase[], deps: EvalDeps, arms: { single: boolean; desk: boolean } = { single: true, desk: true }): Promise<Row[]> {
   const rows: Row[] = []
   for (const c of cases) {
     const row: Row = { id: c.id, playbook: c.playbook, judgeRequests: 0 }
     if (arms.single) row.single = await deps.single(c).catch(failed)
     if (arms.desk) row.desk = await deps.desk(c).catch(failed)
-    // An arm that failed or was cut (quota, rate limit) is not judged: infrastructure is not quality.
+    // Một nhánh đã thất bại hoặc bị cắt (quota, giới hạn tần suất) không được chấm: hạ tầng không phải là chất lượng.
     const broken = [row.single, row.desk].some((a) => a?.error)
     if (broken) row.reason = "chưa chấm (hạ tầng)"
     else if (row.single?.text && row.desk?.text) {
@@ -178,7 +178,7 @@ export function rowLine(r: Row) {
   return `#${r.id} ${r.playbook}: mặc định ${arm(r.single)} · desk ${arm(r.desk)} · ${scores}`
 }
 
-/** The thresholds ADR 0006 asks for; heuristics, stated so the decision is not made by eye. */
+/** Các ngưỡng mà ADR 0006 yêu cầu; là heuristic, được nêu rõ để quyết định không được đưa ra bằng mắt. */
 export const WORTH = { minDelta: 0.1, minWinRate: 0.6 }
 
 export interface Summary {
@@ -225,7 +225,7 @@ export function summarize(rows: Row[]): Summary {
   }
 }
 
-/** Requests the run may spend before it starts: the desk estimate, ~10 per single answer, 1 per judge. */
+/** Số request mà lần chạy có thể tiêu trước khi nó bắt đầu: ước tính của desk, ~10 cho mỗi câu trả lời single, 1 cho mỗi lần chấm. */
 export function projectedRequests(cases: DeskEvalCase[], arms: { single: boolean; desk: boolean }, defaultSize: string) {
   let n = 0
   for (const c of cases) {

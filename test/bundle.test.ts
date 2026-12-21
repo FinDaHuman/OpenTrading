@@ -37,7 +37,7 @@ test("materialize writes every file once and leaves no temporary folder", async 
   expect(readFileSync(path.join(dir, "market", "calendar.json"), "utf8")).toBe("{}")
   expect(readdirSync(base)).toEqual(["0.2.0-aaaa"])
 
-  // A second start with the same id reuses the copy (an edit there survives).
+  // Lần khởi động thứ hai với cùng id dùng lại bản sao (một chỉnh sửa ở đó vẫn còn).
   writeFileSync(path.join(dir, "prompts", "identity.md"), "edited")
   materialize(assets, "0.2.0-aaaa", base)
   expect(readFileSync(path.join(dir, "prompts", "identity.md"), "utf8")).toBe("edited")
@@ -65,7 +65,7 @@ test("a new version keeps the previous copy and removes older ones", async () =>
   expect(readdirSync(base).sort()).toEqual(["0.1.0-1111", "0.2.0-2222"])
   age("0.2.0-2222", 200)
   materialize(assets, "0.3.0-3333", base)
-  // 0.2.0 may still be open in another session; 0.1.0 goes.
+  // 0.2.0 có thể vẫn đang mở trong một session khác; 0.1.0 thì bị xóa.
   expect(readdirSync(base).sort()).toEqual(["0.2.0-2222", "0.3.0-3333"])
 })
 

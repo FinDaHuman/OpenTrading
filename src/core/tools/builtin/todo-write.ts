@@ -2,9 +2,9 @@ import { TODO_PREFIX, TODO_WRITE, TodoWriteInput, todoProblems, todoProgress } f
 import type { ToolDef } from "../types"
 
 /**
- * `todo_write`: the model keeps a checklist for multi-step analyses. The whole list is sent
- * each time (no per-item edits). The TUI pins the open items above the input, and the agent
- * recites them in every turn's reminder, so a weak model keeps its goal in view.
+ * `todo_write`: model giữ một checklist cho các phân tích nhiều bước. Toàn bộ danh sách được gửi
+ * mỗi lần (không sửa từng mục). TUI ghim các mục còn mở phía trên ô nhập, và agent
+ * nhắc lại chúng trong lời nhắc của mỗi lượt, để một model yếu vẫn giữ được mục tiêu trong tầm mắt.
  */
 export function todoWriteTool(): ToolDef<TodoWriteInput> {
   return {

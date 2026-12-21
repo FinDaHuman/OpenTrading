@@ -3,16 +3,16 @@ import { REMINDER_TAG } from "./reminder-tag"
 import { LOADED_PREFIX, loadedPrefixOf } from "./tools/search"
 
 /**
- * The user message that opens a compacted history. Besides telling the model what happened,
- * it carries what the harness derives from history — loaded deferred tools, loaded skills,
- * the open todo list — since the messages they came from were summarized away.
- * Kept free of other core imports: loaded.ts and todos.ts read it.
+ * Tin nhắn người dùng mở đầu một lịch sử đã được nén. Ngoài việc báo cho model điều đã xảy ra,
+ * nó mang theo những gì harness suy ra từ lịch sử — các deferred tool đã nạp, các skill đã nạp,
+ * danh sách todo đang mở — vì các tin nhắn sinh ra chúng đã bị tóm tắt mất.
+ * Không import module core nào khác: loaded.ts và todos.ts đọc nó.
  */
 
 export const COMPACT_TAG = "tom_tat_hoi_thoai"
 const TODOS_TAG = "viec_can_lam_luu"
 const SKILLS_PREFIX = "Skills loaded: "
-/** The line before 16/11/2026 (Vietnamese), still in saved sessions. */
+/** Dòng dùng trước 16/11/2026 (tiếng Việt), vẫn còn trong các session đã lưu. */
 const VI_SKILLS_PREFIX = "Skill đã nạp: "
 
 const COMPACT_HEADER =
@@ -28,7 +28,7 @@ const markerText = (m: ModelMessage) =>
 
 export const isCompactMarker = (m: ModelMessage) => m.role === "user" && markerText(m).includes(`<${COMPACT_TAG}>`)
 
-/** What the harness wrote into a compact marker. */
+/** Những gì harness đã ghi vào một compact marker. */
 export function compactCarry(m: ModelMessage): { tools: string[]; skills: string[]; todos?: unknown } {
   const text = markerText(m)
   const skillLine = text.split("\n").find((l) => l.startsWith(SKILLS_PREFIX) || l.startsWith(VI_SKILLS_PREFIX))

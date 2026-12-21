@@ -6,13 +6,13 @@ import { build } from "./build-info"
 import { dataDir } from "./home"
 
 /**
- * New versions: what is installed, what the latest release is, and replacing a binary in place.
- * Releases come from GitHub (scripts/build.ts → .github/workflows/release.yml); a release stays a
- * draft until every channel has it, so `releases/latest` never names a version npm lacks.
+ * Phiên bản mới: bản nào đang cài, bản phát hành mới nhất là gì, và thay thế binary tại chỗ.
+ * Các bản phát hành lấy từ GitHub (scripts/build.ts → .github/workflows/release.yml); một bản phát hành vẫn là
+ * bản nháp cho đến khi mọi kênh đều có nó, nên `releases/latest` không bao giờ trỏ tới phiên bản mà npm chưa có.
  */
 
 export const REPO = "FinDaHuman/OpenTrading"
-/** The npm package (the unscoped name was refused as too close to "opentracing"). */
+/** Package npm (tên không có scope đã bị từ chối vì quá giống "opentracing"). */
 export const NPM_PACKAGE = "@findahuman/opentrading"
 const RELEASES_API = `https://api.github.com/repos/${REPO}/releases/latest`
 const NPM_LATEST = `https://registry.npmjs.org/${NPM_PACKAGE.replace("/", "%2f")}/latest`
@@ -22,9 +22,9 @@ export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 
 export type Install =
   | { kind: "source" }
-  /** Installed with `npm i -g @findahuman/opentrading`: npm owns the files, so it updates them. */
+  /** Được cài bằng `npm i -g @findahuman/opentrading`: npm sở hữu các file, nên npm cập nhật chúng. */
   | { kind: "npm"; dir: string }
-  /** Installed by install.sh / install.ps1 (or copied by hand): replaced in place. */
+  /** Được cài bằng install.sh / install.ps1 (hoặc chép bằng tay): thay thế tại chỗ. */
   | { kind: "binary"; dir: string; target: string }
 
 export function detectInstall(execPath = process.execPath, info = build): Install {
@@ -34,7 +34,7 @@ export function detectInstall(execPath = process.execPath, info = build): Instal
   return { kind: "binary", dir, target: info.target }
 }
 
-/** -1, 0 or 1 for `x.y.z` versions (a leading v and a -prerelease suffix are ignored). */
+/** -1, 0 hoặc 1 cho các phiên bản `x.y.z` (chữ v ở đầu và hậu tố -prerelease bị bỏ qua). */
 export function compareVersions(a: string, b: string): number {
   const parts = (v: string) => v.replace(/^v/, "").split("-")[0]!.split(".").map((n) => Number.parseInt(n, 10) || 0)
   const x = parts(a)
@@ -46,7 +46,7 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
-/** The newest published version for this kind of install. */
+/** Phiên bản mới nhất đã phát hành cho kiểu cài đặt này. */
 export async function latestVersion(install: Install, fetchFn: Fetch = fetch): Promise<string> {
   const timeout = AbortSignal.timeout(10_000)
   if (install.kind === "npm") {
@@ -68,7 +68,7 @@ interface Cache {
 
 const cacheFile = () => path.join(dataDir(), "cache", "update.json")
 
-/** Last answer of {@link checkForUpdate}, without asking the network. */
+/** Câu trả lời gần nhất của {@link checkForUpdate}, không hỏi mạng. */
 export async function cachedLatest(): Promise<string | undefined> {
   try {
     return (JSON.parse(await readFile(cacheFile(), "utf8")) as Cache).latest || undefined
@@ -78,8 +78,8 @@ export async function cachedLatest(): Promise<string | undefined> {
 }
 
 /**
- * The newer version if there is one, asking the network at most once a day (the answer is
- * cached in ~/.opentrading/cache/update.json). Never throws: no network means no news.
+ * Phiên bản mới hơn nếu có, hỏi mạng nhiều nhất một lần mỗi ngày (câu trả lời được
+ * cache trong ~/.opentrading/cache/update.json). Không bao giờ throw: không có mạng nghĩa là không có tin mới.
  */
 export async function checkForUpdate(current: string, install: Install, opts: { fetch?: Fetch; now?: number } = {}): Promise<string | undefined> {
   const now = opts.now ?? Date.now()
@@ -88,7 +88,7 @@ export async function checkForUpdate(current: string, install: Install, opts: { 
     const cache = JSON.parse(await readFile(cacheFile(), "utf8")) as Cache
     if (now - cache.checkedAt < CHECK_EVERY_MS && cache.checkedAt <= now) latest = cache.latest
   } catch {
-    // no cache yet
+    // chưa có cache
   }
   if (latest === undefined) {
     try {
@@ -102,14 +102,14 @@ export async function checkForUpdate(current: string, install: Install, opts: { 
   return latest && compareVersions(latest, current) > 0 ? latest : undefined
 }
 
-/** Off with `update.check: false` in config.json or OPENTRADING_DISABLE_UPDATE_CHECK=1. */
+/** Tắt bằng `update.check: false` trong config.json hoặc OPENTRADING_DISABLE_UPDATE_CHECK=1. */
 export function updateCheckEnabled(config: { update?: { check?: boolean } }): boolean {
   return config.update?.check !== false && !process.env.OPENTRADING_DISABLE_UPDATE_CHECK
 }
 
 export const archiveFor = (target: string) => `opentrading-${target}.${target.startsWith("linux-") ? "tar.gz" : "zip"}`
 
-/** Where release files are downloaded from; OPENTRADING_RELEASE_BASE points tests at a local server. */
+/** Nơi tải các file phát hành; OPENTRADING_RELEASE_BASE trỏ test tới một server local. */
 export function releaseBase(version?: string): string {
   if (process.env.OPENTRADING_RELEASE_BASE) return process.env.OPENTRADING_RELEASE_BASE.replace(/\/+$/, "")
   return version ? `https://github.com/${REPO}/releases/download/v${version.replace(/^v/, "")}` : `https://github.com/${REPO}/releases/latest/download`
@@ -118,30 +118,30 @@ export function releaseBase(version?: string): string {
 export interface ApplyOptions {
   dir: string
   target: string
-  /** A version to install; latest when omitted. */
+  /** Phiên bản cần cài; mặc định là mới nhất khi bỏ trống. */
   version?: string
   fetch?: Fetch
   platform?: NodeJS.Platform
-  /** Runs the new binary with --version; returns its first line (tests stub it). */
+  /** Chạy binary mới với --version; trả về dòng đầu tiên của nó (test thay bằng stub). */
   probe?: (file: string) => string
-  /** Removes the work folder (tests make it fail as Windows does). */
+  /** Xóa thư mục làm việc (test làm nó thất bại giống như Windows). */
   removeWork?: (dir: string) => void
-  /** Waits between removal attempts (tests skip the wait). */
+  /** Chờ giữa các lần thử xóa (test bỏ qua thời gian chờ). */
   sleep?: (ms: number) => Promise<void>
 }
 
 /**
- * Download the archive for `target`, check it against SHA256SUMS, and swap it in for
- * `<dir>/opentrading[.exe]` (and the `ot` alias when there is one). Nothing changes unless every
- * step before the swap succeeds; a failed swap puts the old files back. Returns the new
- * binary's `--version` line.
+ * Tải archive cho `target`, kiểm tra với SHA256SUMS, rồi tráo nó vào chỗ của
+ * `<dir>/opentrading[.exe]` (và alias `ot` nếu có). Không có gì thay đổi trừ khi mọi
+ * bước trước khi tráo đều thành công; tráo thất bại thì đặt lại các file cũ. Trả về dòng `--version`
+ * của binary mới.
  */
 export async function applyUpdate(opts: ApplyOptions): Promise<string> {
   const fetchFn = opts.fetch ?? fetch
   const windows = (opts.platform ?? process.platform) === "win32"
   const base = releaseBase(opts.version)
   const archive = archiveFor(opts.target)
-  // Inside the install folder: the final rename stays on one volume.
+  // Nằm trong thư mục cài đặt: lần rename cuối cùng vẫn trên cùng một ổ (volume).
   const work = mkdtempSync(path.join(opts.dir, ".update-"))
   try {
     const download = async (name: string) => {
@@ -183,10 +183,10 @@ export async function applyUpdate(opts: ApplyOptions): Promise<string> {
 }
 
 /**
- * Removes the update's work folder. On Windows the just-run and just-copied .exe inside can stay
- * locked for a moment (antivirus, indexer): EBUSY/EPERM. Retry briefly, then leave it: the update
- * is already in place, and removeOldBinaries clears an .update- folder older than an hour at a
- * later start. A cleanup must never turn a finished update into a reported failure.
+ * Xóa thư mục làm việc của bản cập nhật. Trên Windows, các file .exe vừa chạy và vừa chép bên trong có thể vẫn
+ * bị khóa một lúc (antivirus, indexer): EBUSY/EPERM. Retry một chút, rồi để nguyên: bản cập nhật
+ * đã vào chỗ, và removeOldBinaries sẽ dọn thư mục .update- cũ hơn một giờ ở một
+ * lần khởi động sau. Việc dọn dẹp không bao giờ được biến một bản cập nhật đã xong thành một lỗi được báo.
  */
 async function removeWork(work: string, opts: Pick<ApplyOptions, "removeWork" | "sleep">) {
   const remove = opts.removeWork ?? ((dir: string) => rmSync(dir, { recursive: true, force: true }))
@@ -212,7 +212,7 @@ function swapIn(dir: string, fresh: string, windows: boolean) {
   const alias = path.join(dir, windows ? "ot.exe" : "ot")
   const hasAlias = exists(alias)
   if (!windows) {
-    // rename over a running binary is fine on Unix: the running process keeps the old inode.
+    // rename đè lên binary đang chạy là ổn trên Unix: tiến trình đang chạy vẫn giữ inode cũ.
     const staged = path.join(dir, ".opentrading.new")
     copyFileSync(fresh, staged)
     chmodSync(staged, 0o755)
@@ -223,8 +223,8 @@ function swapIn(dir: string, fresh: string, windows: boolean) {
     }
     return
   }
-  // Windows: a running exe (or any hard link to it, such as ot.exe) can be renamed but not
-  // overwritten or deleted. Move every name aside first, then write the new files.
+  // Windows: một exe đang chạy (hoặc bất kỳ hard link nào tới nó, như ot.exe) có thể rename nhưng không thể
+  // ghi đè hay xóa. Dời mọi tên sang một bên trước, rồi ghi các file mới.
   const moved: [string, string][] = []
   try {
     for (const file of hasAlias ? [exe, alias] : [exe]) {
@@ -247,7 +247,7 @@ function swapIn(dir: string, fresh: string, windows: boolean) {
         if (exists(file)) unlinkSync(file)
         renameSync(old, file)
       } catch {
-        // leave what is there; the error below says what failed
+        // giữ nguyên những gì đang có; lỗi bên dưới cho biết bước nào thất bại
       }
     }
     throw new Error(`không ghi được vào ${dir}: ${error instanceof Error ? error.message : String(error)}`)
@@ -269,21 +269,21 @@ function freeName(file: string): string {
     unlinkSync(file)
     return file
   } catch {
-    // still running from an earlier update
+    // vẫn đang chạy từ một lần cập nhật trước
     return `${file.slice(0, -4)}.${Date.now()}.old`
   }
 }
 
 /**
- * Names the updater and install.ps1 give a binary they move aside: `opentrading.exe.old`,
- * `ot.exe.old`, or with a timestamp when that name was still in use (`ot.exe.1730000000.old`).
- * Only Windows moves binaries aside (Unix renames over them), so `.exe` is required, as in
- * install.ps1. The install folder can hold the user's own files: anything else ending in .old
- * (`ot.old`, `opentrading.old`) is theirs.
+ * Các tên mà trình cập nhật và install.ps1 đặt cho binary chúng dời sang một bên: `opentrading.exe.old`,
+ * `ot.exe.old`, hoặc kèm timestamp khi tên đó vẫn đang được dùng (`ot.exe.1730000000.old`).
+ * Chỉ Windows mới dời binary sang một bên (Unix rename đè lên chúng), nên bắt buộc có `.exe`, giống như
+ * install.ps1. Thư mục cài đặt có thể chứa file riêng của người dùng: mọi thứ khác kết thúc bằng .old
+ * (`ot.old`, `opentrading.old`) là của họ.
  */
 export const OWN_OLD_BINARY = /^(opentrading|ot)\.exe(\.\d+)?\.old$/i
 
-/** Remove the `.old` files a Windows update left behind (they were running then). */
+/** Xóa các file `.old` mà một lần cập nhật trên Windows để lại (lúc đó chúng đang chạy). */
 export function removeOldBinaries(dir: string) {
   let names: string[]
   try {
@@ -297,11 +297,11 @@ export function removeOldBinaries(dir: string) {
       if (OWN_OLD_BINARY.test(name)) {
         if (lstatSync(file).isFile()) rmSync(file, { force: true })
       } else if (name.startsWith(".update-") && lstatSync(file).isDirectory() && Date.now() - statSync(file).mtimeMs > 3_600_000) {
-        // An .update- folder younger than an hour may belong to an update running right now.
+        // Thư mục .update- mới hơn một giờ có thể thuộc về một bản cập nhật đang chạy ngay lúc này.
         rmSync(file, { recursive: true, force: true })
       }
     } catch {
-      // still in use: next start tries again
+      // vẫn đang được dùng: lần khởi động sau sẽ thử lại
     }
   }
 }

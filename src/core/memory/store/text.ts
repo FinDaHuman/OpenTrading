@@ -3,20 +3,20 @@ import { MemoryStoreError } from "./errors"
 import { looksLikeSecret } from "./secrets"
 
 /**
- * Every input a write stores passes through here: texts (NFC, trimmed, not blank, no secret, within
- * their limit), enum values and list sizes. One place, so a new write path cannot forget a check.
- * Error messages name the field and never repeat what was typed: it may be the secret.
+ * Mọi đầu vào mà một lần ghi lưu lại đều đi qua đây: văn bản (NFC, đã trim, không rỗng, không có bí mật, trong
+ * giới hạn của nó), giá trị enum và kích thước danh sách. Một nơi duy nhất, để đường ghi mới không thể quên một bước kiểm tra.
+ * Thông báo lỗi nêu tên trường và không bao giờ lặp lại những gì đã gõ: đó có thể là bí mật.
  */
 
 function overLimit(label: string, n: number, max: number) {
   return new MemoryStoreError("limit", `«${label}» dài ${n} ký tự, vượt giới hạn ${max}.`)
 }
 
-/** A required text field, stored without surrounding whitespace (a pasted trailing newline is not content). */
+/** Trường văn bản bắt buộc, được lưu không có khoảng trắng bao quanh (dấu xuống dòng thừa ở cuối khi dán không phải nội dung). */
 export function requiredText(label: string, value: string, limit: LimitKey): string {
   const text = value.normalize("NFC").trim()
   if (!text) throw new MemoryStoreError("invalid", `«${label}» không được để trống.`)
-  // The message never quotes the text, not even masked: it is the secret.
+  // Thông báo không bao giờ trích văn bản, kể cả khi đã mask: nó chính là bí mật.
   if (looksLikeSecret(text)) {
     throw new MemoryStoreError(
       "secret",
@@ -30,13 +30,13 @@ export function requiredText(label: string, value: string, limit: LimitKey): str
   return text
 }
 
-/** An optional text field: missing or blank is stored as absent. */
+/** Trường văn bản tuỳ chọn: thiếu hoặc rỗng được lưu là không có. */
 export function optionalText(label: string, value: string | undefined, limit: LimitKey): string | undefined {
   if (value === undefined || !value.trim()) return undefined
   return requiredText(label, value, limit)
 }
 
-/** A list of short texts (conditions, tags): every item required, the count capped. */
+/** Danh sách văn bản ngắn (điều kiện, tag): mọi mục đều bắt buộc, số lượng bị giới hạn. */
 export function textList(label: string, values: readonly string[], count: LimitKey, each: LimitKey): string[] {
   const max = MEMORY_LIMITS[count].max
   if (values.length > max) {
@@ -45,7 +45,7 @@ export function textList(label: string, values: readonly string[], count: LimitK
   return values.map((value, i) => requiredText(`${label} ${i + 1}`, value, each))
 }
 
-/** An enum value checked at run time: the types stop it at compile time, a caller's cast does not. */
+/** Giá trị enum được kiểm tra lúc chạy: kiểu dữ liệu chặn nó lúc biên dịch, nhưng phép ép kiểu của nơi gọi thì không. */
 export function oneOf<T extends string>(label: string, value: T, allowed: readonly T[]): T {
   if (!allowed.includes(value)) {
     throw new MemoryStoreError("invalid", `«${label}» không hợp lệ; chỉ nhận: ${allowed.join(", ")}.`)
@@ -53,13 +53,13 @@ export function oneOf<T extends string>(label: string, value: T, allowed: readon
   return value
 }
 
-/** A list size against its limit. */
+/** Kích thước danh sách so với giới hạn của nó. */
 export function checkCount(label: string, n: number, limit: LimitKey) {
   const max = MEMORY_LIMITS[limit].max
   if (n > max) throw new MemoryStoreError("limit", `«${label}» có ${n} mục, vượt giới hạn ${max}.`)
 }
 
-/** The sum over a kind's active entries after this save, checked inside the write transaction. */
+/** Tổng trên các mục đang hoạt động của một loại sau lần lưu này, được kiểm tra bên trong transaction ghi. */
 export function checkTotal(label: string, current: number, adding: number, limit: LimitKey) {
   const max = MEMORY_LIMITS[limit].max
   if (current + adding > max) {

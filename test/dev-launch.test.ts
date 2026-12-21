@@ -9,7 +9,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
-/** A git that answers status and rev-parse from these values and records what it was asked. */
+/** Một git trả lời status và rev-parse từ các giá trị này và ghi lại những gì nó được hỏi. */
 function fakeGit(status: string, trees = "aaa\nbbb\nccc\n", ok = true) {
   const asked: string[][] = []
   const git: Git = (args) => {
@@ -66,7 +66,7 @@ test("old bundles beyond the newest few go; the one in use and builds in progres
     utimesSync(path.join(base, n), at, at)
   })
   mkdirSync(path.join(base, "f.123.tmp"))
-  // "a" is the oldest but in use.
+  // "a" là cái cũ nhất nhưng đang được dùng.
   pruneBundles(base, "a", 3)
   expect(readdirSync(base).sort()).toEqual(["a", "c", "d", "e", "f.123.tmp"])
 })

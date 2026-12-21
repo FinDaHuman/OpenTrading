@@ -9,7 +9,7 @@ import { assemble, type AssembleInput } from "../src/core/prompt/assemble"
 import { ToolRegistry } from "../src/core/tools/registry"
 import { shellTool, useCalculatorShell } from "../src/core/tools/shell/shell"
 
-/** `--profile machine` (issue #278 P2/P3/P4/N3): the prompt and the shell for a program caller. */
+/** `--profile machine` (issue #278 P2/P3/P4/N3): prompt và shell cho nơi gọi là một chương trình. */
 
 const root = mkdtempSync(path.join(os.tmpdir(), "ot-profile-"))
 mkdirSync(path.join(root, "home", ".opentrading"), { recursive: true })
@@ -26,7 +26,7 @@ const base = (over: Partial<AssembleInput> = {}): AssembleInput => ({
   ...over,
 })
 const prompts = path.join(import.meta.dir, "..", "prompts")
-/** How the tools.md lines that only serve a person watching a terminal begin. */
+/** Cách bắt đầu của những dòng tools.md chỉ phục vụ một người đang theo dõi terminal. */
 const TERMINAL_ONLY = ["- Talk about what you did", "- Before the first tool round or when changing direction"]
 
 test("machine: no style guide, the machine citations, tools.md without the lines for a person watching", () => {
@@ -40,9 +40,9 @@ test("machine: no style guide, the machine citations, tools.md without the lines
     expect(terminal.system).toContain(start)
     expect(machine.system).not.toContain(start)
   }
-  // The invariants, the priority order, the computing rule and the stop rule stay.
+  // Các bất biến, thứ tự ưu tiên, quy tắc tính toán và quy tắc dừng vẫn được giữ.
   for (const kept of ["<bat_bien>", "<thu_tu_uu_tien>", "No mental arithmetic", "Stop only when the answer is complete"]) expect(machine.system).toContain(kept)
-  // What it saves on every request, in the chars/4 estimate the budget guard uses.
+  // Phần nó tiết kiệm được trên mỗi request, theo ước lượng chars/4 mà budget guard sử dụng.
   const saved = Math.ceil(terminal.system.length / 4) - Math.ceil(machine.system.length / 4)
   expect(saved).toBeGreaterThan(800)
   expect(machine.report.find((l) => l.id === "citations")).toBeDefined()
@@ -82,7 +82,7 @@ test("useCalculatorShell swaps in the arithmetic-only shell and puts the full on
   expect(swapped.description.length).toBeLessThan(full.description.length)
   restore()
   expect(registry.get("shell")).toBe(full)
-  // No shell at all: nothing to swap.
+  // Hoàn toàn không có shell: không có gì để hoán đổi.
   expect(() => useCalculatorShell(new ToolRegistry())()).not.toThrow()
 })
 

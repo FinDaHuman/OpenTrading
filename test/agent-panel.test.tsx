@@ -19,7 +19,7 @@ let setup: Awaited<ReturnType<typeof testRender>> | undefined
 afterEach(() => {
   setup?.renderer.destroy()
   setup = undefined
-  // The store is shared with the other test files.
+  // Store được dùng chung với các file test khác.
   setState("agents", reconcile({}))
   setState({ approvals: [], panelFocus: undefined, lines: [], expandTools: false, agentSlots: { running: 0, waiting: 0, max: 10 } })
 })
@@ -82,7 +82,7 @@ test("more agents than rows: the rest are counted, and the window follows the se
   expect(f).toMatch(/❯ nghien-cuu\s+Việc a6/)
   expect(f).not.toContain("Việc a0")
   expect(panelWindow(7, undefined)).toEqual({ start: 0, end: 4 })
-  // A short terminal keeps fewer rows, never fewer than one agent and the count.
+  // Terminal thấp thì giữ ít hàng hơn, nhưng không bao giờ ít hơn một agent và dòng đếm số lượng.
   expect(panelRowsFor(30)).toBe(5)
   expect(panelRowsFor(14)).toBe(5)
   expect(panelRowsFor(12)).toBe(3)

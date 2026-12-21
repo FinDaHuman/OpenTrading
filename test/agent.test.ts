@@ -8,10 +8,10 @@ import { loadedTools } from "../src/core/tools/loaded"
 import { chartRenderTool } from "../src/core/tools/chart/render"
 import { chunkFor, sse } from "./helpers/chat"
 
-// Isolated state dir before core modules read it.
+// Thư mục state tách riêng, đặt trước khi các module core đọc nó.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-agent-"))
 process.env.OPENTRADING_HOME = home
-// Retries do not sleep in tests (retry.ts scales every wait).
+// Retry không sleep trong test (retry.ts co giãn mọi khoảng chờ).
 process.env.OPENTRADING_RETRY_SCALE = "0"
 
 const text = { input: ["text"], output: ["text"] }
@@ -45,30 +45,30 @@ const CATALOG = {
 
 type Body = { messages: { role: string; content?: unknown }[]; tools?: unknown[]; tool_choice?: unknown }
 const bodies: Body[] = []
-/** What the fake model does when the conversation has no tool results yet. */
+/** Việc model giả làm khi cuộc hội thoại chưa có tool result nào. */
 let plan: { tool: string; args: object; always?: boolean; text?: string } | undefined
-/** Several tool calls in one turn: call `script[n]` after n tool results (this turn), then answer. */
+/** Nhiều tool call trong một lượt: gọi `script[n]` sau n tool result (trong lượt này), rồi trả lời. */
 let script: { tool: string; args: object }[] | undefined
-/** Mimic gemini-2.5-flash-lite: answer with nothing after a tool result. */
+/** Giả lập gemini-2.5-flash-lite: không trả lời gì sau một tool result. */
 let emptyAfterTool: "once" | "always" | undefined
-/** That empty answer still streams thoughts (a reasoning model that thinks, then says nothing). */
+/** Câu trả lời rỗng đó vẫn stream phần suy nghĩ (một model suy luận có suy nghĩ, rồi không nói gì). */
 let emptyWithThoughts = false
-/** Streamed requests answer only after this delay (stall timer tests). */
+/** Các request streaming chỉ trả lời sau khoảng trễ này (cho test bộ đếm giờ đứng). */
 let answerDelayMs = 0
-/** Non-streamed answers (the compaction summary): an error per request, then the finish reason. */
+/** Các câu trả lời không streaming (bản tóm tắt khi nén): mỗi request một lỗi, rồi đến finish reason. */
 let summaryErrors: { status: number; message: string }[] = []
 let summaryFinish = "stop"
-/** First N streamed requests fail with 429 (retryable) to exercise the SDK retry. */
+/** N request streaming đầu tiên thất bại với 429 (có thể retry) để chạy thử cơ chế retry của SDK. */
 let failFirst = 0
-/** Body of those 429s (default: a plain rate limit). */
+/** Body của các lỗi 429 đó (mặc định: một giới hạn tốc độ thông thường). */
 let failBody: object | undefined
-/** Streamed requests that already carry a tool result fail with 503 this many times. */
+/** Các request streaming đã mang tool result sẽ thất bại với 503 bấy nhiêu lần. */
 let failAfterTool = 0
-/** Token usage reported on the answer's last chunk (Groq sends it as x_groq.usage). */
+/** Lượng token sử dụng được báo ở chunk cuối của câu trả lời (Groq gửi nó dưới dạng x_groq.usage). */
 let usage: { prompt_tokens: number; completion_tokens: number } | undefined
-/** Token usage reported on scripted tool-call steps. */
+/** Lượng token sử dụng được báo ở các bước tool call đã viết sẵn kịch bản. */
 let toolUsage: { prompt_tokens: number; completion_tokens: number } | undefined
-/** Streamed request n (0-based) answered by hand; undefined falls through to the defaults. */
+/** Request streaming thứ n (tính từ 0) được trả lời thủ công; undefined thì rơi về các giá trị mặc định. */
 let respond: ((body: Body, n: number) => Response | undefined) | undefined
 const NUDGE = "Answer the user's question from the tool results above"
 const TOOL_NUDGE_START = "If you still need data, call every independent tool at once"
@@ -95,7 +95,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     failAfterTool--
     return Response.json({ error: { message: "overloaded" } }, { status: 503 })
   }
-  // generateText (the compaction summary) does not stream.
+  // generateText (bản tóm tắt khi nén) không stream.
   if (!body.stream) {
     const failure = summaryErrors.shift()
     if (failure) return Response.json({ error: { message: failure.message, type: "invalid_request_error" } }, { status: failure.status })
@@ -108,9 +108,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       usage: { prompt_tokens: 1, completion_tokens: 1 },
     })
   }
-  // Branch on the request, not on call counts: tool results present → answer in text.
+  // Rẽ nhánh theo request, không theo số lần gọi: có tool result → trả lời bằng văn bản.
   const hasToolResult = body.messages.some((m) => m.role === "tool")
-  // The turn starts at the last real user message; the per-step tool nudge does not count.
+  // Lượt bắt đầu ở tin nhắn thật cuối cùng của người dùng; lời nhắc tool theo từng bước không được tính.
   const lastUser = body.messages.findLastIndex((m) => m.role === "user" && !JSON.stringify(m.content).includes(TOOL_NUDGE_START))
   const resultsThisTurn = body.messages.slice(lastUser + 1).filter((m) => m.role === "tool").length
   const scripted = body.tool_choice !== "none" ? script?.[resultsThisTurn] : undefined
@@ -222,12 +222,12 @@ test("calls a tool, feeds the result back and answers", async () => {
   const end = events.find((e) => e.type === "tool-end") as Extract<AgentEvent, { type: "tool-end" }>
   expect(end.ok).toBe(true)
   expect(end.output).toContain("28/09/2026 09:30:00")
-  // The second request carried the tool result to the model.
+  // Request thứ hai đã mang tool result tới model.
   expect(JSON.stringify(bodies[1]!.messages)).toContain("28/09/2026 09:30:00")
-  // History pairs the call with its result.
+  // Lịch sử ghép cặp lời gọi với kết quả của nó.
   const roles = done(events).messages.map((m) => m.role)
   expect(roles).toEqual(["user", "assistant", "tool", "assistant"])
-  // The system prompt mentions tools when tools are sent.
+  // System prompt nhắc đến tool khi có gửi tool.
   expect(bodies[0]!.tools).toBeDefined()
 })
 
@@ -282,11 +282,11 @@ test("without a configured cap the turn is not limited to 10 steps", async () =>
 
 test("a per-minute 429 is retried until success, and every wait is shown", async () => {
   plan = { tool: "current_time", args: {} }
-  failFirst = 2 // two 429s, the third attempt succeeds
+  failFirst = 2 // hai lần 429, lần thử thứ ba thành công
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry() }))
   expect(events.some((e) => e.type === "error")).toBe(false)
   expect(done(events).outcome).toBe("completed")
-  // 3 attempts for the first step, then the answer step: earlier steps never re-run.
+  // 3 lần thử cho bước đầu tiên, rồi đến bước trả lời: các bước trước không bao giờ chạy lại.
   expect(bodies).toHaveLength(4)
   const retries = events.filter((e) => e.type === "retry")
   expect(retries.map((e) => e.type === "retry" && `${e.attempt}/${e.max}`)).toEqual(["1/2", "2/2"])
@@ -305,10 +305,10 @@ test("a daily-quota 429 is not retried and says so", async () => {
 
 test("a failure after a tool ran retries only the failed request", async () => {
   plan = { tool: "current_time", args: {} }
-  failAfterTool = 1 // the answer step fails once with a 503
+  failAfterTool = 1 // bước trả lời thất bại một lần với 503
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry() }))
   expect(done(events).outcome).toBe("completed")
-  // tool step once, answer step twice; current_time ran once.
+  // bước tool một lần, bước trả lời hai lần; current_time chạy một lần.
   expect(bodies).toHaveLength(3)
   expect(tools(events)).toEqual(["current_time"])
 })
@@ -318,9 +318,9 @@ test("each round of tool results gets one unstored nudge; the last step gets onl
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry(), maxSteps: 4 }))
   const nudges = (b: Body) => b.messages.filter((m) => m.role === "user" && JSON.stringify(m.content).includes(TOOL_NUDGE_START)).length
   expect(bodies).toHaveLength(4)
-  expect(nudges(bodies[0]!)).toBe(0) // no tool result yet
+  expect(nudges(bodies[0]!)).toBe(0) // chưa có tool result
   expect(nudges(bodies[1]!)).toBe(1)
-  expect(nudges(bodies[2]!)).toBe(1) // not carried over from the previous step
+  expect(nudges(bodies[2]!)).toBe(1) // không được mang sang từ bước trước
   expect(bodies[1]!.messages.at(-1)!.role).toBe("user")
   expect(bodies[1]!.tools).toBeDefined()
   expect(nudges(bodies[3]!)).toBe(0)
@@ -443,7 +443,7 @@ test("aborting mid-tool leaves no dangling tool call in history", async () => {
     if (e.type === "tool-start") setTimeout(() => controller.abort(), 20)
   })
   const messages = done(events).messages
-  // The started call is kept (the work is not lost) and closed, so providers accept the history.
+  // Lời gọi đã bắt đầu được giữ lại (công việc không bị mất) và được đóng lại, để các provider chấp nhận lịch sử.
   expect(messages.map((m) => m.role)).toEqual(["user", "assistant", "tool", "assistant"])
   expect(JSON.stringify(messages)).toContain("tool-call")
   expect(closeDanglingToolCalls(messages).patched).toBe(0)
@@ -458,7 +458,7 @@ test("an empty answer after a tool result is retried once with tools disabled", 
   expect(bodies[2]!.tools).toBeDefined()
   expect(events.filter((e) => e.type === "text-delta").map((e) => (e as { text: string }).text).join("")).toBe("Kết quả: xong.")
   const messages = done(events).messages
-  // The nudge is not kept in history; the empty answer is replaced by the real one.
+  // Lời nhắc không được giữ trong lịch sử; câu trả lời rỗng được thay bằng câu trả lời thật.
   expect(JSON.stringify(messages)).not.toContain(NUDGE)
   expect(messages.map((m) => m.role)).toEqual(["user", "assistant", "tool", "assistant"])
   expect(JSON.stringify(messages.at(-1)!.content)).toContain("Kết quả: xong.")
@@ -469,8 +469,8 @@ test("a model that stays silent gets a visible notice, not a blank turn", async 
   plan = { tool: "current_time", args: {} }
   emptyAfterTool = "always"
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry() }))
-  // Tools off right after the results, then tools on; with data in the turn, one last answer-only rescue
-  // with tools off (or15 pilot fix), then the notice.
+  // Tắt tool ngay sau các kết quả, rồi bật tool; khi lượt đã có dữ liệu, thêm một lần cứu cuối chỉ-trả-lời
+  // với tool tắt (bản sửa pilot or15), rồi đến thông báo.
   expect(bodies).toHaveLength(5)
   expect(bodies[2]!.tool_choice).toBe("none")
   expect(bodies[3]!.tool_choice).not.toBe("none")
@@ -478,7 +478,7 @@ test("a model that stays silent gets a visible notice, not a blank turn", async 
   expect(done(events).unanswered).toBe(true)
   expect(events.some((e) => e.type === "notice" && e.text.includes("không trả lời sau khi gọi tool"))).toBe(true)
   expect(done(events).messages.map((m) => m.role)).toEqual(["user", "assistant", "tool", "assistant"])
-  // A plain stop has nothing to explain: no "Lý do" on the notice, the plain placeholder saved.
+  // Một lần dừng thông thường không có gì cần giải thích: không có "Lý do" trong thông báo, lưu placeholder thường.
   expect(events.some((e) => e.type === "notice" && e.text.includes("Lý do từ provider"))).toBe(false)
   expect(done(events).messages.at(-1)).toMatchObject({ role: "assistant", content: "(không có câu trả lời)" })
 })
@@ -491,24 +491,24 @@ test("rate-limit errors wrapped in RetryError still read as quota errors", async
 })
 
 test("context rides on the first user message; reminders are kept in history, the profile is not", async () => {
-  // A marker that appears nowhere else (prompts/style.md itself mentions "bear case").
+  // Một dấu hiệu không xuất hiện ở đâu khác (bản thân prompts/style.md có nhắc tới "bear case").
   await writeFile(path.join(home, "INVESTOR.md"), "# Hồ sơ\nHO-SO-DAU-TU-MARKER: không dùng margin.")
   const monday = (hhmm: string) => new Date(`2026-09-28T${hhmm}:00+07:00`)
   try {
     const first = await collect(runAgent({ history: [], input: "câu 1", skills: [], registry: registry(), now: monday("10:00") }))
     const turn1 = done(first)
-    // Request 1: no two user messages in a row; the profile rides the static
-    // system prefix (cache-marked) instead of the first user message.
+    // Request 1: không có hai tin nhắn người dùng liền nhau; hồ sơ đi kèm phần tiền tố
+    // system tĩnh (được đánh dấu cache) thay vì nằm trong tin nhắn người dùng đầu tiên.
     const roles1 = bodies[0]!.messages.map((m) => m.role).filter((r) => r !== "system")
     expect(roles1).toEqual(["user"])
     const systemMsg = JSON.stringify(bodies[0]!.messages.find((m) => m.role === "system"))
     expect(systemMsg).toContain("HO-SO-DAU-TU-MARKER")
     const firstUser = JSON.stringify(bodies[0]!.messages.find((m) => m.role === "user"))
     expect(firstUser).not.toContain("ho_so_nha_dau_tu")
-    // No environment block: the working directory and home path are not sent to the model.
+    // Không có khối environment: thư mục làm việc và đường dẫn home không được gửi tới model.
     expect(firstUser).not.toContain("moi_truong")
     expect(firstUser).toContain("câu 1")
-    // Stored history keeps the reminder (so turn 2 still sees the clock) but not the profile.
+    // Lịch sử được lưu giữ lại lời nhắc (để lượt 2 vẫn thấy đồng hồ) nhưng không giữ hồ sơ.
     const stored = JSON.stringify(turn1.messages)
     expect(stored).toContain("<nhac_nho>")
     expect(stored).toContain("phien_giao_dich")
@@ -521,10 +521,10 @@ test("context rides on the first user message; reminders are kept in history, th
     const roles2 = sent.map((m) => m.role).filter((r) => r !== "system")
     expect(roles2).toEqual(["user", "assistant", "user"])
     for (let i = 1; i < roles2.length; i++) expect(roles2[i] === "user" && roles2[i - 1] === "user").toBe(false)
-    // Same phase: the clock from turn 1 is still in history, no second copy is added.
+    // Cùng phase: đồng hồ từ lượt 1 vẫn còn trong lịch sử, không thêm bản thứ hai.
     expect(JSON.stringify(sent).split("<phien_giao_dich>").length - 1).toBe(1)
     expect(JSON.stringify(sent.at(-1))).not.toContain("phien_giao_dich")
-    // The profile is rebuilt every request into the static system prefix, never into history.
+    // Hồ sơ được dựng lại ở mỗi request vào phần tiền tố system tĩnh, không bao giờ vào lịch sử.
     expect(JSON.stringify(sent).split("HO-SO-DAU-TU-MARKER").length - 1).toBe(1)
     expect(JSON.stringify(sent.find((m) => m.role === "system"))).toContain("HO-SO-DAU-TU-MARKER")
     expect(sent.filter((m) => m.role === "user").every((m) => !JSON.stringify(m).includes("HO-SO-DAU-TU-MARKER"))).toBe(true)
@@ -543,11 +543,11 @@ test("memory: the provider's index, recall and instructions reach the model, and
   }
   const events = await collect(runAgent({ history: [], input: "có nên dùng margin không", skills: [], registry: registry(), memory }))
   const sent = JSON.stringify(bodies[0])
-  expect(sent).toContain("<memory>") // index in context
+  expect(sent).toContain("<memory>") // chỉ mục nằm trong context
   expect(sent).toContain("MEM-INDEX")
-  expect(sent).toContain("<memory_lien_quan>") // recall in reminder
+  expect(sent).toContain("<memory_lien_quan>") // phần nhớ lại nằm trong lời nhắc
   expect(sent).toContain("MEM-RECALL")
-  expect(sent).toContain("<memory_policy>") // instructions in system
+  expect(sent).toContain("<memory_policy>") // hướng dẫn nằm trong system
   expect(events.some((e) => e.type === "notice" && e.text === "Dùng 1 memory: margin")).toBe(true)
 })
 
@@ -582,7 +582,7 @@ test("more tools than the provider allows: capped at 128, MCP after native, told
   const first = await collect(runAgent({ history: [], input: "chào", skills: [], registry: r }))
   expect(bodies.at(-1)!.tools).toHaveLength(128)
   const names = (bodies.at(-1)!.tools as { function: { name: string } }[]).map((t) => t.function.name)
-  expect(names).toContain("current_time") // native tools are never the ones dropped
+  expect(names).toContain("current_time") // tool gốc không bao giờ là những tool bị bỏ
   const notice = first.find((e) => e.type === "notice" && e.text.includes("tối đa 128 tool"))
   expect(notice && "text" in notice && notice.text).toContain("6 tool của big")
   const second = await collect(runAgent({ history: [], input: "chào", skills: [], registry: r }))
@@ -613,7 +613,7 @@ test("images in history never reach a model that cannot see them", async () => {
   expect(sent).toContain("image image/png")
 })
 
-/** registry() + tool_search + `n` deferrable MCP tools mcp__big__t000… that echo their input. */
+/** registry() + tool_search + `n` tool MCP có thể hoãn mcp__big__t000… lặp lại input của chúng. */
 function bigRegistry(n: number) {
   const r = registry()
   r.register(toolSearchTool(r))
@@ -644,19 +644,19 @@ test("tool search: many MCP tools go out by name only; a loaded tool is callable
     { tool: "mcp__big__t001", args: { symbol: "FPT" } },
   ]
   const events = await collect(runAgent({ history: [], input: "giá FPT", skills: [], registry: r }))
-  // First request: built-ins + tool_search, no MCP schema; the names are in <tool_hoan>.
+  // Request đầu tiên: các tool có sẵn + tool_search, không có schema MCP; các tên nằm trong <tool_hoan>.
   expect(toolNames(bodies[0])).toContain("tool_search")
   expect(toolNames(bodies[0]).some((n) => n.startsWith("mcp__big__"))).toBe(false)
   expect(systemText(bodies[0])).toContain("tool_hoan")
   expect(systemText(bodies[0])).toContain("big (130): t000, t001")
   expect(events.some((e) => e.type === "notice" && e.text.includes("Đang hoãn 130 tool (130 MCP của big)"))).toBe(true)
-  // tool_search loaded two tools; the very next step declares exactly those.
+  // tool_search đã nạp hai tool; ngay bước kế tiếp khai báo đúng hai tool đó.
   expect(ends(events)[0]!.output.split("\n")[0]).toBe("Tools loaded: mcp__big__t001, mcp__big__t002")
   expect(toolNames(bodies[1])).toEqual(expect.arrayContaining(["mcp__big__t001", "mcp__big__t002"]))
   expect(toolNames(bodies[1])).not.toContain("mcp__big__t003")
   expect(ends(events)[1]).toMatchObject({ ok: true, output: 'mcp__big__t001 {"symbol":"FPT"}' })
 
-  // Next turn: the loaded tools are still there, recovered from history alone.
+  // Lượt kế tiếp: các tool đã nạp vẫn còn, được khôi phục chỉ từ lịch sử.
   const history = done(events).messages
   bodies.length = 0
   script = undefined
@@ -685,8 +685,8 @@ test("tool search: a deferred tool written with a :: separator loads like its re
 
 test("tool search: calling a deferred tool before loading it loads it — the error says call again, with its parameters", async () => {
   const r = bigRegistry(60)
-  // A short name from <tool_hoan>: it cannot run at this step (only active tools can), but
-  // the call loads the full tool, so the next step declares it and the model calls it again.
+  // Một tên ngắn từ <tool_hoan>: nó không thể chạy ở bước này (chỉ tool đang hoạt động mới chạy được), nhưng
+  // lời gọi sẽ nạp đầy đủ tool, nên bước sau khai báo nó và model gọi lại nó.
   script = [{ tool: "t005", args: { symbol: "HPG" } }]
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: r }))
   const end = ends(events)[0]!
@@ -700,7 +700,7 @@ test("tool search: calling a deferred tool before loading it loads it — the er
   expect(sent).not.toContain("AI_ToolCallRepairError")
   expect(sent).not.toContain("Error repairing tool call")
   expect(events.at(-1)!.type).toBe("done")
-  // Saved history is clean too, and still loads the tool on the next turn.
+  // Lịch sử đã lưu cũng sạch, và vẫn nạp tool đó ở lượt sau.
   const saved = done(events).messages
   expect(JSON.stringify(saved)).not.toContain("AI_")
   expect(loadedTools(saved)).toContain("mcp__big__t005")
@@ -717,7 +717,7 @@ test("tool search: the exact name of a deferred tool is loaded by the call itsel
 test("a call by a tool name #278 folded away runs as the new tool, its old arguments mapped", async () => {
   const r = registry()
   r.register(chartRenderTool())
-  // chart_depth took `depth`; chart_render takes `levels` (1 level per side here).
+  // chart_depth nhận `depth`; chart_render nhận `levels` (ở đây 1 mức mỗi phía).
   const book = { bids: [{ price: 10, volume: 5 }, { price: 9.9, volume: 3 }], asks: [{ price: 10.1, volume: 4 }, { price: 10.2, volume: 2 }], depth: 1 }
   script = [{ tool: "chart_depth", args: book }]
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: r }))
@@ -807,7 +807,7 @@ test("tool search: load_skill loads the skill's deferred tools for the next step
   expect(toolNames(bodies[0])).not.toContain("mcp__big__t012")
   expect(toolNames(bodies[1])).toEqual(expect.arrayContaining(["mcp__big__t010", "mcp__big__t019"]))
   expect(toolNames(bodies[1])).not.toContain("mcp__big__t020")
-  // The skill is listed although its tools are only deferred.
+  // Skill được liệt kê dù các tool của nó chỉ đang bị hoãn.
   expect(systemText(bodies[0])).toContain("- gia:")
 })
 
@@ -842,9 +842,9 @@ test("a todo_write the tool rejects is recorded as an error, so the list comes f
     { tool: "todo_write", args: { todos: good } },
   ]
   const fixed = await collect(runAgent({ history: [], input: "x", skills: [], registry: r }))
-  // The list in force before the answer is the valid call's.
+  // Danh sách có hiệu lực trước câu trả lời là danh sách của lời gọi hợp lệ.
   expect(currentTodos(done(fixed).messages.slice(0, -1))).toEqual(good)
-  // The model answered with it still open: retired, its items recorded as unconfirmed, never done.
+  // Model đã trả lời khi nó vẫn còn mở: bị thu hồi, các mục của nó được ghi là chưa xác nhận, không bao giờ là đã xong.
   const { harnessMarks } = await import("../src/core/tools/todos")
   expect(currentTodos(done(fixed).messages)).toEqual([])
   expect(harnessMarks(done(fixed).messages.at(-1)!).retiredTodos).toEqual(good)
@@ -858,7 +858,7 @@ test("done carries the context size: provider usage of the last step, else an es
   usage = undefined
   const guessed = done(await collect(runAgent({ history: [], input: "x", skills: [], registry: registry() })))
   expect(guessed.usage?.estimated).toBe(true)
-  expect(guessed.usage!.contextTokens).toBeGreaterThan(100) // system prompt + tool schemas
+  expect(guessed.usage!.contextTokens).toBeGreaterThan(100) // system prompt + schema của tool
 })
 
 test("near the threshold mid-turn, later steps go out with old tool results pruned; history is untouched", async () => {
@@ -874,10 +874,10 @@ test("near the threshold mid-turn, later steps go out with old tool results prun
   toolUsage = { prompt_tokens: 9_000, completion_tokens: 10 }
   usage = { prompt_tokens: 4_500, completion_tokens: 20 }
   const events = await collect(runAgent({ history, input: "x", skills: [], registry: registry(), compactAt: 5_000 }))
-  // The answer was measured on the pruned request; the history still holds the pruned result
-  // (~500 tokens), so the reported size adds it back and the next turn compacts.
+  // Câu trả lời được đo trên request đã cắt tỉa; lịch sử vẫn giữ kết quả đã cắt tỉa
+  // (~500 token), nên kích thước được báo cộng lại phần đó và lượt kế tiếp sẽ nén.
   expect(done(events).usage!.contextTokens).toBeGreaterThan(4_520 + 400)
-  // The first request is as before; the step after a 9k-token one prunes outside the last 2 turns.
+  // Request đầu tiên như trước; bước sau một request 9k token sẽ cắt tỉa phần nằm ngoài 2 lượt cuối.
   expect(JSON.stringify(bodies[0]!.messages)).toContain("CU-1-")
   expect(JSON.stringify(bodies[1]!.messages)).not.toContain("CU-1-")
   expect(JSON.stringify(bodies[1]!.messages)).toContain(PRUNED_TEXT)
@@ -885,7 +885,7 @@ test("near the threshold mid-turn, later steps go out with old tool results prun
   expect(events.some((e) => e.type === "notice" && e.text.includes("1 kết quả tool cũ đã dọn"))).toBe(true)
   expect(JSON.stringify(history)).toContain("CU-1-")
 
-  // Below the threshold, or without one, nothing is pruned.
+  // Dưới ngưỡng, hoặc khi không có ngưỡng, không có gì bị cắt tỉa.
   bodies.length = 0
   await collect(runAgent({ history, input: "x", skills: [], registry: registry(), compactAt: 50_000 }))
   expect(JSON.stringify(bodies[1]!.messages)).toContain("CU-1-")
@@ -896,7 +896,7 @@ test("near the threshold mid-turn, later steps go out with old tool results prun
 
 test("the compaction summary is asked with the turn's system prompt and visible tools, tools off, the prompt last", async () => {
   const { summarizeConversation } = await import("../src/core/agent")
-  const r = bigRegistry(130) // MCP tools deferred: only what history loaded may be declared
+  const r = bigRegistry(130) // tool MCP bị hoãn: chỉ những gì lịch sử đã nạp mới được khai báo
   const head: ModelMessage[] = [
     { role: "user", content: "chụp" },
     { role: "assistant", content: [{ type: "tool-call", toolCallId: "s", toolName: "mcp__big__t001", input: {} }] },
@@ -922,10 +922,10 @@ test("the compaction summary is asked with the turn's system prompt and visible 
   expect(systemText(body)).toBe(turnSystem)
   expect(body.tool_choice).toBe("none")
   expect(JSON.stringify(body.messages.at(-1)!.content)).toContain("TÓM-TẮT-ĐI")
-  // Deferred tools stay deferred; the one history used is declared.
+  // Tool bị hoãn vẫn bị hoãn; tool mà lịch sử đã dùng thì được khai báo.
   expect(toolNames(body)).toContain("mcp__big__t001")
   expect(toolNames(body)).not.toContain("mcp__big__t003")
-  // A model without vision gets the image as a placeholder.
+  // Model không có khả năng xem ảnh sẽ nhận ảnh dưới dạng placeholder.
   expect(JSON.stringify(body.messages)).not.toContain("QUJDREVGRw==")
 })
 
@@ -940,7 +940,7 @@ test("the compaction request uses the configured effort, like the turns (review 
     ]
     await summarizeConversation({ head, prompt: "TÓM-TẮT-ĐI", skills: [], registry: registry() })
     expect((bodies[0] as unknown as { reasoning_effort?: string }).reasoning_effort).toBe("low")
-    // A caller's own effort wins over the config.
+    // Mức effort riêng của nơi gọi được ưu tiên hơn config.
     bodies.length = 0
     await summarizeConversation({ head, prompt: "TÓM-TẮT-ĐI", skills: [], registry: registry(), effort: "high" })
     expect((bodies[0] as unknown as { reasoning_effort?: string }).reasoning_effort).toBe("high")
@@ -968,13 +968,13 @@ test("a summary cut off at the output limit is rejected, not used", async () => 
 test("quota errors that mention tokens never trim the head; a real overflow drops the oldest turn and retries", async () => {
   const { summarizeConversation } = await import("../src/core/agent")
   const users = (b: Body) => b.messages.filter((m) => m.role === "user").length
-  // Per-minute limit: retry.ts retries the same request, the head is kept whole.
+  // Giới hạn theo phút: retry.ts retry cùng request đó, phần đầu được giữ nguyên vẹn.
   summaryErrors = [{ status: 429, message: "Resource exhausted: input token count per minute" }]
   expect(await summarizeConversation({ head: threeTurns, prompt: "TÓM", skills: [], registry: registry() })).toBe("Kết quả: xong.")
   expect(bodies).toHaveLength(2)
   expect(users(bodies[1]!)).toBe(users(bodies[0]!))
 
-  // Daily quota: one request, no retry, no trimming.
+  // Hạn mức theo ngày: một request, không retry, không cắt bớt.
   bodies.length = 0
   summaryErrors = [{ status: 429, message: "Rate limit reached for model on tokens per day (TPD)" }]
   const quota = await summarizeConversation({ head: threeTurns, prompt: "TÓM", skills: [], registry: registry() }).then(
@@ -1002,12 +1002,12 @@ test("while todo items are open, the nudge after tool results lists them and ask
     { tool: "current_time", args: {} },
   ]
   await collect(runAgent({ history: [], input: "x", skills: [], registry: r }))
-  // After the todo_write result and after the last tool result: both list the open item.
+  // Sau kết quả todo_write và sau tool result cuối cùng: cả hai đều liệt kê mục còn mở.
   const nudges = bodies.slice(1).map((b) => JSON.stringify(b.messages.at(-1)!.content))
   expect(nudges.length).toBeGreaterThanOrEqual(2)
   for (const n of nudges) expect(n).toContain("[>] So sánh FPT với ngành")
   expect(nudges.at(-1)).toContain("close the list in that same step")
-  // Nothing open: the plain nudge.
+  // Không còn mục nào mở: lời nhắc thông thường.
   expect(toolNudge([])).toBe(TOOL_NUDGE)
 })
 
@@ -1048,7 +1048,7 @@ test("a deferred tool with wrong arguments, called before loading, is loaded (it
 
 test("a loaded tool cut by the per-request cap is reported as such, not as 'loaded, call again' (no loop)", async () => {
   const r = bigRegistry(140)
-  // History that loaded all 140: the cap keeps the first ones, so t139 stays out.
+  // Lịch sử đã nạp cả 140: giới hạn giữ lại những tool đầu tiên, nên t139 bị loại ra.
   const calls = Array.from({ length: 140 }, (_, i) => `mcp__big__t${String(i).padStart(3, "0")}`)
   const history: ModelMessage[] = [
     { role: "user", content: "trước" },
@@ -1085,7 +1085,7 @@ test("a request waiting on a 429 retry is not cut by the stall timer", async () 
   }
 })
 
-/** A streamed answer that sends `chunks` and then loses its connection (the SDK: "Failed to process successful response", status 200). */
+/** Một câu trả lời streaming gửi `chunks` rồi mất kết nối (SDK: "Failed to process successful response", status 200). */
 const dropped = (chunks: object[]) => {
   const enc = new TextEncoder()
   const body = new ReadableStream({
@@ -1114,7 +1114,7 @@ test("a stream that drops mid-answer after a tool ran goes on from there: the to
   expect(saved).toContain("Kết quả: xong.")
   expect(saved).not.toContain("đang viết")
   expect(saved.split("chạy lần 1").length - 1).toBe(1)
-  // The resent request carries the tool's result, so the model answers instead of calling again.
+  // Request gửi lại mang kết quả của tool, nên model trả lời thay vì gọi lại.
   expect(bodies.filter((b) => (b as { stream?: boolean }).stream).length).toBe(3)
   expect(JSON.stringify(bodies.at(-1)!.messages)).toContain("chạy lần 1")
 })
@@ -1132,7 +1132,7 @@ test("a stream that drops on the turn's first request is sent again: no step had
 test("a dropped stream is not sent again past the turn's request cap", async () => {
   plan = { tool: "current_time", args: {} }
   respond = (_body, n) => (n >= 1 ? dropped([chunk({ role: "assistant", content: "Kết" })]) : undefined)
-  // 3 requests: the tool call, a dropped answer, one resend (the last request); none after it.
+  // 3 request: tool call, một câu trả lời bị rớt, một lần gửi lại (request cuối); không có request nào sau đó.
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry(), maxRequests: 3 }))
   expect(events.filter((e) => e.type === "retry").length).toBe(1)
   expect(done(events).outcome).toBe("failed")
@@ -1329,7 +1329,7 @@ test("read-only sends write_file/edit_file by name only; ask mode declares them;
   expect(userOf(0)).toContain("ask before changes")
 })
 
-// --- Operand note (loop/operands.ts, issue #278 N2) ---
+// --- Ghi chú toán hạng (loop/operands.ts, issue #278 N2) ---
 
 test("after an arithmetic command with a number nothing read holds, the next request carries a one-step note", async () => {
   const win = process.platform === "win32"
@@ -1342,7 +1342,7 @@ test("after an arithmetic command with a number nothing read holds, the next req
   ] as const) {
     bodies.length = 0
     const r = registry()
-    // The result a shell would give; only the command's grammar and the result's first line are read.
+    // Kết quả mà một shell sẽ trả; chỉ đọc ngữ pháp của lệnh và dòng đầu tiên của kết quả.
     r.register({ name: "shell", description: "shell", input: z.object({ command: z.string() }), readOnly: true, execute: async () => "[mã thoát 0 · 0.2s · /w]\n61200" })
     respond = (_body, n) => (n === 0 ? toolCall("shell", { command }, "call_1") : answer("EPS 61.200 đồng."))
     await collect(runAgent({ history: [], input: "Lợi nhuận sau thuế 1.315.800.000.000 đồng, 215.000.000 cổ phiếu. EPS?", skills: [], registry: r, ...(disabled ? { disabled } : {}) }))
@@ -1365,24 +1365,24 @@ test("openrouter gets the operand note after an arithmetic command; mistral stil
       bodies.length = 0
       const r = registry()
       r.register({ name: "shell", description: "shell", input: z.object({ command: z.string() }), readOnly: true, execute: async () => "[mã thoát 0 · 0.2s · /w]\n61200" })
-      // The model runs the same mistyped command twice, then answers.
+      // Model chạy cùng một lệnh gõ sai hai lần, rồi trả lời.
       respond = (_body, n) => (n === 0 ? toolCall("shell", { command: typo }, "call_1") : n === 1 ? toolCall("shell", { command: typo }, "call_2") : answer("EPS 61.200 đồng."))
       const events = await collect(runAgent({ history: [], input: "Lợi nhuận sau thuế 1.315.800.000.000 đồng, 215.000.000 cổ phiếu. EPS?", skills: [], registry: r }))
       const streamed = bodies.filter((b) => (b as { stream?: boolean }).stream)
       expect([provider, streamed.length]).toEqual([provider, 3])
       if (nudged) {
-        // A user message right after the tool message, carrying the note.
+        // Một tin nhắn người dùng ngay sau tin nhắn tool, mang theo ghi chú.
         expect(streamed[1]!.messages.slice(-2).map((m) => m.role)).toEqual(["tool", "user"])
         expect(lastSent(1)).toContain(NOTE)
         expect(lastSent(1)).toContain("21500000")
-        // Rerun: the first note's numbers are not "read data", and the first note is not carried.
+        // Chạy lại: các con số của ghi chú đầu không phải "dữ liệu đã đọc", và ghi chú đầu không được mang theo.
         expect(lastSent(2)).toContain("21500000")
         expect(JSON.stringify(streamed[2]!.messages).split(NOTE).length - 1).toBe(1)
       } else {
         for (const b of streamed) expect(b.messages.at(-1)!.role === "user" && JSON.stringify(b.messages).includes(NOTE)).toBe(false)
         expect(streamed[1]!.messages.at(-1)!.role).toBe("tool")
       }
-      // Never stored: the session file is written from these messages.
+      // Không bao giờ được lưu: file session được ghi từ các tin nhắn này.
       const stored = JSON.stringify(done(events).messages)
       expect(stored).not.toContain(NOTE)
       expect(stored).not.toContain(TOOL_NUDGE_START)
@@ -1411,7 +1411,7 @@ test("openrouter: the nudges stay at the tail of one request, so each step's pre
     expect(nudged.streamed.length).toBe(3)
     expect(plain.streamed.length).toBe(3)
     for (let i = 1; i < 3; i++) {
-      // With nudges the request ends in one extra user message; without, in the tool results.
+      // Có lời nhắc thì request kết thúc bằng một tin nhắn người dùng thêm vào; không có thì kết thúc bằng các tool result.
       expect(nudged.streamed[i]!.at(-1)!.role).toBe("user")
       expect(plain.streamed[i]!.at(-1)!.role).toBe("tool")
       expect(JSON.stringify(nudged.streamed[i]!.slice(0, -1))).toBe(JSON.stringify(plain.streamed[i]))
@@ -1423,7 +1423,7 @@ test("openrouter: the nudges stay at the tail of one request, so each step's pre
   }
 })
 
-// --- Stop gate (loop/stop-gate.ts): a turn never ends without an answer ---
+// --- Cổng dừng (loop/stop-gate.ts): một lượt không bao giờ kết thúc mà không có câu trả lời ---
 
 const toolCall = (name: string, args: object, id = "call_x", text?: string) =>
   sse([
@@ -1470,15 +1470,15 @@ test("a preamble, a tool, then an empty last step: the empty step is recovered (
     n === 0 ? toolCall("current_time", {}, "call_1", "Mình sẽ xem giờ trước.") : n === 1 ? answer("") : undefined
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry() }))
   expect(bodies).toHaveLength(3)
-  // Right after tool results: tools off first.
+  // Ngay sau tool result: tắt tool trước.
   expect(bodies[2]!.tool_choice).toBe("none")
   const messages = done(events).messages
   expect(JSON.stringify(messages.at(-1))).toContain("Kết quả: xong.")
   expect(messages.map((m) => m.role)).toEqual(["user", "assistant", "tool", "assistant"])
   expect(done(events).recoveries).toEqual([{ kind: "empty", attempt: 1 }])
   expect(events.some((e) => e.type === "notice" && e.text.includes("dừng khi chưa viết câu trả lời"))).toBe(true)
-  // What history lost, the screen loses too: the retract reaches back past the empty request exactly
-  // when the preamble beside the tool call went from history.
+  // Thứ mà lịch sử mất thì màn hình cũng mất: lệnh rút lại đi ngược qua request rỗng đúng
+  // vào lúc phần mở đầu bên cạnh tool call bị bỏ khỏi lịch sử.
   const retract = events.find((e) => e.type === "retract") as { steps: number } | undefined
   const preambleKept = JSON.stringify(messages).includes("Mình sẽ xem giờ trước.")
   expect(retract?.steps).toBe(preambleKept ? 1 : 2)
@@ -1492,9 +1492,9 @@ test("droppedRequests: the last request's own text is 1; an empty last request a
     { role: "assistant", content: [{ type: "text", text: "Mình xem giờ:" }, call] },
     { role: "tool", content: [result] },
   ]
-  // Two requests, the second wrote nothing: the preamble of the first is what dropFinalText takes.
+  // Hai request, request thứ hai không viết gì: phần mở đầu của request đầu là thứ dropFinalText lấy đi.
   expect(droppedRequests(withTool, 2)).toBe(2)
-  // A draft beside a closing todo_write ends the run without another request: the text is the last request's.
+  // Một bản nháp bên cạnh một todo_write đóng sẽ kết thúc lần chạy mà không cần request nữa: văn bản là của request cuối.
   expect(droppedRequests(withTool, 1)).toBe(1)
   expect(droppedRequests([...withTool, { role: "assistant", content: "Bây giờ là 10:00." }], 2)).toBe(1)
   expect(droppedRequests([], 1)).toBe(1)
@@ -1506,7 +1506,7 @@ test("an answer that only echoes the todo status (29/10) is recovered, tools all
   expect(bodies).toHaveLength(2)
   expect(bodies[1]!.tool_choice).not.toBe("none")
   expect(lastSent(1)).toContain("have not written")
-  // The nudge joins the user message the request ends with: never two user messages in a row.
+  // Lời nhắc nhập vào tin nhắn người dùng mà request kết thúc bằng nó: không bao giờ có hai tin nhắn người dùng liền nhau.
   const roles = bodies[1]!.messages.map((m) => m.role).filter((r) => r !== "system")
   expect(roles).toEqual(["user"])
   const stored = JSON.stringify(done(events).messages)
@@ -1527,7 +1527,7 @@ test("an answer made only of a self-made <nhac_nho> block (13/11) is recovered a
   const stored = JSON.stringify(done(events).messages.slice(1))
   expect(stored).not.toContain("nhac_nho")
   expect(done(events).recoveries).toEqual([{ kind: "empty", attempt: 1 }])
-  // Counted even though the step was dropped: the eval trace measures how often it happens.
+  // Vẫn được đếm dù bước đó đã bị bỏ: eval trace đo xem chuyện này xảy ra thường xuyên đến đâu.
   expect(done(events).markup).toEqual(["nhac_nho"])
 })
 
@@ -1538,7 +1538,7 @@ test("a DSML tool call written as text after a tool result (issues #268, #278) i
   const events = await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: registry() }))
   expect(bodies).toHaveLength(3)
   expect(lastSent(2)).toContain("written out as text")
-  // Right after a tool result the empty-answer rescue would have switched tools off.
+  // Ngay sau một tool result, cơ chế cứu câu trả lời rỗng lẽ ra đã tắt tool.
   expect(bodies[2]!.tool_choice).not.toBe("none")
   const shown = events.flatMap((e) => (e.type === "text-delta" ? [e.text] : [])).join("")
   expect(shown).not.toContain("DSML")
@@ -1553,7 +1553,7 @@ test("13/11 m6 as it happened: a tool, two empty answers, then only <nhac_nho>: 
   const block = "<nhac_nho>\nDanh sách việc của bạn:\n- [in_progress] Lấy giá HPG\n</nhac_nho>"
   respond = (_body, n) => (n === 0 ? toolCall("current_time", {}, "call_1") : n <= 2 ? answer("") : answer(block))
   const events = await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: registry() }))
-  // Two recoveries, then the answer-only rescue (tools off: the turn has a tool result), then give-up.
+  // Hai lần khôi phục, rồi lần cứu chỉ-trả-lời (tool tắt: lượt đã có tool result), rồi bỏ cuộc.
   expect(bodies).toHaveLength(5)
   expect(bodies[4]!.tool_choice).toBe("none")
   const shown = events.flatMap((e) => (e.type === "text-delta" ? [e.text] : [])).join("")
@@ -1568,7 +1568,7 @@ test("every source failed and the model answers empty: the rescue asks about wha
   respond = (_body, n) => (n === 0 ? toolCall("mcp__ot__source", {}, "call_1") : n === 1 ? answer("") : n === 2 ? answer("") : answer("Chưa lấy được giá HPG: nguồn lỗi."))
   const events = await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: failingSource() }))
   expect(bodies).toHaveLength(4)
-  // One reminder, not the gap rescue and the failure reminder both naming the source.
+  // Một lời nhắc, chứ không phải cả lần cứu khoảng trống lẫn lời nhắc lỗi cùng nêu tên nguồn.
   expect(lastSent(2).match(/<nhac_nho>/g)).toHaveLength(1)
   expect(lastSent(2)).toContain("returned no data this turn: source")
   expect(bodies[2]!.tool_choice).toBe("none")
@@ -1594,7 +1594,7 @@ test("some data came back and the model still wrote nothing: the usual placehold
   const r = failingSource()
   r.register({ name: "mcp__ot__other", description: "another data tool", input: z.object({}), readOnly: true, execute: async () => "27.5" })
   const events = await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: r }))
-  // Two rescues, the answer-only one (data came back), then give-up.
+  // Hai lần cứu, lần chỉ-trả-lời (dữ liệu đã về), rồi bỏ cuộc.
   expect(bodies).toHaveLength(6)
   expect(bodies[5]!.tool_choice).toBe("none")
   expect(done(events).fallback).toBeUndefined()
@@ -1607,7 +1607,7 @@ test("13/11 m6 with sources down: empty, empty, <nhac_nho> — the harness answe
   const block = "<nhac_nho>\nDanh sách việc của bạn:\n- [in_progress] Lấy giá HPG\n</nhac_nho>"
   respond = (_body, n) => (n === 0 ? toolCall("mcp__ot__source", {}, "call_1") : n <= 2 ? answer("") : answer(block))
   const events = await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: failingSource() }))
-  // Two gap rescues; no answer-only rescue (nothing to answer from); then the harness answers.
+  // Hai lần cứu khoảng trống; không có lần cứu chỉ-trả-lời (không có gì để dựa vào mà trả lời); rồi harness tự trả lời.
   expect(bodies).toHaveLength(4)
   const shown = events.flatMap((e) => (e.type === "text-delta" ? [e.text] : [])).join("")
   expect(shown).toContain("chưa lấy được dữ liệu cần thiết: source")
@@ -1647,7 +1647,7 @@ test("a cut answer (finish length) is continued and joined into one message", as
   expect(messages.map((m) => m.role)).toEqual(["user", "assistant"])
   expect(JSON.stringify(messages[1])).toContain("Phần đầu, phần sau.")
   expect(done(events).recoveries).toEqual([{ kind: "length", attempt: 1 }])
-  // The first half stays in history, so a UI keeps it on screen too.
+  // Nửa đầu vẫn ở trong lịch sử, nên UI cũng giữ nó trên màn hình.
   expect(events.some((e) => e.type === "retract")).toBe(false)
 })
 
@@ -1658,7 +1658,7 @@ test("a dropped step is retracted right before the gate's notice; the text delta
   const at = kinds.indexOf("retract")
   expect(at).toBeGreaterThan(0)
   expect(kinds.filter((k) => k === "retract")).toHaveLength(1)
-  // After the step that wrote the promise ended, before the notice that says why.
+  // Sau khi bước viết ra lời hứa kết thúc, trước thông báo nói lý do.
   expect(kinds.slice(0, at)).toContain("step")
   expect(events[at + 1]).toMatchObject({ type: "notice" })
   const streamed = events.flatMap((e) => (e.type === "text-delta" ? [e.text] : [])).join("")
@@ -1690,7 +1690,7 @@ test("answering and closing the todo list in one step ends the turn: no extra re
 test("a draft beside a closing todo_write (08/11) is sent back once with tools off and never stored", async () => {
   const { DRAFT } = await import("./fixtures/draft-answer")
   const closed = { todos: [{ content: "Lấy dữ liệu", status: "completed" }, { content: "Tổng hợp", status: "completed" }] }
-  // A data tool first, as in the session: then the draft beside the closing call.
+  // Một tool dữ liệu trước, giống như trong session: rồi đến bản nháp bên cạnh lời gọi đóng.
   respond = (_body, n) =>
     n === 0 ? toolCall("current_time", {}, "call_d") : n === 1 ? toolCall("todo_write", closed, "call_t", DRAFT) : n === 2 ? answer("FPT: nhận định đầy đủ.") : undefined
   const events = await collect(runAgent({ history: [], input: "phân tích cơ bản fpt hôm nay.", skills: [], registry: await todoRegistry() }))
@@ -1703,7 +1703,7 @@ test("a draft beside a closing todo_write (08/11) is sent back once with tools o
   const stored = JSON.stringify(done(events).messages)
   expect(stored).not.toContain("Cấu trúc trả lời")
   expect(stored).toContain("FPT: nhận định đầy đủ.")
-  // The closing call stays: the list is done either way.
+  // Lời gọi đóng vẫn giữ: dù sao danh sách cũng đã xong.
   expect(done(events).messages.map((m) => m.role)).toEqual(["user", "assistant", "tool", "assistant", "tool", "assistant"])
 })
 
@@ -1740,7 +1740,7 @@ test("with a step cap, a recovery run gets only the steps left and the summary s
   try {
     respond = (_body, n) => (n === 0 ? answer("") : undefined)
     const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry() }))
-    // Request 1 is empty, the recovery run has one step left: the forced summary.
+    // Request 1 rỗng, lần chạy khôi phục còn một bước: bản tóm tắt bắt buộc.
     expect(bodies).toHaveLength(2)
     expect(bodies[1]!.tool_choice).toBe("none")
     expect(JSON.stringify(done(events).messages.at(-1))).toContain("Kết quả: xong.")
@@ -1775,7 +1775,7 @@ test("a promise without a tool call is sent back once with tools on, and the too
   expect(lastSent(1)).toContain("without any tool call")
   expect(tools(events)).toEqual(["current_time"])
   expect(done(events).recoveries).toEqual([{ kind: "promise", attempt: 1 }])
-  // The promise is not kept: the answer follows the tool result.
+  // Lời hứa không được giữ: câu trả lời đi sau tool result.
   expect(JSON.stringify(done(events).messages)).not.toContain("Mình sẽ lấy giờ hiện tại")
 })
 
@@ -1787,7 +1787,7 @@ test("13/11 m3: sources down, an honest answer that offers to compute from the u
   expect(bodies).toHaveLength(2)
   expect(done(events).recoveries).toBeUndefined()
   expect(done(events).dataGaps).toEqual(["source"])
-  // Shown once: no second answer streamed after a rescue.
+  // Chỉ hiển thị một lần: không có câu trả lời thứ hai được stream sau một lần cứu.
   const shown = events.flatMap((e) => (e.type === "text-delta" ? [e.text] : [])).join("")
   expect(shown.split("mình sẽ tính toán ngay")).toHaveLength(2)
   expect(JSON.stringify(done(events).messages.at(-1))).toContain("mình sẽ tính toán ngay")
@@ -1820,7 +1820,7 @@ test("next turn: the answer of an 'answer + close todo' step is sent after its t
   const r = await todoRegistry()
   const first = await collect(runAgent({ history: [], input: "Phân tích 3 mã", skills: [], registry: r }))
   const history = done(first).messages
-  // Stored as streamed: the session file keeps the step's order.
+  // Lưu đúng như đã stream: file session giữ thứ tự của bước.
   expect(history.map((m) => m.role)).toEqual(["user", "assistant", "tool"])
   await collect(runAgent({ history, input: "Đi sâu vào mã VCB", skills: [], registry: r }))
   const sent = bodies[1]!.messages.filter((m) => m.role !== "system")
@@ -1839,7 +1839,7 @@ test("figures no tool fetched are sent back once with tools on and never stored"
   expect(bodies).toHaveLength(3)
   expect(bodies[1]!.tool_choice).not.toBe("none")
   expect(lastSent(1)).toContain("No tool has run")
-  // The nudge stands on its own: the dropped answer is never mentioned to the model.
+  // Lời nhắc tự đứng riêng: câu trả lời bị bỏ không bao giờ được nhắc tới với model.
   expect(lastSent(1)).not.toContain("bị bỏ")
   expect(tools(events)).toEqual(["current_time"])
   expect(events.some((e) => e.type === "notice" && e.text.includes("đừng dùng các số đó"))).toBe(true)
@@ -1886,7 +1886,7 @@ test("a fragment answer is sent back once with tools on and never stored", async
   const events = await collect(runAgent({ history: [], input: "Đi sâu vào mã VCB", skills: [], registry: registry() }))
   expect(bodies).toHaveLength(2)
   expect(bodies[1]!.tool_choice).not.toBe("none")
-  // The nudge stands on its own: the dropped fragment is never mentioned to the model.
+  // Lời nhắc tự đứng riêng: mẩu bị bỏ không bao giờ được nhắc tới với model.
   expect(lastSent(1)).toContain("the user's latest message")
   expect(lastSent(1)).not.toContain("cụt")
   expect(events.some((e) => e.type === "notice" && e.text.includes("cụt đầu"))).toBe(true)
@@ -1994,15 +1994,15 @@ test("v46-update reused SDK id in two actual provider generations has two origin
  expect(done(events).unanswered).toBeUndefined()
 })
 
-// --- Request budget (request-budget.ts, issue #278 R3) ---
+// --- Ngân sách request (request-budget.ts, issue #278 R3) ---
 
 test("a request budget: a model that keeps calling tools gets the summary step in time and never passes the cap", async () => {
-  // Never answers on its own: every step calls a tool unless tools are off.
+  // Không bao giờ tự trả lời: mỗi bước đều gọi một tool trừ khi tool bị tắt.
   respond = (body) => (body.tool_choice === "none" ? answer("Tổng kết: HPG chưa đủ dữ liệu.") : toolCall("current_time", {}, `call_${bodies.length}`))
   const events = await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: registry(), maxRequests: 6 }))
   const sent = bodies.filter((b) => (b as { stream?: boolean }).stream)
   expect(sent.length).toBeLessThanOrEqual(6)
-  // The summary request is the last one, with tools off, sent while the reserve was left.
+  // Request tóm tắt là request cuối, với tool tắt, được gửi khi phần dự trữ còn lại.
   expect(sent.at(-1)!.tool_choice).toBe("none")
   expect(sent.length).toBe(6 - 2 + 1)
   expect(events.some((e) => e.type === "notice" && e.text.includes("Gần chạm trần 6 request"))).toBe(true)
@@ -2011,18 +2011,18 @@ test("a request budget: a model that keeps calling tools gets the summary step i
 })
 
 test("a request budget counts retries: rate-limited requests spend it, and nothing is sent past the cap", async () => {
-  failFirst = 3 // three 429s, each a request the retry wrapper sends again
-  // `respond` must stay out of the way while the 429s are served (the fake fetch asks it first).
+  failFirst = 3 // ba lần 429, mỗi lần là một request mà wrapper retry gửi lại
+  // `respond` phải đứng ngoài cuộc trong lúc các lỗi 429 được trả (fetch giả hỏi nó trước).
   respond = (body, n) => (n < 3 ? undefined : body.tool_choice === "none" ? answer("Tổng kết.") : toolCall("current_time", {}, `call_${bodies.length}`))
   const events = await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: registry(), maxRequests: 6 }))
   const sent = bodies.filter((b) => (b as { stream?: boolean }).stream)
-  expect(failFirst).toBe(0) // all three 429s were really served
+  expect(failFirst).toBe(0) // cả ba lỗi 429 đều thực sự đã được trả
   expect(sent.length).toBeLessThanOrEqual(6)
   expect(events.some((e) => e.type === "retry")).toBe(true)
 })
 
 test("a request budget: when retries spend the reserve the summary is refused, the turn ends with an error, and nothing loops", async () => {
-  // Tool steps until the budget closes, then the summary meets 429s until nothing is left.
+  // Các bước tool cho đến khi ngân sách đóng, rồi bản tóm tắt gặp 429 cho đến khi không còn gì.
   let summaryTries = 0
   respond = (body) => {
     if (body.tool_choice !== "none") return toolCall("current_time", {}, `call_${bodies.length}`)
@@ -2033,7 +2033,7 @@ test("a request budget: when retries spend the reserve the summary is refused, t
   const events = await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: registry(), maxRequests: 4 }))
   const sent = bodies.filter((b) => (b as { stream?: boolean }).stream)
   expect(sent.length).toBe(4)
-  // Two tool steps, then the summary and one retry of it: the third try was refused, not sent.
+  // Hai bước tool, rồi bản tóm tắt và một lần retry nó: lần thử thứ ba bị từ chối, không được gửi.
   expect(summaryTries).toBe(2)
   expect(events.some((e) => e.type === "error")).toBe(true)
   expect(Date.now() - started).toBeLessThan(5_000)
@@ -2048,12 +2048,12 @@ test("a request budget of 1 is honoured: the first step is the answer, tools off
 })
 
 test("a request budget: a stop-gate recovery fits in it, and the budget is released after the turn", async () => {
-  // First an empty answer (the gate sends it back), then a real one.
+  // Đầu tiên là một câu trả lời rỗng (cổng gửi trả lại), rồi một câu trả lời thật.
   respond = (_body, n) => (n === 0 ? answer("") : answer("HPG 27.100 đồng."))
   const events = await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: registry(), maxRequests: 3 }))
   expect(bodies.filter((b) => (b as { stream?: boolean }).stream).length).toBeLessThanOrEqual(3)
   expect(done(events).unanswered).toBeUndefined()
-  // A later turn without a budget is not limited by the one before.
+  // Một lượt sau không có ngân sách thì không bị giới hạn bởi lượt trước.
   bodies.length = 0
   respond = (_body, n) => (n < 6 ? toolCall("current_time", {}, `c${n}`) : answer("Xong."))
   await collect(runAgent({ history: [], input: "Giá HPG?", skills: [], registry: registry() }))
@@ -2068,7 +2068,7 @@ test("a request budget that is not a whole number of at least 1 is a setup error
   }
 })
 
-/** A data tool whose server answers isError (an eval replay miss): a tool-error, not a lost source. */
+/** Một tool dữ liệu có server trả về isError (eval replay bị trượt): là lỗi tool, không phải mất nguồn. */
 function erroringSource() {
   const r = registry()
   r.register({
@@ -2089,7 +2089,7 @@ test("#414: every data call errored, the model echoes the rescue twice: the harn
   respond = (_body, n) => (n === 0 ? toolCall("mcp__ot__ratios", {}, "call_1") : n === 1 ? answer("") : answer(ECHOED_NUDGE))
   const events = await collect(runAgent({ history: [], input: "So sánh P/E và ROE của VCB với BID.", skills: [], registry: erroringSource() }))
   expect(bodies).toHaveLength(4)
-  // Both rescues (requests 2 and 3) name the tool that errored, tools off: a nudge is never stored.
+  // Cả hai lần cứu (request 2 và 3) đều nêu tên tool bị lỗi, tool tắt: lời nhắc không bao giờ được lưu.
   for (const n of [2, 3]) {
     expect(lastSent(n)).toContain("returned no data this turn: ratios")
     expect(bodies[n]!.tool_choice).toBe("none")
@@ -2102,7 +2102,7 @@ test("#414: every data call errored, the model echoes the rescue twice: the harn
   expect(last).toContain("tool báo lỗi")
   expect(JSON.stringify(done(events).messages)).not.toContain(ECHOED_NUDGE)
   expect(events.some((event) => event.type === "retract")).toBe(true)
-  // Not a lost source: no gap line for the UI.
+  // Không phải mất nguồn: không có dòng khoảng trống cho UI.
   expect(done(events).dataGaps).toBeUndefined()
 })
 
@@ -2124,7 +2124,7 @@ test("#414 review: an echoed instruction at the step cap is never the answer", a
   expect(done(events).unanswered).toBe(true)
   expect(done(events).fallback).toBe(true)
   expect(JSON.stringify(done(events).messages)).not.toContain(ECHOED_NUDGE)
-  // The screen: the echo is taken back before the harness's own answer is written.
+  // Màn hình: phần lặp lại được rút về trước khi câu trả lời riêng của harness được viết ra.
   const retract = events.findLastIndex((event) => event.type === "retract")
   const text = events.findLastIndex((event) => event.type === "text-delta" && event.text.includes("chưa lấy được dữ liệu"))
   expect(retract).toBeGreaterThan(-1)
@@ -2145,7 +2145,7 @@ test("/context preview: the request in send order, tools grouped by source, hist
   const tools = p.sections[1]!
   expect(tools.rows.map((row) => row.id)).toEqual(["tools:builtin", "tools:mcp:ot"])
   expect(tools.rows[1]!.text).toContain("mcp__ot__quote")
-  // The section counts what the tool_schemas row counted (per tool, so rounding may add a token each).
+  // Mục này đếm đúng những gì hàng tool_schemas đã đếm (theo từng tool, nên làm tròn có thể cộng thêm một token mỗi tool).
   const counted = p.report.find((row) => row.id === "tool_schemas")!.tokens
   expect(tools.tokens - counted).toBeGreaterThanOrEqual(0)
   expect(tools.tokens - counted).toBeLessThanOrEqual(tools.rows.reduce((n, row) => n + (row.count ?? 0), 0))
@@ -2155,15 +2155,15 @@ test("/context preview: the request in send order, tools grouped by source, hist
   expect(p.mcp).toEqual([{ server: "ot", chars: 11, tokens: expect.any(Number), cut: false }])
 })
 
-// --- Tool order across steps and turns (prompt cache): the tools sent only ever grow at the end ---
+// --- Thứ tự tool qua các bước và các lượt (prompt cache): các tool được gửi chỉ có thể tăng thêm ở cuối ---
 
-/** Whether `next` sends every tool of `prev`, in the same order, before any new one. */
+/** Liệu `next` có gửi mọi tool của `prev`, theo cùng thứ tự, trước bất kỳ tool mới nào hay không. */
 const extendsTools = (prev: string[], next: string[]) => prev.every((name, i) => next[i] === name)
 
 test("prompt cache: a multi-tool load keeps its order into the next turn (read-only)", async () => {
   const r = bigRegistry(60)
   await saveConfig({ toolSearch: "on" })
-  // The model asks for t031 before t007: not name order.
+  // Model yêu cầu t031 trước t007: không theo thứ tự tên.
   script = [
     { tool: "tool_search", args: { query: "select:t031,t007" } },
     { tool: "mcp__big__t031", args: { symbol: "FPT" } },
@@ -2220,8 +2220,8 @@ test("prompt cache: across turns and steps every request sends the previous requ
     for (const e of events) if (e.type === "step-usage" && e.tools) reported.push(e.tools)
     return done(events)
   }
-  // Turn 1: two loads (the second names tools out of name order) and calls. Turn 2: the user names
-  // read_result, then another load. Turn 3: a plain answer.
+  // Lượt 1: hai lần nạp (lần thứ hai nêu các tool không theo thứ tự tên) và các lời gọi. Lượt 2: người dùng nêu tên
+  // read_result, rồi một lần nạp nữa. Lượt 3: một câu trả lời thường.
   const first = await turn([], "giá FPT", [
     { tool: "tool_search", args: { query: "select:t040" } },
     { tool: "mcp__big__t040", args: { symbol: "FPT" } },
@@ -2232,16 +2232,16 @@ test("prompt cache: across turns and steps every request sends the previous requ
     { tool: "tool_search", args: { query: "select:t002" } },
     { tool: "mcp__big__t002", args: { symbol: "HPG" } },
   ])
-  // The TUI keeps the history as every turn's messages appended (done carries the turn's own).
+  // TUI giữ lịch sử dưới dạng tin nhắn của mọi lượt được nối thêm vào (done mang tin nhắn của chính lượt đó).
   await turn([...first.messages, ...second.messages], "tóm tắt", [])
   const sent = bodies.filter((b) => (b as { stream?: boolean }).stream).map(toolNames)
   expect(sent.length).toBeGreaterThanOrEqual(9)
   for (let i = 1; i < sent.length; i++) expect({ request: i, extends: extendsTools(sent[i - 1]!, sent[i]!), prev: sent[i - 1]!.slice(-6), next: sent[i]!.slice(-6) }).toMatchObject({ request: i, extends: true })
-  // read_result joined at the end once named, after every MCP tool loaded before it.
+  // read_result được thêm vào cuối khi được nêu tên, sau mọi tool MCP đã nạp trước nó.
   const last = sent.at(-1)!
   expect(last.indexOf("read_result")).toBeGreaterThan(last.indexOf("mcp__big__t031"))
   expect(last.indexOf("mcp__big__t002")).toBeGreaterThan(last.indexOf("read_result"))
-  // step-usage reports what each request declared.
+  // step-usage báo những gì mỗi request đã khai báo.
   expect(reported).toEqual(sent.slice(0, reported.length))
   expect(reported.length).toBe(sent.length)
 })

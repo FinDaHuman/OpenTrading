@@ -56,7 +56,7 @@ test("every bundled playbook declares its phases, agent types and an estimate pe
   const many = { tickers: Array.from({ length: 40 }, (_, i) => `M${String(i).padStart(2, "0")}`) }
   const text = { noi_dung: "x".repeat(100) }
   const sizes = (p: Playbook, args: unknown) => Object.fromEntries(DESK_SIZES.map((s) => [s, p.meta.estimate(p.meta.args.parse(args), s)]))
-  // The tier table of the plan: agents / max requests.
+  // Bảng tier của kế hoạch: số agent / số request tối đa.
   expect(sizes(sangLoc, many)).toEqual({
     small: { agents: 6, requests: 36 },
     medium: { agents: 14, requests: 84 },
@@ -85,7 +85,7 @@ test("every bundled playbook declares its phases, agent types and an estimate pe
     const args = p === sangLoc ? many : p === kiemChung ? text : p === tranhBien ? { ticker: "FPT" } : { nganh: "thép" }
     expect(p.meta.estimate(p.meta.args.parse(args), "small").requests).toBeLessThanOrEqual(40)
   }
-  // Fewer tickers than the tier: fewer agents.
+  // Ít mã hơn tier: ít agent hơn.
   expect(sangLoc.meta.estimate(sangLoc.meta.args.parse({ tickers: ["FPT", "MWG"] }), "medium")).toEqual({ agents: 5, requests: 30 })
 })
 
@@ -103,7 +103,7 @@ test("rank: weights follow the criteria; a few tickers rank by the weighted card
   const quality = card("BBB", { chat_luong: 9, dinh_gia: 4, tang_truong: 5, suc_khoe: 5 })
   expect(rank([cheap, quality], "định giá rẻ").map((r) => r.card.ticker)).toEqual(["AAA", "BBB"])
   expect(rank([cheap, quality], "chất lượng").map((r) => r.card.ticker)).toEqual(["BBB", "AAA"])
-  // 12 tickers with equal cards: the raw ratios decide (higher ROE, lower P/E first).
+  // 12 mã có thẻ như nhau: các tỷ lệ thô quyết định (ROE cao hơn, P/E thấp hơn đứng trước).
   const many = Array.from({ length: 12 }, (_, i) => card(`T${String(i).padStart(2, "0")}`, flat(5), { roe: 5 + i, pe: 30 - i }))
   expect(rank(many)[0]!.card.ticker).toBe("T11")
   expect(rank(many).at(-1)!.card.ticker).toBe("T00")
@@ -118,7 +118,7 @@ test("sang-loc medium: scorecards in parallel, refuters move a ticker down, the 
       return ok("", card(t, flat(scores[t]!)))
     }
     if (spec.schema === VERDICT) {
-      // FPT's numbers do not hold up: refuted and marked down by 3.
+      // Số liệu của FPT không đứng vững: bị bác bỏ và bị trừ 3 điểm.
       const refuted = spec.prompt.includes("scorecard of FPT")
       return ok("", { giu_nguyen: !refuted, dieu_chinh: refuted ? -3 : 0, so_lieu_sai: refuted ? ["ROE 12% chứ không phải 25% (Q2/2026)"] : [], ly_do: "kiểm" })
     }
@@ -127,22 +127,22 @@ test("sang-loc medium: scorecards in parallel, refuters move a ticker down, the 
   expect(view.status).toBe("done")
   const types = specs.map((s) => s.type)
   expect(types.filter((t) => t === "co-ban")).toHaveLength(5)
-  expect(types.filter((t) => t === "phan-bien")).toHaveLength(3) // top 3 × 1 vote
+  expect(types.filter((t) => t === "phan-bien")).toHaveLength(3) // top 3 × 1 phiếu
   expect(types.filter((t) => t === "tong-hop")).toHaveLength(1)
   expect(specs.find((s) => s.type === "co-ban")).toMatchObject({ effort: "low", maxSteps: 6 })
   expect(specs.find((s) => s.type === "phan-bien")).toMatchObject({ effort: "high" })
   const result = String(view.result)
   expect(result).toContain("BÁO CÁO TỔNG HỢP")
-  // FPT fell from first (8) to below MWG (7) after the refuters' −3.
+  // FPT tụt từ hạng nhất (8) xuống dưới MWG (7) sau khi bị bên bác bỏ trừ 3.
   const order = [...result.matchAll(/^\| \d+ \| ([A-Z]{3})/gm)].map((m) => m[1])
   expect(order).toEqual(["MWG", "HPG", "FPT", "VNM"])
   expect(result).toContain("bị phản biện (1/1): ROE 12%")
   expect(view.logs.some((l) => l.includes("Không lấy được thẻ điểm: XXX"))).toBe(true)
-  // The referee sees the cards as framed evidence, and is told the ranking is done.
+  // Trọng tài thấy các thẻ dưới dạng bằng chứng có đóng khung, và được báo là việc xếp hạng đã xong.
   const referee = specs.find((s) => s.type === "tong-hop")!.prompt
   expect(referee).toContain("<bang_chung")
   expect(referee).toContain("do not re-rank")
-  // Owner decision 25/11/2026: the referee may call buy/wait/avoid, and may say the data does not support one.
+  // Quyết định của chủ dự án ngày 25/11/2026: trọng tài được đưa ra khuyến nghị mua/chờ/tránh, và được nói rằng dữ liệu không ủng hộ khuyến nghị nào.
   expect(referee).toContain("only when the criteria ask what to buy, hold or avoid")
   expect(referee).toContain("buy, wait for or avoid, following the ranking")
   expect(referee).toContain("do not support a call")
@@ -162,7 +162,7 @@ test("sang-loc: too few scorecards ends early as failed with a resumable note, n
   const { view, specs } = await runPlaybook(sangLoc, { tickers: ["AAA", "BBB", "CCC"] }, "small", (spec) =>
     spec.schema === SCORECARD && tickerIn(spec.prompt) === "AAA" ? ok("", card("AAA", flat(5))) : fail(),
   )
-  // Not "done": /desk must show it unfinished, and r must resume it as the note says.
+  // Chưa "done": /desk phải hiện nó là chưa xong, và r phải tiếp tục nó như ghi chú nói.
   expect(view.status).toBe("failed")
   expect(view.error).toContain("Not enough data to screen")
   expect(view.error).toContain("/desk resume")
@@ -179,7 +179,7 @@ test("sang-loc: a card about another ticker is rejected, never relabelled as the
   const { view, specs } = await runPlaybook(sangLoc, { tickers: ["FPT", "VCB", "MWG"] }, "small", (spec) => {
     if (spec.schema !== SCORECARD) return ok("BẢNG XẾP HẠNG")
     const t = tickerIn(spec.prompt)
-    // The agent for FPT answers with HPG's card (P/E 999); the others answer for their own ticker, in lower case.
+    // Agent của FPT trả lời bằng thẻ của HPG (P/E 999); các agent khác trả lời cho mã của chính mình, viết thường.
     return t === "FPT" ? ok("", card("HPG", flat(9), { pe: 999 })) : ok("", card(t.toLowerCase(), flat(5), { pe: 10 }))
   })
   expect(view.status).toBe("done")
@@ -218,7 +218,7 @@ test("kiem-chung medium: claims by importance, three lenses per claim, wrong vs 
     return ok("?")
   })
   const checks = specs.filter((s) => s.schema === CHECK)
-  // The quota cut stops agents that had not started yet: at least the first claim got its 3 lenses.
+  // Việc cắt theo quota dừng các agent chưa bắt đầu: ít nhất claim đầu tiên đã có đủ 3 góc nhìn.
   expect(checks.slice(0, 3).map((s) => (s.prompt.includes("source data") ? 0 : s.prompt.includes("period and unit") ? 1 : 2))).toEqual([0, 1, 2])
   expect(checks[0]!.prompt).toContain("LNST Q2")
   const result = String(view.result)
@@ -281,14 +281,14 @@ test("tranh-bien medium: 5 analysts, bull and bear open then rebut once, the ref
   expect(specs.filter((s) => ["co-ban", "dinh-gia", "tin-tuc", "ky-thuat", "vi-mo"].includes(s.type!))).toHaveLength(5)
   expect(specs.filter((s) => s.type === "bull").map((s) => s.description)).toEqual(["bull mở màn FPT", "bull vòng 1"])
   expect(specs.filter((s) => s.type === "bear")).toHaveLength(2)
-  // A rebuttal quotes the other side's last argument as evidence.
+  // Một lời phản bác trích lập luận cuối của phía bên kia làm bằng chứng.
   const rebut = specs.find((s) => s.description === "bear vòng 1")!.prompt
   expect(rebut).toContain("BULL: bull mở màn FPT")
   expect(rebut).toContain("<bang_chung")
   const judge = specs.find((s) => s.type === "tong-hop")!.prompt
   expect(judge).toContain("Báo cáo vi-mo")
   expect(judge).toContain("BEAR: bear vòng 1")
-  // The referee makes the call or says there is none; the debaters and analysts leave it to the referee.
+  // Trọng tài đưa ra khuyến nghị hoặc nói rằng không có khuyến nghị nào; các bên tranh luận và các nhà phân tích để việc đó cho trọng tài.
   expect(judge).toContain("The call (mua / giữ / bán / chờ)")
   expect(judge).toContain("does not support a call")
   expect(judge).not.toMatch(/never recommend/i)
@@ -301,7 +301,7 @@ test("tranh-bien large: the debaters' numbers go through kiem-chung at the small
   const { view, specs } = await runPlaybook(tranhBien, { ticker: "FPT" }, "large", debateRespond)
   expect(specs.filter((s) => s.type === "bull")).toHaveLength(3)
   expect(specs.filter((s) => s.schema === CLAIMS)).toHaveLength(1)
-  // Small tier: one voter per claim.
+  // Tier nhỏ: một người bỏ phiếu cho mỗi claim.
   expect(specs.filter((s) => s.schema === CHECK)).toHaveLength(1)
   expect(view.agents.some((a) => a.phase.startsWith("kiem-chung › "))).toBe(true)
   expect(specs.find((s) => s.type === "tong-hop")!.prompt).toContain("fact-check of both sides")
@@ -335,7 +335,7 @@ test("nganh small: scope picks the companies (cut to the tier) and the sector me
   expect(specs.filter((s) => s.schema === SCORECARD).map((s) => tickerIn(s.prompt))).toEqual(["HPG", "HSG", "NKG"])
   expect(view.logs.some((l) => l.includes("bỏ 2: TLH, SMC"))).toBe(true)
   expect(view.logs).toContain("Skill ngành: thep-vn")
-  // The sector skill is loaded once, by the scope agent; the companies get its metrics.
+  // Skill ngành được nạp một lần, bởi agent phạm vi; các công ty nhận các chỉ số của skill đó.
   expect(specs.find((s) => s.schema === SCOPE)!.prompt).toContain("Load skill thep-vn")
   const cardText = specs.find((s) => s.schema === SCORECARD)!.prompt
   expect(cardText).toContain("giá bán HRC, sản lượng tiêu thụ")

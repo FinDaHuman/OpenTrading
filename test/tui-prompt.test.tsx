@@ -1,8 +1,8 @@
 import { beforeAll, expect, test } from "bun:test"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// Prompt input: wrapping, selection, line breaks, paste bursts, history, Ctrl+R, Ctrl+S.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// Ô nhập prompt: xuống dòng tự động, chọn vùng, ngắt dòng, dán dồn dập, lịch sử, Ctrl+R, Ctrl+S.
+// Tách từ tui.test.tsx (#348): file này khởi động app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { mock, chatCalls, osc52, state, setState, command, show, promptRows, settledPrompt, clearPrompt } = app
 let setup: TuiSetup
@@ -19,7 +19,7 @@ test("prompt: ? on an empty prompt shows the keys; a letter closes it and is typ
   expect(state.dialog).toBe("shortcuts")
   await setup.mockInput.typeText("a")
   await setup.waitFor(() => state.dialog === undefined)
-  // Exactly once: the pane hands the letter over and the textarea must not type it again.
+  // Đúng một lần: pane chuyển chữ cái sang và textarea không được gõ lại chữ đó.
   expect(await settledPrompt()).toBe("a")
   await setup.mockInput.typeText("?")
   expect(await settledPrompt()).toBe("a?")
@@ -34,7 +34,7 @@ test("prompt: long text wraps onto new lines and the box grows instead of scroll
   show(frame)
   const rows = promptRows(frame)
   expect(rows.length).toBeGreaterThanOrEqual(2)
-  expect(rows[0]).toContain("tu0 tu1") // the start is still visible: no horizontal scroll
+  expect(rows[0]).toContain("tu0 tu1") // phần đầu vẫn hiển thị: không cuộn ngang
   expect(rows.join(" ").replace(/\s+/g, " ").trim()).toBe(words)
   await clearPrompt()
 })
@@ -71,7 +71,7 @@ test("prompt: Ctrl+J and \ + Enter add a line; Enter alone sends", async () => {
   await setup.mockInput.typeText("dong1")
   setup.mockInput.pressKey("LINEFEED")
   await setup.mockInput.typeText("dong2")
-  // Shift+Enter only differs from Enter with the kitty keyboard protocol (not in this mock).
+  // Shift+Enter chỉ khác Enter khi có giao thức bàn phím kitty (không có trong mock này).
   setup.mockInput.pressKey("LINEFEED")
   await setup.mockInput.typeText("dong3\\")
   setup.mockInput.pressEnter()
@@ -86,15 +86,15 @@ test("prompt: ui.pasteBurst on, a paste typed out key by key keeps its line brea
   const { setState: set } = await import("../src/tui/state")
   set("pasteBurst", true)
   try {
-    // The mock types every key at once, like a terminal typing out a paste: the Enter is held, and
-    // the next key behind it makes it a line break.
+    // Mock gõ mọi phím cùng lúc, giống một terminal gõ ra một lần dán: Enter bị giữ lại, và
+    // phím tiếp theo sau nó biến nó thành một dấu xuống dòng.
     await setup.mockInput.typeText("dong-mot-cua-ban-dan")
     setup.mockInput.pressEnter()
     await setup.mockInput.typeText("dong-hai")
     const frame = await setup.waitForFrame((f) => promptRows(f).includes("dong-hai"))
     expect(promptRows(frame)).toEqual(["dong-mot-cua-ban-dan", "dong-hai"])
     await clearPrompt()
-    // Nothing behind the Enter: it sends (keys a busy app read all at once end like this).
+    // Không có gì sau Enter: nó gửi đi (phím mà một app bận đọc cùng lúc sẽ kết thúc như vậy).
     const before = chatCalls.length
     await setup.mockInput.typeText("Gửi ngay cả khi gõ rất nhanh")
     setup.mockInput.pressEnter()
@@ -133,7 +133,7 @@ test("prompt: ↑/↓ recall earlier prompts and slash commands, and give the dr
   setup.mockInput.pressEscape()
   await setup.waitFor(() => state.dialog === undefined)
 
-  // A two-line draft: the first ↑ only moves to line one.
+  // Một bản nháp hai dòng: lần ↑ đầu chỉ chuyển lên dòng một.
   await setup.mockInput.typeText("nhap 1")
   setup.mockInput.pressKey("LINEFEED")
   await setup.mockInput.typeText("nhap 2")
@@ -142,9 +142,9 @@ test("prompt: ↑/↓ recall earlier prompts and slash commands, and give the dr
   await Bun.sleep(30)
   let frame = await setup.waitForFrame((f) => promptRows(f).includes("nhap 2"))
   expect(promptRows(frame)).toEqual(["nhap 1", "nhap 2"])
-  // At the top line, ↑ brings back the last command — without opening the "/" list.
-  // Each ↑ waits for the prompt to change: pressing again on a stale frame (slow CI) would go
-  // past /help to older entries.
+  // Ở dòng trên cùng, ↑ đưa lại lệnh gần nhất — mà không mở danh sách "/".
+  // Mỗi lần ↑ chờ prompt thay đổi: bấm lần nữa trên một khung hình cũ (CI chậm) sẽ đi
+  // quá /help tới các mục cũ hơn.
   let up = 0
   while (!promptRows(frame).includes("/help") && up++ < 3) {
     const before = promptRows(frame).join("\n")
@@ -153,11 +153,11 @@ test("prompt: ↑/↓ recall earlier prompts and slash commands, and give the dr
   }
   frame = await setup.waitForFrame((f) => promptRows(f)[0] === "/help")
   expect(frame).not.toContain("enter chạy · tab điền")
-  // ↓ past the newest entry gives the draft back.
+  // ↓ quá mục mới nhất trả lại bản nháp.
   setup.mockInput.pressArrow("down")
   frame = await setup.waitForFrame((f) => promptRows(f).includes("nhap 2"))
   expect(promptRows(frame)).toEqual(["nhap 1", "nhap 2"])
-  // ↑ ↑ (line one, then /help) and ↑ once more goes further back: the list did not swallow it.
+  // ↑ ↑ (dòng một, rồi /help) và ↑ thêm lần nữa đi lùi xa hơn: danh sách không nuốt mất nó.
   setup.mockInput.pressArrow("up")
   await Bun.sleep(30)
   setup.mockInput.pressArrow("up")
@@ -168,12 +168,12 @@ test("prompt: ↑/↓ recall earlier prompts and slash commands, and give the dr
   expect(frame).not.toContain("enter chạy · tab điền")
   await clearPrompt()
 
-  // The file is in OPENTRADING_HOME, slash commands included.
+  // File nằm trong OPENTRADING_HOME, bao gồm cả lệnh slash.
   const { historyFile, historyFlushed } = await import("../src/tui/prompt/history")
   await historyFlushed()
   const lines = (await Bun.file(historyFile()).text()).trim().split("\n").map((l) => JSON.parse(l).text)
   expect(lines).toContain("/help")
-  // A draft cleared with Esc Esc is remembered too (dong1…dong4 from the newline test).
+  // Bản nháp bị xóa bằng Esc Esc cũng được nhớ (dong1…dong4 từ test xuống dòng).
   expect(lines).toContain("dong1\ndong2\ndong3\ndong4")
 })
 
@@ -193,7 +193,7 @@ test("prompt: Ctrl+R searches the history; Esc keeps the match to edit", async (
   expect(state.dialog).toBeUndefined()
   await clearPrompt()
 
-  // Ctrl+C cancels and gives the draft back.
+  // Ctrl+C hủy và trả lại bản nháp.
   const exitsBefore = mock.exits
   await setup.mockInput.typeText("ban nhap")
   setup.mockInput.pressKey("r", { ctrl: true })
@@ -202,7 +202,7 @@ test("prompt: Ctrl+R searches the history; Esc keeps the match to edit", async (
   setup.mockInput.pressCtrlC()
   frame = await setup.waitForFrame((f) => promptRows(f)[0] === "ban nhap" && !f.includes("tìm trong lịch sử"))
   expect(mock.exits).toBe(exitsBefore)
-  expect(state.exitArmed).toBeUndefined() // the Ctrl+C only cancelled the search
+  expect(state.exitArmed).toBeUndefined() // Ctrl+C chỉ hủy việc tìm kiếm
   await clearPrompt()
 })
 

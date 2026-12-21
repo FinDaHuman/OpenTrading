@@ -5,18 +5,18 @@ import type { ToolRegistry } from "./registry"
 import type { ToolDef } from "./types"
 
 /**
- * Tool search over deferred tools (Claude Code's ToolSearch, made provider-agnostic):
- * `select:a,b` picks by name, otherwise keywords are scored against name parts, search
- * hints, descriptions and parameter names (Codex indexes those too). Matching ignores
- * Vietnamese diacritics.
+ * Tool search trên các tool bị hoãn (ToolSearch của Claude Code, làm cho không phụ thuộc provider):
+ * `select:a,b` chọn theo tên, nếu không thì từ khóa được chấm điểm theo các phần của tên, gợi ý
+ * tìm kiếm, mô tả và tên tham số (Codex cũng đánh chỉ mục những thứ đó). Việc so khớp bỏ qua
+ * dấu tiếng Việt.
  */
 
-/** First line of every tool_search / load_skill result that made tools callable. */
+/** Dòng đầu tiên của mọi kết quả tool_search / load_skill đã làm cho tool gọi được. */
 export const LOADED_PREFIX = "Tools loaded: "
-/** The same line before 20/11/2026: saved sessions and compact markers still hold it. */
+/** Cùng dòng đó trước ngày 20/11/2026: các session đã lưu và dấu mốc compact vẫn còn giữ nó. */
 export const LEGACY_LOADED_PREFIX = "Đã nạp tool: "
 
-/** The loaded-tools prefix `line` starts with, in either language, or undefined. */
+/** Tiền tố tool-đã-nạp mà `line` bắt đầu bằng, ở một trong hai ngôn ngữ, hoặc undefined. */
 export function loadedPrefixOf(line: string | undefined): string | undefined {
   if (line === undefined) return undefined
   return line.startsWith(LOADED_PREFIX) ? LOADED_PREFIX : line.startsWith(LEGACY_LOADED_PREFIX) ? LEGACY_LOADED_PREFIX : undefined
@@ -24,7 +24,7 @@ export function loadedPrefixOf(line: string | undefined): string | undefined {
 
 const words = (text: string) => fold(text).split(/[^a-z0-9]+/).filter(Boolean)
 
-/** `mcp__server__vn_quote_history` → [server, vn, quote, history]. */
+/** `mcp__server__vn_quote_history` → [server, vn, quote, history] (tách thành các phần). */
 function nameParts(name: string) {
   return words(name.replace(/^mcp__/, "").replace(/__/g, " ").replace(/[_-]/g, " "))
 }
@@ -34,15 +34,15 @@ function paramNames(schema: JSONSchema7): string[] {
   return Object.keys(props).flatMap((k) => [k, ...words(k.replace(/[_-]/g, " "))])
 }
 
-/** Some models write `::` for a separator: `mcp__server::tool`, `server::tool`. */
+/** Một số model viết `::` làm dấu phân cách: `mcp__server::tool`, `server::tool`. */
 function normalizeSeparator(name: string) {
   if (!name.includes("::")) return name
   return name.replaceAll("::", name.startsWith("mcp__") ? "__" : "/")
 }
 
 /**
- * Full names for what a model wrote: the full name itself, `server/tool`, or just the tool
- * name an MCP server uses (as listed in <tool_hoan>). Several matches = ambiguous.
+ * Tên đầy đủ cho những gì model đã viết: chính tên đầy đủ, `server/tool`, hoặc chỉ tên tool
+ * mà server MCP dùng (như được liệt kê trong <tool_hoan>). Nhiều kết quả khớp = mơ hồ.
  */
 export function resolveToolName(registry: ToolRegistry, raw: string): string[] {
   const name = normalizeSeparator(raw.trim())
@@ -66,8 +66,8 @@ export interface SearchHit {
 }
 
 /**
- * Vietnamese market terms (without diacritics) → the English words MCP tools are usually
- * described in, so "lịch sử giá" finds `*_history` tools. Longest phrase wins.
+ * Thuật ngữ thị trường tiếng Việt (không dấu) → các từ tiếng Anh thường dùng để mô tả
+ * tool MCP, để "lịch sử giá" tìm ra các tool `*_history`. Cụm dài nhất được ưu tiên.
  */
 const SYNONYMS: Record<string, string[]> = {
   "lich su gia": ["price", "history", "ohlcv"],
@@ -111,7 +111,7 @@ const SYNONYMS: Record<string, string[]> = {
 }
 const PHRASES = Object.keys(SYNONYMS).sort((a, b) => b.split(" ").length - a.split(" ").length)
 
-/** English equivalents for Vietnamese phrases in a (folded) query. */
+/** Các từ tiếng Anh tương đương cho cụm tiếng Việt trong một truy vấn (đã bỏ dấu). */
 export function expandQuery(folded: string[]): string[] {
   const extra: string[] = []
   let text = ` ${folded.join(" ")} `
@@ -123,7 +123,7 @@ export function expandQuery(folded: string[]): string[] {
   return extra
 }
 
-/** Rank `candidates` for a keyword query; `+term` must match somewhere. */
+/** Xếp hạng `candidates` cho một truy vấn từ khóa; `+term` phải khớp ở đâu đó. */
 export function scoreTools(registry: ToolRegistry, candidates: ToolDef[], query: string): SearchHit[] {
   const terms = query.trim().split(/\s+/).filter(Boolean)
   const required = terms.filter((t) => t.startsWith("+") && t.length > 1).flatMap((t) => words(t.slice(1)))
@@ -141,7 +141,7 @@ export function scoreTools(registry: ToolRegistry, candidates: ToolDef[], query:
     const termScore = (term: string) => {
       let s = 0
       if (parts.includes(term)) s += 12
-      // Partial matches only for 3+ letters: "co"/"gia" would hit half the catalog.
+      // Chỉ khớp một phần với từ từ 3 chữ cái trở lên: "co"/"gia" sẽ trúng nửa danh mục.
       else if (term.length >= 3 && parts.some((p) => p.includes(term) || (p.length >= 3 && term.startsWith(p)))) s += 6
       if (hint.has(term)) s += 4
       if (desc.has(term)) s += 2
@@ -175,7 +175,7 @@ function typeOf(schema: JSONSchema7): string {
   return "any"
 }
 
-/** Name, description and a compact parameter list: enough for the model to call the tool. */
+/** Tên, mô tả và danh sách tham số gọn: đủ để model gọi tool. */
 export function describeTool(registry: ToolRegistry, def: ToolDef) {
   const schema = registry.jsonSchemaFor(def)
   const required = new Set(schema.required ?? [])
@@ -185,8 +185,8 @@ export function describeTool(registry: ToolRegistry, def: ToolDef) {
     const note = p.description ? ` — ${clip(p.description, 80)}` : ""
     return `- ${name} (${bits.filter(Boolean).join(", ")})${note}`
   })
-  // The text the request declares for this mode (toToolSet does the same): in ▸▸▸ bypass the static
-  // description says commands wait for approval, which contradicts the declared one.
+  // Văn bản mà request khai báo cho chế độ này (toToolSet cũng làm vậy): ở chế độ bypass ▸▸▸, mô tả tĩnh
+  // nói lệnh phải chờ phê duyệt, điều này mâu thuẫn với mô tả đã khai báo.
   const present = new Set(registry.list().map((d) => d.name))
   const description = def.descriptionFor?.(present, registry.gate?.mode) ?? def.description
   return [`## ${def.name}`, clip(description, 400), params.length > 0 ? `Parameters:\n${params.join("\n")}` : "No parameters."].join("\n")

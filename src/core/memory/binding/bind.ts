@@ -6,21 +6,21 @@ import type { ConstraintRead, ConstraintReader, SourceFailure } from "./constrai
 import { holdMessage, renderConstraints, unreadableLine, unreadNote, type BoundSource, type TurnHold } from "./render"
 
 /**
- * The binding of one turn, run before the model is resolved, before any hook and before the first
- * request: the investor profile (main agent only) and the user's constraints (every agent). A source
- * that failed to read holds the turn unless the user chose, for this turn, to run without it; a source
- * that read is always sent. Nothing here can grant that choice but the caller passing `waive`.
+ * Phần ràng buộc (binding) của một lượt, chạy trước khi model được xác định, trước mọi hook và trước
+ * request đầu tiên: hồ sơ nhà đầu tư (chỉ agent chính) và các ràng buộc của người dùng (mọi agent). Một nguồn
+ * đọc thất bại sẽ giữ lượt lại, trừ khi người dùng đã chọn, cho lượt này, chạy mà không có nó; một nguồn
+ * đọc được thì luôn được gửi. Không gì ở đây có thể cấp lựa chọn đó ngoài việc nơi gọi truyền `waive`.
  */
 
 export type { BoundSource, TurnHold } from "./render"
 
-/** The user's choice for one turn: run without the sources that failed. Never stored. */
+/** Lựa chọn của người dùng cho một lượt: chạy mà không có các nguồn bị lỗi. Không bao giờ được lưu. */
 export interface Waiver {
   profile?: boolean
   constraints?: boolean
 }
 
-/** A turn not sent. A ChatSetupError, so every caller's "failed before sending" path already handles it. */
+/** Một lượt không được gửi. Là ChatSetupError, nên đường xử lý "thất bại trước khi gửi" của mọi nơi gọi đã lo nó. */
 export class TurnHeldError extends ChatSetupError {
   override readonly name = "TurnHeldError"
 
@@ -33,13 +33,13 @@ export class TurnHeldError extends ChatSetupError {
 }
 
 export interface Bound {
-  /** The filtered profile (main agent only); assemble escapes it. */
+  /** Hồ sơ đã lọc (chỉ agent chính); assemble sẽ escape nó. */
   profile?: string
-  /** The rendered constraint block; undefined when there is no constraint. */
+  /** Khối ràng buộc đã render; undefined khi không có ràng buộc nào. */
   constraints?: string
-  /** The note naming the failed sources the user chose to run without. */
+  /** Ghi chú nêu tên các nguồn bị lỗi mà người dùng đã chọn chạy không cần. */
   unread?: string
-  /** bindLenient only: one line per source that failed (left out of the request), for /context. */
+  /** Chỉ bindLenient: mỗi nguồn bị lỗi một dòng (bị bỏ khỏi request), cho /context. */
   unreadable?: string[]
 }
 
@@ -52,7 +52,7 @@ interface Reads {
 
 async function readBoth(role: Role, reader: ConstraintReader | undefined): Promise<Reads> {
   const [profile, constraints] = await Promise.all([
-    // A sub-agent works for the main agent: it never gets the investor profile, so it is not read.
+    // Sub-agent làm việc cho agent chính: nó không bao giờ nhận hồ sơ nhà đầu tư, nên không đọc hồ sơ.
     role === "main" ? readProfile() : Promise.resolve<ProfileRead>({ state: "none" }),
     reader ? reader.read(role === "main" ? "main_agent" : "subagent") : Promise.resolve<ConstraintRead>({ state: "none" }),
   ])
@@ -74,13 +74,13 @@ function bound(reads: Reads, unread: BoundSource[]): Bound {
   return out
 }
 
-/** Reads both sources for a turn; throws TurnHeldError when a source failed and was not waived. */
+/** Đọc cả hai nguồn cho một lượt; ném TurnHeldError khi một nguồn lỗi và không được miễn (waive). */
 export async function bindTurn(input: { role: Role; constraints?: ConstraintReader; waive?: Waiver }): Promise<Bound> {
   const reads = await readBoth(input.role, input.constraints)
   const profile = profileFailure(reads.profile)
   const constraints = reads.constraints.state === "failed" ? reads.constraints.failure : undefined
   const waived = (input.waive?.profile || !profile) && (input.waive?.constraints || !constraints)
-  // Held: the message and the run-anyway button name every failed source, so one choice covers the turn.
+  // Bị giữ: thông báo và nút chạy-bất-chấp nêu tên mọi nguồn bị lỗi, nên một lựa chọn áp dụng cho cả lượt.
   if (!waived) {
     throw new TurnHeldError(
       { kind: "unreadable", ...(profile ? { profile } : {}), ...(constraints ? { constraints } : {}) },
@@ -94,8 +94,8 @@ export async function bindTurn(input: { role: Role; constraints?: ConstraintRead
 }
 
 /**
- * Compaction and /context: not an answer turn, and idle compaction runs while the user is away, so
- * nobody could answer a hold. A failed source is left out, never held.
+ * Compaction và /context: không phải lượt trả lời, và compaction lúc rảnh chạy khi người dùng vắng mặt, nên
+ * không ai có thể trả lời việc giữ lượt. Nguồn bị lỗi sẽ bị bỏ ra, không bao giờ giữ lượt.
  */
 export async function bindLenient(input: { role: Role; constraints?: ConstraintReader }): Promise<Bound> {
   const reads = await readBoth(input.role, input.constraints)
@@ -107,19 +107,19 @@ export async function bindLenient(input: { role: Role; constraints?: ConstraintR
   return out
 }
 
-/** What checkFits needs of a target: the model and its context size. */
+/** Những gì checkFits cần từ một đích: model và kích thước context của nó. */
 export interface FitTarget {
   model: string
   provider: { models: Record<string, { limit?: { context?: number; output?: number } } | undefined> }
 }
 
-/** Room kept for the answer: a model that can only just read the rules but not reply is no use. */
+/** Chỗ dành cho câu trả lời: một model chỉ vừa đủ đọc các quy tắc mà không trả lời được thì vô dụng. */
 const ANSWER_ROOM_TOKENS = 4096
 
 /**
- * Throws TurnHeldError("too-large") when the role's identity layer plus the whole constraint block plus
- * room to answer cannot fit the model. Only with at least one constraint and a known context size: the
- * message says "your constraints do not fit", which is only true then.
+ * Ném TurnHeldError("too-large") khi lớp định danh của vai trò cộng toàn bộ khối ràng buộc cộng
+ * chỗ để trả lời không vừa model. Chỉ khi có ít nhất một ràng buộc và biết kích thước context: thông
+ * báo nói "ràng buộc của bạn không vừa", điều chỉ đúng trong trường hợp đó.
  */
 export function checkFits(bound: Bound, role: Role, target: FitTarget, promptsDir?: string): void {
   if (!bound.constraints) return

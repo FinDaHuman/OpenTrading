@@ -23,7 +23,7 @@ async function tempDir(prefix: string) {
   return dir
 }
 
-/** Manager over a temp home with these global servers; the browser is a plain fetch that follows redirects. */
+/** Manager trên một thư mục home tạm với các server toàn cục này; trình duyệt là một fetch thuần đi theo các chuyển hướng. */
 async function managerWith(servers: Record<string, unknown>, home?: string) {
   home ??= await tempDir("ot-home-")
   const cwd = await tempDir("ot-cwd-")
@@ -46,7 +46,7 @@ async function managerWith(servers: Record<string, unknown>, home?: string) {
   return { home, cwd, registry, manager, opened }
 }
 
-/** Rejection message, or "(no error)"; Bun's `.rejects` is unreliable with some promises. */
+/** Thông điệp rejection, hoặc "(no error)"; `.rejects` của Bun không đáng tin với một số promise. */
 async function errorOf(promise: Promise<unknown>) {
   try {
     await promise
@@ -67,7 +67,7 @@ test("OAuth: needs-auth without registering, login via loopback, tokens reused, 
   await manager.start()
   expect(state(manager, "notion").state).toBe("needs-auth")
   expect(state(manager, "notion").error).toContain("opentrading mcp login notion")
-  // Background connects must not register clients with the provider.
+  // Các lần kết nối nền không được đăng ký client với provider.
   expect(remote.registrations.length).toBe(0)
 
   const urls: string[] = []
@@ -81,17 +81,17 @@ test("OAuth: needs-auth without registering, login via loopback, tokens reused, 
 
   const record = await readOAuth(home, oauthKey("notion", remote.url))
   expect(record?.tokens?.access_token).toBe("tok1")
-  // The registered redirect URI and the stored port must agree, so the next login reuses them.
+  // Redirect URI đã đăng ký và port đã lưu phải khớp nhau, để lần đăng nhập sau dùng lại chúng.
   expect(remote.registrations[0]!.redirect_uris[0]).toBe(`http://127.0.0.1:${record!.callbackPort}/callback`)
   if (process.platform !== "win32") expect(((await Bun.file(mcpAuthFile(home)).stat()).mode & 0o777).toString(8)).toBe("600")
 
-  // A fresh process reuses the stored token: no browser, no new registration.
+  // Một tiến trình mới dùng lại token đã lưu: không có trình duyệt, không đăng ký mới.
   const again = await managerWith({ notion: { type: "http", url: remote.url } }, home)
   await again.manager.start()
   expect(state(again.manager, "notion").state).toBe("connected")
   expect(again.opened.length).toBe(0)
 
-  // Server forgets the access token → 401 → refresh token → connected with a new token.
+  // Server quên access token → 401 → refresh token → kết nối với token mới.
   remote.validTokens.clear()
   await again.manager.restart("notion")
   expect(state(again.manager, "notion").state).toBe("connected")
@@ -175,7 +175,7 @@ test("nothing listening at the address: only Streamable HTTP is tried, never the
   }
   await manager.start()
   expect(state(manager, "down").state).toBe("failed")
-  // The first try and its two retries (retryDelaysMs [10, 10]), all over HTTP.
+  // Lần thử đầu và hai lần retry của nó (retryDelaysMs [10, 10]), tất cả qua HTTP.
   expect(kinds).toEqual(["StreamableHTTPClientTransport", "StreamableHTTPClientTransport", "StreamableHTTPClientTransport"])
 }, 20_000)
 
@@ -236,7 +236,7 @@ test("CLI: add, secret, list, remove", async () => {
   const run = (...argv: string[]) => runMcpCli(argv, { home, cwd, out: (l) => lines.push(l), err: (l) => lines.push(`ERR ${l}`) })
 
   expect(await run("add", "gh", "https://api.githubcopilot.com/mcp/", "-H", "Authorization: Bearer ${GITHUB_PAT}")).toBe(0)
-  expect(lines.join(" ")).not.toContain("Đang kết nối thử") // a missing secret skips the connect
+  expect(lines.join(" ")).not.toContain("Đang kết nối thử") // thiếu secret thì bỏ qua việc kết nối
   expect(lines.join("\n")).toContain("opentrading mcp secret set GITHUB_PAT")
   expect(await run("add", "gh", "https://x.test/mcp")).toBe(2)
   expect(lines.at(-1)).toContain("--force")
@@ -322,7 +322,7 @@ test("project servers: login refuses before approval, and /mcp shows which secre
 test("a dropped remote server is detected and reconnected when it comes back", async () => {
   const first = await startSseServer()
   const { manager } = await managerWith({ old: { type: "sse", url: first.url } })
-  // Reconnect slowly enough for the server to come back in between.
+  // Kết nối lại đủ chậm để server kịp quay lại giữa chừng.
   ;(manager as unknown as { opts: { reconnectDelaysMs: number[] } }).opts.reconnectDelaysMs = [300, 300, 300]
   await manager.start()
   expect(state(manager, "old").state).toBe("connected")
@@ -330,7 +330,7 @@ test("a dropped remote server is detected and reconnected when it comes back", a
   manager.onChange((all) => seen.push(all.find((s) => s.name === "old")!.state))
   await first.stop()
   for (let i = 0; i < 40 && !seen.includes("connecting"); i++) await Bun.sleep(50)
-  expect(seen).toContain("connecting") // the drop was noticed
+  expect(seen).toContain("connecting") // việc rớt kết nối đã được nhận ra
   const again = await startSseServer(first.port)
   cleanups.push(again.stop)
   for (let i = 0; i < 60 && state(manager, "old").state !== "connected"; i++) await Bun.sleep(100)
@@ -375,7 +375,7 @@ test("prompts, resources, images and lenient output schemas work end to end", as
   const text = await manager.getPrompt("data", "ticker_analysis", { ticker: "VCB", focus: "biên lãi" })
   expect(text).toBe("Phân tích VCB (trọng tâm: biên lãi)\n\n(the server's suggestion) Tôi sẽ dùng dữ liệu giá.")
 
-  // Resource tools appear because a server offers resources.
+  // Các tool resource xuất hiện vì server có cung cấp resource.
   const listed = (await registry.get("list_mcp_resources")!.execute({}, ctx)) as string
   expect(JSON.parse(listed)).toEqual([{ server: "data", uri: "ot://calendar", name: "calendar", description: "Lịch nghỉ lễ", mimeType: "text/plain" }])
   expect(await registry.get("read_mcp_resource")!.execute({ server: "data", uri: "ot://calendar" }, ctx)).toBe("02/09: nghỉ Quốc khánh")
@@ -395,7 +395,7 @@ test("a tool that breaks its own outputSchema still returns its content (no doub
   const { manager, registry } = await managerWith({ s: { url: remote.url } })
   await manager.start()
   expect(state(manager, "s").state).toBe("connected")
-  // The SDK's callTool would throw here after the tool already ran; we read the content.
+  // callTool của SDK sẽ throw ở đây sau khi tool đã chạy xong; chúng ta đọc nội dung.
   expect(await registry.get("mcp__s__price")!.execute({}, ctx)).toBe("giá 25.000")
 })
 
@@ -418,10 +418,10 @@ test("manager add / setEnabled / remove edit mcp.json and reload only what chang
   await manager.start()
   const firstTool = registry.get("mcp__first__echo")
 
-  // Like enabling a catalog entry that needs a token: secret saved, config merged, connected.
+  // Giống như bật một mục catalog cần token: secret được lưu, config được gộp, đã kết nối.
   await manager.add("second", { type: "http", url: b.url, headers: { Authorization: "Bearer ${OT_TEST_SECOND}" } }, { OT_TEST_SECOND: "tok" })
   expect(state(manager, "second").state).toBe("connected")
-  // The untouched server kept its connection (same registered tool object, not re-listed).
+  // Server không bị đụng tới vẫn giữ kết nối của nó (cùng object tool đã đăng ký, không liệt kê lại).
   expect(registry.get("mcp__first__echo")).toBe(firstTool)
   const file = JSON.parse(await readFile(path.join(home, "mcp.json"), "utf8"))
   expect(Object.keys(file.mcpServers)).toEqual(["first", "second"])
@@ -437,12 +437,12 @@ test("manager add / setEnabled / remove edit mcp.json and reload only what chang
   expect(manager.status().map((s) => s.name)).toEqual(["first"])
   expect(registry.get("mcp__second__echo")).toBeUndefined()
   expect(Object.keys(JSON.parse(await readFile(path.join(home, "mcp.json"), "utf8")).mcpServers)).toEqual(["first"])
-  // MCP tools carry what the approval prompt needs.
+  // Các tool MCP mang theo những gì prompt phê duyệt cần.
   expect(registry.get("mcp__first__screenshot")).toMatchObject({ readOnly: true, displayName: "first · screenshot" })
   expect(registry.get("mcp__first__echo")!.permissionScope).toMatch(/^global:first@[0-9a-f]{16}$/)
 })
 
-// --- Server restarts under load (Render free tier killing the instance mid-call) ---
+// --- Server khởi động lại khi đang tải (gói free của Render giết instance giữa lệnh gọi) ---
 
 const newStats = (): CallStats => ({ calls: 0, inFlight: 0, maxInFlight: 0, notes: 0 })
 
@@ -451,14 +451,14 @@ test("calls made while a dropped server restarts wait for it instead of failing 
   const { manager, registry } = await managerWith({ data: { type: "http", url: first.url } })
   await manager.start()
   expect(state(manager, "data").state).toBe("connected")
-  // A subagent holds this definition from before the drop.
+  // Một subagent giữ định nghĩa này từ trước khi rớt kết nối.
   const echo = registry.get("mcp__data__echo")!
   first.stop()
 
   const started = Date.now()
   const pending = echo.execute({ text: "vẫn chạy" }, ctx)
   await Bun.sleep(400)
-  // Tools stay registered while reconnecting: the model can still call them.
+  // Các tool vẫn được đăng ký trong khi kết nối lại: model vẫn có thể gọi chúng.
   expect(registry.get("mcp__data__echo")).toBeDefined()
   const again = startHttpServer({ port: first.port })
   cleanups.push(again.stop)
@@ -476,11 +476,11 @@ test("reconnect keeps trying past the old five-attempt budget", async () => {
   await manager.start()
   const states: string[] = []
   manager.onChange((all) => states.push(all.find((s) => s.name === "data")!.error ?? ""))
-  // Force the drop to be noticed: the dead connection fails the next call.
+  // Ép việc rớt kết nối được nhận ra: kết nối đã chết làm lệnh gọi tiếp theo thất bại.
   first.stop()
   void manager.toolsOf("data")[0]!.execute({ text: "x" }, ctx).catch(() => {})
-  // Wait for the attempts, not for a fixed time: each failed attempt also costs a refused
-  // connect (~100 ms on Windows), so 600 ms was only enough for about five.
+  // Chờ các lần thử, không chờ một khoảng thời gian cố định: mỗi lần thử thất bại còn tốn một lần
+  // kết nối bị từ chối (~100 ms trên Windows), nên 600 ms chỉ đủ cho khoảng năm lần.
   const pastBudget = () => states.some((e) => /thử lại lần ([6-9]|\d\d)/.test(e))
   for (let i = 0; i < 200 && !pastBudget(); i++) await Bun.sleep(50)
   expect(pastBudget()).toBe(true)
@@ -517,7 +517,7 @@ test("a read-only call is retried after a 502 page; a write call is not, and the
   expect(write.length).toBeLessThan(400)
   expect(remote.failCalls.count).toBe(0)
   expect(stats.notes).toBe(0)
-  // The connection itself is fine after a 502: the next write goes through.
+  // Bản thân kết nối vẫn ổn sau một lỗi 502: lần ghi tiếp theo đi qua được.
   const saved = await registry.get("mcp__data__note")!.execute({ text: "b" }, ctx)
   expect(typeof saved === "string" ? saved : saved.output).toContain("saved b")
 }, 20_000)
@@ -542,17 +542,17 @@ test("after three connection failures calls are refused without being sent, then
   const refused = await errorOf(slow())
   expect(refused).toContain("was not sent")
   expect(refused).toContain("state what is missing")
-  // The write path is refused too, and nothing reached the server.
+  // Đường ghi cũng bị từ chối, và không có gì tới được server.
   expect(await errorOf(Promise.resolve(registry.get("mcp__data__note")!.execute({ text: "a" }, ctx)))).toContain("was not sent")
   expect(remote.failCalls.count).toBe(7)
 
-  // A failed test opens it again.
+  // Một lần test thất bại sẽ mở nó lại.
   clock.now += 60_000
   expect(await errorOf(slow())).toContain("HTTP 502")
   expect(remote.failCalls.count).toBe(6)
   expect(await errorOf(slow())).toContain("was not sent")
 
-  // A test that succeeds closes it.
+  // Một lần test thành công sẽ đóng nó.
   remote.failCalls.count = 0
   clock.now += 60_000
   expect(await slow()).toBeDefined()
@@ -713,7 +713,7 @@ test("quota_exceeded is not retried, on a tool call or on initialize", async () 
   cleanups.push(blocked.stop)
   const second = await managerWith({ q: { type: "http", url: blocked.url } })
   await second.manager.start()
-  // One retry would have connected: the second initialize is not refused.
+  // Một lần retry lẽ ra đã kết nối được: lần initialize thứ hai không bị từ chối.
   expect(state(second.manager, "q").state).toBe("failed")
 }, 20_000)
 
@@ -744,7 +744,7 @@ test("parallel calls share one retry_after cooldown instead of each spending ret
   const started = Date.now()
   const first = slow.execute({ ms: 1 }, ctx)
   await Bun.sleep(150)
-  // The 429 has come back: this call waits out the same pause instead of going straight in.
+  // Lỗi 429 đã quay lại: lệnh gọi này chờ hết cùng khoảng tạm dừng thay vì đi thẳng vào.
   const later = await slow.execute({ ms: 1 }, ctx)
   expect(typeof later === "string" ? later : later.output).toContain("waited 1")
   expect(Date.now() - started).toBeGreaterThanOrEqual(900)
@@ -785,7 +785,7 @@ test("a host answering 502 to everything while it restarts: calls wait for one r
   remote.down.status = 502
   const calls = Array.from({ length: 3 }, () => slow.execute({ ms: 1 }, ctx))
   await Bun.sleep(800)
-  // Retries alone (20ms + 20ms) are long over: the calls are waiting on the reconnect.
+  // Chỉ riêng các lần retry (20ms + 20ms) đã qua từ lâu: các lệnh gọi đang chờ việc kết nối lại.
   expect(state(manager, "data").state).not.toBe("connected")
   remote.down.status = 0
   const results = await Promise.all(calls)

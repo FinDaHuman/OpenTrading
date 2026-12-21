@@ -59,7 +59,7 @@ describe("memory_read (Story 5)", () => {
     const { other, ids, read } = setup()
     other.writer.addLesson({ title: "Ngân hàng nhỏ", summary: "Rủi ro thanh khoản", appliesTo: [ids.banks] })
     const out = await read({ query: "dinh gia ngan hang" })
-    // "ngân" also matches lesson #3 ("giải ngân"): three hits, #7 first.
+    // "ngân" cũng khớp lesson #3 ("giải ngân"): ba kết quả, #7 đứng đầu.
     expect(out.split("\n")[0]).toBe("Bài học khớp «dinh gia ngan hang» (3 bài, xếp theo độ khớp):")
     expect(out.split("\n")[1]).toBe(LESSON_7_BLOCK.split("\n")[0])
   })
@@ -75,7 +75,7 @@ describe("memory_read (Story 5)", () => {
   test("no way of asking reaches a decision", async () => {
     const { read } = setup()
     for (const input of [{ subject: "HPG" }, { query: "Mua HPG" }, { query: "Biên gộp hồi phục" }, { query: DECISION_MARKER }]) {
-      // The words the model typed are echoed in «…»; what matters is that nothing comes from the decision.
+      // Các từ model đã gõ được lặp lại trong «…»; điều quan trọng là không có gì đến từ decision.
       const out = (await read(input)).replace(/«[^»]*»/g, "«…»")
       expect(out).not.toContain(DECISION_MARKER)
       expect(out).not.toContain("Mua HPG")
@@ -115,7 +115,7 @@ describe("memory_read (Story 5)", () => {
 })
 
 describe("what memory_read sent is tracked like an injected block", () => {
-  /** A turn in which the model calls memory_read: the turn's messages join the history the next recall gets. */
+  /** Một lượt trong đó model gọi memory_read: các tin nhắn của lượt nhập vào lịch sử mà lần recall tiếp theo nhận được. */
   async function turnWithRead(s: ReturnType<typeof setup>, query: string, input?: unknown) {
     const items = (await s.notebook.recall(query, { sessionId: "s1", history: s.history })).map((i) => i.text)
     const output = input === undefined ? "" : await s.read(input)

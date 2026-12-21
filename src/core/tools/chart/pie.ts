@@ -1,9 +1,9 @@
 import type { ChartRenderInput } from "./render"
 
 /**
- * Multi-slice pie as proportional bars: one row per slice, % of the total, sorted
- * desc. A text pie drawn as fake arcs would be unreadable in the TUI; equal-width
- * proportion bars keep the slice sizes legible (same style as kind=bar).
+ * Biểu đồ tròn nhiều phần dưới dạng thanh tỉ lệ: mỗi phần một hàng, % trên tổng, sắp xếp
+ * giảm dần. Một biểu đồ tròn bằng văn bản vẽ bằng cung giả sẽ không đọc được trong TUI; các thanh tỉ lệ
+ * cùng chiều rộng giữ cho kích thước các phần dễ đọc (cùng kiểu với kind=bar).
  */
 export function renderPie(input: ChartRenderInput): { subtitle: string; body: string } {
   const series = input.series ?? []

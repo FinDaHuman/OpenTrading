@@ -13,7 +13,7 @@ const fixtures = readdirSync(DIR).map(
     },
 )
 
-/** Every keyword at a schema position (keys inside `properties` maps are names, not keywords). */
+/** Mọi keyword tại một vị trí schema (các key bên trong map `properties` là tên, không phải keyword). */
 function keywords(node: unknown, acc = new Set<string>()): Set<string> {
   if (!node || typeof node !== "object" || Array.isArray(node)) return acc
   for (const [k, v] of Object.entries(node)) {
@@ -49,7 +49,7 @@ test("real server schemas: no property is ever lost, for both flavors", () => {
       for (const flavor of ["default", "gemini"] as const) {
         const id = `${fx.server}/${tool.name}/${flavor}`
         expect({ id, paths: propertyPaths(sanitizeSchema(tool.inputSchema, flavor)) }).toEqual({ id, paths: before })
-        // Compaction strips descriptions and defaults but must keep every shallow parameter.
+        // Việc nén bỏ đi description và default nhưng phải giữ mọi tham số ở mức nông.
         const compact = propertyPaths(sanitizeSchema(tool.inputSchema, flavor, 0))
         for (const p of before.filter((p) => p.split(/\.|\[\]/).length <= 3)) expect({ id, has: compact.includes(p) }).toEqual({ id, has: true })
         checked++
@@ -100,7 +100,7 @@ test("parameters named like keywords survive (pattern, title, description, defau
 })
 
 test("synthetic: $ref (incl. cycles) is inlined, const becomes enum, tuples and arrays get items", () => {
-  // Shape modelled on Notion/GitHub-style generated schemas (hand-written, not captured).
+  // Dạng mô phỏng theo các schema sinh tự động kiểu Notion/GitHub (viết tay, không phải thu thập).
   const schema = {
     $schema: "http://json-schema.org/draft-07/schema#",
     type: "object",
@@ -117,7 +117,7 @@ test("synthetic: $ref (incl. cycles) is inlined, const becomes enum, tuples and 
   }
   const out = sanitizeSchema(schema) as Record<string, any>
   expect(out.properties.parent).toEqual({ type: "object", properties: { page_id: { type: "string" } }, required: ["page_id"], description: "Trang cha" })
-  expect(out.properties.node.properties.child).toMatchObject({ type: "object" }) // the cycle stops here
+  expect(out.properties.node.properties.child).toMatchObject({ type: "object" }) // vòng lặp tham chiếu dừng ở đây
   expect(out.properties.kind).toEqual({ enum: ["page"], type: "string" })
   expect(out.properties.tags.items).toEqual({})
   expect(JSON.stringify(out)).not.toContain("$ref")
@@ -129,7 +129,7 @@ test("synthetic: $ref (incl. cycles) is inlined, const becomes enum, tuples and 
 })
 
 test("synthetic: a root union keeps every variant's parameters (as optional)", () => {
-  // "Give a path or a URL" — a common hand-written shape that OpenAI rejects at the root.
+  // "Give a path or a URL" — một dạng viết tay phổ biến mà OpenAI từ chối ở gốc.
   const schema = {
     type: "object",
     properties: { encoding: { type: "string" } },

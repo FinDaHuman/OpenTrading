@@ -25,11 +25,11 @@ import {
 } from "../../test/helpers/desk-eval"
 
 /**
- * Ultradesk eval for ADR 0006: each case is answered by today's default path (the main agent
- * with every tool, subagents included, on the question as typed) and by its playbook (the same
- * request as desk_run args), then an LLM judge scores both blind. Spends the user's quota — about 50 requests per case at the small size — and
- * is never run by the tests. Approvals: web_fetch domains are allowed once, anything else is
- * denied, so an unattended run never hangs (../eval/approvals.ts).
+ * Eval Ultradesk cho ADR 0006: mỗi ca được trả lời bởi đường mặc định hiện nay (agent chính
+ * với mọi tool, kể cả subagents, trên câu hỏi đúng như được gõ) và bởi playbook của nó (cùng
+ * request đó dưới dạng tham số desk_run), rồi một LLM judge chấm cả hai mà không biết nhánh nào. Tốn quota của người dùng — khoảng 50 request mỗi ca ở quy mô small — và
+ * không bao giờ được chạy bởi các test. Phê duyệt: các domain của web_fetch được cho phép một lần, mọi thứ khác bị
+ * từ chối, nên một lần chạy không người trông không bao giờ bị treo (../eval/approvals.ts).
  *
  * Cách chạy: bun scripts/dev/desk-eval.ts [--only 1,6,11] [--playbook sang-loc] [--size small]
  *            [--arm both|desk|single] [--judge provider/model] [--out file.json] [--yes]
@@ -68,13 +68,13 @@ const judgePick = arg("--judge")
 const judgeTarget = judgePick ? await resolveTarget({ provider: judgePick.split("/")[0], model: judgePick.split("/").slice(1).join("/") }) : session
 console.log(`${cases.length} ca · quy mô ${size} · nhánh ${armArg} · model phiên ${session.provider.id}/${session.model} · judge ${judgeTarget.provider.id}/${judgeTarget.model}`)
 console.log(`Dự kiến tối đa ~${projected} request (quota ngày của gói miễn phí thường là 500).`)
-// Never spends quota by accident: without --yes it only prints the plan above.
+// Không bao giờ vô tình tiêu quota: không có --yes thì chỉ in ra kế hoạch ở trên.
 if (!process.argv.includes("--yes")) {
   console.log("Chỉ in ước tính. Thêm --yes để chạy thật (tốn quota của bạn); thu hẹp bằng --only / --playbook.")
   process.exit(0)
 }
 
-// Headroom over the projection: retries and a long case would otherwise cut the last cases as "infrastructure".
+// Chừa dư so với dự kiến: nếu không, các lần retry và một ca dài sẽ cắt mất các ca cuối như lỗi "infrastructure".
 const maxRequests = Number(arg("--max-requests") ?? Math.ceil(projected * 1.2))
 const dailyCap = Number(arg("--daily-cap") ?? 500)
 if (!(maxRequests > 0) || !(dailyCap > 0)) {
@@ -97,7 +97,7 @@ await runtime.mcp.start()
 
 async function single(c: DeskEvalCase): Promise<ArmResult> {
   const started = Date.now()
-  // Subagents a skill spawns are part of the default path: their requests count too.
+  // Subagent mà một skill sinh ra là một phần của đường mặc định: request của chúng cũng được tính.
   const before = new Set(runtime.subagents.list().map((v) => v.id))
   let text = ""
   let requests = 0
@@ -132,12 +132,12 @@ async function desk(c: DeskEvalCase): Promise<ArmResult> {
 }
 
 async function judge(prompt: string) {
-  // No blind SDK retries: a daily-quota 429 must not be repeated.
+  // Không retry mù quáng ở SDK: một lỗi 429 do hết quota ngày không được phép lặp lại.
   const result = await generateText({ model: languageModel(judgeTarget.provider, judgeTarget.model, judgeTarget.apiKey), prompt, temperature: 0, maxRetries: 0 })
   return { text: result.text, requests: 1 }
 }
 
-// Each arm and the judge report the requests really sent (fetch), not steps or a fixed 1.
+// Mỗi nhánh và judge báo cáo số request thực sự đã gửi (đếm ở fetch), không phải số bước hay một số 1 cố định.
 const rows = await runDeskEval(
   cases,
   { single: (c) => meter.measure(() => single(c)), desk: (c) => meter.measure(() => desk(c)), judge: (p) => meter.measure(() => judge(p)), log: (line) => console.log(line) },

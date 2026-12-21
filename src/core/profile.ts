@@ -5,23 +5,23 @@ import { DEADLINE_MS, diskReason, errorCode, isPassingCode, ReadTimeout, timedRe
 import { dataDir } from "./paths"
 
 /**
- * INVESTOR.md — the user's own, human-written profile (HarnessPlan §4.3), the OpenTrading
- * counterpart of CLAUDE.md / AGENTS.md. Rides the static system prompt (cache-marked),
- * re-read per request so edits apply next turn. Kept separate from agent-written memory.
+ * INVESTOR.md — hồ sơ do chính người dùng tự viết (HarnessPlan §4.3), phiên bản OpenTrading
+ * tương ứng với CLAUDE.md / AGENTS.md. Đi kèm system prompt tĩnh (có đánh dấu cache),
+ * được đọc lại mỗi request nên chỉnh sửa có hiệu lực từ lượt sau. Tách biệt với bộ nhớ do agent viết.
  *
- * "No file" and "could not read the file" are different answers: a profile that failed to read
- * must never reach the model as "this user has no limits", so the turn is held instead (agent.ts).
- * The app writes this file only when /profile creates the template.
+ * "Không có file" và "không đọc được file" là hai câu trả lời khác nhau: một hồ sơ đọc thất bại
+ * không bao giờ được đến model dưới dạng "người dùng này không có giới hạn", nên lượt bị giữ lại thay thế (agent.ts).
+ * Ứng dụng chỉ ghi file này khi /profile tạo template.
  */
 export const profileFile = () => path.join(dataDir(), "INVESTOR.md")
 
 export type ProfileRead =
   | { state: "none" }
-  /** Filtered by profileForPrompt, not yet escaped. */
+  /** Đã lọc bởi profileForPrompt, chưa escape. */
   | { state: "loaded"; text: string }
   | { state: "failed"; file: string; reason: string }
 
-/** Test seam (spyOn): the one disk read. */
+/** Điểm nối cho test (spyOn): lần đọc đĩa duy nhất. */
 export const profileDisk = {
   readFile: (file: string): Promise<Uint8Array> => readFile(file),
 }
@@ -45,7 +45,7 @@ async function readOnce(file: string): Promise<ProfileRead> {
   }
   let text: string
   try {
-    // fatal: a file that is not UTF-8 is an error, not text with replacement characters. The BOM is dropped.
+    // fatal: một file không phải UTF-8 là lỗi, không phải văn bản với ký tự thay thế. BOM bị bỏ đi.
     text = new TextDecoder("utf-8", { fatal: true }).decode(bytes)
   } catch {
     throw new Undecodable()
@@ -66,7 +66,7 @@ export async function readProfile(
   }
 }
 
-/** The 9 example lines of the template shipped before examples moved into comments. Never edit. */
+/** 9 dòng ví dụ của template đã phát hành trước khi các ví dụ chuyển vào comment. Không bao giờ sửa. */
 export const OLD_TEMPLATE_EXAMPLES: readonly string[] = Object.freeze([
   "- Chân dung: (ví dụ: NĐT cá nhân, nghề chính không phải tài chính)",
   "- Khung thời gian nắm giữ: (ví dụ: 6–24 tháng, không lướt sóng)",
@@ -82,10 +82,10 @@ export const OLD_TEMPLATE_EXAMPLES: readonly string[] = Object.freeze([
 const HEADING = /^(#{1,6})\s/
 
 /**
- * What of INVESTOR.md goes to the model: comments out (an unclosed one runs to the end, as Markdown
- * previews show it), lines equal to an old template example out (an edited one is the user's and stays),
- * then headings left with nothing under them out: an empty "## Ràng buộc" could read as "no limits".
- * Undefined when only headings would be left.
+ * Phần nào của INVESTOR.md được gửi tới model: bỏ comment (comment chưa đóng kéo dài đến hết file, như cách
+ * bản xem trước Markdown hiển thị), bỏ các dòng trùng với ví dụ template cũ (dòng đã sửa là của người dùng và được giữ),
+ * rồi bỏ các heading không còn gì bên dưới: một "## Ràng buộc" trống có thể bị đọc là "không có giới hạn".
+ * Là undefined khi chỉ còn lại các heading.
  */
 export function profileForPrompt(raw: string): string | undefined {
   let text = raw.replace(/^﻿/, "").replace(/<!--[\s\S]*?-->/g, "")
@@ -94,7 +94,7 @@ export function profileForPrompt(raw: string): string | undefined {
   const examples = new Set(OLD_TEMPLATE_EXAMPLES)
   const lines = text.split(/\r?\n/).filter((line) => !examples.has(line.trim()))
 
-  // A heading stays when some content line comes before the next heading of the same or a higher level.
+  // Một heading được giữ khi có dòng nội dung nào đó đứng trước heading kế tiếp cùng cấp hoặc cấp cao hơn.
   const level = (line: string) => HEADING.exec(line)?.[1]!.length
   const keep = lines.map((line, i) => {
     const own = level(line)
@@ -108,7 +108,7 @@ export function profileForPrompt(raw: string): string | undefined {
   })
   if (!keep.some((k, i) => k && level(lines[i]!) === undefined)) return undefined
 
-  // Blank lines stay as separators; runs of them (left by what was dropped) shrink to one.
+  // Dòng trống được giữ làm phân cách; các dãy dòng trống (do phần bị bỏ để lại) thu lại còn một.
   return lines
     .flatMap((line, i) => (keep[i] ? [line] : line.trim() === "" ? [""] : []))
     .join("\n")
@@ -143,7 +143,7 @@ Ví dụ:
 -->
 `
 
-/** Create the template if missing. Returns the path and whether it was just created. */
+/** Tạo template nếu chưa có. Trả về đường dẫn và việc nó vừa được tạo hay không. */
 export async function ensureProfile(): Promise<{ file: string; created: boolean }> {
   const file = profileFile()
   if (existsSync(file)) return { file, created: false }

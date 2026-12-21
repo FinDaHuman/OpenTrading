@@ -1,9 +1,9 @@
-// Child process for memory-store-concurrency.test.ts and memory-notebook-*.test.ts.
-//   revise <file> <go> [waitMs]  open the store, print "ready", wait for the <go> file (at most waitMs,
-//                       default 15 s, then print "timeout" and exit), revise constraint #1 from
-//                       version 1, print "ok" or the error kind.
-//   hold <file> <ms>    take the write lock (BEGIN IMMEDIATE), print "held", keep it <ms>, commit.
-//   lock <file> <ms>    same, on any file, even a new empty one: BEGIN IMMEDIATE with no write.
+// Process con cho memory-store-concurrency.test.ts và memory-notebook-*.test.ts.
+//   revise <file> <go> [waitMs]  mở store, in "ready", chờ file <go> (tối đa waitMs,
+//                       mặc định 15 s, sau đó in "timeout" và thoát), sửa constraint #1 từ
+//                       version 1, in "ok" hoặc loại lỗi.
+//   hold <file> <ms>    lấy write lock (BEGIN IMMEDIATE), in "held", giữ nó <ms>, commit.
+//   lock <file> <ms>    tương tự, trên file bất kỳ, kể cả một file rỗng mới: BEGIN IMMEDIATE mà không ghi.
 import { Database } from "bun:sqlite"
 import { existsSync } from "node:fs"
 import { MemoryStoreError } from "../../../src/core/memory/store/errors"
@@ -14,7 +14,7 @@ const [mode, file, arg, waitArg] = process.argv.slice(2) as [string, string, str
 if (mode === "revise") {
   const store = openMemoryStore(file)
   console.log("ready")
-  // Bounded: a test that fails before writing <go> must not leave this process holding the store.
+  // Có giới hạn: một test thất bại trước khi ghi <go> không được để lại process này đang giữ store.
   const deadline = Date.now() + Number(waitArg ?? 15_000)
   while (!existsSync(arg) && Date.now() < deadline) await Bun.sleep(2)
   if (!existsSync(arg)) {

@@ -3,35 +3,35 @@ import { mkdir, open, readFile, rm, stat, utimes, type FileHandle } from "node:f
 import path from "node:path"
 
 /**
- * A lock on `file` shared by every OpenTrading process: `<file>.lock`, created exclusively
- * ("wx"), holding the owner's pid and a token unique to this hold. Two TUIs (or a TUI and a
- * headless run) that read-modify-write the same JSON file would otherwise each read the old
- * copy and overwrite the other's change; the atomic rename in writeJson only prevents a
- * half-written file, not a lost update.
+ * Một lock trên `file` dùng chung bởi mọi tiến trình OpenTrading: `<file>.lock`, được tạo độc quyền
+ * ("wx"), chứa pid của chủ sở hữu và một token duy nhất cho lần giữ này. Hai TUI (hoặc một TUI và một
+ * lần chạy headless) cùng read-modify-write một file JSON nếu không có lock sẽ mỗi bên đọc bản
+ * cũ và ghi đè thay đổi của bên kia; phép rename nguyên tử trong writeJson chỉ ngăn được một
+ * file ghi dở, không ngăn được một cập nhật bị mất.
  *
- * The owner touches the lock every `refreshMs` while it holds it. A lock is taken over when
- * its pid is gone, or when nobody touched it for `staleMs` (a reused pid, a machine that
- * slept): a slow owner that keeps refreshing is never taken over. Waiting longer than
- * `timeoutMs` is an error, never a silent overwrite.
+ * Chủ sở hữu chạm vào lock mỗi `refreshMs` trong lúc giữ nó. Một lock bị chiếm quyền khi
+ * pid của nó không còn, hoặc khi không ai chạm vào nó trong `staleMs` (pid bị tái sử dụng, máy
+ * đã ngủ): một chủ sở hữu chậm nhưng vẫn refresh thì không bao giờ bị chiếm quyền. Chờ lâu hơn
+ * `timeoutMs` là lỗi, không bao giờ là ghi đè ngầm.
  *
- * What is left: an owner that stops refreshing (a frozen process) can lose the lock while it
- * still runs. `HeldLock.assertHeld` lets it check right before it commits, so it fails
- * instead of overwriting; only the moment between that check and the commit stays open.
+ * Điều còn lại: một chủ sở hữu ngừng refresh (tiến trình bị treo) có thể mất lock trong khi nó
+ * vẫn đang chạy. `HeldLock.assertHeld` cho phép nó kiểm tra ngay trước khi commit, để nó thất bại
+ * thay vì ghi đè; chỉ còn khoảnh khắc giữa lần kiểm tra đó và commit là còn hở.
  *
- * On Windows a lock its owner is deleting stays in the directory for a moment, and opening it
- * then fails with EPERM (sometimes EACCES or EBUSY) instead of EEXIST. A real permission problem
- * gives the same codes, so on Windows both wait, and only one that outlasts `timeoutMs` is
- * reported as such. Elsewhere those codes are real errors and are thrown at once.
+ * Trên Windows, một lock mà chủ sở hữu đang xóa vẫn còn trong thư mục một lúc, và mở nó
+ * khi đó sẽ thất bại với EPERM (đôi khi EACCES hoặc EBUSY) thay vì EEXIST. Một vấn đề quyền truy cập thật
+ * cũng cho các mã giống vậy, nên trên Windows cả hai đều chờ, và chỉ trường hợp kéo dài quá `timeoutMs` mới
+ * được báo như vậy. Ở nơi khác các mã đó là lỗi thật và được ném ra ngay.
  */
 
 export interface HeldLock {
-  /** Throws when another process took the lock over since it was acquired. */
+  /** Ném lỗi khi một tiến trình khác đã chiếm lock kể từ lúc nó được lấy. */
   assertHeld(): Promise<void>
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-/** The holder's reads and the lock's content write, gathered so tests can make one fail (EBUSY) on any OS. */
+/** Các lần đọc của người giữ lock và lần ghi nội dung lock, gom lại để test có thể làm một cái thất bại (EBUSY) trên mọi OS. */
 export const lockFiles = {
   create: (lock: string) => open(lock, "wx"),
   read: (lock: string) => readFile(lock, "utf8"),
@@ -39,9 +39,9 @@ export const lockFiles = {
 }
 
 /**
- * Is the lock still this holder's? "unknown" when the file could not be read for another
- * reason than being gone (an antivirus scan or indexer holding it for a moment): that is no
- * proof another process took it over.
+ * Lock có còn là của người giữ này không? "unknown" khi không đọc được file vì một lý do khác
+ * ngoài việc nó đã mất (trình quét antivirus hoặc indexer giữ nó trong chốc lát): đó không phải
+ * bằng chứng là một tiến trình khác đã chiếm nó.
  */
 async function check(lock: string, token: string): Promise<"ours" | "lost" | "unknown"> {
   try {
@@ -51,7 +51,7 @@ async function check(lock: string, token: string): Promise<"ours" | "lost" | "un
   }
 }
 
-/** `check`, retried briefly while the answer is "unknown". */
+/** `check`, được retry trong thời gian ngắn khi câu trả lời là "unknown". */
 async function checkSettled(lock: string, token: string) {
   let state = await check(lock, token)
   for (let attempt = 0; state === "unknown" && attempt < 3; attempt++) {
@@ -68,14 +68,14 @@ function alive(pid: number) {
     process.kill(pid, 0)
     return true
   } catch (error) {
-    // EPERM: it exists, it is just not ours to signal.
+    // EPERM: tiến trình tồn tại, chỉ là mình không có quyền gửi signal cho nó.
     return (error as { code?: string }).code === "EPERM"
   }
 }
 
 /**
- * The lock's content and mtime when it is stale, so the takeover can check nobody replaced it
- * (content) or refreshed it (mtime) meanwhile.
+ * Nội dung và mtime của lock khi nó đã cũ (stale), để việc chiếm quyền có thể kiểm tra không ai đã thay thế nó
+ * (nội dung) hoặc refresh nó (mtime) trong lúc đó.
  */
 async function staleLock(lock: string, staleMs: number): Promise<{ text: string; mtimeMs: number } | undefined> {
   let text: string
@@ -83,13 +83,13 @@ async function staleLock(lock: string, staleMs: number): Promise<{ text: string;
   try {
     ;[text, { mtimeMs }] = await Promise.all([readFile(lock, "utf8"), stat(lock)])
   } catch {
-    return undefined // gone already: the next attempt creates it
+    return undefined // đã mất rồi: lần thử tiếp theo sẽ tạo nó
   }
-  // A live owner touches the lock every refreshMs, so this age means it stopped long ago.
+  // Chủ sở hữu còn sống chạm vào lock mỗi refreshMs, nên tuổi này nghĩa là nó đã ngừng từ lâu.
   if (Date.now() - mtimeMs > staleMs) return { text, mtimeMs }
-  // Read by regex: a lock written before tokens existed still parses.
+  // Đọc bằng regex: một lock được ghi trước khi có token vẫn parse được.
   const pid = Number(/"pid":(\d+)/.exec(text)?.[1])
-  // An empty file is a lock being written right now, not a dead one.
+  // File rỗng là một lock đang được ghi ngay lúc này, không phải lock đã chết.
   return pid && pid !== process.pid && !alive(pid) ? { text, mtimeMs } : undefined
 }
 
@@ -104,25 +104,25 @@ export async function withFileLock<T>(
 ): Promise<T> {
   const lock = `${file}.lock`
   const timeoutMs = opts.timeoutMs ?? 10_000
-  // Six refresh periods: a live owner is never this late, and a dead one whose pid was reused
-  // blocks writers no longer than before the refresh existed.
+  // Sáu chu kỳ refresh: một chủ sở hữu còn sống không bao giờ trễ đến vậy, và một chủ sở hữu đã chết có pid bị tái sử dụng
+  // chặn các bên ghi không lâu hơn so với trước khi có cơ chế refresh.
   const staleMs = opts.staleMs ?? 30_000
-  // Well within staleMs, also when a caller shortens it (refresh only touches the mtime).
+  // Nằm gọn trong staleMs, kể cả khi nơi gọi rút ngắn nó (refresh chỉ chạm vào mtime).
   const refreshMs = opts.refreshMs ?? Math.min(5_000, staleMs / 6)
   const token = randomUUID()
   const deadline = Date.now() + timeoutMs
   await mkdir(path.dirname(file), { recursive: true })
-  // The last refusal that was not "the lock exists": reported as is if the wait runs out.
+  // Lần từ chối gần nhất không phải "lock đã tồn tại": được báo nguyên trạng nếu hết thời gian chờ.
   let refused: unknown
   for (;;) {
-    // A takeover of a stale lock that failed in this attempt: reported if the wait runs out on it.
+    // Một lần chiếm quyền lock cũ đã thất bại trong lần thử này: được báo nếu hết thời gian chờ ở đó.
     let blocked: Error | undefined
     try {
       const handle = await lockFiles.create(lock)
       try {
         await lockFiles.write(handle, JSON.stringify({ pid: process.pid, at: Date.now(), token }))
       } catch (error) {
-        // An empty lock reads as "being written" to everyone else: remove it rather than block them.
+        // Một lock rỗng được mọi bên khác đọc là "đang được ghi": xóa nó đi thay vì chặn họ.
         try {
           await handle.close()
         } finally {
@@ -135,19 +135,19 @@ export async function withFileLock<T>(
     } catch (error) {
       const code = (error as { code?: string }).code
       if (!contended(code)) throw error
-      // Windows: a lock just removed while another process still has it open stays "delete
-      // pending" for a moment, and creating it again fails with EPERM/EACCES/EBUSY.
+      // Windows: một lock vừa bị xóa trong khi một tiến trình khác vẫn đang mở nó sẽ ở trạng thái "delete
+      // pending" một lúc, và tạo lại nó sẽ thất bại với EPERM/EACCES/EBUSY.
       refused = code === "EEXIST" ? undefined : error
     }
     const stale = refused === undefined ? await staleLock(lock, staleMs) : undefined
     if (stale !== undefined) {
-      // Only the dead owner's lock goes: one another process just created (other content) or a
-      // late owner just refreshed (newer mtime, read after the content) is left alone.
+      // Chỉ lock của chủ sở hữu đã chết mới bị xóa: lock mà một tiến trình khác vừa tạo (nội dung khác) hoặc
+      // một chủ sở hữu đến muộn vừa refresh (mtime mới hơn, đọc sau nội dung) thì được để yên.
       const now = await lockFiles.read(lock).catch(() => undefined)
       const touched = await stat(lock).then((s) => s.mtimeMs, () => undefined)
       if (now === stale.text && touched === stale.mtimeMs) {
-        // Losing the takeover to another process can fail here too (Bun on Windows: EFAULT): that
-        // attempt waits like any other, so the deadline below still ends the loop.
+        // Thua trong cuộc chiếm quyền với một tiến trình khác cũng có thể thất bại ở đây (Bun trên Windows: EFAULT): lần
+        // thử đó chờ như mọi lần khác, nên hạn chót bên dưới vẫn kết thúc vòng lặp.
         const removed = await rm(lock, { force: true }).then(
           () => true,
           (error: Error) => ((blocked = error), false),
@@ -172,7 +172,7 @@ export async function withFileLock<T>(
     refreshing = true
     try {
       const state = await check(lock, token)
-      // "unknown": skip this tick, the next one tries again.
+      // "unknown": bỏ qua nhịp này, nhịp tiếp theo sẽ thử lại.
       if (state === "lost") {
         lost = true
         clearInterval(timer)
@@ -184,7 +184,7 @@ export async function withFileLock<T>(
       refreshing = false
     }
   }, refreshMs)
-  // The refresh must not keep a process alive that is otherwise done.
+  // Việc refresh không được giữ cho một tiến trình còn sống khi nó đã xong mọi việc khác.
   timer.unref?.()
 
   const held: HeldLock = {
@@ -192,7 +192,7 @@ export async function withFileLock<T>(
       const state = lost ? "lost" : await checkSettled(lock, token)
       if (state === "ours") return
       if (state === "unknown") {
-        // Not proof of a takeover, but not proof of ownership either: refuse rather than overwrite.
+        // Không phải bằng chứng bị chiếm quyền, nhưng cũng không phải bằng chứng sở hữu: từ chối thay vì ghi đè.
         throw new Error(`Không ghi được ${file}: không đọc được khoá ${lock} để kiểm, thay đổi chưa được lưu. Thử lại.`)
       }
       lost = true
@@ -203,8 +203,8 @@ export async function withFileLock<T>(
     return await run(held)
   } finally {
     clearInterval(timer)
-    // Another process's lock (it took ours over) is left alone; one still unreadable after the
-    // retries is left too, and goes once it is no longer refreshed (staleMs).
+    // Lock của tiến trình khác (nó đã chiếm lock của mình) được để yên; lock vẫn không đọc được sau các
+    // lần retry cũng được để yên, và sẽ bị xóa khi không còn được refresh nữa (staleMs).
     if ((await checkSettled(lock, token)) === "ours") await rm(lock, { force: true })
   }
 }

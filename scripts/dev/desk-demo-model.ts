@@ -1,7 +1,7 @@
 /**
- * The scripted model behind scripts/dev/desk-demo.tsx: answers like a provider would, so the
- * real harness (desk_run, engine, subagents, cards) runs without an API key. Every request
- * that is not for the fake provider is refused. Numbers are random.
+ * Model được viết kịch bản đứng sau scripts/dev/desk-demo.tsx: trả lời giống như một provider, nhờ đó
+ * harness thật (desk_run, engine, subagents, các thẻ) chạy được mà không cần API key. Mọi request
+ * không gửi tới provider giả đều bị từ chối. Các con số là ngẫu nhiên.
  */
 
 export const FAKE_API = "https://demo.opentrading.invalid/v1"
@@ -37,7 +37,7 @@ type Schema = {
 const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]!
 const PHRASES = ["Biên gộp ổn định 4 quý", "Dòng tiền HĐKD dương", "Nợ vay giảm so với cùng kỳ", "Định giá dưới trung bình ngành", "Tăng trưởng LNST hai chữ số", "Phụ thuộc một mảng doanh thu"]
 
-/** A value that fits the JSON schema a structured agent must return (tra_ket_qua). */
+/** Một giá trị khớp JSON schema mà một agent có cấu trúc phải trả về (tra_ket_qua). */
 function fake(schema: Schema | undefined, key: string, ticker: string): unknown {
   if (!schema) return null
   if (schema.const !== undefined) return schema.const
@@ -73,7 +73,7 @@ let speed = 1
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms * speed))
 let calls = 0
 
-/** One streamed reply: text, or one tool call. */
+/** Một câu trả lời dạng stream: text, hoặc một tool call. */
 function sse(reply: { text?: string; tool?: { name: string; args: unknown } }) {
   const chunk = (delta: object, finish: string | null = null) =>
     `data: ${JSON.stringify({ id: "demo", object: "chat.completion.chunk", created: 1, model: MODEL, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
@@ -84,18 +84,18 @@ function sse(reply: { text?: string; tool?: { name: string; args: unknown } }) {
   return new Response(body + usage + "data: [DONE]\n\n", { headers: { "content-type": "text/event-stream" } })
 }
 
-/** The scripted model: the main agent starts sang-loc; desk agents call a tool, then answer. */
+/** Model theo kịch bản: agent chính khởi động sang-loc; các agent desk gọi một tool, rồi trả lời. */
 async function reply(request: { messages: Message[]; tools?: ToolDecl[] }) {
   const tools = new Map((request.tools ?? []).map((t) => [t.function.name, t.function]))
   const last = request.messages.at(-1)
   const firstUser = textOf(request.messages.find((m) => m.role === "user"))
-  // Subagents never get ask_user or desk_run (subagents/manager.ts EXCLUDED_TOOLS).
+  // Subagent không bao giờ nhận ask_user hay desk_run (EXCLUDED_TOOLS trong subagents/manager.ts).
   const isMain = tools.has("ask_user") || tools.has("desk_run")
   if (isMain) {
     await sleep(600)
     const notice = textOf(last)
     if (notice.includes("</thong_bao_desk>")) {
-      // What the run returned, as a real model would present it (JSON-escaped in the content parts).
+      // Kết quả lần chạy trả về, trình bày như một model thật sẽ làm (được escape JSON trong các phần content).
       const raw = /<ket_qua>([\s\S]*?)<\/ket_qua>/.exec(notice.replace(/\\n/g, "\n").replace(/\\"/g, '"'))?.[1]?.trim() ?? ""
       return { text: `**Kết quả run ultradesk** (model giả: số liệu ngẫu nhiên, chỉ để xem giao diện)\n\n${raw.slice(0, 4000)}\n\nXem từng agent trong /desk.` }
     }
@@ -105,7 +105,7 @@ async function reply(request: { messages: Message[]; tools?: ToolDecl[] }) {
     const tickers = asked.length >= 2 ? asked : TICKERS.slice(0, 6)
     return { tool: { name: "desk_run", args: { sang_loc: { tickers, tieu_chi: "ROE cao, nợ thấp (demo)" } } } }
   }
-  // A desk agent: a few seconds of "work" so the card has something to show.
+  // Một agent desk: vài giây "làm việc" để thẻ có thứ để hiển thị.
   await sleep(2500 + Math.random() * 5000)
   const ticker = TICKERS.find((t) => new RegExp(`\\b${t}\\b`).test(firstUser)) ?? "FPT"
   const usedTool = request.messages.some((m) => m.role === "tool")
@@ -116,8 +116,8 @@ async function reply(request: { messages: Message[]; tools?: ToolDecl[] }) {
 }
 
 /**
- * Replace fetch: the fake provider answers, everything else is refused. `speed` scales the
- * agents' pauses (1 = a few seconds each, as a demo; tests use less).
+ * Thay thế fetch: provider giả trả lời, mọi thứ khác bị từ chối. `speed` co giãn thời gian
+ * tạm dừng của các agent (1 = mỗi lần vài giây, như một bản demo; các test dùng ít hơn).
  */
 export function installFakeModel(opts: { speed?: number } = {}) {
   speed = opts.speed ?? 1
@@ -127,12 +127,12 @@ export function installFakeModel(opts: { speed?: number } = {}) {
   if (url.startsWith(FAKE_API) && url.endsWith("/chat/completions")) {
     const request = JSON.parse(String(init?.body)) as { messages: Message[]; tools?: ToolDecl[]; stream?: boolean }
     if (!request.stream) {
-      // Side requests (session title): one short line.
+      // Request phụ (tiêu đề session): một dòng ngắn.
       return Response.json({ id: "demo", object: "chat.completion", created: 1, model: MODEL, choices: [{ index: 0, message: { role: "assistant", content: "Demo ultradesk" }, finish_reason: "stop" }] })
     }
     return sse(await reply(request))
   }
-    // Nothing else leaves this process.
+    // Không có gì khác được rời khỏi process này.
     throw new Error(`desk-demo chặn mạng: ${url}`)
   }) as typeof fetch
 }

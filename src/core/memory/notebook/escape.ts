@@ -1,27 +1,27 @@
 /**
- * Stored memory text is the user's, but it may hold anything pasted from elsewhere: a closing tag that
- * would end the prompt section it sits in, or a line that looks like a memory label. Every piece of it
- * goes through here before it reaches a prompt or a tool result.
+ * Văn bản memory được lưu là của người dùng, nhưng nó có thể chứa bất cứ thứ gì được dán từ nơi khác: một thẻ đóng
+ * có thể kết thúc phần prompt chứa nó, hoặc một dòng trông giống một nhãn memory. Mọi mảnh của nó
+ * đều đi qua đây trước khi tới một prompt hoặc một tool result.
  *
- * Two rules make that safe:
- * - `&`, `<`, `>` become entities, so no tag can open or close (the model reads "P/E &lt; 15" fine);
- * - stored text never starts a line. A one-line field folds its line breaks into spaces and always sits
- *   after the provider's own words; multi-line content follows a fixed prefix on its first line and two
- *   spaces on every other line. The core prints recalled items after "- ", so the column a real label
- *   starts at is not something to rely on: the prefix is.
+ * Hai quy tắc làm cho việc đó an toàn:
+ * - `&`, `<`, `>` trở thành entity, nên không thẻ nào có thể mở hay đóng (model vẫn đọc "P/E &lt; 15" bình thường);
+ * - văn bản được lưu không bao giờ bắt đầu một dòng. Một trường một dòng gộp các dấu xuống dòng thành khoảng trắng và luôn nằm
+ *   sau chữ của chính provider; nội dung nhiều dòng theo sau một tiền tố cố định ở dòng đầu và hai
+ *   khoảng trắng ở mọi dòng khác. Core in các mục được gợi lại sau "- ", nên cột mà một nhãn thật
+ *   bắt đầu không phải thứ để dựa vào: tiền tố mới là thứ để dựa vào.
  */
 
-// Every character a model may read as a new line, not only \n.
+// Mọi ký tự mà một model có thể đọc như một dòng mới, không chỉ \n.
 const LINE_BREAK = /\r\n|[\r\n\u000b\u000c\u0085\u2028\u2029]/g
 
 const entities = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-/** A name, a title, an alias: one line, placed after fixed words. */
+/** Một tên, một tiêu đề, một bí danh: một dòng, đặt sau các chữ cố định. */
 export function escapeMemoryLine(text: string): string {
   return entities(text).replace(LINE_BREAK, " ")
 }
 
-/** Multi-line content after `prefix` (a field label such as "Luận điểm: "); later lines are indented. */
+/** Nội dung nhiều dòng sau `prefix` (một nhãn trường như "Luận điểm: "); các dòng sau được thụt lề. */
 export function escapeMemoryText(prefix: string, text: string): string {
   if (!prefix) throw new Error("Stored memory text must follow a prefix")
   return prefix + entities(text).replace(LINE_BREAK, "\n  ")

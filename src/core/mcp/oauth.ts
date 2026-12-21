@@ -5,17 +5,17 @@ import type { OAuthConfig } from "./config"
 import { type OAuthRecord, oauthKey, readOAuth, writeOAuth } from "./secrets"
 
 /**
- * OAuth for remote MCP servers (Notion, Linear, Sentry, Atlassian…). The SDK does the
- * protocol — RFC 9728/8414 discovery, dynamic client registration, PKCE, refresh — and
- * calls back into this provider for storage and for "send the user to this URL".
+ * OAuth cho các MCP server từ xa (Notion, Linear, Sentry, Atlassian…). SDK lo phần
+ * giao thức — discovery RFC 9728/8414, đăng ký client động, PKCE, refresh — và
+ * gọi ngược vào provider này để lưu trữ và để "đưa người dùng tới URL này".
  *
- * Two modes:
- * - `background` (normal connects and tool calls): uses stored client + tokens and may
- *   refresh them, but never registers a client or opens a browser — it throws
- *   NeedsAuthError instead, and the server shows as "cần đăng nhập".
- * - `login` (user ran /mcp → đăng nhập or `opentrading mcp login`): may register and
- *   redirect; nothing is written until `commit()`, so an abandoned login leaves the old
- *   credentials intact.
+ * Hai chế độ:
+ * - `background` (kết nối và tool call thông thường): dùng client + token đã lưu và có thể
+ *   refresh chúng, nhưng không bao giờ đăng ký client hay mở trình duyệt — thay vào đó nó ném
+ *   NeedsAuthError, và server hiển thị là "cần đăng nhập".
+ * - `login` (người dùng chạy /mcp → đăng nhập hoặc `opentrading mcp login`): có thể đăng ký và
+ *   chuyển hướng; không ghi gì cho đến `commit()`, nên một lần đăng nhập bị bỏ dở giữ nguyên
+ *   thông tin xác thực cũ.
  */
 export class NeedsAuthError extends Error {
   constructor(server: string) {
@@ -30,9 +30,9 @@ export interface ProviderOptions {
   url: string
   config?: Exclude<OAuthConfig, false>
   mode: "background" | "login"
-  /** Login mode: the port the local callback server actually listens on. */
+  /** Chế độ login: cổng mà callback server cục bộ thực sự lắng nghe. */
   callbackPort?: number
-  /** Login mode: called with the authorization URL the user must open. */
+  /** Chế độ login: được gọi với URL ủy quyền mà người dùng phải mở. */
   onRedirect?: (url: URL) => void
 }
 
@@ -67,19 +67,19 @@ export class McpOAuthProvider implements OAuthClientProvider {
     if (this.opts.mode === "background") await writeOAuth(this.opts.home, this.key, record)
   }
 
-  /** Login mode: persist what the flow produced. */
+  /** Chế độ login: lưu lại những gì luồng xác thực tạo ra. */
   async commit() {
     if (this.record) await writeOAuth(this.opts.home, this.key, this.record)
   }
 
-  /** Port the stored client was registered with, if any — login reuses it so the redirect URI matches. */
+  /** Cổng mà client đã lưu được đăng ký cùng, nếu có — login dùng lại nó để redirect URI khớp. */
   async storedCallbackPort() {
     return (await this.load())?.callbackPort
   }
 
   get redirectUrl() {
-    // Always set: the SDK treats a missing redirect URL as a non-interactive
-    // (client_credentials) flow, which is not what any of these servers expect.
+    // Luôn đặt: SDK coi việc thiếu redirect URL là một luồng không tương tác
+    // (client_credentials), điều mà không server nào trong số này mong đợi.
     const port = this.opts.callbackPort ?? this.record?.callbackPort
     return port ? redirectUrlFor(port) : PLACEHOLDER_REDIRECT
   }
@@ -100,7 +100,7 @@ export class McpOAuthProvider implements OAuthClientProvider {
     return this.stateValue
   }
 
-  /** The state sent with the authorization request, for the callback to check. */
+  /** State gửi kèm request ủy quyền, để callback kiểm tra. */
   get expectedState() {
     return this.stateValue
   }
@@ -111,8 +111,8 @@ export class McpOAuthProvider implements OAuthClientProvider {
     const record = await this.load()
     const info = record?.clientInfo
     if (mode === "login") {
-      // A dynamically registered client is bound to its redirect URI: if we could not get
-      // the same port back, register a new client instead of failing at the redirect.
+      // Client đăng ký động bị gắn với redirect URI của nó: nếu không lấy lại được
+      // đúng cổng cũ, đăng ký client mới thay vì thất bại ở bước redirect.
       if (info && record?.callbackPort !== this.opts.callbackPort) return undefined
       return info
     }
@@ -177,7 +177,7 @@ export class McpOAuthProvider implements OAuthClientProvider {
   }
 }
 
-/** Stored OAuth state of a server, for /mcp and `mcp list`. */
+/** State OAuth đã lưu của một server, cho /mcp và `mcp list`. */
 export async function oauthStatus(home: string, name: string, url: string) {
   const record = await readOAuth(home, oauthKey(name, url))
   if (!record?.tokens) return "none" as const
@@ -195,16 +195,16 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 export interface CallbackServer {
   port: number
   redirectUrl: string
-  /** Resolves with the authorization code once the browser comes back with the right state. */
+  /** Resolve với mã ủy quyền khi trình duyệt quay lại với đúng state. */
   waitForCode(expectedState: () => string | undefined, timeoutMs: number, signal?: AbortSignal): Promise<string>
   stop(): void
 }
 
 /**
- * Loopback HTTP server for the OAuth redirect. Listens on 127.0.0.1 only. Tries `port`
- * first (the one the stored client was registered with); if that is taken, falls back to
- * an OS-assigned port and the provider registers a new client — unless `strict` (the
- * port was configured for a pre-registered client), which fails instead.
+ * HTTP server loopback cho redirect OAuth. Chỉ lắng nghe trên 127.0.0.1. Thử `port`
+ * trước (cổng mà client đã lưu được đăng ký cùng); nếu cổng đó đã bị chiếm, fallback sang
+ * một cổng do hệ điều hành cấp và provider đăng ký client mới — trừ khi `strict` (cổng
+ * được cấu hình cho một client đăng ký sẵn), khi đó sẽ báo lỗi.
  */
 export function startCallbackServer(port?: number, strict = false): CallbackServer {
   let deliver: ((result: { code?: string; error?: string; state?: string }) => void) | undefined
@@ -229,8 +229,8 @@ export function startCallbackServer(port?: number, strict = false): CallbackServ
   try {
     server = Bun.serve({ hostname: "127.0.0.1", port: port ?? 0, fetch })
   } catch (error) {
-    // A configured port belongs to a pre-registered client: another port would not match
-    // its redirect URI, so say so instead of failing later at the provider.
+    // Cổng được cấu hình thuộc về một client đăng ký sẵn: cổng khác sẽ không khớp
+    // redirect URI của nó, nên báo luôn thay vì thất bại muộn hơn ở provider.
     if (strict) throw new Error(`Cổng callback ${port} đang bận (cấu hình "oauth.callbackPort"). Đóng chương trình đang dùng cổng đó rồi thử lại.`)
     server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch })
   }
@@ -253,7 +253,7 @@ export function startCallbackServer(port?: number, strict = false): CallbackServ
         }
         deliver = (result) => {
           if (result.error) return finish(new Error(`Nhà cung cấp OAuth từ chối: ${result.error}`))
-          // CSRF guard: the browser must come back with the state we sent.
+          // Chống CSRF: trình duyệt phải quay lại với đúng state mà ta đã gửi.
           if (!result.state || result.state !== expectedState()) return finish(new Error("Sai tham số state trong callback OAuth."))
           if (!result.code) return finish(new Error("Callback OAuth thiếu mã xác thực."))
           finish(undefined, result.code)
@@ -267,9 +267,9 @@ export function startCallbackServer(port?: number, strict = false): CallbackServ
 }
 
 /**
- * Open a URL in the default browser without going through a shell: `cmd /c start` would
- * cut the URL at the first `&`, and every authorization URL has several.
- * Returns false when nothing could be launched; callers always show the URL as well.
+ * Mở một URL trong trình duyệt mặc định mà không đi qua shell: `cmd /c start` sẽ
+ * cắt URL tại dấu `&` đầu tiên, và URL ủy quyền nào cũng có vài dấu như vậy.
+ * Trả về false khi không khởi chạy được gì; nơi gọi luôn hiển thị URL kèm theo.
  */
 export function openBrowser(url: string): boolean {
   if (process.env.OPENTRADING_NO_BROWSER) return false

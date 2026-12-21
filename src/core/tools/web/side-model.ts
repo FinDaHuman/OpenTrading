@@ -10,9 +10,9 @@ import { classifyFailure } from "../../retry"
 import { vnDay } from "../net-dates"
 
 /**
- * Side model calls for the web tools, the way Claude Code runs its WebSearch: a separate
- * request whose only tool is the provider's own search, never mixed into the main turn
- * (Gemini before 3 drops every function tool when a provider tool is present).
+ * Các lời gọi side model cho các tool web, theo cách Claude Code chạy WebSearch của nó: một
+ * request riêng mà tool duy nhất là tìm kiếm riêng của provider, không bao giờ trộn vào lượt chính
+ * (Gemini trước bản 3 bỏ mọi function tool khi có mặt một provider tool).
  */
 
 export interface SearchSource {
@@ -26,7 +26,7 @@ export interface NativeSearch {
   sources: SearchSource[]
 }
 
-/** The last web side-model call and how long it took, timeouts included: /config hints at a faster model (#388). */
+/** Lời gọi side model web gần nhất và thời gian nó chạy, kể cả timeout: /config gợi ý một model nhanh hơn (#388). */
 export let lastWebModelCall: { provider: string; model: string; durationMs: number } | undefined
 
 export async function measureWebModelCall<T>(target: Pick<Target, "provider" | "model">, run: () => Promise<T>, now = Date.now): Promise<T> {
@@ -38,7 +38,7 @@ export async function measureWebModelCall<T>(target: Pick<Target, "provider" | "
   }
 }
 
-/** The configured `webModel`, else the session's model. Undefined when nothing is set up. */
+/** `webModel` đã cấu hình, nếu không thì model của session. Là undefined khi chưa thiết lập gì. */
 export async function webTarget(): Promise<Target | undefined> {
   const config = await loadConfig()
   try {
@@ -48,7 +48,7 @@ export async function webTarget(): Promise<Target | undefined> {
   }
 }
 
-/** Provider packages type their tools against their own copy of the SDK types. */
+/** Các package provider khai báo kiểu cho tool của chúng dựa trên bản sao kiểu SDK riêng của chúng. */
 const asTools = (tools: Record<string, unknown>) => tools as unknown as ToolSet
 
 const VN = { type: "approximate" as const, country: "VN", city: "Ho Chi Minh City", timezone: "Asia/Ho_Chi_Minh" }
@@ -59,21 +59,21 @@ export interface NativeOptions {
 }
 
 /**
- * A model + its provider's search tool, or undefined when the provider has none we can use
- * (or cannot honour the domain filter asked for — the caller then picks a backend that can).
+ * Một model + tool tìm kiếm của provider của nó, hoặc undefined khi provider không có tool nào ta dùng được
+ * (hoặc không thể tuân theo bộ lọc domain được yêu cầu — khi đó nơi gọi chọn một backend làm được).
  */
 export function nativeSearchSetup(target: Target, opts: NativeOptions): { backend: string; model: LanguageModel; tools: ToolSet } | undefined {
   const { npm, baseURL } = sdkOf(target.provider, target.model)
-  // Counted like every model request, and gateways (OpenCode, OpenRouter) get their headers here too.
+  // Được đếm như mọi request tới model, và các gateway (OpenCode, OpenRouter) cũng nhận header của chúng ở đây.
   const fetch = requestFetch(target.provider.id, target.model, baseURL, undefined, npm)
-  // Gemini grounding has no domain filter: the caller puts `site:` operators in the query
-  // and filters the sources afterwards.
+  // Gemini grounding không có bộ lọc domain: nơi gọi đặt các toán tử `site:` vào truy vấn
+  // và lọc các nguồn sau đó.
   if (npm === "@ai-sdk/google") {
     const google = createGoogleGenerativeAI({ apiKey: target.apiKey, fetch, ...(baseURL ? { baseURL } : {}) })
     return { backend: "gemini-grounding", model: google(target.model), tools: asTools({ google_search: google.tools.googleSearch({}) }) }
   }
-  // Claude on OpenRouter's Messages API (providers.ts wireOf) has no native search here, as before 0.6.0: the
-  // caller uses another backend.
+  // Claude trên Messages API của OpenRouter (providers.ts wireOf) không có tìm kiếm native ở đây, như trước 0.6.0: nơi
+  // gọi dùng một backend khác.
   if (npm === "@ai-sdk/anthropic" && !isOpenRouterHost(baseURL)) {
     const anthropic = createAnthropic({ apiKey: target.apiKey, fetch, ...(baseURL ? { baseURL } : {}) })
     const domains = opts.allowed?.length ? { allowedDomains: opts.allowed } : opts.blocked?.length ? { blockedDomains: opts.blocked } : {}
@@ -83,8 +83,8 @@ export function nativeSearchSetup(target: Target, opts: NativeOptions): { backen
       tools: asTools({ web_search: anthropic.tools.webSearch_20250305({ maxUses: 5, userLocation: VN, ...domains }) }),
     }
   }
-  // OpenAI's search needs the Responses API, which third parties behind a baseURL lack;
-  // it filters allowed domains only.
+  // Tìm kiếm của OpenAI cần Responses API, thứ mà các bên thứ ba đứng sau một baseURL không có;
+  // nó chỉ lọc theo các domain được cho phép.
   if (npm === "@ai-sdk/openai" && !baseURL && !opts.blocked?.length) {
     const openai = createOpenAI({ apiKey: target.apiKey, fetch })
     return {
@@ -102,7 +102,7 @@ export function nativeSearchSetup(target: Target, opts: NativeOptions): { backen
   return undefined
 }
 
-/** Run the provider's search once; throws when the model or provider refuses it. */
+/** Chạy tìm kiếm của provider một lần; throw khi model hoặc provider từ chối. */
 export async function nativeSearch(query: string, target: Target, opts: NativeOptions, signal: AbortSignal): Promise<NativeSearch | undefined> {
   const setup = nativeSearchSetup(target, opts)
   if (!setup) return undefined
@@ -113,10 +113,10 @@ export async function nativeSearch(query: string, target: Target, opts: NativeOp
     instructions: `You run web searches for a Vietnamese stock research assistant. Today is ${today}. Search, then briefly summarize the most relevant results: keep figures, dates and tickers exactly as written, and give the source of each point. Quote in the language of the source.`,
     prompt: `Search the web for: ${query}`,
     abortSignal: signal,
-    // A side request: retries would spend the user's quota (3 requests per search on a 429).
+    // Một request phụ: retry sẽ tiêu tốn quota của người dùng (3 request cho mỗi lần tìm kiếm khi gặp 429).
     maxRetries: 0,
-    // Least reasoning, with room for it (effort.ts sideRequest): Gemini 3 thinks at high by
-    // default, and its thoughts would otherwise eat the summary's 1500 tokens.
+    // Suy luận ít nhất, nhưng vẫn chừa chỗ cho nó (effort.ts sideRequest): Gemini 3 mặc định suy nghĩ ở mức high,
+    // và nếu không thì phần suy nghĩ sẽ ăn hết 1500 token của bản tóm tắt.
     ...sideRequest(target, 1500),
   }))
   const sources: SearchSource[] = []
@@ -127,13 +127,13 @@ export async function nativeSearch(query: string, target: Target, opts: NativeOp
 }
 
 /**
- * Claude Code's WebFetch step 2: a model reads the page and answers `prompt`, with its
- * quoting rules. Figures, dates and tickers must come through unchanged.
+ * Bước 2 của WebFetch trong Claude Code: một model đọc trang và trả lời `prompt`, theo các
+ * quy tắc trích dẫn của nó. Số liệu, ngày tháng và mã chứng khoán phải được giữ nguyên.
  */
 /**
- * The side model's answer and how it ended (stop, length…); runFetch decides what an empty or cut one means.
- * `rawFinishReason` is the provider's own word: one `content-filter` covers Gemini's RECITATION, SAFETY,
- * SPII, BLOCKLIST and PROHIBITED_CONTENT, and a refusal over quoted text is told from a safety block only by it.
+ * Câu trả lời của side model và cách nó kết thúc (stop, length…); runFetch quyết định một câu trả lời rỗng hoặc bị cắt có nghĩa là gì.
+ * `rawFinishReason` là từ ngữ riêng của provider: một `content-filter` bao gồm RECITATION, SAFETY,
+ * SPII, BLOCKLIST và PROHIBITED_CONTENT của Gemini, và chỉ nhờ nó mới phân biệt được việc từ chối do trích dẫn văn bản với việc chặn vì an toàn.
  */
 export type Extracted = { text: string; finishReason?: string; rawFinishReason?: string }
 
@@ -142,7 +142,7 @@ export async function extractWithModel(content: string, prompt: string, url: str
     model: languageModel(target.provider, target.model, target.apiKey, { routing: target.routing }),
     abortSignal: signal,
     maxRetries: 0,
-    // Least reasoning, with room for it (effort.ts sideRequest): the answer keeps its 2000 tokens.
+    // Suy luận ít nhất, nhưng vẫn chừa chỗ cho nó (effort.ts sideRequest): câu trả lời giữ được 2000 token của nó.
     ...sideRequest(target, 2000),
     prompt: [
       `Content of the page ${url}:`,
@@ -162,8 +162,8 @@ export async function extractWithModel(content: string, prompt: string, url: str
 }
 
 /**
- * A quota error as the model reads it inside a web tool's result (describeError is the user's
- * Vietnamese line for the interface).
+ * Lỗi quota theo cách model đọc nó bên trong kết quả của một tool web (describeError là dòng tiếng Việt
+ * cho người dùng trên giao diện).
  */
 export function quotaText(error: unknown): string {
   const failure = classifyFailure(error)
@@ -172,25 +172,25 @@ export function quotaText(error: unknown): string {
   return "The side model quota is exhausted or rate-limited (429)."
 }
 
-/** A 429 / exhausted quota (daily or per-minute), by the same classifier as the turn's retries. */
+/** Lỗi 429 / hết quota (theo ngày hoặc theo phút), dùng cùng bộ phân loại như các lần retry của lượt. */
 export function isQuotaError(error: unknown): boolean {
   const kind = classifyFailure(error).kind
   return kind === "daily-quota" || kind === "rate-limit"
 }
 
-/** How long a model whose search hit its quota is skipped (the fallbacks run at once). */
+/** Thời gian bỏ qua một model mà tìm kiếm của nó chạm quota (các fallback chạy ngay lập tức). */
 export const NATIVE_PAUSE_MS = 10 * 60_000
-/** Why a model's search is skipped, and until when: the message must name the real reason (#343). */
+/** Vì sao tìm kiếm của một model bị bỏ qua, và đến khi nào: thông điệp phải nêu đúng lý do thật (#343). */
 interface NativePause {
   reason: "quota" | "not-in-plan"
   until: number
 }
 const nativePaused = new Map<string, NativePause>()
 
-/** Said once when grounding is not in the key's plan (notInPlan). */
+/** Được báo một lần khi grounding không có trong gói của key (notInPlan). */
 export const NOT_IN_PLAN_NOTE = "Google Search grounding is not in this key's free Gemini 3 plan; other sources serve until the quota day ends."
 
-/** Tests only. */
+/** Chỉ dùng cho test. */
 export function resetNativePause() {
   nativePaused.clear()
 }
@@ -198,9 +198,9 @@ export function resetNativePause() {
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" })
 
 /**
- * Run the provider's search for `key` (provider/model) unless its quota ran out a moment
- * ago: then fail fast so web_search goes straight to its fallbacks, instead of spending the
- * quota again and waiting on every search.
+ * Chạy tìm kiếm của provider cho `key` (provider/model) trừ khi quota của nó vừa hết cách đây
+ * ít lâu: khi đó báo lỗi ngay để web_search chuyển thẳng sang các fallback, thay vì tiêu tốn
+ * quota lần nữa và phải chờ ở mỗi lần tìm kiếm.
  */
 export async function guardedNative<T>(key: string, run: () => Promise<T>, now: () => number = Date.now): Promise<T> {
   const pause = nativePaused.get(key)
@@ -214,7 +214,7 @@ export async function guardedNative<T>(key: string, run: () => Promise<T>, now: 
     if (!isQuotaError(error)) throw error
     if (notInPlan(error)) {
       nativePaused.set(key, { reason: "not-in-plan", until: nextPacificMidnight(now()) })
-      // Within the 120 chars runSearch keeps of a native failure.
+      // Nằm trong 120 ký tự mà runSearch giữ lại từ một lỗi native.
       throw new Error(NOT_IN_PLAN_NOTE)
     }
     nativePaused.set(key, { reason: "quota", until: now() + NATIVE_PAUSE_MS })
@@ -223,11 +223,11 @@ export async function guardedNative<T>(key: string, run: () => Promise<T>, now: 
 }
 
 /**
- * Google's 429 for a feature the key's tier lacks: RESOURCE_EXHAUSTED with no RetryInfo (a
- * per-minute limit says when to retry) and no QuotaFailure (a spent quota names its metric).
- * Seen 30/10: grounding with gemini-3.1-flash-lite on a free key, while the same model's chat
- * requests got 200; Google's pricing page lists Search grounding as "Not available" on the free
- * tier for Gemini 3. One body only so far: any other 429 keeps the 10-minute pause.
+ * Lỗi 429 của Google cho một tính năng mà hạng (tier) của key không có: RESOURCE_EXHAUSTED không kèm RetryInfo (một
+ * giới hạn theo phút sẽ cho biết khi nào retry) và không kèm QuotaFailure (quota đã tiêu hết sẽ nêu tên metric của nó).
+ * Gặp ngày 30/10: grounding với gemini-3.1-flash-lite trên một key miễn phí, trong khi các request chat của cùng model đó
+ * nhận 200; trang giá của Google ghi Search grounding là "Not available" ở hạng miễn phí
+ * cho Gemini 3. Đến nay mới thấy một body duy nhất: mọi lỗi 429 khác vẫn giữ khoảng tạm dừng 10 phút.
  */
 export function notInPlan(error: unknown): boolean {
   const body = (error as { responseBody?: unknown })?.responseBody
@@ -235,7 +235,7 @@ export function notInPlan(error: unknown): boolean {
   return !body.includes("google.rpc.RetryInfo") && !body.includes("google.rpc.QuotaFailure")
 }
 
-/** Next midnight in Pacific time, when Gemini quotas reset (a DST day is an hour off). */
+/** Nửa đêm kế tiếp theo giờ Pacific, khi quota Gemini được đặt lại (vào ngày đổi giờ DST sẽ lệch một giờ). */
 export function nextPacificMidnight(ms: number): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Los_Angeles",

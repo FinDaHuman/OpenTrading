@@ -1,13 +1,13 @@
 import type { ModelMessage } from "ai"
 
 /**
- * Claude's thinking saved by OpenRouter's Chat Completions SDK, sent again through the Anthropic SDK.
+ * Phần thinking của Claude được SDK Chat Completions của OpenRouter lưu lại, gửi lại qua Anthropic SDK.
  *
- * Until 0.6.0, Claude on OpenRouter went through Chat Completions: a reasoning part was stored with
- * `providerOptions.openrouter.reasoning_details` (`reasoning.text` + `signature`, or `reasoning.encrypted` +
- * `data`). The Anthropic SDK reads `providerOptions.anthropic.signature` / `redactedData` and drops a part
- * without them, so a session resumed on OpenRouter's Messages API would lose every earlier thinking block.
- * Here the signature is copied over, on every request, the same bytes each time (the cached prefix holds).
+ * Cho đến 0.6.0, Claude trên OpenRouter đi qua Chat Completions: một phần reasoning được lưu cùng
+ * `providerOptions.openrouter.reasoning_details` (`reasoning.text` + `signature`, hoặc `reasoning.encrypted` +
+ * `data`). Anthropic SDK đọc `providerOptions.anthropic.signature` / `redactedData` và bỏ một phần
+ * không có chúng, nên một session được tiếp tục trên Messages API của OpenRouter sẽ mất mọi block thinking trước đó.
+ * Ở đây signature được chép sang, ở mọi request, cùng các byte đó mỗi lần (phần tiền tố đã cache được giữ).
  */
 type Detail = { type?: string; signature?: string; data?: string; format?: string }
 type Part = { type: string; providerOptions?: Record<string, Record<string, unknown> | undefined> }

@@ -1,9 +1,9 @@
 /**
- * OpenRouter provider routing (openrouter.ai/docs/features/provider-routing). One model id on
- * OpenRouter is served by many providers at different quantizations and prices, and by default
- * OpenRouter picks one per request and falls back to another on errors. Pinning keeps every
- * request of a run on the same provider. Keys are OpenRouter's own (snake_case), so a block
- * can be copied from their docs; they go to the request body as `provider`.
+ * Định tuyến provider của OpenRouter (openrouter.ai/docs/features/provider-routing). Một model id trên
+ * OpenRouter được nhiều provider phục vụ với mức lượng tử hoá (quantization) và giá khác nhau, và mặc định
+ * OpenRouter chọn một provider cho mỗi request và chuyển fallback sang provider khác khi lỗi. Ghim (pin) giữ mọi
+ * request của một lần chạy trên cùng provider. Các key là của chính OpenRouter (snake_case), để một khối
+ * có thể được sao chép từ tài liệu của họ; chúng đi vào body của request dưới dạng `provider`.
  */
 export interface OpenRouterRouting {
   order?: string[]
@@ -18,10 +18,10 @@ export interface OpenRouterRouting {
   max_price?: { prompt?: number | string; completion?: number | string; image?: number | string; audio?: number | string; request?: number | string }
 }
 
-/** config.json `openrouter.routing`: model id → routing; `"*"` applies to every OpenRouter model. */
+/** config.json `openrouter.routing`: model id → routing; `"*"` áp dụng cho mọi model OpenRouter. */
 export type OpenRouterRoutingConfig = Record<string, unknown>
 
-/** The key of the block that applies to every OpenRouter model. */
+/** Key của khối áp dụng cho mọi model OpenRouter. */
 export const ANY_MODEL = "*"
 
 const LISTS = ["order", "only", "ignore", "quantizations"] as const
@@ -31,8 +31,8 @@ const PRICES = ["prompt", "completion", "image", "audio", "request"] as const
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 
 /**
- * The valid part of one routing block. config.json is edited by hand, so a wrong value is
- * dropped rather than sent: OpenRouter would refuse the whole request for it.
+ * Phần hợp lệ của một khối routing. config.json được sửa bằng tay, nên giá trị sai bị
+ * bỏ đi thay vì gửi đi: OpenRouter sẽ từ chối toàn bộ request vì nó.
  */
 export function cleanRouting(raw: unknown): OpenRouterRouting {
   if (!isRecord(raw)) return {}
@@ -59,8 +59,8 @@ export function cleanRouting(raw: unknown): OpenRouterRouting {
 }
 
 /**
- * The routing for `modelId`: the `"*"` block, then the model's own block on top (a key set
- * for the model wins). Undefined when nothing applies.
+ * Routing cho `modelId`: khối `"*"`, rồi khối riêng của model đè lên trên (key được đặt
+ * cho model sẽ thắng). Undefined khi không có gì áp dụng.
  */
 export function routingFor(config: { openrouter?: { routing?: OpenRouterRoutingConfig } }, modelId: string): OpenRouterRouting | undefined {
   const table = config.openrouter?.routing
@@ -69,7 +69,7 @@ export function routingFor(config: { openrouter?: { routing?: OpenRouterRoutingC
   return Object.keys(merged).length > 0 ? merged : undefined
 }
 
-/** One line for logs and the eval plan, e.g. `order deepseek · không fallback · fp8`. */
+/** Một dòng cho log và kế hoạch eval, ví dụ `order deepseek · không fallback · fp8`. */
 export function describeRouting(routing: OpenRouterRouting | undefined): string {
   if (!routing) return "không ghim"
   const parts: string[] = []

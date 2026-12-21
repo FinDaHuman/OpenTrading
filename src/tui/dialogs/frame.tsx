@@ -3,22 +3,22 @@ import { children, Show, type JSX } from "solid-js"
 import { color } from "../theme"
 
 /**
- * Every dialog is a full-width pane docked where the prompt input sits (Claude Code style,
- * same as /mcp and the approval prompt): a rule on top, bold title, content, one dim hint
- * line. The transcript above shrinks; nothing floats over it.
+  * Mọi hộp thoại là một pane rộng toàn màn hình neo ở chỗ ô nhập prompt (phong cách Claude Code,
+  * giống /mcp và prompt phê duyệt): một đường kẻ ở trên, tiêu đề in đậm, nội dung, một dòng gợi ý
+  * mờ. Transcript phía trên co lại; không có gì nổi đè lên nó.
  */
 export function DialogFrame(props: {
   title: string
-  /** Shown in place of the title line (a tab row: TabRow). */
+  /** Hiển thị thay cho dòng tiêu đề (một hàng tab: TabRow). */
   header?: JSX.Element
   subtitle?: string
   hint?: string
-  /** Rule and title colour: green for panels, yellow/red for approvals, cyan for questions. */
+  /** Màu đường kẻ và tiêu đề: xanh lá cho panel, vàng/đỏ cho phê duyệt, cyan cho câu hỏi. */
   accent?: string
   children: JSX.Element
 }) {
   const dims = useTerminalDimensions()
-  // Resolved once: the header is read twice below (whether to show it, and the element itself).
+  // Phân giải một lần: header được đọc hai lần bên dưới (có hiển thị nó không, và chính phần tử đó).
   const header = children(() => props.header)
   return (
     <box

@@ -19,7 +19,7 @@ const sessionDir = () => {
   return dir
 }
 
-// Refs are process-wide: another test file may have left some.
+// Refs dùng chung toàn process: một file test khác có thể đã để lại vài cái.
 beforeEach(() => clearResults())
 
 afterEach(() => {
@@ -40,7 +40,7 @@ const mcpTool = (output: string): ToolDef => ({
 
 const call = (def: ToolDef, callId = "c1") => runTool(def, { symbol: "FPT" }, { signal: new AbortController().signal, callId }, new RwLock())
 
-/** A restart: RAM is gone, the session is opened again. */
+/** Một lần khởi động lại: RAM mất hết, session được mở lại. */
 function restart(id: string, dir: string, history?: string) {
   clearResults()
   useResultSession(id, history, dir)
@@ -94,7 +94,7 @@ test("new refs never reuse one a subagent took, even if the conversation never n
   useResultSession("s", undefined, dir)
   await call(mcpTool(candles(1)), "a")
   await call(mcpTool(candles(2)), "b")
-  // Only r1 reached the main conversation; r2 belonged to a subagent.
+  // Chỉ r1 đến được cuộc hội thoại chính; r2 thuộc về một subagent.
   restart("s", dir, JSON.stringify([{ content: "[ref r1]" }]))
   await call(mcpTool(candles(3)), "c")
   expect(readEvidence(evidenceFile(dir)).map((e) => e.ref)).toEqual(["r1", "r2", "r3"])
@@ -192,14 +192,14 @@ test("after the first read only appended bytes are parsed; a line being written 
   useResultSession("s", undefined, dir)
   await call(mcpTool(candles(1)), "a")
   expect(readEvidence(file).map((e) => e.callId)).toEqual(["a"])
-  // Half of a line, then the rest of it: invisible, then read.
+  // Nửa dòng, rồi phần còn lại của nó: chưa thấy được, rồi mới đọc được.
   const line = JSON.stringify({ callId: "b", tool: "t", input: {}, at: "2026-11-08T00:00:00Z", text: "Giá đóng cửa 12.500 đ" })
   appendFileSync(file, line.slice(0, 20))
   expect(readEvidence(file).map((e) => e.callId)).toEqual(["a"])
   appendFileSync(file, `${line.slice(20)}\n`)
   expect(readEvidence(file).map((e) => e.callId)).toEqual(["a", "b"])
   expect(readEvidence(file).at(-1)!.text).toBe("Giá đóng cửa 12.500 đ")
-  // The same records a parse of the whole file gives.
+  // Cùng các bản ghi mà việc parse toàn bộ file cho ra.
   const whole = readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).callId)
   expect(readEvidence(file).map((e) => e.callId)).toEqual(whole)
 })

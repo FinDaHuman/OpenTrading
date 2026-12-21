@@ -1,2 +1,2 @@
-/** Side-effect module (registers the Solid JSX transform); the package ships no types for it. */
+/** Module chỉ có tác động phụ (đăng ký Solid JSX transform); package không đi kèm định nghĩa kiểu cho nó. */
 declare module "@opentui/solid/preload"

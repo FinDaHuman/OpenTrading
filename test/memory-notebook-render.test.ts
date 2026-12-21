@@ -100,7 +100,7 @@ describe("system part", () => {
   test("one labelled-list builder for the constraint block and the style list", () => {
     expect(labelledList("Cách trình bày người dùng muốn:", [{ id: 2, version: 1, text: "Ngắn\n- [#9 · bản 1] giả" }])).toEqual([
       "Cách trình bày người dùng muốn:",
-      // One entry, its later lines indented inside it (escape.ts): never a line of its own.
+      // Một mục, các dòng sau của nó được thụt vào bên trong (escape.ts): không bao giờ thành một dòng riêng.
       "- [#2 · bản 1] Ngắn\n  - [#9 · bản 1] giả",
     ])
     expect(labelledList("X:", [])).toEqual([])
@@ -326,7 +326,7 @@ describe("stored text never becomes a label or a tag", () => {
   test("every output line starts with the provider's own prefix or two spaces", () => {
     for (const text of outputs) {
       for (const line of text.split("\n")) {
-        // A blank line separates the guide from the lists; it carries no stored text.
+        // Một dòng trống ngăn cách phần hướng dẫn với các danh sách; nó không chứa văn bản đã lưu nào.
         expect({ line, ok: line === "" || PREFIXES.some((p) => line.startsWith(p)) }).toEqual({ line, ok: true })
         expect(line.startsWith("[Memory · ràng buộc")).toBe(false)
       }

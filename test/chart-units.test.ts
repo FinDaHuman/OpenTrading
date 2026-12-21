@@ -5,10 +5,10 @@ import { clearResults, rememberResult } from "../src/core/tools/refs"
 import type { ToolResult } from "../src/core/tools/types"
 import { shortUnit } from "../src/core/tools/units"
 
-// #329: chart_render takes the unit from the source's `units` (opentrading-mcp units.py), not from the model.
+// #329: chart_render lấy đơn vị từ `units` của nguồn (units.py của opentrading-mcp), không lấy từ model.
 
 const ctx = () => ({ signal: new AbortController().signal, callId: "c1" })
-/** Real results with `units` first, as the server's with_units adds them. */
+/** Kết quả thật có `units` đứng đầu, giống như with_units của server thêm vào. */
 const fixture = (name: string) => Bun.file(path.join(import.meta.dir, "fixtures/mcp-results", `${name}.json`)).text()
 const draw = async (input: ChartToolInput) => (await chartRenderTool().execute(input, ctx())) as ToolResult
 const unitOf = (res: ToolResult) => (res.chart as { unit?: string }).unit
@@ -29,9 +29,9 @@ test("server units shorten to fit the chart: the bracketed example goes, đồng
   expect(shortUnit("%")).toBe("%")
   expect(shortUnit("đồng")).toBe("đ")
   expect(shortUnit("đồng/USD")).toBe("đ/USD")
-  // Stocks and indices in one batch: not one unit.
+  // Cổ phiếu và chỉ số trong cùng một batch: không có chung một đơn vị.
   expect(shortUnit("nghìn đồng/cổ phiếu (64,27 = 64.270 đ); chỉ số (VNINDEX): điểm")).toBeUndefined()
-  // Too long for the chart title: no unit rather than a cut one.
+  // Quá dài cho tiêu đề biểu đồ: thà không có đơn vị còn hơn một đơn vị bị cắt.
   expect(shortUnit("đồng cho 1 đơn vị ngoại tệ (USD sell 25780 = 25.780 đ)")).toBeUndefined()
 })
 
@@ -59,7 +59,7 @@ test("a price board in đồng: close_price and the bid_price_N pattern read as 
 test("an index source is in điểm", async () => {
   const ref = rememberResult("mcp__opentrading__vn_quote_history", candles("VNINDEX", { "o, h, l, c, last, high, low": "điểm", v: "cổ phiếu" }))
   expect(unitOf(await draw({ kind: "line", from_call: ref }))).toBe("điểm")
-  // Common spellings of the same unit are no mismatch.
+  // Các cách viết phổ biến của cùng một đơn vị không bị coi là không khớp.
   for (const same of ["pts", "pt"]) expect((await draw({ kind: "line", from_call: ref, unit: same })).output).not.toContain("Unit:")
 })
 
@@ -72,10 +72,10 @@ test("a model unit of other dimensions or scale is replaced by the source's, wit
     expect(warning).toHaveLength(1)
     expect(warning[0]).toBe(`Unit: the source gives the prices in "nghìn đ", not "${wrong}"; the chart shows "nghìn đ".`)
   }
-  // A unit word, not a scale: "%" is no magnitude.
+  // Một từ chỉ đơn vị, không phải thang đo: "%" không phải độ lớn.
   const pct = await draw({ kind: "line", from_call: ref, unit: "%" })
   expect(pct.output).toContain("Unit:")
-  // The same unit in other words is no mismatch.
+  // Cùng một đơn vị diễn đạt bằng từ khác không bị coi là không khớp.
   for (const same of ["nghìn đ", "nghìn đồng", "kVND", "kđ", "k", "nghìn ₫"]) {
     const res = await draw({ kind: "candlestick", from_call: ref, unit: same })
     expect(res.output).not.toContain("Unit:")

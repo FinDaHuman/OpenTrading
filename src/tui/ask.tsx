@@ -9,11 +9,11 @@ import { truncate } from "./ui/text"
 import { useTerminalDimensions } from "@opentui/solid"
 
 /**
- * Questions from the model (ask_user), in place of the prompt input. After Claude Code's
- * AskUserQuestion: a tab per question header plus "Gửi" when there is more than one
- * question (or a multi-select), numbered options with descriptions, a last option to type
- * your own answer, a review screen before sending. One single-choice question sends on
- * pick. Esc skips the questions (the model states its assumptions and carries on).
+ * Các câu hỏi từ model (ask_user), hiển thị thay cho ô nhập prompt. Theo
+ * AskUserQuestion của Claude Code: mỗi tiêu đề câu hỏi một tab, cộng thêm "Gửi" khi có nhiều hơn một
+ * câu hỏi (hoặc chọn nhiều), các lựa chọn đánh số kèm mô tả, một lựa chọn cuối để tự gõ
+ * câu trả lời, một màn hình xem lại trước khi gửi. Một câu hỏi chọn một đáp án thì gửi ngay khi
+ * chọn. Esc bỏ qua các câu hỏi (model nêu các giả định của nó và tiếp tục).
  */
 
 const OTHER = "Khác (tự nhập)"
@@ -27,7 +27,7 @@ export function AskPrompt(props: { broker: AskBroker; request: AskRequest }) {
   const dims = useTerminalDimensions()
   const questions = () => props.request.questions
   const tabbed = () => questions().length > 1 || questions().some((q) => q.multiSelect)
-  const [tab, setTab] = createSignal(0) // questions().length = review
+  const [tab, setTab] = createSignal(0) // questions().length = màn hình xem lại
   const [cursor, setCursor] = createSignal(0)
   const [typing, setTyping] = createSignal(false)
   const [answers, setAnswers] = createStore<Answer[]>(questions().map(() => ({ picked: [], other: "" })))
@@ -84,7 +84,7 @@ export function AskPrompt(props: { broker: AskBroker; request: AskRequest }) {
   function submitOther() {
     const text = draft.trim()
     setTyping(false)
-    // Enter on an empty box means "nothing typed yet", not "cancel everything".
+    // Enter trên ô trống nghĩa là "chưa gõ gì", không phải "hủy tất cả".
     if (!text) return
     const q = current()!
     setAnswers(tab(), q.multiSelect ? { other: text } : { picked: [], other: text })
@@ -94,16 +94,16 @@ export function AskPrompt(props: { broker: AskBroker; request: AskRequest }) {
 
   useKeyboard((evt) => {
     if (evt.eventType === "release") return
-    // An approval covers this prompt: keep everything chosen so far, ignore keys.
+    // Một hộp chấp thuận đang che prompt này: giữ mọi thứ đã chọn đến giờ, bỏ qua phím.
     if (state.approval) return
-    // Ctrl+C skips the questions like Esc; the app only arms the double-press exit.
+    // Ctrl+C bỏ qua các câu hỏi giống Esc; app chỉ kích hoạt chế độ thoát bằng nhấn đúp.
     if (evt.ctrl && evt.name === "c") return decline()
     if (typing()) {
       if (evt.name === "escape") {
         evt.preventDefault()
         setTyping(false)
       }
-      return // the text box owns the other keys; enter submits through onSubmit
+      return // ô văn bản nắm các phím còn lại; enter gửi qua onSubmit
     }
     evt.preventDefault()
     const name = evt.name ?? ""

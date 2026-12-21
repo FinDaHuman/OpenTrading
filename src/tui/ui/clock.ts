@@ -1,22 +1,22 @@
 import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js"
 
 /**
- * One timer per interval for every animation and countdown in the TUI (spinners, elapsed
- * time, the retry countdown), instead of one setInterval per row. A ticker runs only while
- * something on screen subscribes to it and never keeps the process alive (unref).
+ * Một timer cho mỗi khoảng thời gian, dùng chung cho mọi animation và đếm ngược trong TUI (spinner,
+ * thời gian đã trôi qua, đếm ngược retry), thay vì mỗi dòng một setInterval. Một ticker chỉ chạy khi
+ * có thứ gì đó trên màn hình đăng ký theo dõi nó và không bao giờ giữ process sống (unref).
  */
 
 let read: () => number = Date.now
 
-/** The time the TUI shows; tests replace it with {@link setClockForTests}. */
+/** Thời gian mà TUI hiển thị; test thay nó bằng {@link setClockForTests}. */
 export const now = () => read()
 
-/** Enter this soon after a card or prompt takes the keys was meant for the prompt under it. */
+/** Phím Enter đến sớm như thế này sau khi một thẻ hoặc prompt nhận phím là dành cho prompt bên dưới nó. */
 export const ENTER_GRACE_MS = 400
 
 /**
- * Call when the card mounts; the result says whether Enter is still in its grace period. Read
- * on the TUI clock, so tests move past it with {@link setClockForTests} instead of sleeping.
+ * Gọi khi thẻ được mount; kết quả cho biết Enter có còn trong thời gian ân hạn hay không. Được đọc
+ * theo đồng hồ của TUI, nên test vượt qua nó bằng {@link setClockForTests} thay vì phải sleep.
  */
 export function enterGrace(ms = ENTER_GRACE_MS): () => boolean {
   const shownAt = now()
@@ -46,7 +46,7 @@ function subscribe(t: Ticker, ms: number) {
   if (t.users++ === 0) {
     t.set(read())
     t.timer = setInterval(() => t.set(read()), ms)
-    // Bun and Node both have unref; a running spinner must not hold `bun test` open.
+    // Cả Bun và Node đều có unref; một spinner đang chạy không được giữ `bun test` mở.
     ;(t.timer as { unref?: () => void }).unref?.()
   }
 }
@@ -59,8 +59,8 @@ function unsubscribe(t: Ticker) {
 }
 
 /**
- * The current time, refreshed every `ms` while `active()` is true (default: always, while the
- * calling component is mounted). Must be called inside a component or another owner.
+ * Thời gian hiện tại, được làm mới mỗi `ms` khi `active()` là true (mặc định: luôn luôn, trong lúc
+ * component gọi nó còn được mount). Phải được gọi bên trong một component hoặc một owner khác.
  */
 export function useNow(ms: number, active: () => boolean = () => true): Accessor<number> {
   const t = ticker(ms)
@@ -78,19 +78,19 @@ export function useNow(ms: number, active: () => boolean = () => true): Accessor
   return t.value
 }
 
-/** Braille frames for a working row (tools, subagents). */
+/** Các khung hình chữ Braille cho một dòng đang chạy (tool, subagent). */
 export const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 export const SPINNER_MS = 90
 
-/** A spinner frame that advances only while `active()`. */
+/** Một khung spinner chỉ tiến lên khi `active()`. */
 export function useSpinner(active: () => boolean): Accessor<string> {
   const t = useNow(SPINNER_MS, active)
   return () => SPINNER[Math.floor(t() / SPINNER_MS) % SPINNER.length]!
 }
 
 /**
- * Tests: read the time from `fn` (undefined restores Date.now) and push it to every ticker
- * at once, so a countdown can be stepped without waiting.
+ * Dành cho test: đọc thời gian từ `fn` (undefined thì khôi phục Date.now) và đẩy nó tới mọi ticker
+ * cùng lúc, để có thể bước từng nhịp một đếm ngược mà không phải chờ.
  */
 export function setClockForTests(fn: (() => number) | undefined) {
   read = fn ?? Date.now

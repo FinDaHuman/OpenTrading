@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from "node:fs"
 import path from "node:path"
 
-/** Every saved session under `root`, the index left out. */
+/** Mọi session đã lưu dưới `root`, không tính file index. */
 export function sessionFiles(root: string): string[] {
   return readdirSync(root).flatMap((name) => {
     const full = path.join(root, name)

@@ -5,9 +5,9 @@ import { periodChange, type ChartBar, type ChartData, type ChartPoint } from "..
 import { color, mix } from "../theme"
 
 /**
- * A chart the TUI paints itself in theme colours (never ANSI, which would break
- * the markdown transcript): up candles/bars are bảng-giá green (tăng), down ones
- * red (giảm) — the Vietnamese price-board convention.
+ * Một biểu đồ mà TUI tự vẽ bằng màu của theme (không bao giờ dùng ANSI, vì sẽ làm hỏng
+ * transcript markdown): nến/cột tăng màu xanh bảng-giá (tăng), nến/cột giảm
+ * màu đỏ (giảm) — quy ước của bảng giá chứng khoán Việt Nam.
  */
 type Cell = { ch: string; fg: string; bg?: string | RGBA }
 type TitleRun = { text: string; fg?: string }
@@ -17,15 +17,15 @@ const AXIS = color.tx3
 const UP = color.tang
 const DOWN = color.giam
 /**
- * Categorical colours for series, cycled. Not the price-board green/red: two tickers drawn
- * in tăng/giảm colours read as "one up, one down".
+ * Các màu phân loại cho series, dùng xoay vòng. Không phải xanh/đỏ của bảng giá: hai mã vẽ
+ * bằng màu tăng/giảm sẽ bị đọc thành "một mã tăng, một mã giảm".
  */
 const SERIES_COLORS = [color.san, color.tham, color.tran, "#6FA8FF", "#F59E5B", "#9AE6B4", color.tx2]
 
-/** Labels from other sources may be NFD (decomposed accents): one glyph must be one cell. */
+/** Nhãn từ các nguồn khác có thể là NFD (dấu được tách rời): một ký hiệu phải chiếm một ô. */
 const nfc = (text: string | undefined) => text?.normalize("NFC")
 
-/** At most this many legend / list rows per chart; the rest is summed into one row. */
+/** Tối đa chừng này dòng chú giải / danh sách mỗi biểu đồ; phần còn lại được cộng gộp vào một dòng. */
 const MAX_ROWS_LIST = 12
 
 /**
@@ -36,7 +36,7 @@ const MAX_ROWS_LIST = 12
 export const AXIS_COL = 7
 export const plotW = (width: number) => Math.min(64, Math.max(24, width - 12))
 
-/** Evenly spaced samples, first and last kept, so long data fits the width. */
+/** Các mẫu cách đều nhau, giữ điểm đầu và cuối, để dữ liệu dài vừa chiều rộng. */
 function sample<T>(values: T[], width: number): T[] {
   if (values.length <= width) return values
   return Array.from({ length: width }, (_, i) => values[Math.round((i * (values.length - 1)) / (width - 1))]!)
@@ -115,9 +115,9 @@ function alignGrid(cells: Cell[][], markerCol: number, totalCols: number): Grid 
 type Dataset = { rows: Record<string, number>[]; xKey: string; key: string; mark: "line" | "scatter" }
 
 /**
- * Plotext-class smoothness without Python: render each dataset alone on one shared
- * domain (the library draws smooth braille), then merge cells — last non-space wins,
- * each dataset in its own colour, the shared axis stays gray.
+ * Độ mượt cỡ Plotext mà không cần Python: render từng dataset riêng trên một
+ * domain chung (thư viện vẽ braille mượt), rồi gộp các ô — ô khác khoảng trắng cuối cùng thắng,
+ * mỗi dataset một màu riêng, trục chung giữ màu xám.
  * W = plot columns (không tính gutter); grid ra luôn rộng AXIS_COL+1+W, marker ở AXIS_COL.
  */
 function smoothMarks(datasets: Dataset[], colors: string[], plotCols: number, H: number, domain: [number, number]): Grid {
@@ -129,7 +129,7 @@ function smoothMarks(datasets: Dataset[], colors: string[], plotCols: number, H:
   const R = Math.max(...renders.map((r) => r.length))
   const C = Math.max(0, ...renders.map((r) => Math.max(0, ...r.map((l) => l.length))))
   const at = (rr: string[], r: number, c: number) => rr[r]?.[c] ?? " "
-  // Plot area starts right of the y-axis marker (┤ on labelled rows, │ elsewhere).
+  // Vùng plot bắt đầu bên phải vạch trục y (┤ ở các dòng có nhãn, │ ở chỗ khác).
   const markerCol = markerColOf(renders[0] ?? [])
   const grid: Grid = []
   for (let r = 0; r < R; r++) {
@@ -166,9 +166,9 @@ function xLabels(dates: (string | undefined)[], cols: number[], plotCols: number
 }
 
 /**
- * Fit `bars` into `slots` columns by merging neighbours like a longer timeframe would
- * (open of the first, highest high, lowest low, close of the last, summed volume).
- * Picking every n-th bar instead dropped the highs and lows of the skipped ones.
+ * Xếp `bars` vào `slots` cột bằng cách gộp các nến kề nhau như một khung thời gian dài hơn
+ * (open của nến đầu, high cao nhất, low thấp nhất, close của nến cuối, volume cộng dồn).
+ * Cách chọn mỗi nến thứ n trước đây làm mất high và low của các nến bị bỏ qua.
  */
 export function resampleBars(bars: ChartBar[], times: (string | undefined)[], slots: number) {
   if (bars.length <= slots) return bars.map((b, i) => ({ b, t: times[i] }))
@@ -220,10 +220,10 @@ function candles(bars: ChartBar[], symbol: string | undefined, width: number, ti
   })
   const first = bars[0]!
   const last = bars[bars.length - 1]!
-  // Close to close, the same base as the model's summary and chart_compare.
+  // Close so với close, cùng cơ sở với bản tóm tắt của model và chart_compare.
   const pct = periodChange(first.c, last.c)
   const dir = last.c >= first.c ? UP : DOWN
-  // Row 0 is `hi` and the last row `lo` (the padded range), so those are the labels.
+  // Dòng 0 là `hi` và dòng cuối là `lo` (khoảng đã được đệm), nên đó là các nhãn.
   const axised = fixedAxis(grid, fmt1(hi), fmt1(lo))
   // Volume pane riêng dưới giá (chuẩn TV): nhỏ, cùng cột nến, màu theo hướng nến.
   const vols = cs.map((b) => b.v ?? 0)
@@ -548,7 +548,7 @@ function markerColOf(lines: string[]): number {
   return -1
 }
 
-/** Paint a library text render: axis gray, plot cells in one colour, aligned FIXED. */
+/** Vẽ một bản render văn bản của thư viện: trục màu xám, các ô plot một màu, căn CỐ ĐỊNH. */
 function paintLib(text: string, plotFg: string, plotCols: number): Grid {
   const lines = text.split("\n")
   const markerCol = markerColOf(lines)
@@ -840,8 +840,8 @@ function heatmap(matrix: number[][], labels: string[] | undefined, symbol: strin
     const cells: Cell[] = [...(rows?.[i] ?? `#${i + 1}`).padEnd(rowLabelW)].map((ch) => ({ ch, fg: color.tx }))
     cells.push({ ch: " ", fg: color.tx })
     for (const v of row) {
-      // Values on both sides of 0 (a correlation matrix): neutral at 0, red below, green
-      // above. One-signed data keeps the low→high ramp.
+      // Giá trị ở cả hai phía của 0 (một ma trận tương quan): trung tính tại 0, đỏ khi âm, xanh
+      // khi dương. Dữ liệu một dấu giữ dải màu thấp→cao.
       const t = diverging ? Math.abs(v) / maxAbs : (v - lo) / span
       const bg = diverging ? mix(color.panel2, v < 0 ? color.giam : color.tang, t) : mix(color.san, color.giam, t)
       const fg = t > 0.55 ? color.bg : color.tx
@@ -875,7 +875,7 @@ function gauge(value: number, max: number, unit: string | undefined, symbol: str
 function winloss(series: number[], symbol: string | undefined, width = 80): Built {
   const up = series.filter((v) => v >= 0).length
   if (series.length > MAX_ROWS_LIST) {
-    // Long runs: one ▲/▼ per session, wrapped to the width, instead of one row each.
+    // Chuỗi dài: một ▲/▼ cho mỗi phiên, xuống dòng theo chiều rộng, thay vì mỗi phiên một dòng.
     const per = Math.max(10, width - 4)
     const grid: Grid = []
     for (let i = 0; i < series.length; i += per) {
@@ -947,8 +947,8 @@ function compare(series: { label: string; values: number[] }[], title: string | 
     const vals = changes[i]!
     // Mỗi mã cao 9 dòng braille (trục y gấp 3) + GIỮ trục Y riêng của từng chart.
     const SH = 9
-    // A shorter series covers only the right part of the plot, so the last points line up
-    // (as the tool description and the text twin promise).
+    // Một series ngắn hơn chỉ phủ phần bên phải của plot, để các điểm cuối thẳng hàng
+    // (như mô tả của tool và bản văn bản song song đã hứa).
     const own = Math.max(2, Math.round((cols * vals.length) / longest))
     const raw = smoothMarks(
       [{ rows: vals.map((c, t) => ({ t, c })), xKey: "t", key: "c", mark: "line" }],
@@ -1026,10 +1026,10 @@ function depth(bids: { price: number; volume: number }[], asks: { price: number;
   }
 }
 
-/** Build coloured title + grid rows for one ChartData. */
+/** Dựng tiêu đề có màu + các dòng grid cho một ChartData. */
 export function buildChart(data: ChartData, width: number): Built {
   const built = buildChartInner(data, width)
-  // Every chart shows its unit except gauge, which prints it in the number; donutBar does not (#329).
+  // Mọi biểu đồ đều hiển thị đơn vị trừ gauge, loại in đơn vị trong con số; donutBar thì không (#329).
   const unit = (data as { unit?: string }).unit
   if (unit && data.kind !== "gauge") {
     built.title = [...built.title, { text: ` [${unit}]` }]
@@ -1091,7 +1091,7 @@ function buildChartInner(data: ChartData, width: number): Built {
 }
 
 export function ChartBox(props: { data: ChartData; width: number }) {
-  // Built once per data/width change (it was rebuilt twice per render, for every chart on resize).
+  // Dựng một lần cho mỗi lần đổi data/chiều rộng (trước đây bị dựng lại hai lần mỗi lần render, cho mọi biểu đồ khi resize).
   const built = createMemo(() => buildChart(props.data, props.width))
   return (
     <box flexDirection="column" marginTop={1} flexShrink={0}>

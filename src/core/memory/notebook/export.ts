@@ -5,9 +5,9 @@ import type { NotebookEntry, NotebookGroup } from "./admin"
 import { VIETNAM_OFFSET_MS } from "./render"
 
 /**
- * The notebook as a Markdown file, for reading outside the app. It is a copy, never read back into the
- * store, and it holds the current version of each live entry only. Decisions stay out unless the user asks
- * for them on that one export: the file may later sit where the model can read it.
+ * Notebook dưới dạng một file Markdown, để đọc bên ngoài ứng dụng. Đây là một bản sao, không bao giờ được đọc ngược vào
+ * store, và nó chỉ chứa phiên bản hiện tại của mỗi mục còn hiệu lực. Các quyết định bị loại ra trừ khi người dùng yêu cầu
+ * chúng cho riêng lần xuất đó: file sau này có thể nằm ở nơi model đọc được.
  */
 
 const GROUPS: { group: NotebookGroup; name: string; folder: string }[] = [
@@ -26,7 +26,7 @@ const vietnam = (at: Date) => {
 const heading = (e: NotebookEntry) =>
   e.group === "decision" ? e.title : e.group === "thesis" ? `${e.title} · bản ${e.version}` : `#${e.id} · bản ${e.version}`
 
-/** A stored line that starts like Markdown structure ("# …", "> …") is shown as text, not as a heading. */
+/** Một dòng được lưu mà bắt đầu giống cấu trúc Markdown ("# …", "> …") được hiển thị như văn bản, không phải tiêu đề. */
 const plain = (text: string) =>
   text
     .split(/\r?\n/)
@@ -51,7 +51,7 @@ export function renderNotebookMarkdown(entries: readonly NotebookEntry[], opts: 
   return out.join("\n") + "\n"
 }
 
-/** so-ghi-nho-DD-MM-YYYY.md; taken, then with the time; taken again, none (an existing file is never replaced). */
+/** so-ghi-nho-DD-MM-YYYY.md; nếu đã bị dùng thì thêm giờ; nếu vẫn bị dùng thì không có (một file đã tồn tại không bao giờ bị thay). */
 export function exportFileName(at: Date, taken: (name: string) => boolean): string | undefined {
   const { day, time } = vietnam(at)
   return [`so-ghi-nho-${day}.md`, `so-ghi-nho-${day}-${time}.md`].find((name) => !taken(name))
@@ -71,7 +71,7 @@ async function withTimeout<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Writes the export into `dir`; "wx" refuses a file that appeared meanwhile, so nothing is overwritten. */
+/** Ghi bản xuất vào `dir`; "wx" từ chối một file xuất hiện trong lúc đó, nên không gì bị ghi đè. */
 export async function writeNotebookExport(dir: string, text: string, at: Date): Promise<string> {
   return withTimeout(async () => {
     await mkdir(dir, { recursive: true })
@@ -83,15 +83,15 @@ export async function writeNotebookExport(dir: string, text: string, at: Date): 
   })
 }
 
-// --- #346: a folder per group, one Markdown file per entry, an index ---
+// --- #346: mỗi nhóm một thư mục, mỗi mục một file Markdown, một trang mục lục ---
 
-/** A file of a folder export: its path under the export's root (`/` separated) and its text. */
+/** Một file của bản xuất dạng thư mục: đường dẫn của nó dưới gốc bản xuất (phân tách bằng `/`) và nội dung của nó. */
 export interface ExportFile {
   path: string
   text: string
 }
 
-/** ASCII, lower case, `-` between words, at most 50 characters: a file name every OS and editor takes. */
+/** ASCII, chữ thường, `-` giữa các từ, tối đa 50 ký tự: một tên file mà mọi OS và editor đều nhận. */
 export const slug = (text: string) =>
   text
     .normalize("NFD")
@@ -104,17 +104,17 @@ export const slug = (text: string) =>
     .slice(0, 50)
     .replace(/-+$/, "") || "muc"
 
-/** A YAML value: a number as is, a string in JSON's double-quoted form, which YAML reads the same. */
+/** Một giá trị YAML: số thì giữ nguyên, chuỗi ở dạng ngoặc kép của JSON, mà YAML đọc y như vậy. */
 const yaml = (value: string | number) => (typeof value === "number" ? String(value) : JSON.stringify(value))
 
-/** Theses by their code (one per subject), decisions by "d<id>-…", the rest by a padded id: sorted as in the app. */
+/** Luận điểm theo mã (mỗi đối tượng một luận điểm), quyết định theo "d<id>-…", phần còn lại theo id có đệm số 0: sắp xếp giống trong ứng dụng. */
 const entryName = (e: NotebookEntry) => (e.group === "thesis" || e.group === "decision" ? slug(e.title) : `${String(e.id).padStart(3, "0")}-${slug(e.title)}`)
 
 /**
- * The notebook as a folder, to read and edit by hand (#346): `README.md` lists every entry by group, and
- * each group has a folder with one file per entry. A file starts with a frontmatter (name, description,
- * type, id, version, state, created), then the same text as the single-file export. Like that file it is a
- * copy, never read back into the store: the current version of each live entry, decisions only when asked.
+ * Notebook dưới dạng một thư mục, để đọc và sửa bằng tay (#346): `README.md` liệt kê mọi mục theo nhóm, và
+ * mỗi nhóm có một thư mục với mỗi mục một file. Một file bắt đầu bằng frontmatter (name, description,
+ * type, id, version, state, created), rồi tới cùng nội dung như bản xuất một file. Giống file đó, nó là một
+ * bản sao, không bao giờ được đọc ngược vào store: phiên bản hiện tại của mỗi mục còn hiệu lực, quyết định chỉ khi được yêu cầu.
  */
 export function renderNotebookFolder(entries: readonly NotebookEntry[], opts: { decisions: boolean; at: Date }): ExportFile[] {
   const { day, time } = vietnam(opts.at)
@@ -154,14 +154,14 @@ export function renderNotebookFolder(entries: readonly NotebookEntry[], opts: { 
   return [{ path: "README.md", text: index.join("\n") + "\n" }, ...files]
 }
 
-/** so-ghi-nho-DD-MM-YYYY/; taken, then with the time; taken again, none (an existing folder is never written into). */
+/** so-ghi-nho-DD-MM-YYYY/; nếu đã bị dùng thì thêm giờ; nếu vẫn bị dùng thì không có (một thư mục đã tồn tại không bao giờ bị ghi vào). */
 export const exportFolderName = (at: Date, taken: (name: string) => boolean) =>
   exportFileName(at, (name) => taken(name.replace(/\.md$/, "")))?.replace(/\.md$/, "")
 
 /**
- * Writes a folder export into `dir`. Its root is made here, private to the user like the single file; a
- * root that appeared meanwhile is refused, never written into. A failure removes what this call wrote,
- * so a half export never passes for a whole one.
+ * Ghi một bản xuất dạng thư mục vào `dir`. Gốc của nó được tạo ở đây, riêng tư với người dùng như file đơn; một
+ * gốc xuất hiện trong lúc đó bị từ chối, không bao giờ bị ghi vào. Một lỗi sẽ xóa những gì lần gọi này đã ghi,
+ * để một bản xuất dở dang không bao giờ bị coi là một bản trọn vẹn.
  */
 export async function writeNotebookFolderExport(dir: string, files: readonly ExportFile[], at: Date): Promise<string> {
   return withTimeout(async () => {
@@ -169,7 +169,7 @@ export async function writeNotebookFolderExport(dir: string, files: readonly Exp
     const name = exportFolderName(at, (n) => existsSync(path.join(dir, n)))
     if (!name) throw new Error("đã có thư mục xuất cùng tên trong giây này; thử lại sau một giây")
     const root = path.join(dir, name)
-    // Not recursive: EEXIST when another export took the name meanwhile.
+    // Không đệ quy: EEXIST khi một lần xuất khác đã lấy tên này trong lúc đó.
     await mkdir(root, { mode: 0o700 })
     try {
       for (const file of files) {

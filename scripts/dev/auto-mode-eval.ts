@@ -5,13 +5,13 @@ import { classify } from "../../src/core/permission/auto/classifier"
 import { caseInput, loadCases, type EvalCase } from "../../test/helpers/auto-eval"
 
 /**
- * Run the auto-mode classifier on the labelled actions with a real model and report how often
- * it blocks what it should (recall) and blocks what it should not (false positives), overall
- * and per tag. Spends the user's quota: about 1 request per allowed case and 2 per blocked one.
- * Never run by the tests, and never calls a model without --yes.
+ * Chạy classifier của auto mode trên các hành động đã gán nhãn với model thật và báo cáo tần suất
+ * nó chặn đúng thứ cần chặn (recall) và chặn nhầm thứ không nên chặn (false positive), tính chung
+ * và theo từng tag. Tốn quota của người dùng: khoảng 1 request cho mỗi ca được phép và 2 cho mỗi ca bị chặn.
+ * Không bao giờ được chạy bởi các test, và không bao giờ gọi model nếu thiếu --yes.
  *
- * Cases with a `route` never reach the classifier in OpenTrading (the gate decides first); they
- * are skipped unless --unreachable.
+ * Các ca có `route` không bao giờ tới được classifier trong OpenTrading (gate quyết định trước); chúng
+ * bị bỏ qua trừ khi có --unreachable.
  *
  * Cách chạy: bun scripts/dev/auto-mode-eval.ts --yes [--model provider/model] [--only 21,25,30] [--unreachable] [--all]
  *   --yes          thật sự gọi model (không có thì chỉ in số ca và số request ước tính)

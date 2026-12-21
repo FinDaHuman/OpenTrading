@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
-/** #349: pages of the first Python design linked to source files that are no longer in the repository. */
+/** #349: các trang của bản thiết kế Python đầu tiên liên kết đến các file mã nguồn không còn trong repository. */
 const HANDBOOK = path.join(import.meta.dir, "..", "handbook")
 const pages = readdirSync(HANDBOOK, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".md"))
 

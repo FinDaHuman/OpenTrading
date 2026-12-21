@@ -7,29 +7,29 @@ import { realClock } from "./clock"
 import { until } from "./tui"
 
 /**
- * The whole app for the tui-*.test.tsx files (#348, split from tui.test.tsx): a fresh home and working
- * directory, a fake model behind fetch, the bundled MCP demo, and the App rendered once in beforeAll.
- * Each file calls `tuiApp()` once at the top: it registers its own beforeAll/afterEach/afterAll, so a file
- * runs alone and leaves nothing for the next one (sessions, the transcript, fetch, OPENTRADING_HOME).
- * The tests of one file still share that app, in order, as before the split.
+ * Toàn bộ app cho các file tui-*.test.tsx (#348, tách từ tui.test.tsx): một thư mục home và thư mục làm việc
+ * mới, một model giả đứng sau fetch, bản demo MCP đi kèm, và App được render một lần trong beforeAll.
+ * Mỗi file gọi `tuiApp()` một lần ở đầu: hàm này đăng ký beforeAll/afterEach/afterAll riêng, nên một file
+ * chạy độc lập và không để lại gì cho file kế tiếp (session, transcript, fetch, OPENTRADING_HOME).
+ * Các test trong một file vẫn dùng chung app đó, theo thứ tự, như trước khi tách.
  */
 export type TuiSetup = Awaited<ReturnType<typeof testRender>>
 
 export async function tuiApp(opts: { connected?: boolean } = {}) {
-  // Isolate state from the real ~/.opentrading before any core module loads.
+  // Cô lập state khỏi ~/.opentrading thật trước khi bất kỳ module core nào được nạp.
   const home = await mkdtemp(path.join(os.tmpdir(), "opentrading-test-"))
   const savedHome = process.env.OPENTRADING_HOME
   process.env.OPENTRADING_HOME = home
-  // Retries do not sleep in tests (retry.ts scales every wait).
+  // Retry không sleep trong test (retry.ts co giãn mọi lần chờ).
   process.env.OPENTRADING_RETRY_SCALE = "0"
   for (const env of ["GROQ_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "NVIDIA_API_KEY"])
     delete process.env[env]
 
-  // A tiny models.dev-shaped catalog: two supported providers and one that must stay hidden.
+  // Một catalog nhỏ theo dạng models.dev: hai provider được hỗ trợ và một provider phải luôn bị ẩn.
   /**
-   * How long a wait for a frame or a state keeps trying. 5 s was too short on the busy Windows runner
-   * (#341: a correct approval flow failed at 5.5 s); under the 20 s test timeout, so a wait that never
-   * succeeds still fails on its own condition rather than on the test's timeout.
+   * Thời gian một lần chờ frame hoặc state tiếp tục thử. 5 s là quá ngắn trên runner Windows bận rộn
+   * (#341: một luồng phê duyệt đúng vẫn thất bại ở 5.5 s); dưới mức timeout 20 s của test, nên một lần chờ
+   * không bao giờ thành công vẫn thất bại theo điều kiện của chính nó chứ không phải do timeout của test.
    */
   const PATIENCE_MS = 15_000
   const text = { input: ["text"], output: ["text"] }
@@ -62,13 +62,13 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
     },
   }
 
-  // Fake endpoints so no test ever reaches the network.
+  // Endpoint giả để không test nào chạm tới mạng.
   const LONG =
     "Dòng này rất dài để kiểm tra việc xuống dòng: " + "thanh khoản ".repeat(14) + "điểm-cuối-dòng-dài"
   const REPLY = ["Xin chào! ", "T+2.5 là chu kỳ thanh toán.\n\n", LONG, "\n\nHẾT-CÂU-TRẢ-LỜI"]
   const realFetch = globalThis.fetch
   const chatCalls: string[] = []
-  /** Bodies of streamed chat requests, newest last. */
+  /** Body của các request chat dạng stream, mới nhất ở cuối. */
   const chatBodies: { messages: { role: string; content?: unknown }[] }[] = []
   const ASK_ONE = {
     questions: [
@@ -94,42 +94,42 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
       },
     ],
   }
-  /** A model that copies harness tags (13/11, loop/markup.ts): none of it may reach the screen. */
+  /** Một model sao chép các tag của harness (13/11, loop/markup.ts): không phần nào được phép hiện lên màn hình. */
   const MARKUP_REPLY =
     'Mở đầu.\n<nhac_nho>\nBÍ-MẬT-NHẮC-VIỆC\n</nhac_nho>\n<todo_write>{"todos":[]}</todo_write>\nHPG-ĐÃ-XONG, xem `<bat_bien>` trong code.'
 
   /**
-   * The fake model's switches, set by the tests. One object so a test file can set them (an imported
-   * binding cannot be assigned).
+   * Các công tắc của model giả, do test đặt. Gom vào một object để file test có thể đặt chúng (một
+   * binding được import thì không thể gán lại).
    */
   const mock = {
-    /** Holds the answer of an "ĐẾM-TOKEN" turn (after its tool step) while set. */
+    /** Giữ câu trả lời của lượt "ĐẾM-TOKEN" (sau bước tool của nó) khi được đặt. */
     usageGate: undefined as Promise<void> | undefined,
-    /** Holds the (non-streamed) summary request open while set. */
+    /** Giữ request tóm tắt (không stream) mở khi được đặt. */
     summaryGate: undefined as Promise<void> | undefined,
-    /** Set by the esc-while-streaming test: "CHẬM" makes the fake model call the slow tool. */
+    /** Do test esc-trong-lúc-streaming đặt: "CHẬM" khiến model giả gọi tool chậm. */
     callSlowTool: false,
-    /** "QUÁ-TẢI" requests fail with 503 this many times before answering. */
+    /** Các request "QUÁ-TẢI" thất bại với 503 bấy nhiêu lần trước khi trả lời. */
     overloaded: 0,
-    /** "TRÀN-NGỮ-CẢNH" requests fail as too long for the model this many times. */
+    /** Các request "TRÀN-NGỮ-CẢNH" thất bại vì quá dài đối với model bấy nhiêu lần. */
     overflowing: 0,
-    /** Requests of the "DẠO-ĐẦU" turn after its tool result (the first one writes nothing). */
+    /** Các request của lượt "DẠO-ĐẦU" sau tool result của nó (request đầu tiên không viết gì). */
     preambleAfterTool: 0,
-    /** Requests of the "ĐỨT-GIỮA" turn after its tool result (the first one loses its connection mid-answer). */
+    /** Các request của lượt "ĐỨT-GIỮA" sau tool result của nó (request đầu tiên mất kết nối giữa chừng câu trả lời). */
     droppedAfterTool: 0,
-    /** Requests of the "ĐỨT-ĐẦU" turn (the first one loses its connection mid-answer). */
+    /** Các request của lượt "ĐỨT-ĐẦU" (request đầu tiên mất kết nối giữa chừng câu trả lời). */
     droppedFirst: 0,
-    /** Subagent requests wait for this before answering (their rows stay "running"). */
+    /** Request của subagent chờ cái này trước khi trả lời (các dòng của chúng vẫn ở trạng thái "running"). */
     childGate: undefined as Promise<void> | undefined,
-    /** A "CON-DOC" subagent waits for this after its first tool (between two model steps). */
+    /** Subagent "CON-DOC" chờ cái này sau tool đầu tiên của nó (giữa hai bước model). */
     childAfterTool: undefined as Promise<void> | undefined,
-    /** Times the app asked to exit (the real exit is replaced in tests). */
+    /** Số lần app yêu cầu thoát (lệnh thoát thật được thay thế trong test). */
     exits: 0,
   }
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input)
     const auth = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get("authorization")
-    // In-process test servers (MCP over HTTP) are real.
+    // Các server test trong tiến trình (MCP qua HTTP) là thật.
     if (url.startsWith("http://127.0.0.1:")) return realFetch(input, init)
     if (url.endsWith("/api.json")) return Response.json(CATALOG)
     if (auth?.includes("bad")) return Response.json({ error: { message: "Invalid API Key" } }, { status: 401 })
@@ -138,7 +138,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
       const chunk = (delta: object, finish: string | null = null) =>
         `data: ${JSON.stringify({ id: "c1", object: "chat.completion.chunk", created: 1, model: "m", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
       const request = JSON.parse(String(init?.body)) as { messages: { role: string; content?: unknown }[]; stream?: boolean }
-      // generateText (the /compact summary) does not stream.
+      // generateText (bản tóm tắt của /compact) không stream.
       if (!request.stream) {
         await mock.summaryGate
         return Response.json({
@@ -153,9 +153,9 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
       chatBodies.push(request)
       const last = JSON.stringify(request.messages.at(-1)?.content ?? "")
       const sseOf = (text: string) => new Response(text, { headers: { "content-type": "text/event-stream" } })
-      // A subagent's request: its system prompt carries <subagent>.
+      // Request của một subagent: system prompt của nó chứa <subagent>.
       if (String(request.messages[0]?.content ?? "").includes("<subagent>")) {
-        // Held requests still end when the subagent is stopped.
+        // Các request đang bị giữ vẫn kết thúc khi subagent bị dừng.
         await Promise.race([
           mock.childGate,
           new Promise<void>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))),
@@ -174,8 +174,8 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
         }
         return sseOf(chunk({ role: "assistant", content: "BÁO-CÁO-CON: FPT ổn." }) + chunk({}, "stop") + "data: [DONE]\n\n")
       }
-      // "MẤY-GIỜ" asks for a tool call until a tool result is in the conversation.
-      // Only tool results of the current turn count (earlier turns left their own in history).
+      // "MẤY-GIỜ" yêu cầu một tool call cho đến khi có tool result trong cuộc hội thoại.
+      // Chỉ tính tool result của lượt hiện tại (các lượt trước để lại tool result của chúng trong lịch sử).
       const lastUser = request.messages.map((m) => m.role).lastIndexOf("user")
       const answeredThisTurn = request.messages.slice(lastUser).some((m) => m.role === "tool")
       if (mock.callSlowTool && last.includes("CHẬM") && !answeredThisTurn) {
@@ -191,7 +191,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
           headers: { "content-type": "text/event-stream" },
         })
       }
-      // The todo test keeps its turn running (slow tool) right after the list is saved.
+      // Test todo giữ lượt của nó chạy (tool chậm) ngay sau khi danh sách được lưu.
       if (mock.callSlowTool && last.includes("[todo_write] Saved")) {
         const call = { index: 0, id: "call_slow", type: "function", function: { name: "cho_lau", arguments: "{}" } }
         return new Response(chunk({ role: "assistant", tool_calls: [call] }) + chunk({}, "tool_calls") + "data: [DONE]\n\n", {
@@ -226,13 +226,13 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
         }))
         return sseOf(chunk({ role: "assistant", tool_calls: calls }) + chunk({}, "tool_calls") + "data: [DONE]\n\n")
       }
-      // "LẶP-LẠI" repeats the same current_time call until 3 results are in (the loop guard asks on the 3rd).
+      // "LẶP-LẠI" lặp lại cùng một lệnh gọi current_time cho đến khi có 3 kết quả (loop guard hỏi ở lần thứ 3).
       const loopAt = request.messages.findLastIndex((m) => m.role === "user" && JSON.stringify(m.content ?? "").includes("LẶP-LẠI"))
       if (loopAt >= 0 && request.messages.slice(loopAt).filter((m) => m.role === "tool").length < 3) {
         const call = { index: 0, id: `call_loop_${chatBodies.length}`, type: "function", function: { name: "current_time", arguments: "{}" } }
         return sseOf(chunk({ role: "assistant", tool_calls: [call] }) + chunk({}, "tool_calls") + "data: [DONE]\n\n")
       }
-      // "TRÀN-SAU-TOOL": calls current_time, then the request carrying its result is too long.
+      // "TRÀN-SAU-TOOL": gọi current_time, sau đó request mang kết quả của nó quá dài.
       if (last.includes("TRÀN-SAU-TOOL") && !answeredThisTurn) {
         const call = { index: 0, id: "call_before_overflow", type: "function", function: { name: "current_time", arguments: "{}" } }
         return sseOf(chunk({ role: "assistant", tool_calls: [call] }) + chunk({}, "tool_calls") + "data: [DONE]\n\n")
@@ -249,7 +249,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
         mock.overloaded--
         return Response.json({ error: { message: "overloaded" } }, { status: 503 })
       }
-      // "ĐẾM-TOKEN": a tool step that reports usage, then the answer waits for mock.usageGate.
+      // "ĐẾM-TOKEN": một bước tool có báo cáo usage, sau đó câu trả lời chờ mock.usageGate.
       if (JSON.stringify(request.messages.slice(lastUser)).includes("ĐẾM-TOKEN")) {
         if (!answeredThisTurn) {
           const call = { index: 0, id: "call_count", type: "function", function: { name: "current_time", arguments: "{}" } }
@@ -258,13 +258,13 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
         }
         await mock.usageGate
       }
-      // "HỨA-GIỜ": a bare promise; after the stop gate's reminder (joined onto the same user message), the clock.
+      // "HỨA-GIỜ": một lời hứa suông; sau lời nhắc của stop gate (nối vào cùng tin nhắn người dùng), là đồng hồ.
       if (last.includes("HỨA-GIỜ") && !answeredThisTurn) {
         if (!last.includes("without any tool call")) return sseOf(chunk({ role: "assistant", content: "Mình sẽ lấy giờ hiện tại:" }) + chunk({}, "stop") + "data: [DONE]\n\n")
         const call = { index: 0, id: "call_promised", type: "function", function: { name: "current_time", arguments: "{}" } }
         return sseOf(chunk({ role: "assistant", tool_calls: [call] }) + chunk({}, "tool_calls") + "data: [DONE]\n\n")
       }
-      // "ĐỨT-ĐẦU": the turn's first request loses its connection mid-answer, then the answer.
+      // "ĐỨT-ĐẦU": request đầu tiên của lượt mất kết nối giữa chừng câu trả lời, sau đó là câu trả lời.
       const firstDropAt = request.messages.findLastIndex((m) => m.role === "user" && JSON.stringify(m.content ?? "").includes("ĐỨT-ĐẦU"))
       if (firstDropAt >= 0 && request.messages.slice(firstDropAt + 1).every((m) => m.role !== "user" || JSON.stringify(m.content ?? "").includes("<nhac_nho>"))) {
         if (mock.droppedFirst++ === 0) {
@@ -279,7 +279,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
         }
         return sseOf(chunk({ role: "assistant", content: "Trả lời lại. HẾT-CÂU-TRẢ-LỜI" }) + chunk({}, "stop") + "data: [DONE]\n\n")
       }
-      // "ĐỨT-GIỮA": the clock, then an answer whose connection drops mid-way (status 200), then the answer.
+      // "ĐỨT-GIỮA": đồng hồ, sau đó một câu trả lời bị rớt kết nối giữa chừng (status 200), rồi đến câu trả lời.
       const dropAt = request.messages.findLastIndex((m) => m.role === "user" && JSON.stringify(m.content ?? "").includes("ĐỨT-GIỮA"))
       if (dropAt >= 0 && request.messages.slice(dropAt + 1).every((m) => m.role !== "user" || JSON.stringify(m.content ?? "").includes("<nhac_nho>"))) {
         if (!request.messages.slice(dropAt).some((m) => m.role === "tool")) {
@@ -299,10 +299,10 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
         }
         return sseOf(chunk({ role: "assistant", content: "Bây giờ là 10:00. CÂU-ĐẦY-ĐỦ HẾT-CÂU-TRẢ-LỜI" }) + chunk({}, "stop") + "data: [DONE]\n\n")
       }
-      // "DẠO-ĐẦU": a preamble beside the clock call, then a step that writes nothing; reminded, the answer.
+      // "DẠO-ĐẦU": một đoạn mở đầu cạnh lệnh gọi đồng hồ, sau đó một bước không viết gì; được nhắc rồi thì trả lời.
       const preambleAt = request.messages.findLastIndex((m) => m.role === "user" && JSON.stringify(m.content ?? "").includes("DẠO-ĐẦU"))
       const preambleTurn = preambleAt >= 0 && request.messages.slice(preambleAt + 1).every((m) => m.role !== "user" || JSON.stringify(m.content ?? "").includes("<nhac_nho>"))
-      // Counted by request, not by the reminder's wording: the first after the tool writes nothing.
+      // Đếm theo request, không theo câu chữ của lời nhắc: request đầu tiên sau tool không viết gì.
       if (preambleTurn) {
         if (!request.messages.slice(preambleAt).some((m) => m.role === "tool")) {
           mock.preambleAfterTool = 0
@@ -312,7 +312,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
         if (mock.preambleAfterTool++ === 0) return sseOf(chunk({ role: "assistant", content: "" }) + chunk({}, "stop") + "data: [DONE]\n\n")
         return sseOf(chunk({ role: "assistant", content: "Bây giờ là 10:00. HẾT-CÂU-TRẢ-LỜI" }) + chunk({}, "stop") + "data: [DONE]\n\n")
       }
-      // "NHÁP-TODO": the clock, then a draft beside a closing todo_write (08/11), then, reminded, the answer.
+      // "NHÁP-TODO": đồng hồ, sau đó một bản nháp cạnh một todo_write kết thúc (08/11), rồi, khi được nhắc, là câu trả lời.
       const draftAt = request.messages.findLastIndex((m) => m.role === "user" && JSON.stringify(m.content ?? "").includes("NHÁP-TODO"))
       const draftTurn = draftAt >= 0 && request.messages.slice(draftAt + 1).every((m) => m.role !== "user" || JSON.stringify(m.content ?? "").includes("<nhac_nho>"))
       if (draftTurn && !last.includes("have not written the answer")) {
@@ -334,7 +334,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
           headers: { "content-type": "text/event-stream" },
         })
       }
-      // "NHIỀU-MẨU": an answer in 60 tiny deltas. "MARKUP-GIẢ": harness markup around the answer, 3 characters per delta.
+      // "NHIỀU-MẨU": một câu trả lời gồm 60 delta rất nhỏ. "MARKUP-GIẢ": markup của harness bao quanh câu trả lời, 3 ký tự mỗi delta.
       const parts = last.includes("NHIỀU-MẨU")
         ? Array.from({ length: 60 }, (_, i) => `m${i} `).concat("HẾT-CÂU-TRẢ-LỜI")
         : last.includes("MARKUP-GIẢ")
@@ -350,7 +350,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
     throw new Error(`unexpected fetch in test: ${url}`)
   }) as typeof fetch
 
-  // A global MCP server (the bundled demo) and an empty working directory for project config.
+  // Một MCP server toàn cục (bản demo đi kèm) và một thư mục làm việc rỗng cho config của project.
   const cwd = await mkdtemp(path.join(os.tmpdir(), "opentrading-cwd-"))
   const DEMO = path.resolve(import.meta.dir, "../../examples/mcp-demo/server.ts")
   await writeFile(path.join(home, "mcp.json"), JSON.stringify({ mcpServers: { demo: { command: process.execPath, args: [DEMO] } } }))
@@ -368,9 +368,9 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
   const { NoopMemory } = await import("../../src/core/memory/types")
 
   const memory = new NoopMemory()
-  /** What copy-on-select sent over OSC52 (the renderer's method is replaced in beforeAll). */
+  /** Những gì copy-on-select đã gửi qua OSC52 (phương thức của renderer được thay thế trong beforeAll). */
   const osc52: string[] = []
-  /** What it handed to the OS clipboard command (stubbed; CI never runs powershell). */
+  /** Những gì nó đã chuyển cho lệnh clipboard của hệ điều hành (được stub; CI không bao giờ chạy powershell). */
   const copied: string[] = []
   const { setClipboardSpawn } = await import("../../src/tui/clipboard")
   const { currentSession, startSession } = await import("../../src/tui/session")
@@ -382,26 +382,26 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
   let setup: Awaited<ReturnType<typeof testRender>>
 
   beforeAll(async () => {
-    // Test files share one process and one store: start from an empty transcript whatever ran before.
+    // Các file test dùng chung một tiến trình và một store: bắt đầu từ transcript rỗng bất kể trước đó đã chạy gì.
     setState({ lines: [], approval: undefined, approvals: [], dialog: undefined })
-    // And on a fresh session: the current one is module state, and may belong to a file (or an earlier
-    // run of this one) whose home is gone ("Không tìm thấy phiên" on /save).
+    // Và trên một session mới: session hiện tại là state của module, và có thể thuộc về một file (hoặc một lần
+    // chạy trước của chính file này) có thư mục home đã không còn ("Không tìm thấy phiên" khi /save).
     await startSession(runtime, "startup")
-    // Most files start where tui-start.test.tsx gets with /connect and /model: both providers connected,
-    // nvidia's chat model the current one. Written before the app starts, which reads them.
+    // Hầu hết các file bắt đầu tại điểm mà tui-start.test.tsx đạt được bằng /connect và /model: cả hai provider đã kết nối,
+    // chat model của nvidia là model hiện tại. Được ghi trước khi app khởi động, vì app đọc chúng.
     if (opts.connected) {
       await setKey("groq", "gsk_test_1234567890abcd") // gitleaks:allow (fake key)
       await setKey("nvidia", "nvapi-test-0987654321") // gitleaks:allow (fake key)
       await saveConfig({ provider: "nvidia", model: "nv/model" })
     }
-    // exitOnCtrlC off, as in main.tsx: the app handles Ctrl+C (double press) itself.
+    // Tắt exitOnCtrlC, như trong main.tsx: app tự xử lý Ctrl+C (nhấn hai lần).
     setup = await testRender(() => <App runtime={runtime} onExit={() => mock.exits++} />, { width: 100, height: 32, exitOnCtrlC: false })
-    // waitFor/waitForFrame count frames and give up once the renderer idles. The app draws on
-    // demand in a chat (the background holds still there), so keep the frame clock ticking.
+    // waitFor/waitForFrame đếm frame và bỏ cuộc khi renderer rảnh. App vẽ theo
+    // nhu cầu trong một cuộc chat (nền đứng yên ở đó), nên giữ cho đồng hồ frame tiếp tục chạy.
     setup.renderer.requestLive()
-    // OpenTUI's waitFor/waitForFrame give up after 20 frames (~0.33 s), whatever the test timeout says.
-    // With every CPU busy the app is correct but late: a streamed answer reached the screen after more
-    // than 20 frames. In this file both keep their own behaviour but try again until PATIENCE_MS have passed.
+    // waitFor/waitForFrame của OpenTUI bỏ cuộc sau 20 frame (~0.33 s), bất kể timeout của test là bao nhiêu.
+    // Khi mọi CPU đều bận, app vẫn đúng nhưng chậm: một câu trả lời dạng stream hiện lên màn hình sau hơn
+    // 20 frame. Trong file này cả hai giữ nguyên hành vi của chúng nhưng thử lại cho đến khi hết PATIENCE_MS.
     const patient = <A extends unknown[], R>(wait: (...args: A) => Promise<R>) =>
       async (...args: A): Promise<R> => {
         const end = Date.now() + PATIENCE_MS
@@ -415,31 +415,31 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
       }
     setup.waitForFrame = patient(setup.waitForFrame)
     setup.waitFor = patient(setup.waitFor)
-    // The app sets the provider catalog at the end of its startup reads (skills first): about 0.1 s
-    // alone, seconds with every CPU busy. /connect and /model list nothing before it.
+    // App đặt catalog provider ở cuối các lần đọc lúc khởi động (skill trước): khoảng 0.1 s
+    // khi chạy riêng, vài giây khi mọi CPU đều bận. /connect và /model không liệt kê gì trước đó.
     await until(() => Object.keys(state.catalog).length > 0, 15_000, "the app's startup reads")
-    // OSC52 always carries the copy (the OS command may not exist, e.g. on CI without xclip).
+    // OSC52 luôn mang nội dung sao chép (lệnh của hệ điều hành có thể không tồn tại, ví dụ trên CI không có xclip).
     setup.renderer.copyToClipboardOSC52 = (text: string) => {
       osc52.push(text)
       return true
     }
   })
 
-  // Tests share one app. If a test fails with a dialog open, close it so the failure does not
-  // cascade into every later test typing into that dialog.
+  // Các test dùng chung một app. Nếu một test thất bại khi đang mở một hộp thoại, đóng nó lại để lỗi không
+  // lan sang mọi test sau đó đang gõ vào hộp thoại ấy.
   afterEach(() => {
     realClock()
     if (state.dialog) setState("dialog", undefined)
-    // An opt-in or trust dialog left open would keep every later prompt blocked.
+    // Một hộp thoại opt-in hoặc trust bị bỏ ngỏ sẽ chặn mọi prompt về sau.
     if (state.autoOptIn) setState("autoOptIn", undefined)
     if (state.folderTrust) setState("folderTrust", undefined)
-    // A notification left by one test must not hide a footer hint the next one waits for.
+    // Một thông báo do test này để lại không được che mất gợi ý ở footer mà test kế tiếp đang chờ.
     resetNotifications()
   })
 
   /**
-   * Run a slash command. Resolves to the transcript line it added, or — for confirmations and
-   * command errors, which go to the footer — `{ kind: "notice", level, text }`.
+   * Chạy một lệnh slash. Resolve thành dòng transcript mà nó thêm vào, hoặc — với các xác nhận và
+   * lỗi lệnh, vốn hiện ở footer — `{ kind: "notice", level, text }`.
    */
   async function command(cmd: string): Promise<{ kind: string; text: string; level?: string }> {
     resetNotifications()
@@ -452,7 +452,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
   }
 
   afterAll(async () => {
-    // The next test file (bun test without --parallel) must not start on this file's session.
+    // File test kế tiếp (bun test không có --parallel) không được bắt đầu trên session của file này.
     await startSession(runtime, "clear")
     await runtime.mcp.stop()
     setup.renderer.destroy()
@@ -479,19 +479,19 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
   }
 
   /**
-   * Ends the "press Ctrl+C/Ctrl+D again to exit" window at once, so the next key starts afresh. Only the
-   * test of the window itself waits it out (800 ms, EXIT_WINDOW_MS); five more 900 ms sleeps sat on the
-   * slowest file of the suite.
+   * Kết thúc ngay khoảng thời gian "nhấn Ctrl+C/Ctrl+D lần nữa để thoát", để phím tiếp theo bắt đầu lại từ đầu. Chỉ
+   * test của chính khoảng thời gian đó mới chờ hết (800 ms, EXIT_WINDOW_MS); năm lần sleep 900 ms nữa từng nằm trong
+   * file chậm nhất của bộ test.
    */
   const disarmExit = () => setState("exitArmed", undefined)
 
   const waitMcp = async (pred: () => boolean, what = pred.toString()) => {
-    // Spawning or stopping the server takes real time, so poll the clock instead of render passes.
+    // Khởi tạo hoặc dừng server tốn thời gian thật, nên poll theo đồng hồ thay vì theo các lượt render.
     for (let i = 0; i < 200 && !pred(); i++) await new Promise((r) => setTimeout(r, 100))
     expect({ what, ok: pred(), mcp: pred() ? undefined : state.mcp.map((s) => `${s.name}:${s.state}:${s.error ?? ""}`) }).toEqual({ what, ok: true, mcp: undefined })
   }
 
-  /** Assistant texts of the last turn: on screen (from its user line) and in history (from its user message). */
+  /** Các đoạn văn bản assistant của lượt cuối: trên màn hình (từ dòng người dùng của nó) và trong lịch sử (từ tin nhắn người dùng của nó). */
   function lastTurnAnswers(prompt: string) {
     const from = state.lines.findLastIndex((l) => l.kind === "user" && l.text === prompt)
     const shown = state.lines.slice(from).flatMap((l) => (l.kind === "assistant" && l.text.trim() ? [l.text.trim()] : []))
@@ -504,13 +504,13 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
     return { shown, stored }
   }
 
-  /** Waits until the turn of `prompt` has ended with the mock's answer on screen, and returns that frame. */
+  /** Chờ cho đến khi lượt của `prompt` kết thúc với câu trả lời của mock trên màn hình, và trả về frame đó. */
   async function turnEnded(prompt: string) {
     await setup.waitFor(() => {
       const from = state.lines.findLastIndex((l) => l.kind === "user" && l.text === prompt)
       return from >= 0 && !state.streaming && state.lines.slice(from).some((l) => l.kind === "assistant" && l.text.includes("HẾT-CÂU-TRẢ-LỜI"))
     })
-    // The answer under this turn's prompt (an earlier answer above it does not count), streaming done.
+    // Câu trả lời bên dưới prompt của lượt này (một câu trả lời trước đó ở phía trên không tính), streaming đã xong.
     return setup.waitForFrame((f) => {
       const at = f.lastIndexOf(`❯ ${prompt}`)
       return at >= 0 && f.slice(at).includes("HẾT-CÂU-TRẢ-LỜI") && !f.includes("đang trả lời")
@@ -518,20 +518,20 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
   }
 
   /**
-   * A question is open, then drawn. State first: right after the previous turn a frame can still
-   * show the last (identical) question, and a key sent then reaches nobody (flaky under load).
+   * Một câu hỏi đang mở, rồi được vẽ ra. State trước: ngay sau lượt trước một frame vẫn có thể
+   * hiển thị câu hỏi cuối (giống hệt), và một phím gửi lúc đó không tới được ai (chập chờn khi tải nặng).
    */
   async function questionShown(text = "Câu hỏi cho bạn") {
     await setup.waitFor(() => state.question !== undefined)
     return setup.waitForFrame((f) => f.includes(text))
   }
 
-  /** A failed ask test must not leave its question open for the tests after it. */
+  /** Một test ask thất bại không được để câu hỏi của nó mở cho các test sau. */
   function closeQuestions() {
     if (state.question) runtime.questions.cancelAll()
   }
 
-  /** The prompt's text rows: the "› " row and the wrapped rows under it, up to the bottom border. */
+  /** Các dòng văn bản của prompt: dòng "› " và các dòng xuống dòng bên dưới nó, cho tới viền dưới. */
   function promptRows(frame: string) {
     const rows = frame.split("\n")
     const start = rows.findLastIndex((r) => r.includes("› "))
@@ -541,32 +541,32 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
     return out
   }
 
-  /** The prompt's text once rendering has settled (a late second insertion would show by then). */
+  /** Văn bản của prompt khi việc render đã ổn định (một lần chèn thứ hai muộn sẽ hiện ra lúc đó). */
   async function settledPrompt() {
     await new Promise((r) => setTimeout(r, 60))
     await setup.renderOnce()
     return promptRows(setup.captureCharFrame()).join("").trim()
   }
 
-  /** Esc twice clears the prompt (the first press only warns). */
+  /** Nhấn Esc hai lần để xoá prompt (lần nhấn đầu chỉ cảnh báo). */
   async function clearPrompt() {
-    resetNotifications() // a warning left by the previous test must not count
+    resetNotifications() // một cảnh báo do test trước để lại không được tính
     setup.mockInput.pressEscape()
     await setup.waitForFrame((f) => f.includes("Esc lần nữa để xoá ô nhập"))
     setup.mockInput.pressEscape()
     await setup.waitForFrame((f) => f.includes("Hỏi về thị trường"))
   }
 
-  /** The user message of the newest chat request, as JSON. */
+  /** Tin nhắn người dùng của request chat mới nhất, dạng JSON. */
   const lastUserContent = () => {
     const messages = chatBodies.at(-1)?.messages ?? []
     return JSON.stringify(messages.filter((m) => m.role === "user").at(-1)?.content ?? "")
   }
 
-  /** Send what is in the prompt with groq/<model> and wait for the answer to finish. */
+  /** Gửi nội dung trong prompt với groq/<model> và chờ câu trả lời kết thúc. */
   async function sendWith(model: string, expectUser: string) {
     await setKey("groq", "gsk-good-key")
-    // The turn reads the model from the config file; the status bar from the store.
+    // Lượt đọc model từ file config; thanh trạng thái thì đọc từ store.
     await saveConfig({ provider: "groq", model })
     setState({ provider: "groq", model })
     const before = chatBodies.length
@@ -574,7 +574,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
     await waitMcp(() => chatBodies.length > before && !state.streaming && state.lines.some((l) => l.kind === "user" && l.text.includes(expectUser)))
   }
 
-  /** A tool that waits until released keeps the turn streaming. */
+  /** Một tool chờ cho đến khi được thả ra sẽ giữ lượt ở trạng thái streaming. */
   async function slowTool() {
     const { z } = await import("zod")
     const gate = { release: () => {} }
@@ -593,7 +593,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
     return gate
   }
 
-  /** Poll frames on the clock (an editor is a real process). */
+  /** Poll các frame theo đồng hồ (một editor là một tiến trình thật). */
   async function waitFrameMs(pred: (frame: string) => boolean) {
     let frame = ""
     for (let i = 0; i < 100; i++) {
@@ -658,7 +658,7 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
     sendWith,
     slowTool,
     waitFrameMs,
-    /** The rendered app, set in beforeAll. */
+    /** App đã render, được đặt trong beforeAll. */
     get setup() {
       return setup
     },

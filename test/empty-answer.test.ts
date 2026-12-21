@@ -3,7 +3,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { streamText } from "ai"
 import { emptyReason } from "../src/core/agent"
 
-/** A Gemini stream that ends with no text, the way an empty 11/10 answer may have looked. */
+/** Một stream Gemini kết thúc mà không có text, giống như một câu trả lời rỗng ngày 11/10 có thể đã trông như vậy. */
 function geminiFetch(finishReason: string, finishMessage?: string) {
   const chunk = {
     candidates: [{ content: { role: "model", parts: [] }, finishReason, ...(finishMessage ? { finishMessage } : {}), index: 0 }],

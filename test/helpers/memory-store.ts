@@ -8,7 +8,7 @@ import { openMemoryStore, type MemoryStore, type MemoryStoreOptions } from "../.
 
 export const FIXED_TIME = new Date("2026-11-01T08:00:00.000Z")
 
-/** A clock the test moves by hand, so valid_from / valid_to and created_at are exact. */
+/** Một đồng hồ mà test chỉnh bằng tay, để valid_from / valid_to và created_at là chính xác. */
 export function testClock(start = FIXED_TIME) {
   let t = start.getTime()
   return {
@@ -20,8 +20,8 @@ export function testClock(start = FIXED_TIME) {
 }
 
 /**
- * A temp folder per test, and every store or raw connection opened through it closed in
- * afterEach BEFORE the folder is removed: on Windows an open SQLite connection keeps the file locked.
+ * Một thư mục tạm cho mỗi test, và mọi store hoặc kết nối thô mở qua nó đều được đóng trong
+ * afterEach TRƯỚC KHI thư mục bị xóa: trên Windows một kết nối SQLite đang mở sẽ khóa file.
  */
 export function useTempStores() {
   let dir = ""
@@ -44,7 +44,7 @@ export function useTempStores() {
       stores.push(store)
       return store
     },
-    /** A plain connection for arranging or inspecting the file behind the store's back. */
+    /** Một kết nối thường để sắp xếp hoặc kiểm tra file sau lưng store. */
     raw(name?: string) {
       const db = new Database(file(name), { strict: true })
       raws.push(db)

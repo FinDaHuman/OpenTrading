@@ -1,6 +1,6 @@
 /**
- * Version and platform of a binary built by scripts/build.ts (set there with `define`).
- * No side effects, unlike ./bundle: `--version` and the updater read it without writing anything.
+ * Phiên bản và nền tảng của binary được build bởi scripts/build.ts (gán ở đó bằng `define`).
+ * Không có tác dụng phụ, khác với ./bundle: `--version` và trình cập nhật đọc nó mà không ghi gì.
  */
 
 import pkg from "../../package.json"
@@ -13,11 +13,11 @@ export const compiled = typeof OPENTRADING_VERSION !== "undefined"
 
 declare const OPENTRADING_PREBUNDLED: boolean | undefined
 
-/** Running from the shims' prebuilt bundle (src/cli/dev-launch.ts): the JSX is already transformed. */
+/** Đang chạy từ bundle dựng sẵn của các shim (src/cli/dev-launch.ts): JSX đã được biến đổi sẵn. */
 export const prebundled = typeof OPENTRADING_PREBUNDLED !== "undefined"
 
-/** Build info of a compiled binary; undefined when running the source. */
+/** Thông tin build của binary đã biên dịch; undefined khi chạy từ mã nguồn. */
 export const build = compiled ? { version: OPENTRADING_VERSION!, commit: OPENTRADING_COMMIT!, target: OPENTRADING_TARGET! } : undefined
 
-/** The version this copy reports to others (MCP clientInfo, User-Agent): the build's, else package.json's. */
+/** Phiên bản mà bản này báo cho bên khác (MCP clientInfo, User-Agent): của bản build, nếu không thì của package.json. */
 export const appVersion: string = build?.version ?? pkg.version

@@ -1,9 +1,9 @@
 /**
- * Bars drawn with block characters, as spans a <text> renders: pure, so they are tested apart.
+ * Các thanh vẽ bằng ký tự khối, dưới dạng các span mà một <text> render: thuần (pure), nên được test riêng.
  *
- *   stacked   ███████▇▇▇▇▇▇▅▅▅▅▅▅▅▅▅   parts of a whole, each a colour (every non-zero part gets a cell)
- *   gauge     ███░░░░░░░░░░░░│░░░▒▒   used / free / a marker / a reserved tail
- *   mini      ████▋                  one value against the largest, in eighths of a cell
+ *   stacked   ███████▇▇▇▇▇▇▅▅▅▅▅▅▅▅▅   các phần của một tổng thể, mỗi phần một màu (mọi phần khác 0 có một ô)
+ *   gauge     ███░░░░░░░░░░░░│░░░▒▒   đã dùng / còn trống / một vạch đánh dấu / một đoạn đuôi dành riêng
+ *   mini      ████▋                  một giá trị so với giá trị lớn nhất, theo phần tám của một ô
  */
 
 export interface Span {
@@ -14,32 +14,32 @@ export interface Span {
 export interface Part {
   value: number
   fg: string
-  /** Fill character (default █). */
+  /** Ký tự tô (mặc định █). */
   ch?: string
 }
 
 /**
- * Cells per part by largest remainder, summing to `cells`; a part above zero gets at least one cell
- * while there are cells to give (a 13k system prompt is still seen next to 900k of history).
+ * Số ô cho mỗi phần theo phương pháp phần dư lớn nhất, tổng bằng `cells`; một phần lớn hơn 0 có ít nhất một ô
+ * khi còn ô để chia (một system prompt 13k vẫn được thấy bên cạnh 900k lịch sử).
  */
 export function allocate(values: number[], cells: number): number[] {
   const total = values.reduce((n, v) => n + Math.max(0, v), 0)
   if (cells <= 0 || total <= 0) return values.map(() => 0)
   const exact = values.map((v) => (Math.max(0, v) / total) * cells)
   const out = exact.map(Math.floor)
-  // The smallest parts first: each non-zero part shows.
+  // Các phần nhỏ nhất trước: mọi phần khác 0 đều hiện ra.
   for (const i of values.map((_, i) => i).sort((a, b) => exact[a]! - exact[b]!)) {
     if (values[i]! > 0 && out[i] === 0 && out.reduce((n, c) => n + c, 0) < cells) out[i] = 1
   }
   let left = cells - out.reduce((n, c) => n + c, 0)
-  // Cells the rounding left over go to the largest remainders…
+  // Các ô mà làm tròn còn dư được chia cho các phần dư lớn nhất…
   while (left > 0) {
     let best = 0
     for (let i = 1; i < out.length; i++) if (exact[i]! - out[i]! > exact[best]! - out[best]!) best = i
     out[best]!++
     left--
   }
-  // …and cells the one-cell floor took come back from the widest parts.
+  // …và các ô mà mức sàn một ô đã lấy được trả lại từ các phần rộng nhất.
   while (left < 0) {
     let widest = 0
     for (let i = 1; i < out.length; i++) if (out[i]! > out[widest]!) widest = i
@@ -50,7 +50,7 @@ export function allocate(values: number[], cells: number): number[] {
   return out
 }
 
-/** Merge neighbours of one colour so a <text> gets few spans. */
+/** Gộp các phần tử kề nhau cùng màu để một <text> có ít span. */
 function merge(spans: Span[]): Span[] {
   const out: Span[] = []
   for (const s of spans) {
@@ -62,7 +62,7 @@ function merge(spans: Span[]): Span[] {
   return out
 }
 
-/** Parts of a whole across `cells`. */
+/** Các phần của một tổng thể trải trên `cells`. */
 export function stacked(parts: Part[], cells: number): Span[] {
   const widths = allocate(
     parts.map((p) => p.value),
@@ -74,14 +74,14 @@ export function stacked(parts: Part[], cells: number): Span[] {
 export interface GaugeInput {
   total: number
   used: number
-  /** A marker (the auto-compaction threshold) drawn as │ in its cell. */
+  /** Một vạch đánh dấu (ngưỡng auto-compaction) vẽ bằng │ trong ô của nó. */
   marker?: number
-  /** Kept free at the end (the answer reserve), drawn ▒. */
+  /** Giữ trống ở cuối (phần reserve cho câu trả lời), vẽ bằng ▒. */
   reserve?: number
   colors: { used: string; free: string; marker: string; reserve: string }
 }
 
-/** A window gauge: used cells, free cells, the reserve at the end and a marker; at least one used cell when used > 0. */
+/** Một gauge cửa sổ: các ô đã dùng, ô còn trống, phần reserve ở cuối và một vạch đánh dấu; ít nhất một ô đã dùng khi used > 0. */
 export function gauge(input: GaugeInput, cells: number): Span[] {
   if (cells <= 0 || input.total <= 0) return []
   const cell = (n: number) => Math.min(cells, Math.max(0, Math.round((n / input.total) * cells)))
@@ -100,14 +100,14 @@ export function gauge(input: GaugeInput, cells: number): Span[] {
 
 const EIGHTHS = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"]
 
-/** `value` against `max` in up to `cells`, to an eighth of a cell; a value above zero shows at least ▏. */
+/** `value` so với `max` trong tối đa `cells` ô, chính xác đến một phần tám ô; một giá trị lớn hơn 0 hiển thị ít nhất ▏. */
 export function mini(value: number, max: number, cells: number): string {
   if (value <= 0 || max <= 0 || cells <= 0) return ""
   const eighths = Math.max(1, Math.round((Math.min(value, max) / max) * cells * 8))
   return "█".repeat(Math.floor(eighths / 8)) + EIGHTHS[eighths % 8]
 }
 
-/** Share of a whole as a whole percent; "<1%" for a small part that is not zero. */
+/** Tỉ lệ của một phần trong tổng thể dưới dạng phần trăm nguyên; "<1%" cho một phần nhỏ khác 0. */
 export function percent(value: number, total: number): string {
   if (total <= 0 || value <= 0) return "0%"
   const p = (value / total) * 100

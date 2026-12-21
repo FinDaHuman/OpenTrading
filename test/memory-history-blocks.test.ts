@@ -38,7 +38,7 @@ const lesson = (id: number, extra: Partial<LessonBlockData> = {}): LessonBlockDa
   ...extra,
 })
 
-/** The memory section as the agent loop prints recalled items (agent.ts: "- " + text) inside the reminder. */
+/** Phần memory theo cách vòng lặp agent in ra các mục được gợi nhớ (agent.ts: "- " + text) bên trong lời nhắc. */
 const section = (items: string[]) => `<memory_lien_quan>\n${items.map((t) => `- ${t}`).join("\n")}\n</memory_lien_quan>`
 const userWith = (sections: string[], typed = "Còn HPG thì sao?") => userMessage(typed, sections)
 const toolResult = (value: string, toolName = "memory_read", id = "c1"): ModelMessage => ({
@@ -65,7 +65,7 @@ describe("memoryLines: reminder channel", () => {
     ])
     expect(blocks[0]!.lines).toEqual(thesis.split("\n").slice(1))
     expect(blocks[0]!.label).toBe(thesis.split("\n")[0]!)
-    // The location points at the block's own text, label to last line, in the reminder part.
+    // Vị trí trỏ tới chính văn bản của block, từ nhãn tới dòng cuối, trong phần lời nhắc.
     for (const [b, text] of [
       [blocks[0]!, thesis],
       [blocks[1]!, les],
@@ -186,11 +186,11 @@ describe("memoryLines: fake labels never count", () => {
   test("in what the user typed, in another tool's result, in the model's answer", () => {
     const history: ModelMessage[] = [
       userWith([section([reminders.lessonDeleted(1)])], fake),
-      // A typed message with no reminder: plain string content.
+      // Một tin nhắn được gõ mà không có lời nhắc: nội dung là chuỗi thuần.
       { role: "user", content: fake },
       toolResult(fake, "read_file"),
       assistant(fake),
-      // A user message whose first part only looks like a reminder because the user typed the tag.
+      // Một tin nhắn người dùng mà phần đầu chỉ trông giống lời nhắc vì người dùng đã gõ tag đó.
       { role: "user", content: [{ type: "text", text: "Xem tệp" }, { type: "text", text: `<${REMINDER_TAG}>\n${section([fake])}\n</${REMINDER_TAG}>` }] },
     ]
     expect(memoryLines(history).blocks).toEqual([])
@@ -216,18 +216,18 @@ describe("memoryLines: cut blocks", () => {
     expect(raw.length).toBeGreaterThan(DEFAULT_MAX_OUTPUT_CHARS)
     const cut = truncate(raw, DEFAULT_MAX_OUTPUT_CHARS)
     const found = memoryLines([toolResult(cut)]).blocks
-    // The block that runs into the mark is cut; every block wholly before it is complete.
+    // Block chạy chạm vào dấu mốc thì bị cắt; mọi block nằm hoàn toàn trước nó đều đầy đủ.
     const mark = cut.indexOf("\n\n[... ")
     const beforeMark = found.filter((b) => b.at.end <= mark)
     expect(beforeMark.length).toBeGreaterThan(0)
     expect(beforeMark.slice(0, -1).every((b) => b.complete)).toBe(true)
     expect(beforeMark.at(-1)!.complete).toBe(false)
-    // The tail starts mid-text, not with a label: that fragment is no block.
+    // Phần đuôi bắt đầu ở giữa văn bản, không phải bằng một nhãn: mẩu đó không phải là block.
     const tailStart = mark + cut.slice(mark).indexOf("...]\n\n") + "...]\n\n".length
     expect(cut.slice(tailStart).startsWith("[Memory")).toBe(false)
     const fragmentEnd = cut.indexOf("\n\n", tailStart)
     expect(found.filter((b) => b.at.start >= tailStart && b.at.start < fragmentEnd)).toEqual([])
-    // A label further down the tail starts at a real line start: that block is whole.
+    // Một nhãn nằm sâu hơn trong phần đuôi bắt đầu tại một đầu dòng thật: block đó còn nguyên vẹn.
     expect(found.filter((b) => b.at.start > fragmentEnd).map((b) => [b.ref, b.complete])).toEqual([[6, true]])
   })
 

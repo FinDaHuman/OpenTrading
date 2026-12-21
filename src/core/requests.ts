@@ -1,12 +1,12 @@
 /**
- * Every HTTP request sent to a model, seen at the provider's fetch: retries and side calls
- * (compaction, titles, the web side model, the auto-mode reviewer) count, which `step` events
- * do not. Usage events report tokens; this is what a daily request quota is spent on.
+ * Mọi HTTP request gửi tới model, quan sát tại fetch của provider: retry và các lệnh gọi phụ
+ * (compaction, tiêu đề, model phụ cho web, bộ duyệt auto mode) đều được tính, điều mà các sự kiện `step`
+ * không làm. Sự kiện usage báo số token; còn đây là thứ mà hạn mức request theo ngày bị tiêu vào.
  */
 export interface ModelRequest {
   provider: string
   model: string
-  /** The conversation that sent it when the caller named one (a subagent's own); unset for the main one. */
+  /** Cuộc hội thoại đã gửi request khi nơi gọi có đặt tên (của riêng một subagent); không đặt với cuộc hội thoại chính. */
   conversation?: string
 }
 
@@ -19,22 +19,22 @@ export function onModelRequest(listener: Listener) {
   return () => listeners.delete(listener)
 }
 
-/** Says why a request must not be sent, or undefined. */
+/** Cho biết lý do một request không được gửi, hoặc undefined. */
 type Guard = (request: ModelRequest) => string | undefined
 
 const guards = new Set<Guard>()
 
 /**
- * Refuse model requests before they leave the process (a caller's request budget). A refused
- * request is not sent and not counted; the provider SDK sees a rejected fetch, which the retry
- * wrapper does not retry (no network or rate-limit word in the message).
+ * Từ chối request model trước khi chúng rời tiến trình (ngân sách request của nơi gọi). Request
+ * bị từ chối thì không được gửi và không được tính; SDK của provider thấy một fetch bị reject, mà lớp
+ * bọc retry không retry (thông báo không có từ nào về mạng hay rate-limit).
  */
 export function guardModelRequests(guard: Guard) {
   guards.add(guard)
   return () => guards.delete(guard)
 }
 
-/** The fetch a provider SDK sends through. `globalThis.fetch` is read per call, as the SDKs do. */
+/** Hàm fetch mà SDK của provider gửi qua. `globalThis.fetch` được đọc mỗi lần gọi, giống cách các SDK làm. */
 export function countedFetch(provider: string, model: string, conversation?: string): typeof globalThis.fetch {
   const request: ModelRequest = conversation ? { provider, model, conversation } : { provider, model }
   return ((input: RequestInfo | URL, init?: RequestInit) => {

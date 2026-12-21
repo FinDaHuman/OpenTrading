@@ -9,8 +9,8 @@ export interface SkillRoot {
 }
 
 /**
- * Highest precedence first: project overrides user overrides bundled (same name).
- * `project: false` leaves out the folder's own skills (folder not trusted, src/core/folder-trust.ts).
+ * Độ ưu tiên cao nhất trước: project ghi đè user, user ghi đè bundled (cùng tên).
+ * `project: false` bỏ qua các skill riêng của thư mục (thư mục không được tin cậy, src/core/folder-trust.ts).
  */
 export function skillRoots(cwd = process.cwd(), opts: { project?: boolean } = {}): SkillRoot[] {
   return [
@@ -25,7 +25,7 @@ export interface SkillSet {
   problems: SkillProblem[]
 }
 
-/** Load every `<root>/<name>/SKILL.md`. Broken files are reported, never thrown. */
+/** Nạp mọi `<root>/<name>/SKILL.md`. File hỏng được báo lại, không bao giờ throw. */
 export async function loadSkills(roots: SkillRoot[] = skillRoots()): Promise<SkillSet> {
   const byName = new Map<string, Skill>()
   const seenDirs = new Set<string>()
@@ -38,7 +38,7 @@ export async function loadSkills(roots: SkillRoot[] = skillRoots()): Promise<Ski
       const dir = path.join(root.dir, entry.name)
       const file = path.join(dir, "SKILL.md")
       if (!(await stat(file).catch(() => undefined))?.isFile()) continue
-      // The same directory reached twice (symlink, overlapping roots) loads once.
+      // Cùng một thư mục được đi tới hai lần (symlink, các root chồng lấn) chỉ được nạp một lần.
       const real = await realpath(dir).catch(() => dir)
       if (seenDirs.has(real)) continue
       seenDirs.add(real)
@@ -55,7 +55,7 @@ export async function loadSkills(roots: SkillRoot[] = skillRoots()): Promise<Ski
   return { skills: [...byName.values()].sort((a, b) => a.name.localeCompare(b.name)), problems }
 }
 
-/** Read a supporting file inside a skill directory; refuses paths that escape it. */
+/** Đọc một file hỗ trợ bên trong thư mục skill; từ chối các đường dẫn thoát ra ngoài nó. */
 export async function readSkillFile(skill: Skill, relative: string) {
   const target = path.resolve(skill.dir, relative)
   const inside = path.relative(skill.dir, target)

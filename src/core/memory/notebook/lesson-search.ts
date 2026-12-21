@@ -1,9 +1,9 @@
 import { foldName } from "./topics"
 
 /**
- * Ranks lessons for memory_read's keyword search: the words of the query (diacritics and case ignored)
- * found in a lesson's title, summary, tags and the names it applies to. A word in the title counts a
- * little more, so "định giá ngân hàng" puts the lesson titled so ahead of one that only mentions banks.
+ * Xếp hạng bài học cho tìm kiếm theo từ khóa của memory_read: các từ của truy vấn (bỏ qua dấu và hoa thường)
+ * được tìm thấy trong tiêu đề, tóm tắt, tag của một bài học và các tên mà nó áp dụng cho. Một từ trong tiêu đề được tính
+ * nhiều hơn một chút, nên "định giá ngân hàng" đưa bài học có tiêu đề như vậy lên trước bài chỉ nhắc tới ngân hàng.
  */
 
 export interface SearchableLesson {

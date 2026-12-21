@@ -9,9 +9,9 @@ import { ChartBox } from "../../src/tui/ui/chart-box"
 /**
  * Toàn bộ biểu đồ vẽ được, xem MÀU trực tiếp trong terminal (component ChartBox thật).
  * Cách chạy: bun scripts/demo-colored-chart.tsx
- * Tất cả vẽ bằng thư viện TUI thuần (@crafter/charts + renderer nội bộ), không python.
- * Quy ước: trục X mọi chart dài bằng nhau (cùng plotW) để so sánh khớp nhau.
- * Pager: ←/→ hoặc space chuyển chart, q thoát.
+ * Tất cả vẽ bằng thư viện TUI thuần (@crafter/charts + renderer nội bộ), không dùng python.
+ * Quy ước: trục X của mọi chart dài bằng nhau (cùng plotW) để so sánh khớp nhau.
+ * Pager: ←/→ hoặc space để chuyển chart, q để thoát.
  */
 const ctx = () => ({ signal: new AbortController().signal, callId: "demo" })
 const renderTool = chartRenderTool()
@@ -28,12 +28,12 @@ const bars = closes.map((c, i) => ({
   v: [8.2, 18.9, 24.2, 12.5, 9.1, 15.7, 21.3, 11.8, 7.4, 13.9, 19.5, 23.1, 16.4, 10.2, 14.8][i]! * 1e6,
 }))
 const volumes = [8.2, 18.9, 24.2, 12.5, 9.1, 15.7, 21.3, 11.8, 7.4, 13.9, 19.5, 23.1, 16.4, 10.2, 14.8]
-// Volume mỗi phiên + hướng giá so phiên trước (volume luôn dương, màu theo hướng).
+// Khối lượng mỗi phiên + hướng giá so với phiên trước (khối lượng luôn dương, màu theo hướng).
 const volDirs = bars.map((b, i) => (i === 0 ? true : b.c >= bars[i - 1]!.c))
 // Chỉ số dao động (multiline KHÔNG vẽ giá): RSI 14 + Stochastic %K.
 const rsi = [41, 45, 52, 58, 63, 61, 55, 49, 44, 47, 53, 59, 66, 62, 57]
 const stoch = [28, 35, 48, 60, 72, 68, 55, 42, 36, 44, 58, 70, 78, 71, 64]
-// Lợi suất % ngày (boxplot cùng magnitude để so được).
+// Lợi suất % theo ngày (boxplot cùng độ lớn để so sánh được).
 const retVcb = [0.8, -0.5, 1.2, -1.1, 0.4, 0.9, -0.7, 1.5, -0.3, 0.6, 1.1, -0.9, 0.2, 0.7, -0.4]
 const retHpg = [-0.4, 0.6, -1.3, 0.2, 0.8, -0.6, 1.1, -0.8, 0.3, -0.5, 0.9, -1.1, 0.4, -0.2, 0.7]
 

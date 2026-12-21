@@ -73,51 +73,51 @@ import { TOOL_SEARCH } from "./tools/builtin/tool-search"
 import { LOCAL_SOURCE, type ToolResult } from "./tools/types"
 import type { ChartData } from "./tools/chart/data"
 
-/** A shell command the math grammar takes, for the shell this machine runs (loop/operands.ts). */
+/** Một lệnh shell mà ngữ pháp toán học chấp nhận, cho shell mà máy này chạy (loop/operands.ts). */
 const isArithmetic = (command: string) => mathOnlyCommand(command, detectShell()) || pythonComputation(command)
 
-/** Unlimited: the turn ends when the model stops calling tools. A cap is opt-in via
- *  config `maxSteps` or the caller's `opts.maxSteps`; when capped, the last step forces a summary. */
+/** Không giới hạn: lượt kết thúc khi model ngừng gọi tool. Giới hạn là tùy chọn qua
+ *  config `maxSteps` hoặc `opts.maxSteps` của nơi gọi; khi có giới hạn, bước cuối buộc phải tóm tắt. */
 export const DEFAULT_MAX_STEPS = Number.POSITIVE_INFINITY
 
 const SUMMARY_PROMPT =
   "The tool-call budget for this question is used up. Call no more tools. Write the answer from the data you have, saying which parts are missing."
 
 /**
- * No stream part at all for this long: the request is stalled, not slow. Codex and opencode
- * use 5 minutes too; parts here are counted after the SDK, so provider keep-alives that reset
- * their SSE-level timers do not count, and a model thinking without streaming its thoughts
- * sends nothing meanwhile.
+ * Không có stream part nào trong khoảng thời gian này: request bị treo, không phải chậm. Codex và opencode
+ * cũng dùng 5 phút; part ở đây được đếm sau SDK, nên các keep-alive của provider vốn reset
+ * các bộ hẹn giờ ở tầng SSE của chúng không được tính, và một model đang suy nghĩ mà không stream
+ * suy nghĩ của nó thì trong lúc đó không gửi gì cả.
  */
 export const LLM_STALL_MS = 300_000
 
-/** OPENTRADING_STALL_MS when it is a positive number (tests), else LLM_STALL_MS. */
+/** OPENTRADING_STALL_MS khi nó là một số dương (test), nếu không thì LLM_STALL_MS. */
 function stallWindow(): number {
   const ms = Number(process.env.OPENTRADING_STALL_MS)
   return Number.isFinite(ms) && ms > 0 ? ms : LLM_STALL_MS
 }
 
-/** What a stalled request reports; the turn fails instead of hanging. */
+/** Thông báo của một request bị treo; lượt thất bại thay vì treo mãi. */
 const stallMessage = (ms: number) =>
   `Model không gửi dữ liệu trong ${Math.round(ms / 1000)}s (provider hoặc mạng treo); đã dừng lượt để báo lỗi thay vì treo. Gửi lại tin nhắn hoặc đổi model.`
 
 /**
- * Sent after each round of tool results (never stored): weak models drift to one call per
- * step and lose the formatting rules once tool output piles up. It sits at the very end of
- * the request, so the cached prefix is unchanged.
+ * Gửi sau mỗi vòng tool result (không bao giờ được lưu): các model yếu dễ trôi về một lần gọi mỗi
+ * bước và quên các quy tắc định dạng khi output của tool chất đống. Nó nằm ở tận cuối
+ * request, nên phần prefix đã cache không thay đổi.
  */
 export const TOOL_NUDGE =
   "<nhac_nho>\nIf you still need data, call every independent tool at once. When answering: absolute dates, one unit per column, row counts matching the text, a source for every figure.\n</nhac_nho>"
 
-/** Model steps since the last todo_write call in this request: past this, the list is likely behind. */
+/** Số bước model kể từ lần gọi todo_write gần nhất trong request này: quá mức này, danh sách có lẽ đã lạc hậu. */
 export const TODO_BEHIND_STEPS = 2
 
 /**
- * The nudge, plus the open todo items when there are any. The status update rides on the next
- * round of tool calls, and the answering step closes the list itself (one step, no extra
- * request: loop/stop-gate.ts answeredAndClosedTodos). Seen with gemini-3.1-flash-lite (29/10):
- * a list split per ticker while the tickers were fetched in one parallel round could not be
- * kept true, so the model closed it all at the end.
+ * Lời nhắc (nudge), cộng thêm các mục todo còn mở nếu có. Việc cập nhật trạng thái đi kèm vòng
+ * tool call tiếp theo, và bước trả lời tự đóng danh sách (một bước, không thêm
+ * request: loop/stop-gate.ts answeredAndClosedTodos). Quan sát với gemini-3.1-flash-lite (29/10):
+ * một danh sách chia theo từng mã trong khi các mã được lấy trong một vòng song song thì không thể
+ * giữ đúng, nên model đã đóng tất cả ở cuối.
  */
 export function toolNudge(messages: readonly ModelMessage[]): string {
   const open = currentTodos(messages).filter((t) => t.status === "pending" || t.status === "in_progress")
@@ -133,13 +133,13 @@ export function toolNudge(messages: readonly ModelMessage[]): string {
   )
 }
 
-/** What follows a round of tool results, less what an eval switched off. */
+/** Những gì theo sau một vòng tool result, trừ đi những gì một eval đã tắt. */
 function stepNudge(messages: readonly ModelMessage[], off?: Ablations) {
   if (off?.has("tool-nudge")) return undefined
   return off?.has("todo-nudge") ? TOOL_NUDGE : toolNudge(messages)
 }
 
-/** Model steps after the last todo_write call in this turn (all of them when there is none). */
+/** Số bước model sau lần gọi todo_write gần nhất trong lượt này (tất cả các bước nếu không có lần nào). */
 function stepsSinceTodoWrite(messages: readonly ModelMessage[]): number {
   let steps = 0
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -153,11 +153,11 @@ function stepsSinceTodoWrite(messages: readonly ModelMessage[]): number {
 }
 
 /**
- * Routes whose request body was checked to keep a user message right after tool results in
- * the same user turn (test/tool-nudge.test.ts). Others (Mistral rejects user-after-tool,
- * OpenAI-compatible gateways vary) get no nudge. OpenRouter itself takes the Chat Completions
- * shape @ai-sdk/openai sends (user after tool); the upstream it routes to may still differ.
- * Gateways that reuse the OpenRouter SDK on their own host are not OpenRouter: no nudge.
+ * Các route mà request body đã được kiểm tra là giữ được một user message ngay sau tool result trong
+ * cùng một lượt user (test/tool-nudge.test.ts). Các route khác (Mistral từ chối user-sau-tool,
+ * các gateway tương thích OpenAI thì không đồng nhất) không nhận nudge. Bản thân OpenRouter nhận
+ * dạng Chat Completions mà @ai-sdk/openai gửi (user sau tool); upstream mà nó route tới vẫn có thể khác.
+ * Các gateway dùng lại SDK của OpenRouter trên host riêng của chúng không phải là OpenRouter: không nudge.
  */
 const NUDGE_NPM = new Set(["@ai-sdk/anthropic", "@ai-sdk/google", "@ai-sdk/groq", "@ai-sdk/openai"])
 
@@ -166,7 +166,7 @@ export function nudgeAfterTools(target: TargetLike | undefined): boolean {
   const info = target.provider.models[target.model]
   const npm = info?.provider?.npm ?? target.provider.npm ?? ""
   const api = info?.provider?.api ?? target.provider.api
-  // @ai-sdk/openai with its own base URL is some third party speaking Chat Completions.
+  // @ai-sdk/openai với base URL riêng là một bên thứ ba nào đó nói giao thức Chat Completions.
   if (npm === "@openrouter/ai-sdk-provider") return isOpenRouter(api)
   return NUDGE_NPM.has(npm) && !(npm === "@ai-sdk/openai" && api)
 }
@@ -174,7 +174,7 @@ export function nudgeAfterTools(target: TargetLike | undefined): boolean {
 export { REMINDER_TAG }
 
 export interface RunOptions {
-  /** Eval-only override and observer for failure thresholds. */
+  /** Giá trị ghi đè và observer cho các ngưỡng lỗi, chỉ dùng cho eval. */
   failureThresholds?: FailureThresholds
   onFailurePolicy?: (event: { action: "nudge" | "stop"; streak: number; step: number }) => void
   providerRetry?: Pick<RetryOptions, "maxRetries">
@@ -185,98 +185,98 @@ export interface RunOptions {
   history: ModelMessage[]
   input: string
   /**
-   * Suggestion cards are on (spec 007: the notebook is chosen and its switch is on). The main agent then gets
-   * the card guide and a valid card block becomes a `card` event; never on tier C or for a sub-agent. Card
-   * blocks are taken out of the answer on every turn either way.
+   * Thẻ gợi ý đang bật (spec 007: notebook đã được chọn và công tắc của nó đang bật). Khi đó agent chính nhận
+   * hướng dẫn về thẻ và một khối thẻ hợp lệ trở thành sự kiện `card`; không bao giờ ở tier C hay cho sub-agent. Các khối
+   * thẻ luôn được tách khỏi câu trả lời ở mọi lượt dù bật hay không.
    */
   cards?: boolean
-  /** The session's cards and where each stands, passed to memory for its notes (MemoryContext.cards). */
+  /** Các thẻ của session và trạng thái của từng thẻ, truyền cho memory để ghi chú (MemoryContext.cards). */
   cardOutcomes?: readonly CardOutcome[]
-  /** Images pasted into the prompt, sent after the text (only to models that take image input). */
+  /** Ảnh được dán vào prompt, gửi sau phần văn bản (chỉ tới các model nhận input ảnh). */
   images?: { data: string; mediaType: string }[]
-  /** Files the user @-mentioned, read for the model (mentions.ts), sent after the text. */
+  /** Các file người dùng @-nhắc tới, được đọc cho model (mentions.ts), gửi sau phần văn bản. */
   attachments?: string[]
-  /** Every loaded skill (catalog + always-on). */
+  /** Mọi skill đã nạp (catalog + luôn bật). */
   skills: Skill[]
-  /** Skills the user switched on with /skill <name>. */
+  /** Các skill người dùng bật bằng /skill <name>. */
   sticky?: string[]
   registry: ToolRegistry
-  /** Market-clock snapshot last sent in this conversation; undefined = send it. */
+  /** Snapshot đồng hồ thị trường gửi gần nhất trong cuộc hội thoại này; undefined = gửi nó. */
   prevClock?: ClockSnapshot
   now?: Date
-  /** Trusted caller configuration; absolute directory with a complete bounded prompt set. */
+  /** Cấu hình của nơi gọi đáng tin cậy; thư mục tuyệt đối chứa một bộ prompt đầy đủ, có giới hạn. */
   promptDir?: string
-  /** Default live; snapshot suppresses the live-session reminder without fabricating prevClock. */
+  /** Mặc định là live; snapshot tắt lời nhắc live-session mà không bịa ra prevClock. */
   clockPolicy?: "live" | "snapshot"
   signal?: AbortSignal
   /**
-   * How long a request may stream nothing before it is cut (default LLM_STALL_MS). A subagent
-   * with `subagents.idleMs` set passes it, so a longer idle limit is not undercut by the stall.
+   * Một request được phép stream không có gì trong bao lâu trước khi bị cắt (mặc định LLM_STALL_MS). Một subagent
+   * có đặt `subagents.idleMs` sẽ truyền giá trị đó, để giới hạn idle dài hơn không bị ngưỡng treo cắt ngắn.
    */
   stallMs?: number
-  /** Who reads the answer (prompt/assemble.ts PromptProfile); default the terminal. */
+  /** Ai đọc câu trả lời (prompt/assemble.ts PromptProfile); mặc định là terminal. */
   profile?: PromptProfile
   maxSteps?: number
   /**
-   * The caller's cap on model requests for this turn (request-budget.ts): never passed; the loop
-   * answers while it still can. Counted over every request of the process meanwhile.
+   * Giới hạn của nơi gọi về số request tới model cho lượt này (request-budget.ts): không bao giờ vượt; vòng lặp
+   * trả lời khi vẫn còn có thể. Trong lúc đó được đếm trên mọi request của tiến trình.
    */
   maxRequests?: number
   /**
-   * Auto-compaction threshold (contextLimits). Between tool steps, a request that would reach
-   * it goes out with old tool results pruned (no extra request, history untouched); the next
-   * turn compacts for real. Undefined: never.
+   * Ngưỡng tự động compaction (contextLimits). Giữa các bước tool, một request sẽ chạm tới
+   * ngưỡng này được gửi đi với các tool result cũ bị lược bớt (không thêm request, lịch sử giữ nguyên); lượt
+   * tiếp theo mới compact thật sự. Undefined: không bao giờ.
    */
   compactAt?: number
   sessionId?: string
   /**
-   * The conversation id gateways get (OpenCode `x-opencode-session`): a subagent's own
-   * (conversation.ts childConversation). Unset: the process's current conversation.
+   * Id cuộc hội thoại mà các gateway nhận (OpenCode `x-opencode-session`): id riêng của một subagent
+   * (conversation.ts childConversation). Không đặt: cuộc hội thoại hiện tại của tiến trình.
    */
   conversationId?: string
   hooks?: HookBus
   memory?: MemoryProvider
-  /** `instructions` of connected MCP servers (McpManager.instructions). */
+  /** `instructions` của các MCP server đã kết nối (McpManager.instructions). */
   serverInstructions?: () => { server: string; text: string }[]
-  /** Provider and model to use instead of the configured ones (a subagent's model). */
+  /** Provider và model dùng thay cho các giá trị đã cấu hình (model của một subagent). */
   target?: Target
-  /** "subagent": a child run — its own system prompt, no investor profile or memory. */
+  /** "subagent": một lần chạy con — có system prompt riêng, không có hồ sơ nhà đầu tư hay memory. */
   role?: "main" | "subagent"
-  /** A subagent type's own instructions (the body of its definition). */
+  /** Chỉ dẫn riêng của một loại subagent (phần thân của định nghĩa). */
   agentPrompt?: string
-  /** Reasoning effort; undefined = the provider's default. Stepped down to what the model takes. */
+  /** Mức reasoning effort; undefined = mặc định của provider. Được hạ xuống mức mà model chấp nhận. */
   effort?: Effort
   /**
-   * A tool that ends the turn (a subagent's structured result): calling it stops the loop,
-   * and the last allowed step must call it (with `finalPrompt`) instead of answering in prose.
+   * Một tool kết thúc lượt (kết quả có cấu trúc của một subagent): gọi nó sẽ dừng vòng lặp,
+   * và bước cuối được phép phải gọi nó (với `finalPrompt`) thay vì trả lời bằng văn xuôi.
    */
   finalTool?: string
   finalPrompt?: string
-  /** Deferred tools callable this turn without tool_search (desk_run when the request opted in). */
+  /** Các tool trì hoãn (deferred) gọi được trong lượt này mà không cần tool_search (desk_run khi request đã chọn bật). */
   preload?: string[]
-  /** The <ultradesk> reminder (desk/keyword.ts deskReminder). */
+  /** Lời nhắc <ultradesk> (desk/keyword.ts deskReminder). */
   desk?: string
   /**
-   * The user's constraints (memory/binding), read at the start of every turn for both roles,
-   * whatever `memory` is. Undefined: no constraint is sent and none can hold the turn.
+   * Các ràng buộc của người dùng (memory/binding), được đọc ở đầu mỗi lượt cho cả hai vai trò,
+   * bất kể `memory` là gì. Undefined: không gửi ràng buộc nào và không ràng buộc nào có thể giữ lượt lại.
    */
   constraints?: ConstraintReader
-  /** The user's choice for this turn: run without the sources that failed to read. Only the UI sets it. */
+  /** Lựa chọn của người dùng cho lượt này: chạy mà không có các nguồn đọc thất bại. Chỉ UI đặt giá trị này. */
   waive?: Waiver
   /**
-   * Checks the history's memory blocks against memory.db at the start of a main-agent turn: blocks of
-   * deleted items are masked (reported in a memory-redaction event), blocks it cannot vouch for are held
-   * in what is sent. Undefined (sub-agents, evals): the history goes as it is.
+   * Kiểm tra các khối memory trong lịch sử với memory.db ở đầu một lượt của agent chính: khối của
+   * các mục đã xóa bị che (báo trong sự kiện memory-redaction), khối nào nó không thể bảo đảm thì bị giữ lại
+   * trong phần được gửi. Undefined (sub-agent, eval): lịch sử được gửi nguyên trạng.
    */
   redaction?: RedactionCheck
-  /** What an eval switched off (ablation.ts). */
+  /** Những gì một eval đã tắt (ablation.ts). */
   disabled?: Ablations
 }
 
 /**
- * Longest label kept. Labels hold the call's arguments uncut so ctrl+o can show them all; the
- * collapsed row cuts to the terminal's width. The cap only keeps a heredoc or a huge argument
- * array from filling the screen.
+ * Độ dài nhãn tối đa được giữ. Nhãn chứa nguyên đối số của lần gọi để ctrl+o có thể hiển thị hết; hàng
+ * thu gọn thì cắt theo độ rộng terminal. Giới hạn này chỉ để một heredoc hay một mảng đối số
+ * khổng lồ không lấp đầy màn hình.
  */
 export const LABEL_MAX = 2000
 
@@ -288,7 +288,7 @@ export function label(registry: ToolRegistry, name: string, input: unknown) {
     try {
       return capLabel(def.summarize(input))
     } catch {
-      // fall through to the generic label
+      // rơi xuống nhãn chung
     }
   }
   const args = JSON.stringify(input ?? {})
@@ -297,7 +297,7 @@ export function label(registry: ToolRegistry, name: string, input: unknown) {
 
 function stringify(value: unknown) {
   if (typeof value === "string") return value
-  // A tool's own result: show its text; images are never dumped as base64 into the UI.
+  // Kết quả riêng của một tool: hiển thị văn bản của nó; ảnh không bao giờ bị đổ ra UI dưới dạng base64.
   if (value && typeof value === "object" && "output" in value && typeof (value as ToolResult).output === "string") {
     const r = value as ToolResult
     return r.images?.length ? `${r.output}\n[${r.images.length} images]` : r.output
@@ -310,24 +310,24 @@ function stringify(value: unknown) {
 }
 
 /**
- * A tool's result as the model sees it: what the tool set's toModelOutput produces for a
- * ToolResult (registry.ts), plain text for anything else. Used where the SDK's response
- * messages are not available (a turn cut mid-way keeps its finished tool results).
+ * Kết quả của một tool theo cách model nhìn thấy: những gì toModelOutput của bộ tool tạo ra cho một
+ * ToolResult (registry.ts), văn bản thuần cho mọi thứ khác. Dùng ở những nơi không có các response
+ * message của SDK (một lượt bị cắt giữa chừng vẫn giữ các tool result đã xong).
  */
 function keptOutput(value: unknown, images: boolean): ToolResultPart["output"] {
   if (value && typeof value === "object" && "output" in value && typeof (value as ToolResult).output === "string") return modelOutput(value as ToolResult, images)
   return { type: "text", value: stringify(value) }
 }
 
-/** Structured chart payload a tool carried (TUI paints it coloured); absent for other tools. */
+/** Payload biểu đồ có cấu trúc mà một tool mang theo (TUI tô màu nó); không có với các tool khác. */
 function chartOf(value: unknown): ChartData | undefined {
   if (!value || typeof value !== "object" || !("chart" in value)) return undefined
   return (value as { chart?: ChartData }).chart
 }
 
 /**
- * The nudge as the request's last user words: joined onto the user message it ends with (two
- * user messages in a row are rejected or mishandled by some providers), else a new message.
+ * Nudge làm lời cuối của người dùng trong request: nối vào user message mà request kết thúc bằng (hai
+ * user message liên tiếp bị một số provider từ chối hoặc xử lý sai), nếu không thì tạo message mới.
  */
 export function withNudge(messages: ModelMessage[], text: string): ModelMessage[] {
   const last = messages.at(-1)
@@ -336,7 +336,7 @@ export function withNudge(messages: ModelMessage[], text: string): ModelMessage[
   return [...messages.slice(0, -1), { ...last, content: [...parts, { type: "text", text }] }]
 }
 
-/** The `done` field for a turn's messages, left out when nothing is missing. */
+/** Trường `done` cho các message của một lượt, bỏ đi khi không thiếu gì. */
 function ungrounded(history: readonly ModelMessage[], user: ModelMessage, messages: readonly ModelMessage[], context?: string) {
   const figures = ungroundedInTurn([...history, user], messages, context)
   return figures?.length ? { ungrounded: figures } : {}
@@ -347,10 +347,10 @@ function dataGaps(messages: readonly ModelMessage[]) {
   return gaps.length > 0 ? { dataGaps: gaps } : {}
 }
 
-/** A recovery run's nudge (never stored) and whether its first step may call tools. */
+/** Nudge của một lần chạy phục hồi (không bao giờ lưu) và liệu bước đầu tiên của nó có được gọi tool không. */
 type Rescue = { nudge: string; toolChoice: "auto" | "none" }
 
-/** What the user is told when the stop gate sends the model back. */
+/** Điều người dùng được báo khi stop gate gửi model quay lại. */
 const RESCUE_NOTICE: Record<RecoveryKind, string> = {
   malformed: "Model gọi tool sai định dạng nên lượt dừng khi chưa trả lời.",
   "text-call": "Model viết lời gọi tool thành chữ nên tool chưa chạy.",
@@ -371,10 +371,10 @@ const assistantParts = (message: AssistantMessage): AssistantPart[] =>
   typeof message.content === "string" ? (message.content ? [{ type: "text", text: message.content }] : []) : message.content
 
 /**
- * A recovered run's broken final step leaves history: its text (empty, or only echoed todo
- * lines, a draft, invented figures) is dropped, and the message with it unless it carries tool
- * calls. The step may end on its own tool results (a closing todo_write): they stay. The answer
- * that follows takes its place, so two model turns never sit side by side.
+ * Bước cuối bị hỏng của một lần chạy được phục hồi sẽ rời khỏi lịch sử: văn bản của nó (rỗng, hoặc chỉ là các dòng todo
+ * lặp lại, một bản nháp, số liệu bịa) bị bỏ, và cả message chứa nó trừ khi message đó mang tool
+ * call. Bước đó có thể kết thúc bằng tool result của chính nó (một todo_write đóng lại): chúng được giữ. Câu trả lời
+ * theo sau thế chỗ nó, nên hai lượt model không bao giờ nằm cạnh nhau.
  */
 export function dropFinalText(messages: ModelMessage[]): ModelMessage[] {
   const index = messages.findLastIndex((m) => m.role === "assistant")
@@ -386,13 +386,13 @@ export function dropFinalText(messages: ModelMessage[]): ModelMessage[] {
 }
 
 /**
- * How many of a run's last model requests lose their text in dropFinalText, so a UI takes as many off
- * the screen: 2 when the last request wrote no message at all (`requests` counts it, the messages do
- * not), so the text dropped is the one written beside the tool calls of the request before it.
+ * Bao nhiêu request model cuối của một lần chạy bị mất văn bản trong dropFinalText, để UI gỡ bấy nhiêu khỏi
+ * màn hình: 2 khi request cuối không viết message nào (`requests` có đếm nó, các message thì
+ * không), nên văn bản bị bỏ là văn bản viết cạnh các tool call của request trước đó.
  */
-/** Runs sent again after the stream broke mid-way, per turn (a provider that keeps dropping fails the turn). */
+/** Số lần chạy được gửi lại sau khi stream đứt giữa chừng, mỗi lượt (một provider cứ rớt liên tục sẽ làm lượt thất bại). */
 export const STREAM_RESUMES = 2
-/** The result of a call cut by a dropped connection: the model may call it again. */
+/** Kết quả của một lần gọi bị cắt do mất kết nối: model có thể gọi lại nó. */
 const STREAM_CUT = "Tool interrupted: the connection to the model dropped before its result came back. Call it again if you still need it."
 
 const callsTools = (m: ModelMessage) => Array.isArray(m.content) && m.content.some((p) => p.type === "tool-call")
@@ -406,7 +406,7 @@ export function droppedRequests(response: ModelMessage[], requests: number): 1 |
   return index >= 0 && requests > assistants && tail.length > 0 && tail.every((m) => m.role === "tool") ? 2 : 1
 }
 
-/** A cut answer and its continuation become one assistant message (the nudge between is not kept). */
+/** Một câu trả lời bị cắt và phần tiếp nối của nó trở thành một assistant message (nudge ở giữa không được giữ). */
 export function continueAnswer(kept: ModelMessage[], more: ModelMessage[]): ModelMessage[] {
   const prev = kept.at(-1)
   const next = more[0]
@@ -421,13 +421,13 @@ export function continueAnswer(kept: ModelMessage[], more: ModelMessage[]): Mode
   return [...kept.slice(0, -1), { ...prev, content: joined }, ...more.slice(1)]
 }
 
-/** Cards this turn: switched on, the main agent, the notebook present, a model above tier C (design-v5 §6). */
+/** Thẻ trong lượt này: đã bật, là agent chính, có notebook, model trên tier C (design-v5 §6). */
 const cardsOn = (opts: { cards?: boolean; role?: string; memory?: unknown }, tier: Tier) =>
   !!opts.cards && opts.role !== "subagent" && !!opts.memory && tier !== "C"
 
 /**
- * Echoed todo status lines and harness markup out of every assistant text (stop-gate.ts
- * stripEchoes). `echoes`/`markup` false keep that kind; `tags` collects the markup removed.
+ * Loại bỏ các dòng trạng thái todo lặp lại và markup của harness khỏi mọi văn bản của assistant (stop-gate.ts
+ * stripEchoes). `echoes`/`markup` là false thì giữ loại đó; `tags` thu thập markup đã bị loại bỏ.
  */
 export function stripEchoMessages(
   messages: ModelMessage[],
@@ -459,8 +459,8 @@ export function stripEchoMessages(
 }
 
 /**
- * Put the per-request user context in front of the first user message instead of adding a
- * separate one: two user messages in a row are rejected or mishandled by some providers.
+ * Đặt user context theo từng request vào trước user message đầu tiên thay vì thêm một
+ * message riêng: hai user message liên tiếp bị một số provider từ chối hoặc xử lý sai.
  */
 export function withContext(messages: ModelMessage[], context: string | undefined): ModelMessage[] {
   if (!context) return messages
@@ -474,9 +474,9 @@ export function withContext(messages: ModelMessage[], context: string | undefine
 }
 
 /**
- * The user message as stored in history: optional reminder block, what the user typed, the
- * @-attached files, then the images (Claude Code's order: text first; the `[Image #N]`
- * labels refer to them).
+ * User message như được lưu trong lịch sử: khối reminder tùy chọn, những gì người dùng gõ, các
+ * file @-đính kèm, rồi đến ảnh (thứ tự của Claude Code: văn bản trước; các nhãn `[Image #N]`
+ * trỏ tới chúng).
  */
 export function userMessage(input: string, reminders: string[], images: RunOptions["images"] = [], attachments: string[] = []): ModelMessage {
   if (reminders.length === 0 && images.length === 0 && attachments.length === 0) return { role: "user", content: input }
@@ -492,8 +492,8 @@ export function userMessage(input: string, reminders: string[], images: RunOptio
 }
 
 /**
- * Visible text of a user message, without reminder blocks or attached files (for UIs
- * rebuilding transcripts, and the auto-mode classifier: a file's content is not the user's).
+ * Văn bản hiển thị của một user message, không có các khối reminder hay file đính kèm (cho các UI
+ * dựng lại transcript, và bộ phân loại auto mode: nội dung của một file không phải là của người dùng).
  */
 export function visibleUserText(message: ModelMessage) {
   if (message.role !== "user") return ""
@@ -505,8 +505,8 @@ export function visibleUserText(message: ModelMessage) {
 }
 
 /**
- * Body of the last `<id>` block sent inside a reminder, or undefined. Reminders that only go
- * out when they change (`<quyen_tep>`) compare against it.
+ * Phần thân của khối `<id>` cuối cùng được gửi bên trong một reminder, hoặc undefined. Các reminder chỉ được
+ * gửi khi chúng thay đổi (`<quyen_tep>`) so sánh với nó.
  */
 export function lastReminder(history: readonly ModelMessage[], id: string): string | undefined {
   const open = `<${id}>\n`
@@ -526,12 +526,12 @@ export function lastReminder(history: readonly ModelMessage[], id: string): stri
 }
 
 /**
- * Calls the SDK could not parse. A short name from <tool_hoan> (`vn_quote_history`,
- * `server/tool`) that matches one active tool is rewritten to its full name. A deferred tool
- * the model called before loading it cannot run at this step (AI SDK 7 parses a repaired
- * call against the step's active tools), but the call itself loads it: the error says so,
- * with its parameters, and the model calls it again instead of spending a tool_search step.
- * `null` = keep the SDK's own error.
+ * Các lần gọi mà SDK không parse được. Một tên ngắn từ <tool_hoan> (`vn_quote_history`,
+ * `server/tool`) khớp với đúng một tool đang hoạt động sẽ được viết lại thành tên đầy đủ. Một tool deferred
+ * mà model gọi trước khi nạp thì không chạy được ở bước này (AI SDK 7 parse một lần gọi đã sửa
+ * theo các tool đang hoạt động của bước), nhưng chính lần gọi đó sẽ nạp nó: lỗi nói rõ điều này,
+ * kèm các tham số của nó, và model gọi lại thay vì tốn một bước tool_search.
+ * `null` = giữ lỗi riêng của SDK.
  */
 async function repairCall<T extends { toolName: string; input?: string }>(
   registry: ToolRegistry,
@@ -544,9 +544,9 @@ async function repairCall<T extends { toolName: string; input?: string }>(
   if (!built) return null
   const deferring = built.deferring || built.deferred.length > 0
   if (!NoSuchToolError.isInstance(error)) return null
-  // A tool #278 folded into another (a resumed conversation, a model copying its history): the call
-  // runs as the new tool with the action/kind the old one stood for. Deferred, it loads like any
-  // deferred tool below, the error naming the field to pass.
+  // Một tool mà #278 đã gộp vào tool khác (một cuộc hội thoại được tiếp tục, một model chép lại lịch sử của nó): lần gọi
+  // chạy như tool mới với action/kind mà tool cũ đại diện. Nếu là deferred, nó được nạp như mọi
+  // tool deferred bên dưới, lỗi nêu tên trường cần truyền.
   const renamed = Object.hasOwn(RENAMED_TOOLS, toolCall.toolName) ? RENAMED_TOOLS[toolCall.toolName] : undefined
   if (renamed && renamed.tool in built.tools && (!active || active.includes(renamed.tool))) {
     let input: Record<string, unknown> = {}
@@ -561,15 +561,15 @@ async function repairCall<T extends { toolName: string; input?: string }>(
   if (names.length === 1 && deferring) {
     const name = names[0]!
     const how = renamed ? ` and ${renamed.field}="${renamed.value}" (${toolCall.toolName} was merged into ${name})` : ""
-    // Loaded already yet still not active: cut by the per-request cap. Saying "loaded,
-    // call again" here would loop.
+    // Đã nạp rồi mà vẫn chưa hoạt động: bị giới hạn theo từng request cắt bỏ. Nói "đã nạp,
+    // gọi lại" ở đây sẽ gây vòng lặp.
     if (loaded.includes(name)) {
       throw new Error(
         `Tool ${name} is loaded but could not be sent with this step: the cap of ${MAX_TOOLS_PER_REQUEST} tools per model call is reached. Answer with the tools you have.`,
       )
     }
     const def = registry.get(name)
-    // First line loads it (loadedTools reads it), also when the model used a short name.
+    // Dòng đầu tiên nạp nó (loadedTools đọc dòng này), kể cả khi model dùng tên ngắn.
     throw new Error(
       [
         `${LOADED_PREFIX}${name}`,
@@ -587,34 +587,34 @@ interface Outcome {
   text: string
   aborted: boolean
   failure?: unknown
-  /** Model requests started so far in this turn (tool calls carry the step that made them). */
+  /** Số request tới model đã bắt đầu tới giờ trong lượt này (tool call mang theo bước đã tạo ra chúng). */
   steps: number
-  /** Billed tokens summed over the steps that reported usage; undefined = none did. */
+  /** Số token tính phí cộng dồn qua các bước có báo usage; undefined = không bước nào báo. */
   usage?: { input: number; output: number }
-  /** How the last step ended, as the provider said it (STOP, UNEXPECTED_TOOL_CALL…). */
+  /** Bước cuối kết thúc thế nào, theo lời provider (STOP, UNEXPECTED_TOOL_CALL…). */
   rawFinish?: string
-  /** The provider's note on that end (Gemini's finishMessage), clipped. */
+  /** Ghi chú của provider về cách kết thúc đó (finishMessage của Gemini), đã cắt ngắn. */
   finishMessage?: string
-  /** The model streamed reasoning (thoughts) in this run. */
+  /** Model đã stream phần reasoning (suy nghĩ) trong lần chạy này. */
   reasoned?: boolean
-  /** Text and tool calls of the step running or last finished (the stop gate reads the final step). */
+  /** Văn bản và tool call của bước đang chạy hoặc vừa xong gần nhất (stop gate đọc bước cuối cùng). */
   stepText?: string
   stepTools?: string[]
-  /** The SDK's unified finish reason of the last step (stop, length…). */
+  /** Lý do kết thúc thống nhất của SDK cho bước cuối (stop, length…). */
   finish?: string
-  /** Completed steps of this turn (assistant calls + their tool results), for aborted turns. */
+  /** Các bước đã hoàn thành của lượt này (lần gọi của assistant + tool result của chúng), dành cho các lượt bị hủy. */
   bufferText?: boolean
   progress: ModelMessage[]
-  /** Where in `progress` the step cut before its finish starts (a run that failed mid-step). */
+  /** Vị trí trong `progress` nơi bước bị cắt trước khi kết thúc bắt đầu (một lần chạy thất bại giữa bước). */
   openStepAt?: number
-  /** Harness markup taken out of the streamed text (loop/markup.ts); undefined = shown as written. */
+  /** Markup của harness bị lấy ra khỏi văn bản đã stream (loop/markup.ts); undefined = hiển thị đúng như đã viết. */
   markup?: Set<string>
 }
 
 /**
- * Why a run ended without text, from what the provider reported, or undefined when it just
- * stopped. An empty answer was only "(không có câu trả lời)" before: nothing told a
- * Gemini UNEXPECTED_TOOL_CALL from a reply made of thoughts only.
+ * Lý do một lần chạy kết thúc mà không có văn bản, dựa trên những gì provider báo, hoặc undefined khi nó chỉ đơn giản là
+ * dừng lại. Trước đây một câu trả lời rỗng chỉ là "(không có câu trả lời)": không có gì phân biệt được một
+ * Gemini UNEXPECTED_TOOL_CALL với một phản hồi chỉ toàn suy nghĩ.
  */
 export function emptyReason(outcome: Pick<Outcome, "rawFinish" | "finishMessage" | "reasoned">): string | undefined {
   const raw = outcome.rawFinish && !/^stop$/i.test(outcome.rawFinish) ? outcome.rawFinish : undefined
@@ -622,8 +622,8 @@ export function emptyReason(outcome: Pick<Outcome, "rawFinish" | "finishMessage"
   return parts.length > 0 ? parts.join(" — ") : undefined
 }
 
-/** Relay one streamText run as AgentEvents and report what happened. */
-/** Retry notices raised inside the SDK's request, relayed between stream parts. */
+/** Chuyển tiếp một lần chạy streamText thành các AgentEvent và báo lại những gì đã xảy ra. */
+/** Các thông báo retry phát sinh bên trong request của SDK, được chuyển tiếp xen giữa các stream part. */
 class RetryNotices {
   private queue: RetryNotice[] = []
   private wake: (() => void) | undefined
@@ -632,7 +632,7 @@ class RetryNotices {
     this.queue.push(notice)
     this.wake?.()
   }
-  /** Resolves once a notice is waiting. */
+  /** Resolve ngay khi có một thông báo đang chờ. */
   ready(): Promise<typeof RETRY> {
     if (this.queue.length > 0) return Promise.resolve(RETRY)
     return new Promise((resolve) => (this.wake = () => resolve(RETRY)))
@@ -652,23 +652,23 @@ async function* relay(
   outcome: Outcome,
   notices?: RetryNotices,
   stall?: { ms: number; onStall: () => void },
-  /** Images in tool results reach the model (Prepared.images), as in the tool set. */
+  /** Ảnh trong tool result tới được model (Prepared.images), như trong bộ tool. */
   images = false,
-  /** The tools the current step's request sent, in order (sendOrder), for step-usage. */
+  /** Các tool mà request của bước hiện tại đã gửi, theo thứ tự (sendOrder), dùng cho step-usage. */
   sentTools?: () => string[] | undefined,
-  /** The provider an OpenRouter request was routed to, when the SDK's metadata does not say. */
+  /** Provider mà một request OpenRouter được route tới, khi metadata của SDK không nói rõ. */
   servedBy?: () => string | undefined,
 ): AsyncGenerator<AgentEvent> {
   const started = new Map<string, number>()
-  // The turn's completed steps so far, kept so an abort or failure keeps work whose tools
-  // already ran (closeDanglingToolCalls patches calls left without a result). They are
-  // stored as the SDK's own response messages would be: tool results through the same
-  // conversion as the tool set (text, images only for a model that sees them, never the
-  // chart payload), errors cleaned, provider metadata (Gemini thought signatures) kept.
+  // Các bước đã hoàn thành của lượt tới thời điểm này, được giữ lại để một lần hủy hay thất bại vẫn giữ được công việc mà tool
+  // đã chạy xong (closeDanglingToolCalls vá các lần gọi bị bỏ lại không có kết quả). Chúng được
+  // lưu giống như các response message của chính SDK: tool result đi qua cùng
+  // quá trình chuyển đổi như bộ tool (văn bản, ảnh chỉ dành cho model nhìn được ảnh, không bao giờ có
+  // payload biểu đồ), lỗi được làm sạch, metadata của provider (thought signature của Gemini) được giữ.
   let stepText = ""
-  /** A step started and not finished: what a failure flushes is that step's part. */
+  /** Một bước đã bắt đầu mà chưa kết thúc: thứ mà một lần thất bại đẩy ra là phần của bước đó. */
   let stepOpen = false
-  // Markup never reaches the screen: one filter per step, emptied when the step ends.
+  // Markup không bao giờ hiện lên màn hình: mỗi bước một bộ lọc, được làm rỗng khi bước kết thúc.
   let shown: MarkupFilter | undefined
   const stepCalls: Omit<ToolCallPart, "type">[] = []
   const stepResults: Omit<ToolResultPart, "type">[] = []
@@ -684,8 +684,8 @@ async function* relay(
     stepCalls.length = 0
     stepResults.length = 0
   }
-  // A request is alive while parts arrive OR while a tool call it made still runs: tool
-  // execution can take minutes (spawn_subagent, ask_user, MCP) and streams no parts.
+  // Một request còn sống khi part còn tới HOẶC khi một tool call nó tạo ra vẫn đang chạy: việc thực thi
+  // tool có thể mất vài phút (spawn_subagent, ask_user, MCP) và không stream part nào.
   const pendingTools = new Set<string>()
   let stallTimer: ReturnType<typeof setTimeout> | undefined
   const rearm = (ms = stall?.ms ?? 0) => {
@@ -700,7 +700,7 @@ async function* relay(
     rearm()
     let pending = parts.next()
     for (;;) {
-      // While a request waits to be retried no part arrives: show the wait meanwhile.
+      // Trong lúc một request chờ được retry thì không có part nào tới: hiển thị thời gian chờ trong lúc đó.
       const next = notices ? await Promise.race([pending, notices.ready()]) : await pending
       if (next === RETRY) {
         let wait = 0
@@ -708,8 +708,8 @@ async function* relay(
           wait = Math.max(wait, notice.delayMs)
           yield { type: "retry", ...notice }
         }
-        // A deliberate retry wait is not a stall: the next attempt gets a full window
-        // after the provider's requested delay.
+        // Một lần chờ retry có chủ đích không phải là bị treo: lần thử tiếp theo được một khoảng thời gian đầy đủ
+        // sau độ trễ mà provider yêu cầu.
         rearm((stall?.ms ?? 0) + wait)
         continue
       }
@@ -741,15 +741,15 @@ async function* relay(
           outcome.finish = part.finishReason
           const note = (part.providerMetadata?.google as { finishMessage?: unknown } | undefined)?.finishMessage
           outcome.finishMessage = typeof note === "string" && note.trim() ? note.trim().slice(0, 300) : undefined
-          // Every finished step is one model request, usage reported or not (quota counts requests).
-          // OpenRouter's Chat Completions SDK names the provider in its metadata; on its Messages API the response header does.
+          // Mỗi bước hoàn thành là một request tới model, dù có báo usage hay không (quota đếm theo request).
+          // SDK Chat Completions của OpenRouter nêu tên provider trong metadata; với Messages API của nó thì header của response nêu tên.
           const served = (part.providerMetadata?.openrouter as { provider?: unknown } | undefined)?.provider ?? servedBy?.()
           yield typeof served === "string" && served ? { type: "step", servedBy: served } : { type: "step" }
           const input = part.usage?.inputTokens
           const output = part.usage?.outputTokens
           if (input === undefined && output === undefined) break
           outcome.usage = { input: (outcome.usage?.input ?? 0) + (input ?? 0), output: (outcome.usage?.output ?? 0) + (output ?? 0) }
-          // Input the provider served from its prompt cache, when it says (#278: 74% of B0's input).
+          // Phần input mà provider phục vụ từ prompt cache của nó, khi nó có báo (#278: 74% input của B0).
           const tools = sentTools?.()
           yield { type: "step-usage", inputTokens: input ?? 0, outputTokens: output ?? 0, ...cacheDetails(part.usage), ...(tools ? { tools } : {}) }
           break
@@ -815,7 +815,7 @@ async function* relay(
     if (signal?.aborted) outcome.aborted = true
     else outcome.failure = error
   } finally {
-    // A turn cut mid-step still keeps what completed: the abort path reads outcome.progress.
+    // Một lượt bị cắt giữa bước vẫn giữ những gì đã hoàn thành: nhánh hủy đọc outcome.progress.
     if (stepOpen) outcome.openStepAt = outcome.progress.length
     flushProgress()
     clearTimeout(stallTimer)
@@ -828,11 +828,11 @@ interface Prepared {
   tier: Tier
   tools: ToolSet | undefined
   built: BuiltToolSet | undefined
-  /** What decides the tools each request sends and their order (sendOrder). */
+  /** Thứ quyết định các tool mà mỗi request gửi và thứ tự của chúng (sendOrder). */
   plan: ToolPlan | undefined
-  /** Images in tool results reach the model. */
+  /** Ảnh trong tool result tới được model. */
   images: boolean
-  /** Images in user messages reach the model. */
+  /** Ảnh trong user message tới được model. */
   userImages: boolean
   assembled: Assembled
   /** RunOptions.conversationId. */
@@ -847,14 +847,14 @@ type TargetLike = {
 }
 
 /**
- * Whether images in tool results reach the model as real image parts. Only the request
- * shapes checked in test/image-routing.test.ts (against the bundled SDKs) qualify:
- * - Anthropic: an image block inside tool_result.
- * - OpenAI Responses API (the official endpoint): input_image in function_call_output.
- *   OpenAI-SDK providers with their own base URL use Chat Completions, which puts the
- *   base64 into the tool message as text — never there.
- * - Gemini 3: inlineData inside functionResponse.parts. Gemini 2.x takes a different
- *   ("legacy") shape we cannot verify without a live key — placeholders until then.
+ * Liệu ảnh trong tool result có tới model dưới dạng image part thật hay không. Chỉ các dạng request
+ * đã được kiểm tra trong test/image-routing.test.ts (với các SDK đi kèm) mới đạt:
+ * - Anthropic: một image block bên trong tool_result.
+ * - OpenAI Responses API (endpoint chính thức): input_image trong function_call_output.
+ *   Các provider dùng OpenAI-SDK với base URL riêng dùng Chat Completions, vốn đặt
+ *   base64 vào tool message dưới dạng văn bản — không bao giờ ở đó.
+ * - Gemini 3: inlineData bên trong functionResponse.parts. Gemini 2.x nhận một dạng khác
+ *   ("legacy") mà ta không thể kiểm chứng khi không có key thật — dùng placeholder cho tới lúc đó.
  */
 function imagesReachModel(npm: string, api: string | undefined, model: string) {
   if (npm === "@ai-sdk/anthropic") return true
@@ -863,38 +863,38 @@ function imagesReachModel(npm: string, api: string | undefined, model: string) {
   return false
 }
 
-/** How to build the tool set for this model: schema dialect and whether it can see images. */
+/** Cách dựng bộ tool cho model này: phương ngữ schema và liệu nó có nhìn được ảnh không. */
 export function toolSetOptions(target: TargetLike | undefined): ToolSetOptions {
   if (!target) return {}
   const info = target.provider.models[target.model]
   const npm = info?.provider?.npm ?? target.provider.npm ?? ""
   const api = info?.provider?.api ?? target.provider.api
   return {
-    // Gemini through OpenRouter or a gateway still has Gemini's schema rules.
+    // Gemini qua OpenRouter hoặc một gateway vẫn theo các quy tắc schema của Gemini.
     flavor: npm.startsWith("@ai-sdk/google") || /gemini/i.test(target.model) ? "gemini" : "default",
     images: imagesReachModel(npm, api, target.model) && (info?.modalities?.input ?? []).includes("image"),
   }
 }
 
 /**
- * Whether the model takes images the user pasted. Unlike images inside tool results, user
- * image parts are understood by every bundled SDK; models.dev says which models see them.
+ * Liệu model có nhận ảnh người dùng dán vào không. Khác với ảnh bên trong tool result, image part
+ * của người dùng được mọi SDK đi kèm hiểu; models.dev cho biết model nào nhìn được chúng.
  */
 export function acceptsImageInput(target: TargetLike | undefined): boolean {
   if (!target) return false
   return (target.provider.models[target.model]?.modalities?.input ?? []).includes("image")
 }
 
-/** Deferred tools are worth it once their definitions would take this share of the context. */
+/** Tool deferred đáng dùng một khi định nghĩa của chúng sẽ chiếm tỷ lệ này của context. */
 export const DEFER_CONTEXT_SHARE = 0.1
 export const DEFAULT_DEFER_MIN_TOOLS = 40
 
 /**
- * Whether deferrable tools (MCP and the optional built-in ones) go out by name only this
- * request (tool search). "auto" defers all of them once they are many (tool choice degrades
- * past ~30–50) or heavy for the context; below that it defers only the `deferByDefault` local
- * tools that turns rarely use (grep, sessions, send/stop; glob_files and doctor_local stay visible, #317). A subagent's
- * tools are already narrowed by its type, so it keeps them visible.
+ * Liệu các tool có thể deferred (MCP và các tool built-in tùy chọn) có được gửi chỉ bằng tên trong
+ * request này không (tool search). "auto" defer tất cả khi chúng nhiều (khả năng chọn tool giảm
+ * khi vượt ~30–50) hoặc nặng so với context; dưới mức đó nó chỉ defer các tool local `deferByDefault`
+ * mà các lượt hiếm khi dùng (grep, sessions, send/stop; glob_files và doctor_local vẫn hiển thị, #317). Tool của
+ * một subagent đã được thu hẹp theo loại của nó, nên nó giữ chúng hiển thị.
  */
 export function shouldDefer(
   config: Pick<Config, "toolSearch" | "toolSearchMinTools">,
@@ -913,7 +913,7 @@ export function shouldDefer(
   return deferrable.some((d) => d.deferByDefault) ? "default" : false
 }
 
-/** Deferred tool names grouped by MCP server, short names where they are unambiguous. */
+/** Tên các tool deferred nhóm theo MCP server, dùng tên ngắn khi không bị nhập nhằng. */
 export function deferredByServer(registry: ToolRegistry, names: string[]) {
   const groups = new Map<string, string[]>()
   for (const name of names) {
@@ -928,39 +928,39 @@ export function deferredByServer(registry: ToolRegistry, names: string[]) {
 }
 
 /**
- * Tools offered only once a message names them (issue #309 B2). `read_result` reads back a result the
- * conversation no longer holds, and every way to need it names it: a pruned result's line, the compaction
- * summary, a capped table's note. Declared from the start (so it never shifts the declared set), it costs
- * its ~200 tokens only in requests that can use it: in or16, 10 of 309 OpenTrading trials called it.
+ * Các tool chỉ được đưa ra khi một message nêu tên chúng (issue #309 B2). `read_result` đọc lại một kết quả mà
+ * cuộc hội thoại không còn giữ, và mọi tình huống cần nó đều nêu tên nó: dòng của một kết quả đã bị lược, bản tóm tắt
+ * compaction, ghi chú của một bảng bị giới hạn. Được khai báo từ đầu (nên nó không bao giờ làm xê dịch tập đã khai báo), nó chỉ tốn
+ * ~200 token trong các request có thể dùng nó: trong or16, 10 trên 309 lần thử OpenTrading đã gọi nó.
  */
 export const ON_MENTION_TOOLS = ["read_result"]
 
 /**
- * Whether this request's deferred tools go out the native way (tools/native-deferral.ts): the Anthropic Messages
- * format, on a model that takes `defer_loading` and `tool_reference`.
+ * Liệu các tool deferred của request này có được gửi theo cách native không (tools/native-deferral.ts): định dạng
+ * Anthropic Messages, trên một model nhận `defer_loading` và `tool_reference`.
  */
 export function nativeDeferral(target: { model: string; provider: { npm?: string; models: Record<string, { provider?: { npm?: string } }> } }): boolean {
-  // The SDK the request is sent with: Claude on OpenRouter goes through its Messages API (providers.ts wireOf).
+  // SDK dùng để gửi request: Claude trên OpenRouter đi qua Messages API của nó (providers.ts wireOf).
   const { npm } = sdkOf(target.provider as never, target.model)
   return npm === "@ai-sdk/anthropic" && supportsNativeDeferral(target.model)
 }
 
-/** Tools a compaction carried over (its marker lists them): declared in full, as nothing references them any more. */
+/** Các tool mà một lần compaction mang sang (marker của nó liệt kê chúng): khai báo đầy đủ, vì không còn gì tham chiếu tới chúng nữa. */
 function carriedTools(history: readonly ModelMessage[]): string[] {
   const first = history[0]
   return first && isCompactMarker(first) ? compactCarry(first).tools : []
 }
 
 /**
- * What decides the tools a request sends, fixed for a turn: the tools sent from the start, the permission
- * mode's tools, and what this turn preloads (ultradesk's desk_run).
+ * Thứ quyết định các tool mà một request gửi, cố định trong một lượt: các tool gửi từ đầu, các tool của
+ * permission mode, và những gì lượt này nạp trước (desk_run của ultradesk).
  */
 export interface ToolPlan {
-  /** Always sent, in the registry's (priority, name) order: no deferred, on-demand or on-mention tool. */
+  /** Luôn được gửi, theo thứ tự (priority, name) của registry: không có tool deferred, theo yêu cầu hay theo lần nhắc tên. */
   base: string[]
-  /** The mode's own tools (▸ ask / ▸▸ auto declare write_file and edit_file in full), by name. */
+  /** Các tool riêng của mode (▸ ask / ▸▸ auto khai báo đầy đủ write_file và edit_file), theo tên. */
   mode: string[]
-  /** Tools this turn makes callable up front. */
+  /** Các tool mà lượt này cho phép gọi ngay từ đầu. */
   preload: string[]
 }
 
@@ -975,15 +975,15 @@ export function toolPlan(built: BuiltToolSet, opts: { mode?: readonly string[]; 
 }
 
 /**
- * The tools a request sends, in the order it sends them: the base tools, the mode's tools, then every tool
- * the conversation has made callable since, in the order it first did (loaded by tool_search or load_skill,
- * called, preloaded, an on-mention tool named). A function of the plan and the messages, so a later step or
- * turn only appends to it.
+ * Các tool mà một request gửi, theo thứ tự nó gửi: các tool cơ sở, các tool của mode, rồi đến mọi tool
+ * mà cuộc hội thoại đã cho phép gọi kể từ đó, theo thứ tự lần đầu tiên (nạp bởi tool_search hoặc load_skill,
+ * được gọi, được nạp trước, một tool theo lần nhắc tên được nêu tên). Là một hàm của plan và các message, nên một bước hay
+ * lượt sau chỉ nối thêm vào nó.
  *
- * The order is the prompt cache's: Anthropic caches tools, then system, then messages, and a tool added,
- * removed or moved invalidates all three. Sending a tool loaded in turn N in another place from turn N+1 on
- * read 0 tokens from cache at every turn's first request (05/12, Claude Haiku 5.5 through OpenRouter).
- * `preloadAt`: the index of the turn's user message in `messages`.
+ * Thứ tự này là thứ tự của prompt cache: Anthropic cache tools, rồi system, rồi messages, và một tool được thêm,
+ * bỏ hay di chuyển sẽ làm mất hiệu lực cả ba. Gửi một tool đã nạp ở lượt N ở vị trí khác kể từ lượt N+1
+ * đã đọc 0 token từ cache ở request đầu tiên của mọi lượt (05/12, Claude Haiku 5.5 qua OpenRouter).
+ * `preloadAt`: chỉ số của user message của lượt trong `messages`.
  */
 export function sendOrder(built: BuiltToolSet, plan: ToolPlan, messages: readonly ModelMessage[], preloadAt?: number): string[] {
   const order: string[] = []
@@ -995,26 +995,26 @@ export function sendOrder(built: BuiltToolSet, plan: ToolPlan, messages: readonl
   }
   plan.base.forEach(add)
   plan.mode.forEach(add)
-  // Native deferral: every deferred tool, from the first request on; a later load adds nothing. The on-mention
-  // tools too, declared in full: named only inside another tool's text result, they cannot be loaded by a
-  // tool_reference (it may not sit beside text), and appending read_result at its first mention re-wrote the
-  // whole prompt to the cache (06/12: request 3 of each subagent read 0 or only the tools + system).
+  // Native deferral: mọi tool deferred, ngay từ request đầu tiên; một lần nạp sau không thêm gì. Các tool theo lần
+  // nhắc tên cũng vậy, khai báo đầy đủ: chỉ được nêu tên bên trong kết quả văn bản của tool khác, chúng không thể được nạp bởi một
+  // tool_reference (nó không được nằm cạnh văn bản), và việc nối read_result vào ở lần nhắc đầu tiên đã ghi lại
+  // toàn bộ prompt vào cache (06/12: request 3 của mỗi subagent đọc 0 hoặc chỉ tools + system).
   if (built.native) {
     built.deferred.forEach(add)
     ON_MENTION_TOOLS.forEach(add)
   }
   activationOrder(messages, { onMention: ON_MENTION_TOOLS, preload: plan.preload, preloadAt: preloadAt ?? (plan.preload.length > 0 ? messages.length : undefined) }).forEach(add)
-  // The cap cuts the tail of a list that only grows at its end: what is sent keeps its place. Tools declared
-  // with defer_loading take no context, so the cap is only for the others (toToolSet already applied it).
+  // Giới hạn cắt phần đuôi của một danh sách chỉ dài thêm ở cuối: những gì đã gửi giữ nguyên vị trí. Các tool khai báo
+  // với defer_loading không chiếm context, nên giới hạn chỉ áp cho các tool khác (toToolSet đã áp dụng nó).
   return built.native ? order : order.slice(0, MAX_TOOLS_PER_REQUEST)
 }
 
 type TurnInput = Omit<RunOptions, "history" | "signal" | "maxSteps"> & {
-  /** Conversation so far; decides which deferred tools are already loaded. */
+  /** Cuộc hội thoại tới giờ; quyết định tool deferred nào đã được nạp. */
   history?: ModelMessage[]
 }
 
-/** Per-turn extras gathered before assembly (recall and hooks run only for real turns). */
+/** Các phần bổ sung theo từng lượt được thu thập trước khi lắp ráp (recall và hook chỉ chạy cho lượt thật). */
 interface TurnExtras {
   recalled?: string
   hookContext?: string[]
@@ -1024,17 +1024,17 @@ const cap = (text: string | undefined, max: number) =>
   text && text.length > max ? text.slice(0, max) + "\n" + REMINDER_CAP_MARK : text
 
 /**
- * Any of these sent: the `<quyen_tep>` reminder (workspace, temp folder, mode) rides along.
- * Only the full shell (effect "shell"): a read-only agent's arithmetic-only shell reaches no file.
+ * Gửi bất kỳ tool nào trong số này: lời nhắc `<quyen_tep>` (workspace, thư mục tạm, mode) đi kèm theo.
+ * Chỉ shell đầy đủ (effect "shell"): shell chỉ-tính-toán của một agent chỉ đọc không chạm tới file nào.
  */
 const FILE_TOOLS = ["read_file", "write_file", "shell"]
 const fileTool = (registry: TurnInput["registry"], name: string) => FILE_TOOLS.includes(name) && (name !== "shell" || registry.get(name)?.effect === "shell")
 
-/** `<quyen_tep>`: the workspace and the mode line, naming only the file tools the registry holds. */
+/** `<quyen_tep>`: workspace và dòng mode, chỉ nêu tên các tool file mà registry có. */
 export function fileAccessNote(registry: TurnInput["registry"], mode: Parameters<typeof modeNote>[0], profile?: "terminal" | "machine"): string {
   const present = new Set(registry.list().map((d) => d.name))
   const workspace = registry.workspace!
-  // Issue #309 A2: data results are also files a script can read, so the model never re-types numbers.
+  // Issue #309 A2: kết quả dữ liệu cũng là file mà script đọc được, nên model không bao giờ phải gõ lại các con số.
   const files = resultExportDir()
   const shown = files && workspace.contains(files) ? path.relative(workspace.primary, files) || "." : files
   const filesLine = shown
@@ -1049,12 +1049,12 @@ async function assembleFor(opts: TurnInput, target: Target | undefined, bound: B
   const tier = tierOf(info?.limit?.context)
   const setOptions = toolSetOptions(target)
   const defer = supportsTools && shouldDefer(await loadConfig(), opts.registry, info?.limit?.context, setOptions.flavor)
-  // ‖ read-only sends the local write tools by name only; ▸ declares them in full.
+  // ‖ read-only gửi các tool ghi local chỉ bằng tên; ▸ khai báo chúng đầy đủ.
   const mode = opts.registry.gate?.mode ?? "read-only"
   const modeTools = mode === "read-only" ? [] : opts.registry.list().filter((d) => d.effect).map((d) => d.name)
-  // Native deferral: every deferred tool is declared from the start; a load is a tool_reference, not a change of
-  // the list (tools/native-deferral.ts). Only what must be declared in full counts as loaded: the mode's tools,
-  // preloads, and tools carried through a compaction (the summary holds no tool_reference to them).
+  // Native deferral: mọi tool deferred được khai báo từ đầu; một lần nạp là một tool_reference, không phải thay đổi
+  // danh sách (tools/native-deferral.ts). Chỉ những gì phải khai báo đầy đủ mới tính là đã nạp: các tool của mode,
+  // các tool nạp trước, và các tool được mang qua một lần compaction (bản tóm tắt không giữ tool_reference nào tới chúng).
   const native = !!defer && !!target && nativeDeferral(target)
   const fromHistory = native ? carriedTools(opts.history ?? []) : loadedTools(opts.history ?? [])
   const loaded = new Set([...fromHistory, ...modeTools, ...(opts.preload ?? [])])
@@ -1068,7 +1068,7 @@ async function assembleFor(opts: TurnInput, target: Target | undefined, bound: B
     role: opts.role,
     agentPrompt: opts.agentPrompt,
     ...(opts.profile ? { profile: opts.profile } : {}),
-    // A subagent works for the main agent: no investor profile (bindTurn never reads it for one).
+    // Một subagent làm việc cho agent chính: không có hồ sơ nhà đầu tư (bindTurn không bao giờ đọc nó cho subagent).
     investorProfile: bound.profile,
     constraints: bound.constraints,
     unread: bound.unread,
@@ -1082,7 +1082,7 @@ async function assembleFor(opts: TurnInput, target: Target | undefined, bound: B
     now: opts.now ?? new Date(),
     clockPolicy: opts.clockPolicy,
     prevClock: opts.prevClock,
-    // Every tool the policy defers, loaded or not: loading one must not change the system prompt.
+    // Mọi tool mà policy defer, đã nạp hay chưa: nạp một tool không được làm thay đổi system prompt.
     deferredTools: built && built.deferrable.length > 0 ? deferredByServer(opts.registry, built.deferrable) : undefined,
     nativeDeferral: built?.native,
     declaredTools: built ? Object.keys(built.tools) : undefined,
@@ -1130,13 +1130,13 @@ async function prepare(opts: TurnInput, bound: Bound, extras: TurnExtras): Promi
   }
 }
 
-/** Messages that carry an Anthropic cache breakpoint: the last two (with the system prompt, 3 of the 4 allowed). */
+/** Các message mang một cache breakpoint của Anthropic: hai message cuối (cùng với system prompt, là 3 trong 4 cái được phép). */
 export const CACHED_TAIL_MESSAGES = 2
 
 type WithOptions = { providerOptions?: Record<string, unknown> }
 const CACHE_MARK = { type: "ephemeral" } as const
 
-/** Options without a cache mark an earlier step left on them. */
+/** Options không còn dấu cache mà một bước trước để lại. */
 function withoutMark<T extends WithOptions>(x: T): T {
   const anthropic = x.providerOptions?.anthropic as Record<string, unknown> | undefined
   if (!anthropic || !("cacheControl" in anthropic)) return x
@@ -1149,7 +1149,7 @@ const withMark = <T extends WithOptions>(x: T): T => ({
   providerOptions: { ...x.providerOptions, anthropic: { ...(x.providerOptions?.anthropic as object | undefined), cacheControl: CACHE_MARK } },
 })
 
-/** A message without the marks an earlier step left on it or its parts. */
+/** Một message không còn các dấu mà một bước trước để lại trên nó hoặc trên các part của nó. */
 function unmarked<M extends WithOptions & { content?: unknown }>(m: M): M {
   const out = withoutMark(m)
   if (!Array.isArray(out.content)) return out
@@ -1158,11 +1158,11 @@ function unmarked<M extends WithOptions & { content?: unknown }>(m: M): M {
 }
 
 /**
- * A message marked as one cache breakpoint. A tool message holds every result of a step's parallel
- * calls: the OpenRouter SDK sends each result as a message of its own and copies a message-level mark
- * onto all of them, so 7 parallel calls made 9 breakpoints and Anthropic refused the request ("A maximum
- * of 4 blocks with cache_control may be provided"). Its last result carries the mark instead, which is
- * where the Anthropic SDK puts a message-level mark anyway.
+ * Một message được đánh dấu là một cache breakpoint. Một tool message chứa mọi kết quả của các lần gọi song song
+ * của một bước: SDK OpenRouter gửi mỗi kết quả thành một message riêng và chép dấu ở cấp message
+ * lên tất cả chúng, nên 7 lần gọi song song tạo ra 9 breakpoint và Anthropic từ chối request ("A maximum
+ * of 4 blocks with cache_control may be provided"). Thay vào đó kết quả cuối cùng của nó mang dấu, đó cũng là
+ * chỗ mà SDK Anthropic đặt dấu ở cấp message.
  */
 function marked<M extends WithOptions & { role: string; content?: unknown }>(m: M): M {
   const clean = unmarked(m)
@@ -1175,9 +1175,9 @@ function marked<M extends WithOptions & { role: string; content?: unknown }>(m: 
 }
 
 /**
- * Anthropic cache breakpoints on the last messages of a request (copies: the history is not
- * changed). Marks on older messages are taken off, so a request holds at most `count` of them
- * besides the system prompt's (Anthropic allows 4), whatever SDK turns them into blocks.
+ * Các cache breakpoint của Anthropic trên các message cuối của một request (bản sao: lịch sử không bị
+ * thay đổi). Dấu trên các message cũ hơn bị gỡ đi, nên một request giữ nhiều nhất `count` dấu
+ * ngoài dấu của system prompt (Anthropic cho phép 4), bất kể SDK nào biến chúng thành block.
  */
 export function withCacheMarks<M extends { role: string; providerOptions?: Record<string, unknown>; content?: unknown }>(messages: M[], count = CACHED_TAIL_MESSAGES): M[] {
   const from = Math.max(0, messages.length - count)
@@ -1185,21 +1185,21 @@ export function withCacheMarks<M extends { role: string; providerOptions?: Recor
 }
 
 /**
- * The cache marks on every request the model sends, each step of a turn included (#333). Marking
- * the turn's first request only (requestFor) left the tool calls and results of later steps out
- * of the cache: prepareStep rebuilds each step's messages from the first request's. As a model
- * middleware the marks follow the end of each step's prompt, so each step reads the previous
- * step's whole prompt from cache.
+ * Các dấu cache trên mọi request mà model gửi, kể cả từng bước của một lượt (#333). Chỉ đánh dấu
+ * request đầu tiên của lượt (requestFor) đã để các tool call và tool result của các bước sau nằm ngoài
+ * cache: prepareStep dựng lại message của mỗi bước từ message của request đầu tiên. Là một model
+ * middleware, các dấu đi theo phần cuối prompt của mỗi bước, nên mỗi bước đọc toàn bộ prompt của bước
+ * trước từ cache.
  */
 export const anthropicCacheMiddleware = (count = CACHED_TAIL_MESSAGES): LanguageModelMiddleware => ({
   transformParams: async ({ params }) => ({ ...params, prompt: withCacheMarks(params.prompt, count) }),
 })
 
 /**
- * Whether requests carry Anthropic cache breakpoints. Claude caches only where a request marks it,
- * whether it is called directly or through OpenRouter: there, without marks, every request of a
- * Claude model was billed in full (seen in /context: 7 requests, 0 tokens read from cache). The
- * OpenRouter provider reads the same `providerOptions.anthropic.cacheControl` and sends `cache_control`.
+ * Liệu các request có mang cache breakpoint của Anthropic không. Claude chỉ cache ở chỗ request đánh dấu,
+ * dù được gọi trực tiếp hay qua OpenRouter: ở đó, không có dấu thì mọi request tới một
+ * model Claude bị tính phí đầy đủ (thấy trong /context: 7 request, 0 token đọc từ cache). Provider
+ * OpenRouter đọc cùng `providerOptions.anthropic.cacheControl` và gửi `cache_control`.
  */
 export function marksCache(target: { model: string; provider: { npm?: string; models: Record<string, { provider?: { npm?: string } }> } }): boolean {
   const { npm } = sdkOf(target.provider as never, target.model)
@@ -1208,26 +1208,26 @@ export function marksCache(target: { model: string; provider: { npm?: string; mo
 }
 
 /**
- * The request as sent: placeholders for images the model cannot see, the user/session
- * context on the first user message, the cache mark for Anthropic, and the tools visible
- * now (tool search). Turns and the compaction summary share it, so both send the same prefix.
+ * Request như được gửi: placeholder cho các ảnh model không nhìn được, user/session
+ * context trên user message đầu tiên, dấu cache cho Anthropic, và các tool đang hiển thị
+ * lúc này (tool search). Các lượt và bản tóm tắt compaction dùng chung nó, nên cả hai gửi cùng một prefix.
  */
 function requestFor(p: Prepared, messages: ModelMessage[], retry: RetryOptions = {}) {
-  // After /model to a model without vision, earlier screenshots become placeholders.
+  // Sau khi /model sang một model không có vision, các ảnh chụp màn hình trước đó trở thành placeholder.
   const visible = p.images && p.userImages ? messages : stripImages(messages, { tool: !p.images, user: !p.userImages })
   const anthropic = marksCache(p.target)
-  // Anthropic caches only where asked: the static system prompt is marked here, the end of each
-  // step's prompt by anthropicCacheMiddleware (#333). Others cache by prefix.
-  // Native deferral: tool_search results go out as tool_reference blocks (tools/native-deferral.ts).
-  // Claude thinking saved by the Chat Completions SDK (before 0.6.0) goes on through the Anthropic SDK.
+  // Anthropic chỉ cache ở chỗ được yêu cầu: system prompt tĩnh được đánh dấu ở đây, phần cuối prompt của
+  // mỗi bước do anthropicCacheMiddleware đánh dấu (#333). Các provider khác cache theo prefix.
+  // Native deferral: kết quả tool_search được gửi đi dưới dạng các block tool_reference (tools/native-deferral.ts).
+  // Phần thinking của Claude được SDK Chat Completions lưu (trước 0.6.0) được tiếp tục gửi qua SDK Anthropic.
   const carried = sdkOf(p.target.provider, p.target.model).npm === "@ai-sdk/anthropic" ? carryReasoningSignatures(visible) : visible
   const shaped = p.built?.native ? nativeToolResults(carried, new Set(p.built.deferred)) : carried
   const request = withContext(shaped, p.assembled.context)
   const system: string | SystemModelMessage = anthropic
     ? { role: "system", content: p.assembled.system, providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } } }
     : p.assembled.system
-  // Requests are retried by kind of failure (retry.ts); the SDK's own retry stays off.
-  // The cache marks are set per step (anthropicCacheMiddleware), inside the retry: a retry resends the same prompt.
+  // Request được retry theo loại lỗi (retry.ts); cơ chế retry riêng của SDK vẫn tắt.
+  // Các dấu cache được đặt theo từng bước (anthropicCacheMiddleware), bên trong retry: một lần retry gửi lại cùng prompt.
   const model = wrapLanguageModel({
     model: languageModel(p.target.provider, p.target.model, p.target.apiKey, { routing: p.target.routing, conversation: p.conversation }),
     middleware: anthropic ? [retryMiddleware(retry), anthropicCacheMiddleware()] : retryMiddleware(retry),
@@ -1237,10 +1237,10 @@ function requestFor(p: Prepared, messages: ModelMessage[], retry: RetryOptions =
 }
 
 /**
- * Gemini streams its thoughts only when asked (`includeThoughts`); otherwise a thinking model
- * sends nothing until it answers, which the stall timer and the subagent watchdog cannot tell
- * from a hung request. opencode asks for them on every Google reasoning model too
- * (provider/transform.ts). Thoughts are never shown; they only count as progress.
+ * Gemini chỉ stream suy nghĩ khi được yêu cầu (`includeThoughts`); nếu không thì một model thinking
+ * không gửi gì cho tới khi trả lời, điều mà bộ hẹn giờ treo và watchdog của subagent không thể phân biệt
+ * với một request bị treo. opencode cũng yêu cầu chúng trên mọi model reasoning của Google
+ * (provider/transform.ts). Suy nghĩ không bao giờ được hiển thị; chúng chỉ được tính là tiến triển.
  */
 export function thoughtOptions(target: TargetLike & { provider: { models: Record<string, { reasoning?: boolean }> } }) {
   const info = target.provider.models[target.model]
@@ -1249,12 +1249,12 @@ export function thoughtOptions(target: TargetLike & { provider: { models: Record
   return { google: { thinkingConfig: { includeThoughts: true } } }
 }
 
-/** Whether the request's tool set has `name` (a final tool the caller registered). */
+/** Liệu bộ tool của request có `name` không (một tool kết thúc mà nơi gọi đã đăng ký). */
 function registryHas(built: BuiltToolSet | undefined, name: string) {
   return !!built && name in built.tools
 }
 
-/** Context size after a response: the last step's prompt plus its answer, as the provider counted it. */
+/** Kích thước context sau một response: prompt của bước cuối cộng câu trả lời của nó, theo cách provider đếm. */
 async function lastStepTokens(result: { steps: PromiseLike<{ usage: LanguageModelUsage }[]> }): Promise<number | undefined> {
   try {
     const usage = (await result.steps).at(-1)?.usage
@@ -1266,8 +1266,8 @@ async function lastStepTokens(result: { steps: PromiseLike<{ usage: LanguageMode
 }
 
 /**
- * What the next step's request will hold: the last request and its answer as the provider
- * counted them, plus what came after that answer (its tool results). Undefined usage: 0.
+ * Những gì request của bước tiếp theo sẽ chứa: request cuối và câu trả lời của nó theo cách provider
+ * đếm, cộng những gì đến sau câu trả lời đó (các tool result của nó). Usage undefined: 0.
  */
 function stepSize(usage: LanguageModelUsage | undefined, messages: readonly ModelMessage[]) {
   if (usage?.inputTokens === undefined) return 0
@@ -1276,32 +1276,32 @@ function stepSize(usage: LanguageModelUsage | undefined, messages: readonly Mode
 }
 
 /**
- * The next request's size when the provider reported no usage. An image counts as IMAGE_TOKENS
- * (tokensOf), not as its base64: a 1 MB screenshot is ~1.6k tokens, not ~350k (#332).
+ * Kích thước request tiếp theo khi provider không báo usage. Một ảnh được tính là IMAGE_TOKENS
+ * (tokensOf), không phải theo base64 của nó: một ảnh chụp màn hình 1 MB là ~1.6k token, không phải ~350k (#332).
  */
 export const estimateRequest = (system: string | SystemModelMessage, messages: ModelMessage[], toolTokens = 0) =>
   estimateTokens(typeof system === "string" ? system : JSON.stringify(system)) + tokensOf(messages) + toolTokens
 
 /**
- * Compaction step 2: the model condenses `head` (older turns) into a structured summary.
- * Same system prompt and tool set as a turn, tools disabled; the instruction comes last. A
- * prompt-too-long error drops the oldest turn and retries (at most twice).
+ * Compaction bước 2: model cô đọng `head` (các lượt cũ hơn) thành một bản tóm tắt có cấu trúc.
+ * Cùng system prompt và bộ tool như một lượt, tool bị tắt; chỉ dẫn được đặt cuối cùng. Một
+ * lỗi prompt-too-long sẽ bỏ lượt cũ nhất và retry (tối đa hai lần).
  *
- * Memory never reaches the summary (spec 007): every memory block in `head` is cut down to its label,
- * and the request carries no memory guide, no notebook index and no constraint block. A summary is plain
- * text, so a delete could not mask what it copied, and the index and constraints are sent again with
- * every request anyway.
+ * Memory không bao giờ lọt vào bản tóm tắt (spec 007): mọi khối memory trong `head` bị cắt chỉ còn nhãn của nó,
+ * và request không mang hướng dẫn memory, chỉ mục notebook hay khối ràng buộc nào. Bản tóm tắt là văn bản
+ * thuần, nên một lần xóa không thể che những gì nó đã chép, và dù sao chỉ mục và các ràng buộc cũng được gửi lại với
+ * mọi request.
  */
 export async function summarizeConversation(
   opts: Omit<TurnInput, "input"> & { head: ModelMessage[]; prompt: string; signal?: AbortSignal },
 ): Promise<string> {
   opts = { ...opts, memory: undefined, constraints: undefined }
   let head = labelsOnly(opts.head)
-  // The same effort as the conversation's turns (the level saved for this model unless the caller passes one).
+  // Cùng mức effort như các lượt của cuộc hội thoại (mức đã lưu cho model này trừ khi nơi gọi truyền vào một mức).
   const summaryTarget = opts.target ?? (await resolveTarget().catch(() => undefined))
   const effort = opts.effort ?? (summaryTarget ? savedEffort(await loadConfig(), summaryTarget) : undefined)
-  // Not an answer turn, and idle compaction runs while the user is away: a failed source is left out,
-  // never held (the profile; constraints are left out above).
+  // Không phải lượt trả lời, và compaction lúc rảnh chạy khi người dùng vắng mặt: một nguồn lỗi bị bỏ qua,
+  // không bao giờ bị giữ lại (hồ sơ; các ràng buộc đã bị bỏ qua ở trên).
   const bound = await bindLenient({ role: opts.role ?? "main", constraints: opts.constraints })
   for (let attempt = 0; ; attempt++) {
     const prepared = await prepare({ ...opts, effort, history: head, input: "" }, bound, {})
@@ -1318,24 +1318,24 @@ export async function summarizeConversation(
         maxOutputTokens: compactOutputTokens(prepared.target),
         abortSignal: opts.signal,
         providerOptions,
-        // retry.ts retries transient failures; never a daily-quota 429.
+        // retry.ts retry các lỗi tạm thời; không bao giờ retry lỗi 429 quota theo ngày.
         maxRetries: 0,
       })
-      // A cut-off summary loses its last section (what to do next): never use it.
+      // Một bản tóm tắt bị cắt cụt sẽ mất phần cuối (việc cần làm tiếp theo): không bao giờ dùng nó.
       if (result.finishReason === "length") throw new SummaryTruncated()
       return result.text
     } catch (error) {
       if (error instanceof SummaryTruncated) throw error
       const turns = head.reduce((n, m) => n + (m.role === "user" ? 1 : 0), 0)
       if (attempt >= 2 || turns <= 1 || !isContextOverflow(describeError(error))) throw new Error(describeError(error))
-      // Drop the oldest turn: everything up to the second user message.
+      // Bỏ lượt cũ nhất: mọi thứ cho tới user message thứ hai.
       const next = head.findIndex((m, i) => i > 0 && m.role === "user")
       head = head.slice(next)
     }
   }
 }
 
-/** The summary plus its <analysis> scratchpad; never above what the model can write. */
+/** Bản tóm tắt cộng phần nháp <analysis> của nó; không bao giờ vượt quá những gì model có thể viết. */
 const COMPACT_MAX_OUTPUT_TOKENS = 12_000
 const compactOutputTokens = (target: Target) =>
   Math.min(COMPACT_MAX_OUTPUT_TOKENS, target.provider.models[target.model]?.limit?.output ?? COMPACT_MAX_OUTPUT_TOKENS)
@@ -1347,8 +1347,8 @@ class SummaryTruncated extends Error {
 }
 
 /**
- * What the next turn would send, per layer — for /context. Works without a configured model
- * (assumes tier B), so prompt writers can check their layers before connecting a provider.
+ * Những gì lượt tiếp theo sẽ gửi, theo từng lớp — cho /context. Hoạt động mà không cần model đã cấu hình
+ * (giả định tier B), để người viết prompt có thể kiểm tra các lớp của mình trước khi kết nối provider.
  */
 export async function previewContext(opts: TurnInput) {
   let target: Target | undefined
@@ -1362,8 +1362,8 @@ export async function previewContext(opts: TurnInput) {
   const loaded = new Set(loadedTools(opts.history ?? []))
   const history = opts.history ?? []
   const flavor = toolSetOptions(target).flavor
-  // The tools the next request offers, as requestFor picks them: on-mention tools wait to be named. Under native
-  // deferral the deferred ones are sent too but take no context until a tool_reference names them.
+  // Các tool mà request tiếp theo cung cấp, theo cách requestFor chọn chúng: tool theo lần nhắc tên chờ được nêu tên. Với native
+  // deferral, các tool deferred cũng được gửi nhưng không chiếm context cho tới khi một tool_reference nêu tên chúng.
   const nativeDeferred = new Set(built?.native ? built.deferred : [])
   const offered = built && plan ? sendOrder(built, plan, history).filter((n) => !nativeDeferred.has(n)) : []
   const toolGroups = groupTools(
@@ -1374,16 +1374,16 @@ export async function previewContext(opts: TurnInput) {
       return [{ name, source: def.source, ...toolText(name, description, opts.registry.jsonSchemaFor(def, flavor)) }]
     }),
   )
-  // What the next turn adds once the message is typed: recall from memory, skill hints.
+  // Những gì lượt tiếp theo thêm vào khi message được gõ: recall từ memory, gợi ý skill.
   const pending = [
     ...(opts.memory?.recall ? ["memory_lien_quan"] : []),
     ...(toolNames.includes("load_skill") && !opts.disabled?.has("skill-hints") ? ["goi_y_skill"] : []),
   ]
-  // Claude, direct or through OpenRouter: its cache prefix is tools, then system, then messages.
+  // Claude, trực tiếp hay qua OpenRouter: cache prefix của nó là tools, rồi system, rồi messages.
   const anthropic = target ? marksCache(target) : false
   return {
     report: assembled.report,
-    /** The request in send order (context-report.ts). */
+    /** Request theo thứ tự gửi (context-report.ts). */
     sections: wireSections({
       report: assembled.report,
       blocks: assembled.blocks,
@@ -1393,41 +1393,41 @@ export async function previewContext(opts: TurnInput) {
       history,
       pending,
     }),
-    /** Tools travel in a request field of their own; Anthropic caches them ahead of the system prompt. */
+    /** Tool đi trong một trường riêng của request; Anthropic cache chúng trước system prompt. */
     toolsFirst: anthropic,
     history: historyBreakdown(history),
     mcp: mcpDetail(opts.serverInstructions?.() ?? []),
-    /** Deferred tools (names only in <tool_hoan>), per server. */
+    /** Các tool deferred (chỉ có tên trong <tool_hoan>), theo từng server. */
     deferredByServer: built && built.deferred.length > 0 ? deferredByServer(opts.registry, built.deferred) : [],
     hidden: built?.hidden ?? [],
     tier,
-    /** Tool search state: tools sent by name only, and deferred tools already loaded. */
-    // Native deferral declares every deferred tool, loaded or not: loaded is what history referenced.
+    /** State của tool search: các tool chỉ gửi bằng tên, và các tool deferred đã được nạp. */
+    // Native deferral khai báo mọi tool deferred, đã nạp hay chưa: đã nạp là những gì lịch sử đã tham chiếu.
     deferred: built ? (built.native ? built.deferred.filter((n) => !loaded.has(n)) : built.deferred) : [],
     loaded: built
       ? Object.keys(built.tools).filter((n) => loaded.has(n) && opts.registry.get(n)?.deferrable && (built.native || !built.deferred.includes(n)))
       : [],
     model: target ? `${target.provider.name} · ${target.model}` : "chưa chọn model (giả định hạng B)",
-    /** Sources the next turn could not read: it would be held (the preview just leaves them out). */
+    /** Các nguồn mà lượt tiếp theo không đọc được: lượt sẽ bị giữ lại (bản xem trước chỉ bỏ qua chúng). */
     unreadable: bound.unreadable ?? [],
   }
 }
 
 /**
- * One user turn: stream the model, run whatever tools it calls, feed results back, repeat
- * until it stops calling tools or hits `maxSteps` (the last step is forced to answer).
+ * Một lượt của người dùng: stream model, chạy mọi tool nó gọi, đưa kết quả trở lại, lặp lại
+ * cho tới khi nó ngừng gọi tool hoặc chạm `maxSteps` (bước cuối bị buộc phải trả lời).
  *
- * Setup problems (no provider/model/key) throw before anything is yielded. Everything after
- * that — provider errors, aborts, tool failures, empty answers — is reported as events,
- * always ending in `done` with history that is safe to send back next turn.
+ * Các lỗi thiết lập (không có provider/model/key) được throw trước khi yield bất cứ thứ gì. Mọi thứ sau
+ * đó — lỗi provider, hủy, tool thất bại, câu trả lời rỗng — được báo dưới dạng sự kiện,
+ * luôn kết thúc bằng `done` với lịch sử an toàn để gửi lại ở lượt sau.
  */
 export async function* runAgent(opts: RunOptions): AsyncGenerator<AgentEvent> {
-  // A subagent spends its parent's budget (the parent's counter sees its requests), less the reserve
-  // kept for the parent's answer: its view closes early enough for its own summary (#328).
+  // Một subagent tiêu ngân sách của cha nó (bộ đếm của cha thấy các request của nó), trừ phần dự trữ
+  // giữ lại cho câu trả lời của cha: góc nhìn của nó đóng lại đủ sớm cho bản tóm tắt của chính nó (#328).
   if (opts.role === "subagent") return yield* runTurn(opts, activeBudget()?.forChild())
   if (opts.maxRequests === undefined) return yield* runTurn(opts)
-  // The caller's number as it is: raising a cap of 1 or 2 would pass it. Anything else is a setup
-  // error, thrown before any request: NaN (`Number(process.env.X)` unset) would silently mean no cap.
+  // Con số của nơi gọi giữ nguyên: nâng giới hạn 1 hoặc 2 lên sẽ vượt qua nó. Mọi giá trị khác là lỗi
+  // thiết lập, throw trước mọi request: NaN (`Number(process.env.X)` khi chưa đặt) sẽ âm thầm có nghĩa là không giới hạn.
   if (!Number.isInteger(opts.maxRequests) || opts.maxRequests < MIN_REQUEST_BUDGET) throw new Error(`maxRequests phải là số nguyên từ ${MIN_REQUEST_BUDGET} trở lên (nhận ${opts.maxRequests}).`)
   const budget = new RequestBudget(opts.maxRequests)
   try {
@@ -1440,19 +1440,19 @@ export async function* runAgent(opts: RunOptions): AsyncGenerator<AgentEvent> {
 async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<AgentEvent> {
   const sessionId = opts.sessionId ?? ""
   const role = opts.role ?? "main"
-  // Subagents started during this turn run with its prompt profile (#328): the manager reads it here.
+  // Các subagent khởi động trong lượt này chạy với prompt profile của lượt (#328): manager đọc nó ở đây.
   if (role !== "subagent") opts.registry.turnProfile = opts.profile
-  // The profile and the constraints first: a source that failed to read holds the turn (TurnHeldError)
-  // before the model is resolved and before any hook runs, so a retry after the user chooses does not
-  // run the hooks twice. Read once per turn: the stop gate's reruns reuse this turn's system part.
+  // Hồ sơ và các ràng buộc trước tiên: một nguồn đọc thất bại sẽ giữ lượt lại (TurnHeldError)
+  // trước khi model được resolve và trước khi bất kỳ hook nào chạy, nên một lần thử lại sau khi người dùng chọn sẽ không
+  // chạy hook hai lần. Đọc một lần mỗi lượt: các lần chạy lại của stop gate dùng lại phần system của lượt này.
   const bound = await bindTurn({ role, constraints: opts.constraints, waive: opts.waive })
-  // Fail fast on setup problems before any hook side effects run.
+  // Thất bại sớm với các lỗi thiết lập trước khi bất kỳ tác dụng phụ nào của hook chạy.
   const target0 = opts.target ?? (await resolveTarget())
   opts = { ...opts, target: target0 }
-  // Never cut the constraints to fit: a model too small for them whole gets no request.
+  // Không bao giờ cắt các ràng buộc cho vừa: một model quá nhỏ để chứa trọn chúng thì không nhận request nào.
   checkFits(bound, role, target0)
-  // After the binding, so a held turn masks and says nothing. The turn already running when an item is
-  // deleted is left as it is: every request of this turn (stop gate reruns included) uses this one view.
+  // Sau phần binding, nên một lượt bị giữ lại thì che và không nói gì. Lượt đang chạy khi một mục bị
+  // xóa được để nguyên: mọi request của lượt này (kể cả các lần chạy lại của stop gate) dùng chung góc nhìn này.
   if (opts.redaction) {
     const masked = await redactHistory(opts.history ?? [], opts.redaction)
     if (masked.record.length > 0 || masked.temporary) {
@@ -1460,11 +1460,11 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
     }
     opts = { ...opts, history: masked.sent }
   }
-  // The auto-mode classifier reads the user's words (or, for a subagent, its task as the main
-  // agent's words), never the answers.
+  // Bộ phân loại auto mode đọc lời của người dùng (hoặc, với một subagent, nhiệm vụ của nó như là lời của
+  // agent chính), không bao giờ đọc các câu trả lời.
   opts.registry.gate?.auto?.log.turn(opts.input, { agent: opts.role === "subagent" ? opts.registry.origin : undefined, note: NOTICE_NOTE })
 
-  // user-prompt hooks: may block the turn or add context for it.
+  // Các hook user-prompt: có thể chặn lượt hoặc thêm context cho nó.
   const extras: TurnExtras = {}
   if (opts.hooks) {
     const hooked = await opts.hooks.emit({ type: "user-prompt", sessionId, prompt: opts.input })
@@ -1476,16 +1476,16 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
     }
     extras.hookContext = hooked.context
   }
-  // Memory relevant to this message (active items only; the provider filters pending ones).
+  // Memory liên quan tới message này (chỉ các mục đang hoạt động; provider lọc bỏ các mục đang chờ).
   const recalled = (await opts.memory?.recall?.(opts.input, { sessionId, history: opts.history ?? [], tier: tierOf(target0.provider.models[target0.model]?.limit?.context), cards: opts.cardOutcomes }).catch(() => []))?.slice(0, MEMORY_RECALL_MAX_ITEMS) ?? []
   if (recalled.length > 0) {
     extras.recalled = cap(recalled.map((m) => `- ${m.text}`).join("\n"), MEMORY_RECALL_MAX_CHARS)
-    // Never invisible (the lesson from Cursor's memories): say what was used.
+    // Không bao giờ vô hình (bài học từ memories của Cursor): nói rõ những gì đã được dùng.
     yield { type: "notice", text: `Dùng ${recalled.length} memory: ${recalled.map((m) => m.title ?? m.text.slice(0, 40)).join(", ")}` }
   }
 
   const config = await loadConfig()
-  // The main agent's effort is the level saved for its model; a subagent's is resolved by its manager.
+  // Effort của agent chính là mức đã lưu cho model của nó; effort của một subagent do manager của nó resolve.
   if (opts.role !== "subagent" && opts.effort === undefined) {
     const saved = savedEffort(config, target0)
     if (saved) opts = { ...opts, effort: saved }
@@ -1500,15 +1500,15 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   if (!supportsTools && opts.registry.list().length > 0) {
     yield { type: "notice", text: "Model này không hỗ trợ tool; trả lời không dùng tool." }
   }
-  // Tell the user once whenever deferral or the hidden tools change. Keyed on every
-  // deferrable tool, not on those still unloaded: loading tools must not repeat the notice.
-  // Deferring only the default local tools is the normal state and stays silent (/tools shows it).
+  // Báo cho người dùng một lần mỗi khi việc defer hoặc các tool bị ẩn thay đổi. Khóa theo mọi
+  // tool có thể defer, không phải theo những tool còn chưa nạp: việc nạp tool không được lặp lại thông báo.
+  // Chỉ defer các tool local mặc định là trạng thái bình thường và giữ im lặng (/tools hiển thị nó).
   const deferrable = built?.deferring === true ? opts.registry.list().filter((d) => d.deferrable).map((d) => d.name) : []
   const hiddenKey = JSON.stringify([built?.hidden ?? [], deferrable.length])
   if (hiddenKey !== opts.registry.lastHiddenNotice) {
     opts.registry.lastHiddenNotice = hiddenKey
     if (deferrable.length > 0) {
-      // Built-in tools (charts, web, watchlist…) are deferrable too, but they are not MCP.
+      // Các tool built-in (biểu đồ, web, watchlist…) cũng có thể defer, nhưng chúng không phải MCP.
       const groups = deferredByServer(opts.registry, deferrable)
       const parts = [
         ...groups.filter((g) => g.server !== LOCAL_SOURCE).map((g) => `${g.tools.length} MCP của ${g.server}`),
@@ -1529,9 +1529,9 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   }
 
   const user = userMessage(opts.input, assembled.reminders, opts.images, opts.attachments)
-  // A vision model's screenshots stay in history; a model without vision gets placeholders.
+  // Ảnh chụp màn hình của một model có vision được giữ trong lịch sử; một model không có vision nhận placeholder.
   const notices = new RetryNotices()
-  // A request that streams nothing for a long time is stalled, not slow: cut it (LLM_STALL_MS).
+  // Một request không stream gì trong thời gian dài là bị treo, không phải chậm: cắt nó (LLM_STALL_MS).
   const stall = new AbortController()
   let stalled = false
   const stallMs = opts.stallMs ?? stallWindow()
@@ -1540,58 +1540,58 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
     stalled = true
     stall.abort()
   }
-  // Past turns are sent with answers after their tool results (loop/history-shape.ts).
+  // Các lượt trước được gửi với câu trả lời đặt sau tool result của chúng (loop/history-shape.ts).
   const { system, request, model, providerOptions } = requestFor(prepared, [...answerAfterTools(opts.history), user], {...notices.options, ...opts.providerRetry})
   let summarized = false
-  /** The summary was forced by the request budget, not the step cap. */
+  /** Bản tóm tắt bị buộc bởi ngân sách request, không phải bởi giới hạn bước. */
   let budgetClosed = false
-  /** Tool results pruned mid-turn (undefined: not near the threshold). */
+  /** Các tool result bị lược giữa lượt (undefined: chưa gần ngưỡng). */
   let midTurnPruned: number | undefined
-  /** Tokens the mid-turn prune keeps out of the last request; the history still holds them. */
+  /** Số token mà việc lược giữa lượt giữ ngoài request cuối; lịch sử vẫn giữ chúng. */
   let midTurnSaved = 0
   const nudge = nudgeAfterTools(target)
-  // Visible tools at the current step; deferred tools join once loaded (tool search).
-  // The turn's user message: what this turn preloads takes its place in the tool order there.
+  // Các tool hiển thị ở bước hiện tại; tool deferred tham gia khi đã được nạp (tool search).
+  // User message của lượt: những gì lượt này nạp trước chiếm chỗ của nó trong thứ tự tool tại đó.
   const turnStart = request.length - 1
-  /** Requests go to OpenRouter's Messages API: the step's served-by comes from the response header. */
+  /** Request đi tới Messages API của OpenRouter: thông tin served-by của bước lấy từ header của response. */
   const onOpenRouter = isOpenRouterHost(sdkOf(target.provider, target.model).baseURL) && sdkOf(target.provider, target.model).npm === "@ai-sdk/anthropic"
-  /** Under native deferral, the tools declared with defer_loading (what a tool_reference may name). */
+  /** Với native deferral, các tool được khai báo với defer_loading (những gì một tool_reference có thể nêu tên). */
   const nativeSet = new Set(built?.native ? built.deferred : [])
   let active = built && plan ? sendOrder(built, plan, request, turnStart) : undefined
-  /** What the step being sent declares to the model (step-usage reports it). */
+  /** Những gì bước đang được gửi khai báo với model (step-usage báo lại nó). */
   let sent: string[] | undefined
   let loaded = loadedTools(request)
-  // Steps used by earlier runs of this turn: a recovery run counts from 0 again, but the step
-  // cap (and its forced summary) is for the whole turn.
+  // Số bước mà các lần chạy trước của lượt này đã dùng: một lần chạy phục hồi đếm lại từ 0, nhưng giới hạn
+  // bước (và bản tóm tắt bắt buộc của nó) áp cho cả lượt.
   let stepsUsed = 0
 
-  /** One streamText run over `base`; `rescue` is a nudge (never stored) on its first step. */
+  /** Một lần chạy streamText trên `base`; `rescue` là một nudge (không bao giờ lưu) ở bước đầu tiên của nó. */
   const run = (base: ModelMessage[], rescue?: Rescue) =>
     streamText({
       model,
       instructions: system,
       messages: base,
       tools,
-      // OpenRouter's dotted Claude ids are unknown to the Anthropic SDK: without a limit it warns and assumes 128k.
+      // Các id Claude có dấu chấm của OpenRouter không được SDK Anthropic biết: không có giới hạn thì nó cảnh báo và giả định 128k.
       ...(onOpenRouter ? { maxOutputTokens: target.provider.models[target.model]?.limit?.output ?? 32_000 } : {}),
-      // A step that answers and closes the todo list ends the turn: no request after it.
+      // Một bước trả lời và đóng danh sách todo sẽ kết thúc lượt: không có request nào sau nó.
       stopWhen: [isStepCount(Math.max(1, maxSteps - stepsUsed)), answeredAndClosedTodos, () => budgetClosed, ...(opts.finalTool ? [hasToolCall(opts.finalTool)] : [])],
-      // Every step exposes what the conversation has loaded so far, so a tool found by
-      // tool_search is callable at the very next step.
-      // Last allowed step: keep tools declared (some providers reject tool history otherwise)
-      // but forbid calling them, so the turn always ends with an answer.
-      // Message overrides carry forward to later steps, so every step rebuilds its messages from
-      // the request plus what the model and tools produced: a nudge stays a one-step addition.
+      // Mỗi bước để lộ những gì cuộc hội thoại đã nạp tới giờ, nên một tool tìm thấy bởi
+      // tool_search gọi được ngay ở bước kế tiếp.
+      // Bước cuối được phép: giữ các tool đã khai báo (nếu không một số provider từ chối lịch sử tool)
+      // nhưng cấm gọi chúng, để lượt luôn kết thúc bằng một câu trả lời.
+      // Các message ghi đè được mang sang các bước sau, nên mỗi bước dựng lại message của nó từ
+      // request cộng với những gì model và tool đã tạo ra: một nudge chỉ là phần thêm cho một bước.
       prepareStep: ({ stepNumber, steps, initialMessages, responseMessages }) => {
         const rescueNow = stepNumber === 0 ? rescue : undefined
         if (!tools) {
           sent = []
           return rescueNow ? { messages: withNudge([...initialMessages, ...responseMessages], rescueNow.nudge) } : undefined
         }
-        // Clean before sendOrder reads them: the model never sees the SDK's raw error strings.
+        // Làm sạch trước khi sendOrder đọc chúng: model không bao giờ thấy chuỗi lỗi thô của SDK.
         let messages = cleanToolErrors([...initialMessages, ...responseMessages])
-        // Near the threshold mid-turn: prune old tool results, and keep doing so for the rest of
-        // the turn (switching back would grow past it again and break the provider's cache).
+        // Gần ngưỡng giữa lượt: lược các tool result cũ, và tiếp tục làm vậy cho phần còn lại của
+        // lượt (chuyển ngược lại sẽ lại vượt ngưỡng và phá cache của provider).
         if (midTurnPruned === undefined && opts.compactAt !== undefined && stepSize(steps.at(-1)?.usage, messages) >= opts.compactAt) midTurnPruned = 0
         if (midTurnPruned !== undefined) {
           const tools = pruneToolResults(messages)
@@ -1600,22 +1600,22 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
           midTurnSaved = Math.max(0, tokensOf(messages) - tokensOf(files.messages))
           messages = files.messages
         }
-        // This step's new tool results as tool_reference blocks too; the earlier ones already are (requestFor).
+        // Các tool result mới của bước này cũng thành các block tool_reference; các kết quả trước đó đã như vậy rồi (requestFor).
         if (built?.native) messages = nativeToolResults(messages, nativeSet)
         active = built && plan ? sendOrder(built, plan, messages, turnStart) : undefined
         sent = active ?? Object.keys(tools)
         loaded = loadedTools(messages)
         const failures = turnFailures(messages)
         const stopped = failures.streak >= (opts.failureThresholds?.stop ?? FAILURE_STREAK_STOP)
-        // A run that must end in its final tool ends there: with tools off it could not.
+        // Một lần chạy phải kết thúc bằng tool kết thúc của nó thì kết thúc ở đó: khi tool bị tắt thì nó không thể làm vậy.
         const finalNow = stopped && !!opts.finalTool && registryHas(built, opts.finalTool)
         if (stepsUsed + stepNumber < maxSteps - 1 && !finalNow && !budget?.closing) {
           const afterTool = messages.at(-1)?.role === "tool"
-          // A route that rejects user words after tool results (nudgeAfterTools) gets the
-          // rescue without its text: tools off still makes the model answer.
+          // Một route từ chối lời người dùng sau tool result (nudgeAfterTools) nhận
+          // rescue mà không có văn bản: tắt tool vẫn khiến model trả lời.
           const base = rescueNow ? (afterTool && !nudge ? undefined : rescueNow.nudge) : nudge && afterTool ? stepNudge(messages, opts.disabled) : undefined
-          // One tail: the rescue or tool nudge, then what the failures add (same routes only).
-          // The gap rescue already names the failed sources: their reminder would say it twice.
+          // Một phần đuôi: rescue hoặc tool nudge, rồi những gì các lỗi bổ sung (chỉ trên cùng các route).
+          // Rescue cho chỗ thiếu đã nêu tên các nguồn lỗi: reminder của chúng sẽ nói lặp lại hai lần.
           const gapRescue = !!rescueNow?.nudge.startsWith(GAPS_RESCUE_START)
           const added =
             nudge && afterTool
@@ -1625,9 +1625,9 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
                   ? undefined
                   : failureNudge(gapRescue ? { gaps: [], streak: failures.streak } : failures, opts.failureThresholds?.nudge)
               : undefined
-          // Numbers typed into an arithmetic command that nothing read holds (loop/operands.ts): a
-          // one-step note, on the same routes as the other nudges. The command already ran.
-          // `messages` holds no nudge of an earlier step (rebuilt above), so the note's own numbers never count as read.
+          // Các con số được gõ vào một lệnh số học mà không kết quả đã đọc nào chứa (loop/operands.ts): một
+          // ghi chú cho một bước, trên cùng các route như các nudge khác. Lệnh đã chạy rồi.
+          // `messages` không chứa nudge nào của bước trước (đã dựng lại ở trên), nên các con số trong chính ghi chú không bao giờ được tính là đã đọc.
           const operands = nudge && afterTool && !opts.disabled?.has("operand-note") ? untracedOperands(messages, isArithmetic, [bound.profile, bound.constraints, assembled.context].filter(Boolean).join("\n")) : []
           const tail = [base, added, operands.length > 0 ? operandNote(operands) : undefined].filter(Boolean).join("\n") || undefined
           if (stopped) opts.onFailurePolicy?.({ action: "stop", streak: failures.streak, step: stepsUsed + stepNumber })
@@ -1658,29 +1658,29 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
       },
       abortSignal,
       providerOptions,
-      // The model is wrapped with retry.ts (by kind of failure, shown to the user, Esc
-      // cancels the wait); the SDK's blind retry would repeat a daily-quota 429.
+      // Model được bọc bởi retry.ts (theo loại lỗi, hiển thị cho người dùng, Esc
+      // hủy việc chờ); retry mù của SDK sẽ lặp lại một lỗi 429 quota theo ngày.
       maxRetries: 0,
-      onError: () => {}, // errors are read from the stream
+      onError: () => {}, // lỗi được đọc từ stream
     })
 
-  /** The whole turn: text and usage summed over its runs. */
+  /** Toàn bộ lượt: văn bản và usage cộng dồn qua các lần chạy của nó. */
   const outcome: Outcome = { text: "", aborted: false, steps: 0, progress: [] }
-  /** Response messages kept so far (a recovered run's broken final step is dropped). */
+  /** Các response message được giữ tới giờ (bước cuối bị hỏng của một lần chạy được phục hồi bị bỏ). */
   let kept: ModelMessage[] = []
   const recoveries: RecoveryKind[] = []
-  /** Runs sent again after the connection dropped mid-stream. */
+  /** Số lần chạy được gửi lại sau khi kết nối bị rớt giữa stream. */
   let resumes = 0
   let rescue: Rescue | undefined
-  // The request whose usage measures the context (the last run).
+  // Request có usage dùng để đo context (lần chạy cuối).
   let measured: { steps: PromiseLike<{ usage: LanguageModelUsage }[]> } | undefined
   let messages: ModelMessage[] | undefined
-  /** The stop gate gave up: the turn ends without an answer. */
+  /** Stop gate đã bỏ cuộc: lượt kết thúc mà không có câu trả lời. */
   let unanswered = false
   let financialCorrectionUsed = false
-  /** The answer is the harness's own, naming the missing data (loop/failures.ts gapsAnswer). */
+  /** Câu trả lời là của chính harness, nêu tên dữ liệu bị thiếu (loop/failures.ts gapsAnswer). */
   let fallback = false
-  /** Markup taken out this turn, streamed or stored (loop/markup.ts). */
+  /** Markup bị lấy ra trong lượt này, ở phần stream hoặc phần lưu (loop/markup.ts). */
   const markupTags = opts.disabled?.has("strip-markup") ? undefined : new Set<string>()
 
   const emittedFinanceOrigins = new Set<string>()
@@ -1716,17 +1716,17 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
       outcome.failure = new Error(stallMessage(stallMs))
     }
     outcome.progress = [...kept, ...last.progress]
-    // The connection dropped mid-stream (retry.ts: network; the request itself is retried by
-    // retryMiddleware, but a stream that broke after it began is not): what completed stays, so a
-    // tool that ran is not run again, and the run goes on from there. Before, the turn failed
-    // with "Lỗi 200" after ten tool calls (18/12, gpt-6-luna; 03/12, a subagent).
-    // Not past the turn's caps: run() always sends at least one request.
+    // Kết nối rớt giữa stream (retry.ts: network; bản thân request được retry bởi
+    // retryMiddleware, nhưng một stream bị đứt sau khi đã bắt đầu thì không): những gì đã hoàn thành được giữ, nên một
+    // tool đã chạy sẽ không bị chạy lại, và lần chạy tiếp tục từ đó. Trước đây, lượt thất bại
+    // với "Lỗi 200" sau mười tool call (18/12, gpt-6-luna; 03/12, một subagent).
+    // Không vượt quá các giới hạn của lượt: run() luôn gửi ít nhất một request.
     const room = stepsUsed < maxSteps && !(budget && budget.remaining() <= 0)
     if (outcome.failure && !outcome.aborted && !stalled && room && resumes < STREAM_RESUMES && classifyFailure(outcome.failure).kind === "network") {
       resumes++
       const open = last.openStepAt === undefined ? [] : last.progress.slice(last.openStepAt)
-      // A step cut while it wrote its answer is dropped, on screen too, and written again; a step
-      // that called tools keeps its calls (one left without a result is closed as interrupted).
+      // Một bước bị cắt khi đang viết câu trả lời sẽ bị bỏ, cả trên màn hình, và được viết lại; một bước
+      // đã gọi tool thì giữ các lần gọi của nó (lần gọi nào bị bỏ lại không có kết quả được đóng là bị gián đoạn).
       const answerOnly = open.length > 0 && open.every((m) => m.role === "assistant" && !callsTools(m))
       const done = answerOnly ? last.progress.slice(0, last.openStepAt) : last.progress
       kept = closeDanglingToolCalls([...kept, ...done], STREAM_CUT).messages
@@ -1764,7 +1764,7 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
       if ((issues.length || corrections.length) && !financialCorrectionUsed && stepsUsed < maxSteps - 1) {
         financialCorrectionUsed=true
         kept=[...kept,...dropFinalText(response)]
-        // No acquisition keyed on benchmark tokens. Only actual failed intent or caller contract.
+        // Không có việc thu thập nào khóa theo token của benchmark. Chỉ theo ý định thất bại thực sự hoặc hợp đồng của nơi gọi.
         if(corrections.length) finance.beginCorrection(); else finance.beginOutputCorrection()
         rescue={nudge:["Correct the actual failed arguments without changing source/entity/period/metric, or correct the caller's output contract. Do not replay successful tools.",...issues].join("\n"),toolChoice:corrections.length ? "auto" : "none"}
         yield {type:"notice",text:JSON.stringify({event:"financial_rejected_final",raw_final:candidate,issues,correction_tools:corrections})}
@@ -1772,20 +1772,20 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
       }
       if(issues.length) {
         yield {type:"notice",text:JSON.stringify({event:"financial_contract_invalid",raw_final:candidate,issues})}
-        // The bounded correction is exhausted. Retain the rejected candidate only
-        // in diagnostic telemetry, never in accepted text/history or as a claim.
+        // Việc sửa có giới hạn đã cạn. Chỉ giữ lại ứng viên bị từ chối
+        // trong telemetry chẩn đoán, không bao giờ trong văn bản/lịch sử được chấp nhận hay dưới dạng một khẳng định.
         unanswered=true
         messages=[...kept,...dropFinalText(response),{role:"assistant",content:"(không có câu trả lời đáp ứng hợp đồng đã yêu cầu)"}]
         break
       }
     }
 
-    // Only a turn where no data tool ran is checked: the sources are the conversation itself.
+    // Chỉ một lượt không có tool dữ liệu nào chạy mới được kiểm tra: nguồn chính là bản thân cuộc hội thoại.
     const dataInTurn = ranDataTool([...kept, ...response])
     const failures = turnFailures([user, ...kept, ...response])
     const sources = dataInTurn || opts.disabled?.has("gate-unfetched") ? undefined : figureSources([...opts.history, user])
     const unfetched = sources === undefined ? 0 : unfetchedFigures(last.stepText ?? "", `${assembled.context ?? ""}\n${sources}`).length
-    // A run with a final tool is judged by its caller (the subagent manager forces the tool).
+    // Một lần chạy có tool kết thúc do nơi gọi đánh giá (subagent manager buộc gọi tool đó).
     const verdict: Verdict = opts.finalTool
       ? { action: "accept" }
       : judgeStop(
@@ -1808,34 +1808,34 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
           recoveries,
           opts.disabled,
         )
-    // No step left for another run: the cap's summary step had the last word.
+    // Không còn bước nào cho một lần chạy khác: bước tóm tắt của giới hạn đã có lời cuối cùng.
     const capped = stepsUsed >= maxSteps || (!!budget && budget.remaining() <= 0)
     const continuing = recoveries.at(-1) === "length"
-    // Capped, a step with text is the turn's last word (the summary may well say what is missing).
-    // An echo is never the answer, capped or not.
+    // Khi bị giới hạn, một bước có văn bản là lời cuối của lượt (bản tóm tắt rất có thể nói rõ cái gì bị thiếu).
+    // Một echo không bao giờ là câu trả lời, dù bị giới hạn hay không.
     const echo = verdict.action === "continue" && (verdict.kind === "question-echo" || verdict.kind === "nudge-echo")
     if (verdict.action === "accept" || (verdict.action === "continue" && !echo && capped && !isEmptyAnswer(last.stepText ?? ""))) {
       messages = continuing ? continueAnswer(kept, response) : [...kept, ...response]
-      // Out of recoveries, the answer stands: the user still hears that nothing backs its figures.
+      // Hết lượt phục hồi, câu trả lời được giữ nguyên: người dùng vẫn được báo rằng không có gì chống lưng cho các con số của nó.
       if (!opts.finalTool && !continuing && isUnfetched({ unfetched })) yield { type: "notice", text: "Câu trả lời ghi số liệu kèm nguồn nhưng lượt này không có tool nào chạy: các số đó chưa được kiểm chứng." }
       break
     }
     if (verdict.action === "continue" && !capped) {
       recoveries.push(verdict.kind)
-      // A cut answer stays and the rest is joined onto it; any other broken step is dropped.
+      // Một câu trả lời bị cắt được giữ và phần còn lại được nối vào nó; mọi bước hỏng khác bị bỏ.
       kept = verdict.kind === "length" ? (continuing ? continueAnswer(kept, response) : [...kept, ...response]) : [...kept, ...dropFinalText(response)]
       rescue = { nudge: verdict.nudge, toolChoice: verdict.toolChoice }
-      // 13/11 eval m3: the screen showed the dropped answer and then the new one.
+      // Eval m3 ngày 13/11: màn hình hiển thị câu trả lời bị bỏ rồi đến câu trả lời mới.
       if (verdict.kind !== "length") yield { type: "retract", steps: droppedRequests(response, last.steps) }
       yield { type: "notice", text: `${RESCUE_NOTICE[verdict.kind]} Đã nhắc model trả lời tiếp (${recoveries.length}/${Math.max(MAX_RECOVERIES, recoveries.length)}).` }
       continue
     }
-    // Gave up: say why, and keep a placeholder so the session file shows what happened.
+    // Đã bỏ cuộc: nói lý do, và giữ một placeholder để file session cho thấy chuyện gì đã xảy ra.
     unanswered = true
     if (verdict.kind === "question-echo" || verdict.kind === "nudge-echo") yield { type: "retract", steps: droppedRequests(response, last.steps) }
-    // Every data call failed or errored and the model wrote nothing, or only an echoed instruction
-    // (#414): the harness says what is missing, no figure.
-    // Not on a machine-response run (finance): its answer has a contract of its own.
+    // Mọi lần gọi dữ liệu đều thất bại hoặc lỗi và model không viết gì, hoặc chỉ là một chỉ dẫn bị lặp lại
+    // (#414): harness nói rõ cái gì bị thiếu, không có con số nào.
+    // Không áp dụng cho lần chạy machine-response (finance): câu trả lời của nó có hợp đồng riêng.
     const failed = noDataFrom({ gaps: failures.gaps, errored: failures.errored, fetchedData: failures.fetched, usableData: failures.usable })
     if ((verdict.kind === "empty" || verdict.kind === "nudge-echo") && !finance && failed) {
       const text = gapsAnswer(failed.gaps, failed.errored)
@@ -1871,18 +1871,18 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   }
 
   if (messages && !outcome.aborted && !outcome.failure) {
-    // Echoed todo lines and harness markup never reach history, so a later turn has nothing to
-    // imitate (29/10, 13/11).
+    // Các dòng todo lặp lại và markup của harness không bao giờ lọt vào lịch sử, nên lượt sau không có gì để
+    // bắt chước (29/10, 13/11).
     messages = stripEchoMessages(messages, { echoes: !opts.disabled?.has("strip-echoes"), markup: !!markupTags, tags: markupTags })
-    // Card blocks never reach history (spec 007); a valid one at the end of the final answer is a card.
+    // Các khối thẻ không bao giờ lọt vào lịch sử (spec 007); một khối hợp lệ ở cuối câu trả lời cuối cùng là một thẻ.
     const carded = stripCardMessages(messages)
     messages = carded.messages
     if (carded.last && !unanswered && cardsOn(opts, tierOf(target0.provider.models[target0.model]?.limit?.context))) {
       const card = acceptCard(carded.last, { typed: typedText(opts.input).text })
       if (card) yield { type: "card", card }
     }
-    // Answered with items of this turn's list still open: retire the list (never mark them done
-    // for the model) and say which ones stay unconfirmed. No request is spent on it.
+    // Đã trả lời mà các mục trong danh sách của lượt này vẫn còn mở: cho danh sách nghỉ hưu (không bao giờ đánh dấu chúng xong
+    // thay cho model) và nói rõ những mục nào vẫn chưa được xác nhận. Không tốn request nào cho việc này.
     let retiredTodos = 0
     if (!unanswered) {
       const retired = retireLeftTodos([...opts.history, user], messages)
@@ -1893,8 +1893,8 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
     if (budgetClosed) yield { type: "notice", text: `Gần chạm trần ${budget!.max} request của lượt; câu trả lời là bản tổng kết.` }
     else if (summarized) yield { type: "notice", text: `Đã dùng hết ${maxSteps} bước gọi tool; câu trả lời là bản tổng kết.` }
     const tokens = measured ? await lastStepTokens(measured) : undefined
-    // Measured on the pruned request: add back what the history still holds, so the next
-    // turn sees the real size and compacts.
+    // Đo trên request đã lược: cộng lại những gì lịch sử vẫn giữ, để lượt
+    // tiếp theo thấy kích thước thật và thực hiện compact.
     const usage =
       tokens !== undefined
         ? { contextTokens: tokens + midTurnSaved, estimated: false, total: outcome.usage }
@@ -1918,21 +1918,21 @@ async function* runTurn(opts: RunOptions, budget?: TurnBudget): AsyncGenerator<A
   }
 
   if (outcome.failure && !outcome.aborted) {
-    // A model that answered in prose where the final tool was required: the caller decides.
+    // Một model đã trả lời bằng văn xuôi trong khi tool kết thúc là bắt buộc: nơi gọi quyết định.
     const kind = stalled ? "stall" : ToolChoiceViolationError.isInstance(outcome.failure) ? "tool-choice" : classifyFailure(outcome.failure).kind
     yield { type: "error", message: describeError(outcome.failure), kind }
   }
-  // Aborted or failed mid-turn: keep the steps whose tools already ran (closeDanglingToolCalls
-  // closes any call left without a result, so providers still accept the history), then the
-  // partial text. The user message keeps its reminders, so the clock it carried still counts
-  // as sent.
+  // Bị hủy hoặc thất bại giữa lượt: giữ các bước có tool đã chạy (closeDanglingToolCalls
+  // đóng mọi lần gọi bị bỏ lại không có kết quả, để provider vẫn chấp nhận lịch sử), rồi đến
+  // phần văn bản dở dang. User message giữ các reminder của nó, nên đồng hồ mà nó mang theo vẫn được tính
+  // là đã gửi.
   const text = outcome.text && stripCardBlocks(markupTags ? stripMarkup(outcome.text).text : outcome.text).text
-  // A stopped or failed turn has no card, and its card blocks never reach history either (spec 007).
+  // Một lượt bị dừng hoặc thất bại không có thẻ, và các khối thẻ của nó cũng không bao giờ lọt vào lịch sử (spec 007).
   const cut = closeDanglingToolCalls(outcome.progress, "Tool interrupted because the turn was stopped midway.").messages
   const progress = stripCardMessages(markupTags ? stripEchoMessages(cut, { echoes: false }) : cut).messages
-  // No square brackets: the markdown renderer read "[Đã dừng]" as a link. The closed steps
-  // already carry their text, so the trailing note appears only when nothing else closes the
-  // turn — a resumed session must not show a step's text twice.
+  // Không dùng ngoặc vuông: trình render markdown đã đọc "[Đã dừng]" thành một liên kết. Các bước đã đóng
+  // đã mang văn bản của chúng, nên ghi chú ở cuối chỉ xuất hiện khi không có gì khác đóng
+  // lượt — một session được tiếp tục không được hiển thị văn bản của một bước hai lần.
   const marker = outcome.aborted ? "(đã dừng)" : "(lỗi)"
   const closing: ModelMessage[] =
     progress.length === 0 ? [{ role: "assistant", content: text || marker }] : progress.at(-1)!.role === "tool" ? [{ role: "assistant", content: marker }] : []

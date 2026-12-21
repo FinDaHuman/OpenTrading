@@ -1,4 +1,4 @@
-// Child process for watchlist-local.test.ts: adds 20 symbols one call at a time.
+// Process con cho watchlist-local.test.ts: thêm 20 mã, mỗi lần gọi một mã.
 import { watchlistOps } from "../../../src/core/tools/watchlist/local"
 
 const [home, prefix] = process.argv.slice(2) as [string, string]

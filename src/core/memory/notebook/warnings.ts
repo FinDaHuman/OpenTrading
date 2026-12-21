@@ -6,9 +6,9 @@ import { draftFields, type FormGroup } from "./form-model"
 import { foldName } from "./topics"
 
 /**
- * Warnings a form shows before saving. None blocks a save: a pattern cannot know the user's intent, so a
- * wrong warning costs one key press while a block would stop a legitimate entry. Each pattern table is a
- * fixed list; adding a pattern is one line plus one test case. Messages name the pattern, never the text.
+ * Các cảnh báo mà một form hiển thị trước khi lưu. Không cảnh báo nào chặn việc lưu: một pattern không thể biết ý định của người dùng, nên một
+ * cảnh báo sai tốn một lần nhấn phím trong khi một lần chặn sẽ cản một mục hợp lệ. Mỗi bảng pattern là một
+ * danh sách cố định; thêm một pattern là một dòng cộng một test case. Thông điệp nêu tên pattern, không bao giờ nêu văn bản.
  */
 
 export type WarningKind = "hard_rule" | "figure" | "duplicate" | "too_long"
@@ -25,16 +25,16 @@ const END = String.raw`(?![\p{L}\p{N}])`
 const phrase = (p: string) => new RegExp(NOT_WORD + p.replace(/ /g, String.raw`\s+`) + END, "u")
 
 /**
- * A hard rule saved as a lesson stops being always applied, and nobody is told: the most harmful mix-up
- * between the two sections. Matched on lower-case NFC text with its diacritics; multi-word phrases also
- * on the folded text (typed without diacritics). "cấm" has no folded form: folded it is "cảm", "cám" too.
+ * Một quy tắc cứng được lưu thành bài học sẽ không còn được áp dụng luôn luôn, mà không ai được báo: sự nhầm lẫn gây hại nhất
+ * giữa hai phần. So khớp trên văn bản NFC chữ thường còn dấu; các cụm nhiều từ còn được so
+ * trên văn bản đã gấp (gõ không dấu). "cấm" không có dạng gấp: khi gấp nó thành "cảm", "cám" cũng vậy.
  */
 const HARD_RULES: readonly { label: string; accented: RegExp; folded?: RegExp }[] = [
   { label: "không bao giờ", accented: phrase("không bao giờ"), folded: phrase("khong bao gio") },
   { label: "tuyệt đối không", accented: phrase("tuyệt đối không"), folded: phrase("tuyet doi khong") },
   { label: "cấm", accented: phrase("cấm") },
   { label: "không được", accented: phrase("không được"), folded: phrase("khong duoc") },
-  // A position cap ("tối đa 15% danh mục"), with or without "danh mục" and a space before "%".
+  // Một giới hạn vị thế ("tối đa 15% danh mục"), có hoặc không có "danh mục" và một khoảng trắng trước "%".
   {
     label: "tối đa … %",
     accented: new RegExp(NOT_WORD + String.raw`tối\s+đa\s*\d+(?:[.,]\d+)?\s*%`, "u"),
@@ -43,9 +43,9 @@ const HARD_RULES: readonly { label: string; accented: RegExp; folded?: RegExp }[
 ]
 
 /**
- * Prices and forecasts: the notebook is not a data source, and a stale price read back as a fact is a made
- * up number. Numbers and percentages alone are thresholds ("biên gộp dưới 10%"), so only a number with a
- * currency unit, or a price or forecast phrase, warns.
+ * Giá và dự báo: notebook không phải một nguồn dữ liệu, và một giá đã cũ được đọc lại như một sự thật là một con số
+ * bịa ra. Riêng số và phần trăm là các ngưỡng ("biên gộp dưới 10%"), nên chỉ một con số có
+ * đơn vị tiền tệ, hoặc một cụm từ về giá hay dự báo, mới gây cảnh báo.
  */
 const FIGURES: readonly RegExp[] = [
   new RegExp(String.raw`\d[\d.,]*\s*(?:đồng|đ|vnđ|vnd|nghìn|ngàn|k|triệu|tỷ|tỉ)` + END, "u"),
@@ -76,10 +76,10 @@ const isFigure = (text: string) => {
   return FIGURES.some((p) => p.test(lower))
 }
 
-/** Constraints and styles share one id sequence; lessons have their own. */
+/** Ràng buộc và phong cách dùng chung một dãy id; bài học có dãy riêng. */
 const sameTable = (a: NotebookGroup, b: NotebookGroup) => (a === "lesson") === (b === "lesson")
 
-/** The text an entry is compared on: a constraint's or style's whole text, a lesson's title. */
+/** Văn bản mà một mục được so sánh theo: toàn bộ văn bản của một ràng buộc hay phong cách, tiêu đề của một bài học. */
 const entryText = (e: NotebookEntry) => e.text ?? e.title
 
 function duplicate(
@@ -110,8 +110,8 @@ function duplicate(
 }
 
 /**
- * A thesis whose block is longer than a turn can carry is never injected on that tier: the model only gets
- * a pointer and must call memory_read. Measured as the reminder sends it (no detail; a short code, a sector).
+ * Một luận điểm có khối dài hơn mức một lượt có thể mang sẽ không bao giờ được chèn ở tier đó: model chỉ nhận
+ * một con trỏ và phải gọi memory_read. Đo như reminder gửi nó (không có chi tiết; một mã ngắn, một ngành).
  */
 function tooLong(d: ThesisDraft): DraftWarning | undefined {
   const block = renderThesisBlock(
@@ -131,8 +131,8 @@ function tooLong(d: ThesisDraft): DraftWarning | undefined {
 }
 
 /**
- * Warnings for a draft against the notebook's active entries. `self` is the entry being edited, which is
- * not its own duplicate.
+ * Các cảnh báo cho một bản nháp so với các mục đang hoạt động của notebook. `self` là mục đang được sửa, mục này
+ * không phải là bản trùng của chính nó.
  */
 export function draftWarnings(
   group: FormGroup,

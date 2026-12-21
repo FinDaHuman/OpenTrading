@@ -30,7 +30,7 @@ const KEYS: [string, string][] = [
 
 type Entry = { kind: "command"; name: string } | { kind: "key" }
 
-/** Commands (built-in and MCP prompts) and keys in one filterable list; enter runs a command. */
+/** Các lệnh (dựng sẵn và MCP prompt) và phím trong một danh sách lọc được; enter chạy một lệnh. */
 export function HelpDialog(props: { onRun: (command: string) => void }) {
   useKeys((evt) => {
     if (evt.eventType !== "release" && evt.name === "escape") closeDialog()
@@ -39,7 +39,7 @@ export function HelpDialog(props: { onRun: (command: string) => void }) {
   const items = createMemo<PickerItem<Entry>[]>(() => [
     ...COMMANDS.map((c) => ({
       label: `/${c.name}${c.args ? ` ${c.args}` : ""}`,
-      // Aliases in the hint: typing "resume" in the filter finds /sessions too.
+      // Alias trong gợi ý: gõ "resume" vào bộ lọc cũng tìm thấy /sessions.
       hint: c.aliases?.length ? `${c.description} · còn gọi: ${c.aliases.map((a) => `/${a}`).join(", ")}` : c.description,
       group: "Lệnh",
       value: { kind: "command" as const, name: c.name },

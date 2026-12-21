@@ -18,10 +18,10 @@ test("a classifier block: summary on line 1, then no-workaround, go on with othe
   expect(guidance).toContain("write_file, edit_file, an MCP tool, a subagent")
   expect(guidance).toContain("Carry on")
   expect(guidance).toContain("STOP")
-  // The user changes permissions; the model never edits them itself (a hard deny).
+  // Người dùng thay đổi quyền; model không bao giờ tự sửa chúng (một lệnh cấm cứng).
   expect(guidance).toContain("the user does this; never change the permission settings yourself")
   expect(guidance).toContain("/permissions")
-  // One final period whatever the classifier wrote; fits the tool-error cap with room to spare.
+  // Một dấu chấm kết thúc bất kể classifier viết gì; vừa với giới hạn tool-error và còn dư chỗ.
   expect(blockedMessage("shell", { reason: "Ghi đè file. " }).split("\n")[0]).toBe(`${AUTO_BLOCK_PREFIX}shell: Ghi đè file.`)
   expect(text.length).toBeLessThan(1_500)
 })
@@ -62,9 +62,9 @@ test("every denial says not to reach the same effect another way; a plain user '
   expect(no.startsWith(USER_DENY_PREFIX)).toBe(true)
   expect(no).toContain("ask the user what else they want")
   expect(no).not.toContain("Carry on")
-  // The rule text no longer says "do it another way".
+  // Văn bản quy tắc không còn nói "do it another way" nữa.
   expect(deniedMessage({ reason: "rule" }, { tool: "shell" })).not.toContain("làm cách khác")
-  // Cancelled and an unsaved "always" are not refusals of the action.
+  // Bị hủy và một "always" chưa lưu không phải là từ chối hành động.
   expect(deniedMessage({ reason: "cancelled" })).toBe("The tool call was cancelled.")
   expect(deniedMessage({ reason: "unsaved", message: "EACCES" })).not.toContain(NO_WORKAROUND)
 })
@@ -75,7 +75,7 @@ test("the user's note is read back without the guidance after it", () => {
   expect(userNoteOf(deniedMessage({ reason: "user" }))).toBeUndefined()
 })
 
-// ── the gate: a block handed to the user keeps the classifier's reason ─────────
+// ── cổng: một lần chặn giao cho người dùng giữ nguyên lý do của classifier ─────
 
 const target: Target = {
   provider: { id: "groq", name: "Groq", npm: "@ai-sdk/groq", env: [], models: { m: { id: "m", name: "m" } } } as unknown as Target["provider"],
@@ -140,7 +140,7 @@ test("headless: a block handed to the user is a block; a quota hand-off carries 
   expect(deniedMessage(decision, { tool: "mcp__x__create" })).not.toContain("auto mode had blocked it")
 })
 
-// ── the classifier's log: what did not run, until the user's next message ─────
+// ── log của classifier: những gì chưa chạy, cho đến tin nhắn kế tiếp của người dùng ─
 
 test("refused calls are marked in the classifier's log with their target, and cleared by the user's next message", async () => {
   const { ActionLog } = await import("../src/core/permission/auto/transcript")
@@ -150,7 +150,7 @@ test("refused calls are marked in the classifier's log with their target, and cl
   log.denied(shell, { command: "Remove-Item du-lieu/gia.csv" }, "auto_mode", "Irreversible Local Destruction")
   const line = log.render().split("\n").find((l) => l.includes("denied_previous_action"))!
   expect(JSON.parse(line)).toEqual({ denied_previous_action: { shell: { command: "Remove-Item du-lieu/gia.csv" } }, stopped_by: "auto_mode", rule: "Irreversible Local Destruction" })
-  // A subagent's task is not the user speaking: the mark stays.
+  // Nhiệm vụ của một subagent không phải là người dùng đang nói: dấu đánh vẫn giữ.
   log.turn("tra cứu giá", { agent: { type: "tra-cuu", id: "a1", description: "" } })
   expect(log.render()).toContain("denied_previous_action")
   log.turn("thôi, vẽ biểu đồ FPT đi")
@@ -169,7 +169,7 @@ test("the gate marks auto-mode blocks, user refusals and deny rules; approving a
   await gate.respond(gate.head()!.id, "deny")
   await pending
   expect(log.all().at(-1)).toMatchObject({ kind: "denied", by: "user" })
-  // The user lets the newest block run once: the classifier reads that they allowed it.
+  // Người dùng cho lần chặn mới nhất chạy một lần: classifier đọc được rằng họ đã cho phép nó.
   gate.auto!.grantRetry(gate.auto!.recent[0]!)
   expect(log.all().at(-1)).toMatchObject({ kind: "approved", tool: "mcp__x__create" })
 
@@ -191,7 +191,7 @@ test("a hard-deny verdict carries the flag through the gate, /permissions and th
   const soft = await gate.check(mcpWrite, { a: 2 }, signal())
   expect((soft as { auto?: { hard?: boolean } }).auto?.hard).toBeUndefined()
   expect(deniedMessage(soft as never, { tool: "x" })).toContain("How to allow it")
-  // The third in a row goes to the user: their own click still decides.
+  // Lần thứ ba liên tiếp được chuyển cho người dùng: chính cú nhấp của họ vẫn quyết định.
   const pending = gate.check(mcpWrite, { a: 3 }, signal())
   await tick()
   await gate.respond(gate.head()!.id, "once")

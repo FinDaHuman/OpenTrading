@@ -1,9 +1,9 @@
 import path from "node:path"
 
 /**
- * Reading and writing text the way the file was: Windows PowerShell 5.1 writes UTF-16LE
- * with a BOM (`Out-File`, `>`), Notepad may add a UTF-8 BOM, Excel exports CRLF. The edit
- * tools write back in the same encoding and line endings.
+ * Đọc và ghi văn bản theo đúng cách của file gốc: Windows PowerShell 5.1 ghi UTF-16LE
+ * kèm BOM (`Out-File`, `>`), Notepad có thể thêm UTF-8 BOM, Excel xuất CRLF. Các tool
+ * chỉnh sửa ghi lại với cùng encoding và kiểu xuống dòng.
  */
 
 export type Encoding = "utf8" | "utf8-bom" | "utf16le" | "utf16be"
@@ -11,7 +11,7 @@ export type Encoding = "utf8" | "utf8-bom" | "utf16le" | "utf16be"
 export interface Decoded {
   text: string
   encoding: Encoding
-  /** Line ending most of the file uses. */
+  /** Kiểu xuống dòng mà phần lớn file dùng. */
   eol: "\n" | "\r\n"
 }
 
@@ -58,8 +58,8 @@ const BINARY_EXT = new Set(
 )
 
 /**
- * Binary by extension, or by content: a NUL byte or more than 30% control characters in
- * the first 4 KB (opencode read.ts). UTF-16 text has NULs, so a BOM marks it as text.
+ * Nhị phân theo phần mở rộng, hoặc theo nội dung: có byte NUL hoặc hơn 30% ký tự điều khiển trong
+ * 4 KB đầu (opencode read.ts). Văn bản UTF-16 có NUL, nên BOM đánh dấu nó là văn bản.
  */
 export function isBinary(file: string, sample: Uint8Array): boolean {
   if (BINARY_EXT.has(path.extname(file).slice(1).toLowerCase())) return true
@@ -74,7 +74,7 @@ export function isBinary(file: string, sample: Uint8Array): boolean {
   return control / head.length > 0.3
 }
 
-/** Split into lines without the line endings; a final newline does not add an empty line. */
+/** Tách thành các dòng không kèm ký tự xuống dòng; dòng mới ở cuối không thêm một dòng rỗng. */
 export function splitLines(text: string): string[] {
   if (text === "") return []
   const lines = text.split(/\r?\n/)

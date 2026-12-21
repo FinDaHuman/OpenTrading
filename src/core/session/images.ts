@@ -5,20 +5,20 @@ import path from "node:path"
 import type { ModelMessage } from "ai"
 
 /**
- * The images a user sent, kept next to the session so `--resume` gives them back to the model (#344).
+ * Các ảnh người dùng đã gửi, được giữ cạnh session để `--resume` trả chúng lại cho model (#344).
  *
- * The JSONL line keeps the text placeholder it always had (stripImages), so an older `ot` and any
- * reader of the file see what they saw before; the line adds `images`, which names each image by its
- * sha256 in `<session>.images/` beside the session file. Loading puts the image back where its
- * placeholder is; a missing or unreadable file leaves the placeholder.
+ * Dòng JSONL giữ placeholder văn bản mà nó vẫn luôn có (stripImages), nên một bản `ot` cũ hơn và mọi
+ * trình đọc file đều thấy như trước đây; dòng này thêm `images`, đặt tên từng ảnh theo
+ * sha256 của nó trong `<session>.images/` cạnh file session. Khi nạp, ảnh được đặt lại vào chỗ
+ * placeholder của nó; một file bị thiếu hoặc không đọc được thì giữ nguyên placeholder.
  *
- * Only images the user attached are kept, not images in tool results. Each file is written once (by
- * hash), private to the user where the OS has modes (0700 folder, 0600 files; on Windows the data
- * folder's own ACL applies). Over IMAGE_MAX_BYTES, or past SESSION_IMAGES_MAX_BYTES for the session,
- * an image stays a placeholder. `sessions.images: false` in config.json turns this off.
+ * Chỉ giữ ảnh người dùng đính kèm, không giữ ảnh trong tool result. Mỗi file được ghi một lần (theo
+ * hash), riêng tư với người dùng ở nơi OS có mode (thư mục 0700, file 0600; trên Windows thì ACL
+ * của chính thư mục dữ liệu được áp dụng). Vượt IMAGE_MAX_BYTES, hoặc vượt SESSION_IMAGES_MAX_BYTES của session,
+ * thì ảnh vẫn là placeholder. `sessions.images: false` trong config.json tắt tính năng này.
  */
 
-/** One image of one stored entry: the message it is in (0 for a `message` line) and its part. */
+/** Một ảnh của một mục đã lưu: message chứa nó (0 với dòng `message`) và part của nó. */
 export interface ImageRef {
   message: number
   part: number
@@ -26,7 +26,7 @@ export interface ImageRef {
   mediaType: string
 }
 
-/** An image found in a turn, not yet on disk. */
+/** Một ảnh tìm thấy trong một lượt, chưa được ghi xuống đĩa. */
 export interface PendingImage extends ImageRef {
   bytes: Buffer
 }
@@ -37,24 +37,24 @@ export const SESSION_IMAGES_MAX_BYTES = 50 * 1024 * 1024
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg", "image/gif": "gif", "image/webp": "webp" }
 const ext = (mediaType: string) => EXT[mediaType.toLowerCase()] ?? "img"
 
-/** The folder of a session's images: `2026/09/<id>.jsonl` → `2026/09/<id>.images`. */
+/** Thư mục ảnh của một session: `2026/09/<id>.jsonl` → `2026/09/<id>.images`. */
 export const imagesDirOf = (sessionFile: string) => sessionFile.replace(/\.jsonl$/, "") + ".images"
 
 const fileOf = (dir: string, ref: Pick<ImageRef, "sha256" | "mediaType">) => path.join(dir, `${ref.sha256}.${ext(ref.mediaType)}`)
 
-/** The bytes of an image part the user attached; undefined for a URL or anything else. */
+/** Các byte của một image part mà người dùng đính kèm; undefined với URL hoặc bất cứ thứ gì khác. */
 function bytesOf(image: unknown): Buffer | undefined {
   if (image instanceof Uint8Array) return Buffer.from(image)
   if (image instanceof ArrayBuffer) return Buffer.from(new Uint8Array(image))
   if (typeof image !== "string") return undefined
   const data = image.startsWith("data:") ? image.slice(image.indexOf(",") + 1) : image
-  // A URL is not something we hold; base64 is the only other string form.
+  // URL không phải thứ chúng ta nắm giữ; base64 là dạng chuỗi duy nhất còn lại.
   if (/^[a-z]+:\/\//i.test(data) || !/^[A-Za-z0-9+/=\s]+$/.test(data.slice(0, 256))) return undefined
   const bytes = Buffer.from(data, "base64")
   return bytes.length > 0 ? bytes : undefined
 }
 
-/** The user images of `messages` (index = position in the list), in order. */
+/** Các ảnh của người dùng trong `messages` (index = vị trí trong danh sách), theo thứ tự. */
 export function userImages(messages: readonly ModelMessage[]): PendingImage[] {
   const out: PendingImage[] = []
   messages.forEach((m, message) => {
@@ -69,7 +69,7 @@ export function userImages(messages: readonly ModelMessage[]): PendingImage[] {
   return out
 }
 
-/** What the session's image folder already holds, in bytes (0 when it does not exist yet). */
+/** Dung lượng thư mục ảnh của session hiện đang chứa, tính bằng byte (0 khi thư mục chưa tồn tại). */
 export async function storedBytes(dir: string): Promise<number> {
   const names = await readdir(dir).catch(() => [] as string[])
   let total = 0
@@ -78,9 +78,9 @@ export async function storedBytes(dir: string): Promise<number> {
 }
 
 /**
- * Writes the images not on disk yet, within `room` bytes; returns the refs of the images that are
- * stored (written now or before) and the bytes written. A write that fails leaves that image a
- * placeholder, never the turn unsaved.
+ * Ghi các ảnh chưa có trên đĩa, trong giới hạn `room` byte; trả về ref của các ảnh đã được
+ * lưu (ghi lúc này hoặc trước đó) và số byte đã ghi. Một lần ghi thất bại thì ảnh đó vẫn là
+ * placeholder, không bao giờ khiến lượt không được lưu.
  */
 export async function writeImages(dir: string, images: readonly PendingImage[], room: number): Promise<{ refs: ImageRef[]; written: number }> {
   const refs: ImageRef[] = []
@@ -104,7 +104,7 @@ export async function writeImages(dir: string, images: readonly PendingImage[], 
       written += bytes.length
       refs.push(ref)
     } catch (error) {
-      // Written meanwhile by another turn of this session: the same bytes, by hash.
+      // Trong lúc đó đã được một lượt khác của session này ghi: cùng các byte, theo hash.
       if ((error as NodeJS.ErrnoException).code === "EEXIST") refs.push(ref)
     }
   }
@@ -112,8 +112,8 @@ export async function writeImages(dir: string, images: readonly PendingImage[], 
 }
 
 /**
- * Puts stored images back in place of their placeholders (copies; `messages` is not changed). A ref
- * whose file is gone, or whose part is not a placeholder any more, is skipped.
+ * Đặt các ảnh đã lưu trở lại thay cho placeholder của chúng (bản sao; `messages` không bị thay đổi). Một ref
+ * mà file đã mất, hoặc part không còn là placeholder nữa, thì bị bỏ qua.
  */
 export function restoreImages(messages: ModelMessage[], refs: unknown, dir: string): ModelMessage[] {
   if (!Array.isArray(refs) || refs.length === 0) return messages

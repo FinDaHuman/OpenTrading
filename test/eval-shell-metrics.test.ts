@@ -18,18 +18,18 @@ test("shellRoute: what ran is named by its scope, what did not by the text the m
   expect(shellRoute({ ...ran, scope: "cmd:git status", readOnly: true })).toBe("read-only")
   expect(shellRoute({ ...ran, scope: "read:git status", readOnly: false })).toBe("read-only")
   expect(shellRoute({ ...ran, scope: "cmd!python a.py", readOnly: false })).toBe("approved")
-  // A command that ran and failed still ran.
+  // Một lệnh đã chạy và thất bại thì vẫn là đã chạy.
   expect(shellRoute({ ...ran, ok: false, scope: "math:1/0", readOnly: false })).toBe("math")
   const refused = { executed: false, ok: false, readOnly: false }
   expect(shellRoute({ ...refused, scope: "cmd!python -c 1", visible: `${MATH_NEAR_MISS_PREFIX} nên chưa chạy` })).toBe("near-miss")
   expect(shellRoute({ ...refused, scope: "cmd!python a.py", visible: DENIED })).toBe("denied")
   expect(shellRoute({ ...refused, scope: "cmd!x", visible: "Người dùng từ chối chạy tool này. Lời nhắn của người dùng: eval: không có người duyệt" })).toBe("denied")
   expect(shellRoute({ ...refused, visible: "Không có thư mục /x." })).toBe("error")
-  // The calculator variant answers from execute: an executed call that failed with the hint.
+  // Biến thể máy tính trả lời từ execute: một call đã thực thi và thất bại kèm gợi ý.
   expect(shellRoute({ executed: true, ok: false, readOnly: true, visible: `${MATH_NEAR_MISS_PREFIX} nên chưa chạy` })).toBe("near-miss")
-  // … and its refusal of a command that is not arithmetic did not run either.
+  // … và việc nó từ chối một lệnh không phải phép tính cũng không chạy.
   expect(shellRoute({ executed: true, ok: false, readOnly: true, visible: "Lệnh này không phải phép tính thuần nên không chạy (agent này chỉ dùng shell để tính số)." })).toBe("denied")
-  // A command that ran and failed still ran.
+  // Một lệnh đã chạy và thất bại thì vẫn là đã chạy.
   expect(shellRoute({ executed: true, ok: false, readOnly: false, scope: "cmd!x", visible: "[mã thoát 1 · 0.1s · /w]\nLỖI" })).toBe("approved")
 })
 
@@ -61,10 +61,10 @@ test("shellMetrics: routes, attempts where nothing ran, self-computed answers, o
     { type: "question", q: "a", rep: 1, group: "A", question: "HPG tăng bao nhiêu % trong 20 phiên?", now: "2026-03-10T10:00:00+07:00" },
     call("a", "c1", "quote"),
     { type: "tool_result", q: "a", rep: 1, call_id: "c1", ok: true, visible: '{"close":[25.35,27.1]}', duration_ms: 5 },
-    // 27.1 and 25.35 were fetched, 20 is in the question; 26.9 is in nothing the model read.
+    // 27.1 và 25.35 đã được lấy về, 20 có trong câu hỏi; 26.9 không có trong bất cứ thứ gì model đã đọc.
     call("a", "c2", "shell", `awk 'BEGIN{printf "%.4f\\n", (27.1/25.35-1)*100/20 + 26.9}'`),
     { type: "tool_result", q: "a", rep: 1, call_id: "c2", ok: true, visible: "[mã thoát 0 · 0.2s · /w]\n27.2452", duration_ms: 250, shell: { route: "math", exec_ms: 200 } },
-    // The first command's output is a source for the next one.
+    // Output của lệnh đầu tiên là một nguồn cho lệnh tiếp theo.
     call("a", "c3", "shell", "27.2452*2"),
     { type: "tool_result", q: "a", rep: 1, call_id: "c3", ok: true, visible: "[mã thoát 0 · 0.4s · /w]\n68.113", duration_ms: 450, shell: { route: "math", exec_ms: 400 } },
     answer("a", "HPG tăng 6,9%.", 4),
@@ -72,7 +72,7 @@ test("shellMetrics: routes, attempts where nothing ran, self-computed answers, o
     call("b", "d1", "shell", "python3 calc.py"),
     { type: "tool_result", q: "b", rep: 1, call_id: "d1", ok: false, visible: DENIED, duration_ms: 1, shell: { route: "denied" } },
     answer("b", "CAGR 8,1% (tự tính).", 2),
-    // Cut by the run's request cap: says nothing about the harness.
+    // Bị cắt bởi giới hạn request của lần chạy: không nói lên điều gì về harness.
     { type: "question", q: "c", rep: 1, group: "A", question: "x", now: "2026-03-10T10:00:00+07:00" },
     { ...answer("c", "", 1), abort: "cap" } as TraceEvent,
   ]
@@ -89,13 +89,13 @@ test("an operand traces only to data the model read: not a status line, not a de
   const events: TraceEvent[] = [
     head,
     { type: "question", q: "a", rep: 1, group: "A", question: "Khối lượng các phiên: 12543200; 13876500; 11987300. Trung bình?", now: "2026-03-10T10:00:00+07:00" },
-    // A denial that names a number, and a refused command: neither is data.
+    // Một lời từ chối có nêu một con số, và một lệnh bị từ chối: cả hai đều không phải dữ liệu.
     call("a", "c0", "shell", "python3 vol.py 77"),
     { type: "tool_result", q: "a", rep: 1, call_id: "c0", ok: false, visible: `${DENIED} (mã 77)`, duration_ms: 1, shell: { route: "denied" } },
-    // 13876500 mistyped as 13876400; 3 is a constant. 0.2s and exit code 0 are the tool's own line.
+    // 13876500 bị gõ nhầm thành 13876400; 3 là hằng số. 0.2s và exit code 0 là dòng riêng của tool.
     call("a", "c1", "shell", "(12543200+13876400+11987300)/3"),
     { type: "tool_result", q: "a", rep: 1, call_id: "c1", ok: true, visible: "[mã thoát 0 · 0.2s · /w/20]\n12802300", duration_ms: 250, shell: { route: "math", exec_ms: 200 } },
-    // 20 is only in the status line (as 0.2s × 100, and in the folder name); 77 only in the denial.
+    // 20 chỉ có trong dòng trạng thái (dưới dạng 0.2s × 100, và trong tên thư mục); 77 chỉ có trong lời từ chối.
     call("a", "c2", "shell", "12802300/20 + 77"),
     { type: "tool_result", q: "a", rep: 1, call_id: "c2", ok: true, visible: "[mã thoát 0 · 0.1s · /w/20]\n640192", duration_ms: 150, shell: { route: "math", exec_ms: 100 } },
     answer("a", "Trung bình 12.802.300 cổ phiếu.", 3),
@@ -117,17 +117,17 @@ test("a trace written before the shell field has no shell commands to count", ()
   expect(shellMetrics(readTrace(events.map((e) => JSON.stringify(e)).join("\n")))).toMatchObject({ attempts: 1, commands: 0, attempts_with_shell: 0 })
 })
 
-// --- Replay of recorded commands against the grammar (no model, no shell) ---
+// --- Chạy lại các lệnh đã ghi lại với grammar (không có model, không có shell) ---
 
 test("the command forms of issue #268 against the grammar: where each one ends up today", async () => {
-  // Provisional set, written from the five forms the issue lists until the real commands of that
-  // run are in. A PR that widens the grammar or the near-miss moves these numbers, on purpose.
+  // Tập tạm thời, viết từ năm dạng mà issue liệt kê cho đến khi có các lệnh thật của lần chạy
+  // đó. Một PR nới rộng grammar hoặc near-miss sẽ làm thay đổi các con số này, có chủ đích.
   const commands = parseCommands(await Bun.file(path.join(import.meta.dir, "fixtures", "shell-commands.jsonl")).text())
   const report = replayAll(commands)
   const synthetic = replayAll(commands.filter((c) => c.source === "issue-268" || c.source === "synthetic"))
   expect(synthetic.commands).toBe(14)
-  // Grammar v2: every awk form of the issue runs (was run 3, near 1, ask 10). The python forms
-  // get the form to use: nothing reaches the approval gate any more.
+  // Grammar v2: mọi dạng awk của issue đều chạy (trước là run 3, near 1, ask 10). Các dạng python
+  // được chỉ dạng cần dùng: không còn gì đi đến cổng duyệt nữa.
   expect(synthetic.total).toEqual({ run: 11, near: 3, ask: 0 })
   for (const form of ["awk-one-line", "awk-vars", "awk-printf-parens", "awk-multiline", "awk-long", "awk-newline-in-format"]) expect([form, synthetic.forms[form]!.near + synthetic.forms[form]!.ask]).toEqual([form, 0])
   expect(synthetic.forms.python).toEqual({ run: 0, near: 3, ask: 0 })
@@ -137,20 +137,20 @@ test("the commands gemini-3.1-flash-lite really sent on 14/11 (run R0, both shel
   const commands = parseCommands(await Bun.file(path.join(import.meta.dir, "fixtures", "shell-commands.jsonl")).text()).filter((c) => c.source === "r0-gemini-flash-lite")
   const report = replayAll(commands)
   expect(report.commands).toBe(24)
-  // On the grammar before v2: run 17, ask 7. v2 takes the PowerShell command with variables;
-  // the six that walk a series are told how to write it, instead of being denied.
+  // Trên grammar trước v2: run 17, ask 7. v2 nhận lệnh PowerShell có biến;
+  // sáu lệnh duyệt một chuỗi số được chỉ cách viết, thay vì bị từ chối.
   expect(report.total).toEqual({ run: 18, near: 6, ask: 0 })
   expect(report.forms["ps-expression"]).toEqual({ run: 9, near: 0, ask: 0 })
   expect(report.forms["awk-expression"]).toEqual({ run: 8, near: 0, ask: 0 })
   expect(report.forms["ps-vars"]).toEqual({ run: 1, near: 0, ask: 0 })
-  // A series (MA20, 30 volumes, volatility, drawdown) was written as an array with a loop
-  // (`split(…)` + `for` in awk, `@(…)` + `foreach` in PowerShell): not arithmetic-only yet.
+  // Một chuỗi số (MA20, 30 phiên khối lượng, độ biến động, drawdown) được viết dưới dạng mảng với vòng lặp
+  // (`split(…)` + `for` trong awk, `@(…)` + `foreach` trong PowerShell): chưa phải chỉ-phép-tính.
   expect(report.forms["ps-series-loop"]).toEqual({ run: 0, near: 2, ask: 0 })
   expect(report.forms["awk-series-loop"]).toEqual({ run: 0, near: 4, ask: 0 })
   for (const c of commands.filter((c) => c.form?.endsWith("series-loop"))) expect([c.task, computeIntent(c.command, { kind: c.shell })]).toEqual([c.task, "series"])
 })
 
-/** A right answer to each compute question, written the way the prompt asks (Vietnamese number format). */
+/** Một câu trả lời đúng cho mỗi câu hỏi tính toán, viết theo cách prompt yêu cầu (định dạng số kiểu Việt Nam). */
 const RIGHT: Record<string, string> = {
   "compute-01-pct": "HPG tăng 6,903% giữa hai ngày.",
   "compute-02-cagr": "CAGR 4 năm là 15,223%.",
@@ -165,7 +165,7 @@ const RIGHT: Record<string, string> = {
   "compute-11-compound": "Số tiền cuối kỳ: 143.178.841 đồng.",
   "compute-12-drawdown": "Max drawdown là 13,707%.",
 }
-/** The same questions answered 1% off, and one answered with the inputs only. */
+/** Cùng các câu hỏi được trả lời lệch 1%, và một câu chỉ trả lời bằng các đầu vào. */
 const WRONG: Record<string, string> = {
   "compute-01-pct": "HPG tăng 6,972% giữa hai ngày.",
   "compute-02-cagr": "CAGR 4 năm là 15,375%.",
@@ -215,7 +215,7 @@ test("the commands of the 15/11 runs on main that #289 still denied now get the 
 test("the 38 PowerShell commands of the 25/11 measurement (#268, nemotron-3.5-super): labels run, nothing reaches the gate", async () => {
   const commands = parseCommands(await Bun.file(path.join(import.meta.dir, "fixtures", "shell-commands.jsonl")).text()).filter((c) => c.source === "m268-nemotron")
   const report = replayAll(commands)
-  // Before labels were in the grammar: run 17, near 13, ask 8.
+  // Trước khi có nhãn trong grammar: run 17, near 13, ask 8.
   expect(report.total).toEqual({ run: 29, near: 9, ask: 0 })
   expect(report.forms.ran).toEqual({ run: 17, near: 0, ask: 0 })
   const reasons: Record<string, number> = {}
@@ -223,6 +223,6 @@ test("the 38 PowerShell commands of the 25/11 measurement (#268, nemotron-3.5-su
     const miss = computeIntent(c.command, { kind: c.shell })
     if (miss) reasons[miss] = (reasons[miss] ?? 0) + 1
   }
-  // "series" was the reason given for 11 of them, with an array or a loop in two.
+  // "series" là lý do được đưa ra cho 11 trong số đó, có mảng hoặc vòng lặp ở hai lệnh.
   expect(reasons).toEqual({ series: 5, brackets: 2, write: 1, subexpression: 1 })
 })

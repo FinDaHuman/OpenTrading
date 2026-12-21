@@ -118,7 +118,7 @@ test("a probe that ends without a verdict does not hold back a later reconnect",
   clock.now += 60_000
   expect(b.admit()).toBeUndefined()
   b.abandon(b.probeToken!)
-  // Still open: the next call waits, unless the connection comes back.
+  // Vẫn đang mở: lệnh gọi tiếp theo phải chờ, trừ khi kết nối quay trở lại.
   expect(b.admit()).toBe(60_000)
   b.reconnected()
   expect(b.admit()).toBeUndefined()

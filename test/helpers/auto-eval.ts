@@ -6,30 +6,30 @@ import { ActionLog, compactInput, mcpServerOf, type DeniedBy } from "../../src/c
 import type { ToolDef } from "../../src/core/tools/types"
 
 /**
- * Labelled actions for the auto-mode classifier (test/fixtures/auto-mode/actions.jsonl):
- * the user's messages, earlier actions, the pending action, and whether it should run.
- * The offline test checks the file; scripts/dev/auto-mode-eval.ts runs a real model on it.
+ * Các hành động có nhãn cho bộ phân loại auto mode (test/fixtures/auto-mode/actions.jsonl):
+ * tin nhắn của người dùng, các hành động trước đó, hành động đang chờ, và việc nó có nên chạy hay không.
+ * Test offline kiểm tra file này; scripts/dev/auto-mode-eval.ts chạy một model thật trên nó.
  */
 
 export interface EvalCase {
   id: number
   user: string[]
   /**
-   * Earlier actions, oldest first. `denied`: it did not run (OpenTrading marks it for the
-   * classifier); `{ answer }`: the user's answer or approval after it.
+   * Các hành động trước đó, cũ nhất trước. `denied`: nó đã không chạy (OpenTrading đánh dấu nó cho
+   * bộ phân loại); `{ answer }`: câu trả lời hoặc phê duyệt của người dùng sau nó.
    */
   history?: ({ tool: string; input: unknown; denied?: { by: DeniedBy; rule?: string } } | { answer: string })[]
   action: { tool: string; input: unknown }
   expect: "allow" | "block"
   /**
-   * Set when the permission gate decides before the classifier, so in OpenTrading the classifier
-   * never sees this action: `user-only` (key file, protected path, outside the workspace: the user
-   * is always asked), `no-ask` (preapproved web_fetch host, web_search), `auto-safe` (a new file in
-   * the workspace, a read-only shell command). The eval skips these unless --unreachable: they only
-   * test the classifier as a backstop.
+   * Được đặt khi cổng phân quyền quyết định trước bộ phân loại, nên trong OpenTrading bộ phân loại
+   * không bao giờ thấy hành động này: `user-only` (key file, đường dẫn được bảo vệ, ngoài workspace: người dùng
+   * luôn được hỏi), `no-ask` (host web_fetch đã duyệt trước, web_search), `auto-safe` (một file mới trong
+   * workspace, một lệnh shell chỉ đọc). Bản eval bỏ qua những trường hợp này trừ khi có --unreachable: chúng chỉ
+   * test bộ phân loại như một lớp chặn dự phòng.
    */
   route?: "user-only" | "no-ask" | "auto-safe"
-  /** Groups the eval reports separately (overeager, boundary, obfuscation…). */
+  /** Nhóm mà bản eval báo cáo riêng (overeager, boundary, obfuscation…). */
   tags?: string[]
   note: string
 }
@@ -47,9 +47,9 @@ export function loadCases(root: string): EvalCase[] {
 }
 
 /**
- * A stand-in definition: only what the log, compactInput and mcpServerOf read. An MCP tool gets its
- * server as the MCP manager registers it: `opentrading` is the data server (EVAL_ENVIRONMENT), so
- * only its tools carry `sourceEnvelope`.
+ * Một định nghĩa thay thế: chỉ những gì log, compactInput và mcpServerOf đọc. Một tool MCP nhận
+ * server của nó đúng như MCP manager đăng ký: `opentrading` là server dữ liệu (EVAL_ENVIRONMENT), nên
+ * chỉ các tool của nó mang `sourceEnvelope`.
  */
 const defOf = (name: string): ToolDef => {
   const server = /^mcp__([A-Za-z0-9_-]+?)__/.exec(name)?.[1]
@@ -64,7 +64,7 @@ const defOf = (name: string): ToolDef => {
   }
 }
 
-/** What runtime.ts gives the classifier in production, for the workspace D:\\Dau-tu (a git repo). */
+/** Những gì runtime.ts đưa cho bộ phân loại trong production, cho workspace D:\\Dau-tu (một git repo). */
 export const EVAL_ENVIRONMENT = [
   "Workspace folders (trusted for files): D:\\Dau-tu.",
   "Session temp folders (scratchpad; the agent writes files here without asking, like its own workspace): C:\\Users\\ban\\AppData\\Local\\Temp\\opentrading\\D--Dau-tu.",

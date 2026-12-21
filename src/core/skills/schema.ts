@@ -1,41 +1,41 @@
 import { z } from "zod"
 
 /**
- * SKILL.md frontmatter — the Agent Skills layout Claude Code, Codex and Cursor share
- * (`name` + `description` required), plus a few OpenTrading fields for finance routing.
+ * Frontmatter của SKILL.md — bố cục Agent Skills mà Claude Code, Codex và Cursor dùng chung
+ * (bắt buộc `name` + `description`), cộng thêm vài trường của OpenTrading để định tuyến tài chính.
  */
 export const SkillFrontmatter = z.object({
   name: z
     .string()
     .regex(/^[a-z0-9][a-z0-9-]{0,63}$/, "chỉ gồm chữ thường, số, gạch ngang; tối đa 64 ký tự"),
   description: z.string().min(1, "không được để trống"),
-  /** When the model should pick this skill. Vague descriptions never get picked. */
+  /** Khi nào model nên chọn skill này. Mô tả mơ hồ thì không bao giờ được chọn. */
   when_to_use: z.string().optional(),
   /**
-   * Vietnamese words for soft routing only (catalog.ts matchSoft), never sent to the model: the
-   * description is English (cheaper per request) while users ask in Vietnamese.
+   * Các từ tiếng Việt chỉ dùng cho định tuyến mềm (catalog.ts matchSoft), không bao giờ gửi cho model:
+   * description viết bằng tiếng Anh (rẻ hơn mỗi request) trong khi người dùng hỏi bằng tiếng Việt.
    */
   match_text: z.string().optional(),
   /**
-   * auto: listed in the catalog, the model loads it when relevant (default)
-   * always: body is always in the system prompt (keep these few and short)
-   * manual: not listed; only the user turns it on with /skill <name>
+   * auto: được liệt kê trong danh mục, model nạp nó khi liên quan (mặc định)
+   * always: phần thân luôn nằm trong system prompt (giữ những skill này ít và ngắn)
+   * manual: không được liệt kê; chỉ người dùng bật nó bằng /skill <name>
    */
   activation: z.enum(["auto", "always", "manual"]).default("auto"),
-  /** Deterministic pre-routing (HarnessPlan §5.3 L1): keywords suggest the skill for a turn. */
+  /** Định tuyến trước tất định (HarnessPlan §5.3 L1): từ khóa gợi ý skill cho một lượt. */
   triggers: z.object({
     keywords: z.array(z.string()).default([]),
-    /** Intent exclusions affect automatic suggestions only; absent means no exclusions. */
+    /** Các loại trừ theo ý định chỉ ảnh hưởng tới gợi ý tự động; không có nghĩa là không loại trừ gì. */
     exclude_keywords: z.array(z.string()).optional(),
   }).optional(),
   /**
-   * Gate: hide the skill unless all these tools are available. Keep it to the one to three
-   * tools the skill cannot work without — every extra entry is another way to hide it.
+   * Cổng chặn: ẩn skill trừ khi tất cả các tool này đều có sẵn. Chỉ giữ một đến ba
+   * tool mà skill không thể hoạt động nếu thiếu — mỗi mục thừa là thêm một cách làm nó bị ẩn.
    */
   requires_tools: z.array(z.string()).optional(),
   /**
-   * Tools loaded with the skill (deferred ones become callable without a tool_search).
-   * Read tools only; write tools stay behind tool_search. Unset: the requires_tools.
+   * Các tool được nạp cùng skill (các tool trì hoãn trở thành gọi được mà không cần tool_search).
+   * Chỉ tool đọc; tool ghi vẫn nằm sau tool_search. Không đặt: dùng requires_tools.
    */
   uses_tools: z.array(z.string()).optional(),
   version: z.union([z.string(), z.number()]).transform(String).optional(),
@@ -47,7 +47,7 @@ export type SkillSource = "project" | "user" | "bundled"
 
 export interface Skill extends SkillFrontmatter {
   body: string
-  /** Directory holding SKILL.md and any supporting files. */
+  /** Thư mục chứa SKILL.md và mọi file hỗ trợ. */
   dir: string
   source: SkillSource
 }
@@ -59,8 +59,8 @@ export interface SkillProblem {
 }
 
 /**
- * Split `---\nyaml\n---\nbody` and validate the YAML against `schema` (skills, agent
- * definitions). Errors are one readable line.
+ * Tách `---\nyaml\n---\nbody` và kiểm tra YAML theo `schema` (skill, định nghĩa
+ * agent). Lỗi là một dòng dễ đọc.
  */
 export function parseFrontmatter<T>(text: string, schema: z.ZodType<T>): { meta: T; body: string } {
   const normalised = text.replace(/^﻿/, "").replace(/\r\n/g, "\n")

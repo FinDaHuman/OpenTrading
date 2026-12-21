@@ -11,9 +11,9 @@ import { reloadAgents } from "./agents"
 import { DialogFrame } from "./frame"
 
 /**
- * Opened in a folder whose `.opentrading/` holds skills or agents, not trusted yet (see
- * src/core/folder-trust.ts). Until the user answers, only bundled and personal skills/agents
- * are loaded. "Bỏ qua" is not saved: the next start asks again.
+  * Được mở trong một thư mục mà `.opentrading/` chứa skill hoặc agent, chưa được tin cậy (xem
+  * src/core/folder-trust.ts). Cho đến khi người dùng trả lời, chỉ các skill/agent đi kèm và cá nhân
+  * được nạp. "Bỏ qua" không được lưu: lần khởi động tiếp theo sẽ hỏi lại.
  */
 
 type Choice = "trust" | "skip"
@@ -23,13 +23,13 @@ const CHOICES: { value: Choice; label: string; hint: string }[] = [
   { value: "skip", label: "Bỏ qua", hint: "chỉ dùng skill/agent có sẵn và của bạn" },
 ]
 
-/** Also called by tests. */
+/** Cũng được các test gọi. */
 export async function answerFolderTrust(runtime: Runtime, choice: Choice) {
   const extras = state.folderTrust
   setState("folderTrust", undefined)
   if (!extras) return
   if (choice === "skip") return void setState("projectSkipped", extras)
-  // Home, a drive root…: trusted for this run only (Workspace swapped them for its own folder).
+  // Thư mục home, gốc ổ đĩa…: chỉ tin cậy cho lần chạy này (Workspace đã đổi chúng thành thư mục riêng của nó).
   await new FolderTrust().trust(runtime.mcp.cwd, !runtime.workspace.fallbackReason)
   setState({ projectAllowed: true, projectSkipped: undefined })
   const { skills, problems } = await loadSkills(skillRoots(runtime.mcp.cwd))

@@ -4,23 +4,23 @@ import { isContextOverflow, tokensOf } from "./compact"
 import { groupDigits } from "./subagents/result"
 
 /**
- * Retry for model requests, by kind of failure (opencode `session/retry.ts`; Claude Code
- * does the same): both turn the SDK's own retry off and run their own,
- * because the SDK retries every 429 alike, waits in silence, and drops Gemini's
- * RetryInfo. Streams are created with `maxRetries: 0` and wrapped with this middleware.
+ * Retry cho request model, theo loại lỗi (opencode `session/retry.ts`; Claude Code
+ * cũng làm vậy): cả hai đều tắt retry riêng của SDK và tự chạy retry của mình,
+ * vì SDK retry mọi lỗi 429 như nhau, chờ trong im lặng, và bỏ mất RetryInfo
+ * của Gemini. Stream được tạo với `maxRetries: 0` và được bọc bằng middleware này.
  *
- * - daily quota, bad key/request, context overflow: never retried (it cannot help);
- * - per-minute rate limit: wait what the provider asks (RetryInfo, retry-after, "try again
- *   in 20s"), at most {@link MAX_WAIT_MS}, {@link RATE_RETRIES} times;
- * - overload, 5xx, network: 2s·2ⁿ⁻¹ plus up to 25% jitter, capped at 30s, {@link RETRIES} times.
+ * - hạn mức theo ngày, key/request sai, tràn ngữ cảnh: không bao giờ retry (không giúp được gì);
+ * - rate limit theo phút: chờ đúng thời gian provider yêu cầu (RetryInfo, retry-after, "try again
+ *   in 20s"), tối đa {@link MAX_WAIT_MS}, {@link RATE_RETRIES} lần;
+ * - quá tải, 5xx, lỗi mạng: 2s·2ⁿ⁻¹ cộng thêm tối đa 25% jitter, tối đa 30s, {@link RETRIES} lần.
  *
- * Only the request is retried, before anything streamed: a step already running is never
- * repeated, so earlier steps and tool calls do not run twice.
+ * Chỉ request được retry, trước khi có gì được stream: một bước đã chạy thì không bao giờ
+ * bị lặp lại, nên các bước trước và các tool call không chạy hai lần.
  */
 
 export const RETRIES = 4
 export const RATE_RETRIES = 2
-/** Longer waits than this are reported instead of slept through. */
+/** Thời gian chờ dài hơn mức này thì được báo lại thay vì ngủ chờ. */
 export const MAX_WAIT_MS = 60_000
 const BASE_MS = 2_000
 const CAP_MS = 30_000
@@ -29,29 +29,29 @@ export type FailureKind = "daily-quota" | "rate-limit" | "overloaded" | "network
 
 export interface Failure {
   kind: FailureKind
-  /** Wait the provider asked for, when it said. */
+  /** Thời gian chờ mà provider yêu cầu, khi nó có nói. */
   delayMs?: number
-  /** Short Vietnamese reason for the UI. */
+  /** Lý do ngắn bằng tiếng Việt cho UI. */
   label: string
 }
 
 export interface RetryNotice {
-  /** 1-based retry number. */
+  /** Số thứ tự retry, đếm từ 1. */
   attempt: number
   max: number
   delayMs: number
-  /** When the next attempt starts (epoch ms): the wait that is really slept, for a countdown. */
+  /** Thời điểm lần thử tiếp theo bắt đầu (epoch ms): thời gian chờ thực sự được ngủ, dùng cho đếm ngược. */
   until: number
   label: string
 }
 
 export interface RetryOptions {
-  /** Explicit caller-owned transport retries; zero disables this retry layer. */
+  /** Số lần retry tầng truyền tải do nơi gọi chỉ định rõ; bằng 0 thì tắt tầng retry này. */
   maxRetries?: number
   onRetry?: (notice: RetryNotice) => void
-  /** Estimated size of the request, to tell a request too large for a per-minute quota. */
+  /** Kích thước ước tính của request, để nhận ra request quá lớn so với hạn mức theo phút. */
   requestTokens?: () => number
-  /** Injected in tests. Must reject when the signal aborts. */
+  /** Được inject trong test. Phải reject khi signal bị abort. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
   random?: () => number
 }
@@ -84,10 +84,10 @@ export function classifyFailure(error: unknown): Failure {
     if (DAILY.test(text)) return { kind: "daily-quota", label: "hết quota ngày" }
     return { kind: "rate-limit", delayMs: requestedDelay(e), label: "bị giới hạn tốc độ (429)" }
   }
-  // A 2xx whose stream then broke (the SDK's "Failed to process successful response" with a
-  // cause like "terminated"): the connection dropped mid-way after the provider had accepted the
-  // request (18/12: a gpt-6-luna turn and, on 03/12, a nemotron subagent died of it after 10 tool
-  // calls). Only a network cause: a 200 whose JSON or schema does not parse fails alike every time.
+  // Một phản hồi 2xx mà stream sau đó bị đứt ("Failed to process successful response" của SDK với
+  // cause kiểu "terminated"): kết nối rớt giữa chừng sau khi provider đã nhận
+  // request (18/12: một lượt gpt-6-luna và, ngày 03/12, một subagent nemotron đã chết vì lỗi này sau 10 tool
+  // call). Chỉ khi cause là lỗi mạng: một phản hồi 200 có JSON hoặc schema không parse được thì lần nào cũng lỗi như nhau.
   if (status !== undefined && status >= 200 && status < 300) {
     const cause = (e.cause ?? {}) as ErrorShape
     if (NETWORK.test(`${cause.name ?? ""} ${cause.message ?? ""}`)) return { kind: "network", label: "kết nối bị ngắt giữa chừng" }
@@ -103,8 +103,8 @@ export function classifyFailure(error: unknown): Failure {
 }
 
 /**
- * Gemini's per-minute input-token quota from a 429 ("…input_token_count, limit: 250000",
- * quotaId "…InputTokensPerModelPerMinute…"); undefined for any other limit.
+ * Hạn mức input token theo phút của Gemini từ một lỗi 429 ("…input_token_count, limit: 250000",
+ * quotaId "…InputTokensPerModelPerMinute…"); undefined với mọi giới hạn khác.
  */
 export function inputTokensPerMinute(error: unknown): number | undefined {
   const e = (error ?? {}) as ErrorShape
@@ -114,7 +114,7 @@ export function inputTokensPerMinute(error: unknown): number | undefined {
   return limit ? Number(limit[1]) : undefined
 }
 
-/** One request holds more input tokens than the plan allows per minute: waiting cannot help. */
+/** Một request chứa nhiều input token hơn mức gói cho phép mỗi phút: chờ không giúp được gì. */
 export class RequestOverQuota extends Error {
   override name = "RequestOverQuota"
   constructor(tokens: number, limit: number) {
@@ -124,7 +124,7 @@ export class RequestOverQuota extends Error {
   }
 }
 
-/** RetryInfo.retryDelay (Gemini), retry-after-ms / retry-after, or "try again in 1m30s" (Groq, OpenAI). */
+/** RetryInfo.retryDelay (Gemini), retry-after-ms / retry-after, hoặc "try again in 1m30s" (Groq, OpenAI). */
 export function requestedDelay(e: ErrorShape): number | undefined {
   const body = e.responseBody ?? ""
   const info = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body)
@@ -165,13 +165,13 @@ function retriesFor(kind: FailureKind): number {
   return 0
 }
 
-/** Tests set OPENTRADING_RETRY_SCALE=0 so retries do not sleep. */
+/** Test đặt OPENTRADING_RETRY_SCALE=0 để retry không ngủ chờ. */
 const scale = () => {
   const value = Number(process.env.OPENTRADING_RETRY_SCALE ?? "1")
   return Number.isFinite(value) && value >= 0 ? value : 1
 }
 
-/** How long {@link abortableSleep} really waits for `ms`. */
+/** Thời gian {@link abortableSleep} thực sự chờ cho `ms`. */
 export const sleptMs = (ms: number) => ms * scale()
 
 export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -189,7 +189,7 @@ export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> 
   })
 }
 
-/** Run `call`, retrying what {@link classifyFailure} says may succeed later. */
+/** Chạy `call`, retry những gì {@link classifyFailure} cho là có thể thành công về sau. */
 export async function withRetries<T>(call: () => PromiseLike<T>, signal: AbortSignal | undefined, opts: RetryOptions = {}): Promise<T> {
   const sleep = opts.sleep ?? abortableSleep
   for (let attempt = 1; ; attempt++) {
@@ -207,7 +207,7 @@ export async function withRetries<T>(call: () => PromiseLike<T>, signal: AbortSi
       if (attempt > max) throw error
       const delayMs = failure.kind === "rate-limit" && failure.delayMs !== undefined ? failure.delayMs : backoff(attempt, opts.random)
       if (delayMs > MAX_WAIT_MS) throw error
-      // An injected sleep waits what it is given; the default one is scaled (tests).
+      // Một hàm sleep được inject chờ đúng thời gian được truyền vào; hàm mặc định thì được co giãn theo tỉ lệ (test).
       const until = Date.now() + (opts.sleep ? delayMs : sleptMs(delayMs))
       opts.onRetry?.({ attempt, max, delayMs, until, label: failure.label })
       await sleep(delayMs, signal)
@@ -215,7 +215,7 @@ export async function withRetries<T>(call: () => PromiseLike<T>, signal: AbortSi
   }
 }
 
-/** Middleware that retries the model request (generate or stream) before anything streamed. */
+/** Middleware retry request model (generate hoặc stream) trước khi có gì được stream. */
 export function retryMiddleware(opts: RetryOptions = {}): LanguageModelMiddleware {
   return {
     wrapGenerate: ({ doGenerate, params }) => withRetries(doGenerate, params.abortSignal, { ...opts, requestTokens: () => promptTokens(params) }),
@@ -223,17 +223,17 @@ export function retryMiddleware(opts: RetryOptions = {}): LanguageModelMiddlewar
   }
 }
 
-/** Estimated input of a request: its prompt (images at their token cost) and tool schemas. */
+/** Input ước tính của một request: prompt của nó (ảnh tính theo chi phí token) và schema của các tool. */
 const promptTokens = (params: { prompt: unknown; tools?: unknown }) =>
   tokensOf(params.prompt as ModelMessage[]) + tokensOf([{ role: "user", content: JSON.stringify(params.tools ?? []) }])
 
-/** The wait as the UI shows it. */
+/** Thời gian chờ theo cách UI hiển thị. */
 export function retryText(notice: Pick<RetryNotice, "attempt" | "max" | "delayMs" | "label">): string {
   const seconds = Math.max(1, Math.round(notice.delayMs / 1000))
   return `Model ${notice.label}: thử lại sau ${seconds}s (lần ${notice.attempt}/${notice.max}). Esc để dừng.`
 }
 
-/** One line for the user when retries are exhausted or not possible. */
+/** Một dòng cho người dùng khi đã hết lượt retry hoặc không thể retry. */
 export function describeFailure(error: unknown): string | undefined {
   const failure = classifyFailure(error)
   if (failure.kind === "daily-quota") return "Model đã hết quota trong ngày (429). Đổi model bằng /model hoặc chờ quota reset."

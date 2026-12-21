@@ -1,9 +1,9 @@
 name: Release
 
-# Push a tag vX.Y.Z (equal to package.json "version", with a "## [X.Y.Z]" CHANGELOG section) to
-# build every binary, attach them to a GitHub release and publish it. A pull request touching the
-# build, or a manual run (workflow_dispatch), only builds and uploads the archives as workflow
-# artifacts: the release jobs run for tags only. See docs/release.md.
+# Push một tag vX.Y.Z (bằng "version" trong package.json, kèm mục "## [X.Y.Z]" trong CHANGELOG) để
+# build mọi binary, đính kèm chúng vào một GitHub release và phát hành nó. Một pull request động tới
+# phần build, hoặc một lần chạy thủ công (workflow_dispatch), chỉ build và upload các archive dưới dạng
+# artifact của workflow: các job release chỉ chạy cho tag. Xem docs/release.md.
 
 on:
   push:
@@ -66,8 +66,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    # Created as a draft: releases/latest (install scripts, `ot update`) never sees it until
-    # npm has the version too; `publish` below takes the draft off.
+    # Tạo dưới dạng bản nháp: releases/latest (script cài đặt, `ot update`) không thấy nó cho tới khi
+    # npm cũng có phiên bản đó; `publish` bên dưới gỡ trạng thái nháp.
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     timeout-minutes: 10
@@ -94,16 +94,16 @@ jobs:
         run: gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag --title "OpenTrading ${GITHUB_REF_NAME#v}" --notes-file notes.md
 
   npm:
-    # Platform packages first, then (once npm serves them) the main one; versions already on npm
-    # are skipped, so a failed run can be retried. npm tries trusted publishing (id-token) first
-    # and falls back to NPM_TOKEN; scripts/npm.ts warns when the token was used.
-    # 60: the publishes (~4 min) and two waits of at most 20 min (scripts/npm-registry.ts).
+    # Các gói theo nền tảng trước, rồi (khi npm đã phục vụ chúng) tới gói chính; các phiên bản đã có trên npm
+    # được bỏ qua, nên lần chạy thất bại có thể retry. npm thử trusted publishing (id-token) trước
+    # và fallback sang NPM_TOKEN; scripts/npm.ts cảnh báo khi token đó được dùng.
+    # 60: các lần publish (~4 phút) và hai lần chờ, mỗi lần tối đa 20 phút (scripts/npm-registry.ts).
     needs: release
     timeout-minutes: 60
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # npm trusted publishing and provenance
+      id-token: write # trusted publishing và provenance của npm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -135,7 +135,7 @@ jobs:
         run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
 
   verify:
-    # Every install method on one real machine per OS and CPU. A failure here means a published
-    # release that some users cannot install.
+    # Mọi cách cài đặt trên một máy thật cho mỗi hệ điều hành và CPU. Lỗi ở đây nghĩa là một release đã phát hành
+    # mà một số người dùng không cài được.
     needs: publish
     uses: ./.github/workflows/verify-release.yml

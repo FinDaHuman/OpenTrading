@@ -5,14 +5,14 @@ import { noticeAlternatives, SOURCE_FAILED_PREFIX } from "../tools/outcome"
 import { loadedPrefixOf } from "../tools/search"
 
 /**
- * What the failed calls of a turn add up to, read from the turn's messages: they are the same
- * in a running step, at the end of the turn, and in a saved session.
+ * Các lời gọi thất bại của một lượt cộng lại thành gì, đọc từ các message của lượt: chúng giống
+ * nhau trong một bước đang chạy, ở cuối lượt, và trong một session đã lưu.
  *
- * Seeing a failure is not enough for a model to report it (Failure-Transparent Agents: false
- * success in about one answer in five, with the failure in context), so the turn keeps a list of
- * the data it did not get: the UI shows it whatever the model writes, and the model is reminded.
- * LoopGuard only sees the same call repeated; a run of failures also covers changing arguments
- * and alternating calls, and invalid calls that never reach a tool.
+ * Thấy một lỗi chưa đủ để model báo cáo nó (Failure-Transparent Agents: báo thành công sai
+ * trong khoảng một trên năm câu trả lời, dù lỗi nằm trong ngữ cảnh), nên lượt giữ một danh sách
+ * dữ liệu nó không lấy được: UI hiển thị danh sách đó bất kể model viết gì, và model được nhắc.
+ * LoopGuard chỉ thấy cùng một lời gọi lặp lại; một chuỗi thất bại còn bao gồm cả việc đổi đối số,
+ * các lời gọi luân phiên, và các lời gọi không hợp lệ không bao giờ tới được tool.
  */
 
 export type ToolOutcome =
@@ -28,19 +28,19 @@ export type ToolOutcome =
   | "transport"
   | "tool-error"
 
-/** Steps in a row with nothing but failures before the model is told to change course. */
+/** Số bước liên tiếp chỉ toàn thất bại trước khi model được bảo đổi hướng. */
 export const FAILURE_STREAK_NUDGE = 4
-/** Then tools are switched off for a step, so the turn ends with an answer. */
+/** Sau đó tool bị tắt trong một bước, để lượt kết thúc bằng một câu trả lời. */
 export const FAILURE_STREAK_STOP = 8
 export interface FailureThresholds { nudge: number; stop: number }
 
-/** Neither a success nor a failure of the call itself. */
+/** Không phải thành công cũng không phải thất bại của chính lời gọi. */
 const NEUTRAL = new Set<ToolOutcome>(["deferred", "denied", "aborted"])
-/** The call could have brought data and did not. */
+/** Lời gọi lẽ ra có thể mang về dữ liệu nhưng đã không. */
 const DATA_LOST = new Set<ToolOutcome>(["source-unavailable", "timeout", "rate-limited", "quota", "transport"])
 
 const DEFERRED = /chưa (được nạp|có trong bước)|was not in this step|could not be sent with this step/
-// English first, then the Vietnamese texts of sessions saved before 20/11/2026.
+// Tiếng Anh trước, sau đó là các văn bản tiếng Việt của những session được lưu trước 20/11/2026.
 const DENIED = [
   ...AUTO_BLOCK_PREFIXES,
   ...USER_DENY_PREFIXES,
@@ -59,11 +59,11 @@ const ABORTED = /^Đã huỷ|^Cancelled\.|^Stopped\.|^Tool bị ngắt|^Tool int
 const QUOTA = /hết quota|quota is exhausted/
 const RATE_LIMITED = /giới hạn tốc độ|rate-limit|Server yêu cầu chờ|asks to wait/i
 const TIMEOUT = /quá thời gian|timed out|stopped after \d+s|Hết thời gian/i
-// `did not reconnect` and `[HTTP 5xx` are the MCP client's own lines for a server still down
-// after the wait for a reconnect, and for a 5xx it does not retry (mcp/errors.ts, #325).
+// `did not reconnect` và `[HTTP 5xx` là các dòng riêng của MCP client cho server vẫn chết
+// sau khi chờ kết nối lại, và cho lỗi 5xx mà nó không retry (mcp/errors.ts, #325).
 const TRANSPORT = /lỗi tạm thời|đang lỗi kết nối|chưa kết nối|temporary error|failing to connect|is not connected|did not reconnect|\[HTTP 5\d\d[,\]]|Connection closed|Streamable HTTP|fetch failed|ECONN/
 
-/** The kind of a tool result, from what the harness wrote in it. */
+/** Loại của một tool result, dựa vào những gì harness đã ghi trong đó. */
 export function classifyOutcome(ok: boolean, text: string): ToolOutcome {
   if (ok) return text.startsWith(SOURCE_FAILED_PREFIX) ? "source-unavailable" : "ok"
   if (loadedPrefixOf(text) || DEFERRED.test(text)) return "deferred"
@@ -84,32 +84,32 @@ function resultText(output: { type?: string; value?: unknown } | undefined) {
   return ""
 }
 
-/** Data tools: an MCP tool, or a web read. A failed shell or file edit is not missing data. */
+/** Data tool: một MCP tool, hoặc một lần đọc web. Shell hay file edit thất bại không phải là thiếu dữ liệu. */
 const bringsData = (name: string) => name.startsWith("mcp__") || name.startsWith("web_")
 
 const shortName = (name: string) => name.replace(/^mcp__.+?__/, "")
 
 export interface TurnFailures {
-  /** Tools whose data the turn still lacks, by short name. */
+  /** Các tool mà lượt vẫn còn thiếu dữ liệu, theo tên ngắn. */
   gaps: string[]
-  /** Steps in a row, up to the last one, where every call failed. */
+  /** Số bước liên tiếp, tính tới bước cuối cùng, mà mọi lời gọi đều thất bại. */
   streak: number
-  /** A tool other than the harness's own (todo list, tool search, skills) returned something to answer from. */
+  /** Một tool không phải của riêng harness (todo list, tool search, skills) đã trả về thứ gì đó để dựa vào trả lời. */
   usable: boolean
-  /** A data tool (MCP, web) returned data: with gaps and none of this, every source failed. */
+  /** Một data tool (MCP, web) đã trả về dữ liệu: có gaps mà không có cái này thì mọi nguồn đều đã thất bại. */
   fetched: boolean
   /**
-   * Data tools that returned an error of their own (an MCP isError, an eval replay miss), by short
-   * name. Not gaps: the call may have been the model's mistake, so the UI line and the subagent's
-   * dataGaps leave them out, but a turn where these are all it got has nothing to answer from (#414).
+   * Các data tool trả về lỗi của chính nó (MCP isError, eval replay miss), theo tên
+   * ngắn. Không phải gaps: lời gọi có thể là lỗi của model, nên dòng UI và dataGaps của subagent
+   * bỏ chúng ra, nhưng một lượt mà chỉ nhận được những cái này thì không có gì để trả lời (#414).
    */
   errored: string[]
 }
 
-/** Tools that run the harness, not fetch data: their success is nothing to answer from. */
+/** Các tool vận hành harness, không lấy dữ liệu: việc chúng thành công không phải là thứ để dựa vào trả lời. */
 const HARNESS_TOOLS = new Set(["todo_write", "tool_search", "load_skill"])
 
-/** Over the last turn in `messages` (from its user message). */
+/** Trên lượt cuối cùng trong `messages` (tính từ user message của nó). */
 export function turnFailures(messages: readonly ModelMessage[]): TurnFailures {
   const start = messages.findLastIndex((m) => m.role === "user")
   const inputs = new Map<string, unknown>()
@@ -153,14 +153,14 @@ export function turnFailures(messages: readonly ModelMessage[]): TurnFailures {
 }
 
 /**
- * The answer the harness writes when the model gave none after every recovery and sources
- * failed: it names what is missing and states no figure. Seen 13/11 (eval m6): both price
- * sources down, the model answered empty three times. Tools that returned errors of their own
- * (#414) are named too, without calling them an outage.
+ * Câu trả lời mà harness viết khi model không đưa ra câu nào sau mọi lần phục hồi và các nguồn
+ * đều thất bại: nó nêu tên những gì còn thiếu và không đưa ra con số nào. Thấy ngày 13/11 (eval m6): cả hai nguồn
+ * giá đều chết, model trả lời rỗng ba lần. Các tool trả về lỗi của chính nó
+ * (#414) cũng được nêu tên, mà không gọi đó là sự cố ngừng hoạt động.
  */
 export function gapsAnswer(gaps: readonly string[], errored: readonly string[] = []): string {
   const names = [...new Set([...gaps, ...errored])]
-  // An error of the tool's own may come from the question (a wrong ticker or period): no outage, no wait.
+  // Lỗi của chính tool có thể đến từ câu hỏi (sai mã cổ phiếu hoặc kỳ): không phải sự cố, không chờ.
   const why = gaps.length === 0
     ? "tool báo lỗi"
     : errored.length > 0
@@ -177,7 +177,7 @@ export function gapsAnswer(gaps: readonly string[], errored: readonly string[] =
 
 const remind = (text: string) => `<nhac_nho>\n${text}\n</nhac_nho>`
 
-/** Reminder for the next step, if the turn has one to give. */
+/** Lời nhắc cho bước tiếp theo, nếu lượt có lời nhắc cần đưa. */
 export function failureNudge({ gaps, streak }: Pick<TurnFailures, "gaps" | "streak">, threshold = FAILURE_STREAK_NUDGE): string | undefined {
   const lines = [
     ...(gaps.length > 0 ? [`This turn has not got data from: ${gaps.join(", ")}. When you answer, say plainly what is missing and do not fill in figures for it.`] : []),
@@ -188,12 +188,12 @@ export function failureNudge({ gaps, streak }: Pick<TurnFailures, "gaps" | "stre
 
 export const FAILURE_STREAK_FINAL = remind("Too many steps in a row returned nothing but errors, so tools are off for this step. Answer with the data you have, say plainly what is missing, and do not fill in figures.")
 
-/** The line under the answer: from the harness, so it holds whatever the model wrote. */
+/** Dòng dưới câu trả lời: do harness viết, nên nó giữ nguyên bất kể model đã viết gì. */
 export function gapsLine(gaps: readonly string[]) {
   return `! ${gaps.length} nguồn lỗi chưa khắc phục trong lượt này: ${gaps.join(", ")}`
 }
 
-/** The same line under a subagent's result, which the main agent reads. */
+/** Cùng dòng đó dưới kết quả của một subagent, thứ mà agent chính đọc. */
 export function gapsNote(gaps: readonly string[]) {
   return `! ${gaps.length} failed sources not recovered in this run: ${gaps.join(", ")}`
 }

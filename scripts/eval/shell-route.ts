@@ -2,13 +2,13 @@ import { classifyOutcome } from "../../src/core/loop/failures"
 import { MATH_NEAR_MISS_PREFIX } from "../../src/core/tools/shell/shell"
 
 /**
- * What became of one `shell` call (issue #268 asked for these counts before a merge):
- * - "math": ran as an arithmetic-only command, no approval in any mode.
- * - "read-only": ran, and the command only lists or prints state.
- * - "approved": ran any other command (a rule, an approval, or bypass let it).
- * - "near-miss": refused as arithmetic in a form the grammar does not take, with the form to use.
- * - "denied": needed an approval nobody could give, or a rule or the classifier blocked it.
- * - "error": never started for another reason (bad arguments, a missing folder).
+ * Kết cục của một lời gọi `shell` (issue #268 yêu cầu các số đếm này trước khi merge):
+ * - "math": chạy như một lệnh chỉ có số học, không cần phê duyệt ở bất kỳ chế độ nào.
+ * - "read-only": đã chạy, và lệnh chỉ liệt kê hoặc in ra state.
+ * - "approved": đã chạy một lệnh khác (do một rule, một lần phê duyệt, hoặc bypass cho phép).
+ * - "near-miss": bị từ chối vì là số học ở dạng grammar không nhận, kèm dạng lệnh cần dùng.
+ * - "denied": cần một lần phê duyệt mà không ai có thể đưa ra, hoặc bị một rule hay classifier chặn.
+ * - "error": không bao giờ được khởi chạy vì lý do khác (tham số sai, thư mục không tồn tại).
  */
 export const SHELL_TOOL = "shell"
 
@@ -16,27 +16,27 @@ export type ShellRoute = "math" | "read-only" | "approved" | "near-miss" | "deni
 
 export const SHELL_ROUTES: ShellRoute[] = ["math", "read-only", "approved", "near-miss", "denied", "error"]
 
-/** Routes where the command really ran. */
+/** Các route mà lệnh thực sự đã chạy. */
 export const RAN: ReadonlySet<ShellRoute> = new Set(["math", "read-only", "approved"])
 
 export interface ShellCall {
-  /** The scope the tool gave the gate (`math:…`, `read:…`, `cmd:…`). */
+  /** Phạm vi mà tool đưa cho gate (`math:…`, `read:…`, `cmd:…`). */
   scope?: string
-  /** The command only reads (the tool's own `autoSafe`). */
+  /** Lệnh chỉ đọc (`autoSafe` của chính tool). */
   readOnly: boolean
-  /** The tool's `execute` was reached. */
+  /** Đã tới được `execute` của tool. */
   executed: boolean
   ok: boolean
-  /** What the model was shown. */
+  /** Những gì model được cho xem. */
   visible: string
 }
 
 export function shellRoute(call: ShellCall): ShellRoute {
-  // The calculator variant (read-only agents, `--profile machine`) answers from its execute, so
-  // its hint arrives as an executed call that failed.
+  // Biến thể máy tính (các agent chỉ đọc, `--profile machine`) trả lời từ execute của nó, nên
+  // gợi ý của nó đến dưới dạng một lời gọi đã thực thi nhưng thất bại.
   if (!call.ok && call.visible.startsWith(MATH_NEAR_MISS_PREFIX)) return "near-miss"
-  // Reached execute but never started a shell: the calculator refusing a command that is not
-  // arithmetic. A command that ran always opens with the tool's status line.
+  // Đã tới execute nhưng chưa bao giờ khởi chạy shell: máy tính từ chối một lệnh không phải
+  // số học. Một lệnh đã chạy luôn bắt đầu bằng dòng trạng thái của tool.
   if (call.executed && !call.ok && !/^\[(?:exit code|stopped after|cancelled|mã thoát|dừng vì|đã huỷ)/.test(call.visible)) return "denied"
   if (call.executed) {
     if (call.scope?.startsWith("math:")) return "math"
@@ -46,7 +46,7 @@ export function shellRoute(call: ShellCall): ShellRoute {
   return classifyOutcome(call.ok, call.visible) === "denied" ? "denied" : "error"
 }
 
-/** The run time the shell tool writes in its first line: `[mã thoát 0 · 0.3s · /cwd]`. */
+/** Thời gian chạy mà shell tool ghi ở dòng đầu tiên: `[mã thoát 0 · 0.3s · /cwd]`. */
 export function shellExecMs(visible: string): number | undefined {
   const m = /^\[[^\]\n]*? · (\d+(?:\.\d+)?)s · /.exec(visible)
   return m ? Math.round(Number(m[1]) * 1000) : undefined

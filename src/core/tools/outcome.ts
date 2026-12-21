@@ -1,15 +1,15 @@
 /**
- * What an OpenTrading data server's result says about its own data. A source that failed comes
- * back as a normal result (`availability: "unavailable"`, isError false), so without this the
- * model and the UI read an outage as data. Nothing here retries: the server's negative cache
- * answers an immediate repeat with the same failure, and every call costs quota. The model
- * decides, from a line that says what happened and what it can do.
+ * Kết quả của một server dữ liệu OpenTrading nói gì về chính dữ liệu của nó. Một nguồn bị lỗi trả
+ * về như một kết quả bình thường (`availability: "unavailable"`, isError false), nên nếu không có phần này thì
+ * model và UI sẽ đọc sự cố ngừng hoạt động như là dữ liệu. Ở đây không có retry: negative cache của server
+ * trả lời một lần lặp ngay lập tức bằng cùng lỗi đó, và mỗi lời gọi đều tốn quota. Model
+ * tự quyết định, dựa trên một dòng nói điều gì đã xảy ra và nó có thể làm gì.
  *
- * A wait or an alternative tool is stated only when the server gave one. Guessing would stop the
- * model from a repeat that may work: the negative cache often has far less than its 90s left.
+ * Thời gian chờ hay tool thay thế chỉ được nêu khi server đưa ra. Đoán mò sẽ ngăn
+ * model thử lại một lần có thể thành công: negative cache thường còn ít hơn nhiều so với 90s của nó.
  */
 
-/** First line of a result whose source failed; the UI and compaction recognise it. */
+/** Dòng đầu tiên của một kết quả có nguồn bị lỗi; UI và compaction nhận ra nó. */
 export const SOURCE_FAILED_PREFIX = "[Source failed]"
 
 const MAX_WARNING_CHARS = 160
@@ -24,7 +24,7 @@ export interface SourceState {
   warning?: string
 }
 
-/** Why a source failed, for the `reason` values the server sends. */
+/** Lý do một nguồn bị lỗi, ứng với các giá trị `reason` mà server gửi. */
 const REASONS: Record<string, string> = {
   upstream_timeout: "the source timed out",
   upstream_down: "the source is down",
@@ -37,7 +37,7 @@ const REASONS: Record<string, string> = {
 
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.length > 0) : [])
 
-/** The state of a result that is not plainly available; undefined for anything else, JSON or not. */
+/** State của một kết quả không ở trạng thái available rõ ràng; undefined cho mọi trường hợp khác, dù là JSON hay không. */
 export function readSourceState(text: string): SourceState | undefined {
   if (text.length > MAX_ENVELOPE_CHARS || !text.includes('"availability"')) return undefined
   let parsed: unknown
@@ -61,13 +61,13 @@ export function readSourceState(text: string): SourceState | undefined {
   }
 }
 
-/** The tool's name as the server has it: `mcp__server__tool` → `tool`. */
+/** Tên tool theo cách server đặt: `mcp__server__tool` → `tool`. */
 const shortName = (name: string) => name.replace(/^mcp__.+?__/, "")
 
 /**
- * What to do, as an order naming the call: seen 05/11 on gemini-3.1-flash-lite, "có thể thử lại"
- * got a repeat in 1 of 3 runs where a repeat would have worked. A model has no way to wait, so a
- * wait is said as a fact about the source, after the step it can take now.
+ * Việc cần làm, dưới dạng mệnh lệnh nêu tên lời gọi: thấy ngày 05/11 trên gemini-3.1-flash-lite, "có thể thử lại"
+ * chỉ khiến model gọi lại 1 trong 3 lần chạy, dù gọi lại thì sẽ thành công. Model không có cách nào để chờ, nên
+ * thời gian chờ được nêu như một sự thật về nguồn, sau bước mà model có thể làm ngay.
  */
 function nextStep(state: SourceState) {
   const alternatives = state.alternatives.join(", ")
@@ -83,15 +83,15 @@ function nextStep(state: SourceState) {
 const ALTERNATIVES = /(?:Call (.+?) in the very next step|Gọi (.+?) ngay ở bước kế tiếp)/
 
 /**
- * The tools a stored notice named. Read from the notice because it is always the first line:
- * the envelope below it is followed by the provenance line, so the text as a whole is not JSON.
+ * Các tool mà một thông báo đã lưu nêu tên. Đọc từ thông báo vì nó luôn là dòng đầu tiên:
+ * sau envelope bên dưới nó còn có dòng provenance, nên toàn bộ văn bản không phải là JSON.
  */
 export function noticeAlternatives(text: string): string[] {
   const m = ALTERNATIVES.exec(text.split("\n", 1)[0]!)
   return (m?.[1] ?? m?.[2])?.split(", ") ?? []
 }
 
-/** The line put before the result, so it is read before the envelope. */
+/** Dòng đặt trước kết quả, để nó được đọc trước envelope. */
 export function sourceNotice(toolName: string, state: SourceState): string {
   const detail = state.warning ? `: ${state.warning}` : ""
   if (state.availability === "partial") return `[Partial data]${detail || ": the result is incomplete"}. State this limit when using the figures.`

@@ -1,14 +1,14 @@
 import { MAX_CONSECUTIVE, MAX_TOTAL, type AutoReviewer } from "../core/permission/auto"
 import type { Notice } from "./notify"
 
-/** Key of the toast: blocks in a row fold into one. */
+/** Khóa của toast: các lần chặn liên tiếp gộp thành một. */
 export const AUTO_BLOCK_KEY = "auto-block"
 
 /**
- * A toast for each new ▸▸ block, also a subagent's (its rows are not in the main transcript),
- * after Claude Code's "{tool} denied by auto mode · /permissions". Not when the block reached the
- * limit: the approval dialog is already on screen. The reviewer also changes for request counts
- * and quota pauses, so a block is "new" by its record, not by the event.
+ * Một toast cho mỗi lần chặn ▸▸ mới, kể cả của một subagent (các dòng của nó không nằm trong transcript chính),
+ * theo "{tool} denied by auto mode · /permissions" của Claude Code. Không hiện khi lần chặn đã chạm
+ * giới hạn: hộp thoại chấp thuận đã có trên màn hình. Bộ duyệt (reviewer) cũng thay đổi khi số request
+ * và các lần tạm dừng do quota thay đổi, nên một lần chặn là "mới" xét theo bản ghi của nó, không theo sự kiện.
  */
 export function watchAutoBlocks(auto: Pick<AutoReviewer, "recent" | "consecutive" | "total" | "onChange">, notify: (n: Notice) => void) {
   let seen = auto.recent[0]

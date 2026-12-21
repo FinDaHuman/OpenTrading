@@ -20,7 +20,7 @@ test("schema: 1–4 questions, 2–4 options, short header, no duplicates", () =
   expect(AskUserInput.safeParse(q).success).toBe(true)
   expect(AskUserInput.safeParse({ questions: [] }).success).toBe(false)
   expect(AskUserInput.safeParse({ questions: [{ ...q.questions[0], options: [{ label: "x" }] }] }).success).toBe(false)
-  // Vietnamese labels run longer than Claude Code's 12: accept them, the UI truncates.
+  // Nhãn tiếng Việt dài hơn mức 12 của Claude Code: chấp nhận chúng, UI sẽ cắt bớt.
   expect(AskUserInput.safeParse({ questions: [{ ...q.questions[0], header: "Khung thời gian" }] }).success).toBe(true)
   expect(AskUserInput.safeParse({ questions: [{ ...q.questions[0], header: "x".repeat(31) }] }).success).toBe(false)
   expect(AskUserInput.safeParse({ questions: [q.questions[0], q.questions[0]] }).success).toBe(false)
@@ -57,7 +57,7 @@ test("waiting for an answer neither times the tool out nor blocks a write tool",
   const lock = new RwLock()
   const question = runTool({ ...askUserTool(broker), timeoutMs: 30 }, q, ctx(), lock)
   await tick()
-  // A write tool needs the exclusive lock: it must not wait behind the open question.
+  // Một tool ghi cần khóa độc quyền: nó không được chờ sau câu hỏi đang mở.
   const write = await runTool(
     { name: "ghi", description: "", input: z.object({}), readOnly: false, execute: async () => "đã ghi" },
     {},
@@ -65,7 +65,7 @@ test("waiting for an answer neither times the tool out nor blocks a write tool",
     lock,
   )
   expect(write.output).toBe("đã ghi")
-  await new Promise((r) => setTimeout(r, 60)) // past the 30 ms timeout
+  await new Promise((r) => setTimeout(r, 60)) // quá timeout 30 ms
   broker.respond(broker.head()!.id, { "Bạn đầu tư trong bao lâu?": "Trên 3 năm" })
   expect((await question).output).toContain("Trên 3 năm")
 })

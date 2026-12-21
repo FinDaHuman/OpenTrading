@@ -1,17 +1,17 @@
 /**
- * The OpenAI-style streamed chat answer the tests' fake fetch returns. Ten files had their own copy
- * of these two.
+ * Câu trả lời chat dạng stream kiểu OpenAI mà fetch giả của các test trả về. Mười file từng có bản
+ * sao riêng của hai hàm này.
  */
 
-/** Each chunk as a `data:` event, then `[DONE]`. */
+/** Mỗi chunk dưới dạng một sự kiện `data:`, sau đó là `[DONE]`. */
 export const sse = (chunks: object[]) =>
   new Response(chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n", {
     headers: { "content-type": "text/event-stream" },
   })
 
 /**
- * A `chat.completion.chunk` maker for `model`. `fields` go on every chunk (OpenRouter names the
- * upstream provider there); `extra` on one chunk (usage on the last one).
+ * Hàm tạo `chat.completion.chunk` cho `model`. `fields` được đặt trên mọi chunk (OpenRouter ghi tên
+ * provider upstream ở đó); `extra` trên một chunk (usage ở chunk cuối cùng).
  */
 export const chunkFor =
   (model: string, fields: object = {}) =>

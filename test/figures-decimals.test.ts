@@ -2,8 +2,8 @@ import { expect, test } from "bun:test"
 import { answerFigures, sourceNumbers } from "../src/core/loop/figures"
 
 /**
- * MyToDoList 43j/43z: "6,9034" read as "6,903" (a thousands group) and dropped its last digit, so a figure the
- * model copied exactly showed up as ungrounded, and a wrong one could trace by accident.
+ * MyToDoList 43j/43z: "6,9034" bị đọc thành "6,903" (một nhóm hàng nghìn) và mất chữ số cuối, nên một con số mà
+ * model chép chính xác lại hiện ra là không có căn cứ, và một con số sai có thể vô tình truy được nguồn.
  */
 
 test("a decimal with four or more digits after the separator is read whole, in an answer", () => {
@@ -13,7 +13,7 @@ test("a decimal with four or more digits after the separator is read whole, in a
     expect(figure?.values).toContain(6.9034)
     expect(figure?.values).not.toContain(6903)
   }
-  // Real thousands groups keep both readings, as before.
+  // Các nhóm hàng nghìn thật giữ cả hai cách đọc, như trước.
   expect(answerFigures("giá 25.350 đồng")[0]?.values).toEqual([25350, 25.35])
   expect(answerFigures("1.234.567,89 đồng")[0]?.values).toContain(1234567.89)
 })
@@ -24,7 +24,7 @@ test("a decimal with four or more digits is read whole in a source text too", ()
   expect(numbers.has(6903)).toBe(false)
   expect(sourceNumbers("giá 1.234,5").has(1234.5)).toBe(true)
   expect(sourceNumbers("24,1 tỷ").has(24.1)).toBe(true)
-  // A comma list of whole numbers in plain text is not one long decimal.
+  // Một danh sách số nguyên cách nhau bằng dấu phẩy trong text thường không phải là một số thập phân dài.
   const list = sourceNumbers("giá: 48500,50200 và 51800")
   expect(list.has(48500.502)).toBe(false)
   expect([...list].some((n) => n > 48500 && n < 48501)).toBe(false)

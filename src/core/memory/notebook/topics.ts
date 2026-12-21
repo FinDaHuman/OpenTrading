@@ -2,8 +2,8 @@ import { fold } from "../../skills/catalog"
 import { splitNotices } from "../../subagents/notification"
 
 /**
- * Which subjects a turn is about, from what the user typed only. A sub-agent's result listing twenty
- * tickers rides in front of the user's words; counting it would inject twenty theses nobody asked for.
+ * Một lượt nói về những đối tượng nào, chỉ từ những gì người dùng gõ. Kết quả của một sub-agent liệt kê hai mươi
+ * mã cổ phiếu đi kèm phía trước chữ của người dùng; nếu đếm nó thì sẽ chèn hai mươi luận điểm không ai yêu cầu.
  */
 
 export interface MatchEntry {
@@ -12,7 +12,7 @@ export interface MatchEntry {
   uppercaseOnly: boolean
 }
 
-/** The user's own words, without sub-agent and ultradesk notifications; `noticeOnly` when nothing else is left. */
+/** Chữ của chính người dùng, không có thông báo của sub-agent và ultradesk; `noticeOnly` khi không còn gì khác. */
 export function typedText(query: string): { text: string; noticeOnly: boolean } {
   const { notices, rest } = splitNotices(query)
   return { text: rest, noticeOnly: notices.length > 0 && rest === "" }
@@ -22,9 +22,9 @@ const WORD = /[\p{L}\p{N}]/u
 const SPACE = /\s/u
 
 /**
- * Folded text (no diacritics, lower case, one space per run of spaces) with, for each folded character,
- * the index in the NFC text it came from. Folding changes lengths, so a match position is only ever
- * mapped back through this table, never reused as an index into the original.
+ * Văn bản đã gấp (không dấu, chữ thường, mỗi chuỗi khoảng trắng còn một khoảng trắng) kèm, với mỗi ký tự đã gấp,
+ * chỉ số trong văn bản NFC mà nó đến từ đó. Việc gấp làm thay đổi độ dài, nên một vị trí khớp chỉ bao giờ được
+ * ánh xạ ngược qua bảng này, không bao giờ dùng lại làm chỉ số vào văn bản gốc.
  */
 function folded(nfc: string): { text: string; origin: number[] } {
   let text = ""
@@ -46,10 +46,10 @@ function folded(nfc: string): { text: string; origin: number[] } {
   return { text, origin }
 }
 
-/** A name or a query as matching sees it: NFC, no diacritics, lower case, single spaces, trimmed. */
+/** Một tên hoặc một truy vấn như việc so khớp nhìn thấy: NFC, không dấu, chữ thường, khoảng trắng đơn, đã trim. */
 export const foldName = (text: string) => folded(text.normalize("NFC")).text.trim()
 
-/** Start of the first whole-word occurrence of `key` in `text`, or -1. */
+/** Vị trí bắt đầu của lần xuất hiện nguyên từ đầu tiên của `key` trong `text`, hoặc -1. */
 function firstWord(text: string, key: string): number {
   if (!key) return -1
   for (let i = text.indexOf(key); i >= 0; i = text.indexOf(key, i + 1)) {
@@ -61,9 +61,9 @@ function firstWord(text: string, key: string): number {
 }
 
 /**
- * Subjects named in `text`, in order of first appearance, each once. Aliases match as whole words,
- * ignoring case and diacritics; an uppercase-only subject ("TIN") matches only its capitals, so the
- * word "tin" (news) does not inject a thesis.
+ * Các đối tượng được nhắc tới trong `text`, theo thứ tự xuất hiện đầu tiên, mỗi cái một lần. Bí danh khớp theo nguyên từ,
+ * bỏ qua hoa thường và dấu; một đối tượng chỉ viết hoa ("TIN") chỉ khớp với dạng viết hoa của nó, nên
+ * từ "tin" (tin tức) không chèn một luận điểm.
  */
 export function detectSubjects(text: string, table: readonly MatchEntry[]): number[] {
   const nfc = text.normalize("NFC")

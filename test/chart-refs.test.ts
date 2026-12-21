@@ -9,7 +9,7 @@ import { buildChart, resampleBars } from "../src/tui/ui/chart-box"
 
 const ctx = () => ({ signal: new AbortController().signal, callId: "c1" })
 
-/** A fake MCP candle tool: envelope with newest-first rows, as some upstreams send. */
+/** Một tool nến MCP giả: envelope với các hàng mới nhất trước, như một số nguồn upstream gửi. */
 function candleTool(symbol: string, closes: number[]): ToolDef {
   const rows = closes
     .map((c, i) => ({ time: `2026-09-${String(i + 1).padStart(2, "0")}`, open: c - 0.5, high: c + 1, low: c - 1, close: c, volume: 1000 * (i + 1) }))
@@ -87,7 +87,7 @@ test("candles: resampling merges OHLC (keeps the extremes), the title counts eve
   const title = built.title.map((r) => r.text).join("")
   expect(title).toContain("nến 90 phiên")
   expect(title).toContain("Vol 900")
-  // Padded range: 20 - 0.1*60 = 14 at the bottom, 80 + 0.2*60 = 92 at the top.
+  // Khoảng đã đệm: 20 - 0.1*60 = 14 ở đáy, 80 + 0.2*60 = 92 ở đỉnh.
   const rows = built.grid.map((r) => r.map((c) => c.ch).join(""))
   expect(rows[0]).toContain("92┤")
   expect(rows[11]).toContain("14┤")
@@ -106,7 +106,7 @@ test("compare: a shorter series is right-aligned; heatmap with ± values is cent
   expect(String(zero.bg)).not.toBe(String(neg.bg))
 })
 
-/** A fake batch tool shaped like market_candles_batch: one entry per symbol under data.series. */
+/** Một tool batch giả có dạng như market_candles_batch: mỗi mã một mục dưới data.series. */
 function batchTool(series: Record<string, number[]>): ToolDef {
   const entries = Object.entries(series).map(([symbol, closes]) => ({
     symbol,
@@ -133,7 +133,7 @@ test("batch ref: chart_compare splits one result into one labelled series per sy
   const two = (await chartCompareTool().execute({ from_calls: [ref], symbols: ["nvl", "FPT"] }, ctx())) as ToolResult
   expect(two.output).toContain("FPT +10%, NVL +25%")
   await expect(chartCompareTool().execute({ from_calls: [ref], symbols: ["VCB"] }, ctx())).rejects.toThrow("no ticker VCB")
-  // A result series starting at 0 (#331): no advice to pass percent, which from_calls ignores.
+  // Một chuỗi kết quả bắt đầu từ 0 (#331): không khuyên truyền percent, thứ mà from_calls bỏ qua.
   const zero = refOf(await callTool(batchTool({ AAA: [0, 5], BBB: [10, 8] })))!
   const refused = await chartCompareTool().execute({ from_calls: [zero] }, ctx()).then(() => "", (e: Error) => e.message)
   expect(refused).toContain("Series AAA")
@@ -163,12 +163,12 @@ test("batch ref: chart_render never draws the first symbol by default; from_symb
 
 test("a single-symbol ref refuses a display name naming another stored result's symbol, or another from_symbol", async () => {
   const ref = refOf(await callTool(batchTool({ FPT: five(100, 1) })))!
-  // Titles that start with an abbreviation, not a ticker, draw.
+  // Tiêu đề bắt đầu bằng một từ viết tắt, không phải mã cổ phiếu, thì vẫn vẽ.
   for (const symbol of ["KLGD FPT 20 phiên", "LNST FPT theo quý", "ROE FPT", "SHB — 90 ngày", "Giá đóng cửa 2026"]) {
     expect((await render({ kind: "line", from_call: ref, symbol })).chart).toMatchObject({ kind: "line" })
   }
   await expect(render({ kind: "candlestick", from_call: ref, from_symbol: "SHB" })).rejects.toThrow("has no data for SHB")
-  // Once SHB's data is stored, "SHB — …" on FPT's ref is the r38/r39 mix-up: refused.
+  // Khi dữ liệu của SHB đã được lưu, "SHB — …" trên ref của FPT chính là lỗi lẫn r38/r39: bị từ chối.
   refOf(await callTool(batchTool({ SHB: five(10, 1) })))
   await expect(render({ kind: "candlestick", from_call: ref, symbol: "SHB — 90 ngày" })).rejects.toThrow(`${ref} holds FPT data`)
   expect((await render({ kind: "candlestick", from_call: ref, symbol: "FPT — 90 ngày" })).chart).toMatchObject({ kind: "candlestick" })
@@ -189,7 +189,7 @@ test("a batch of more than five symbols is fully seen; a large nested result is 
 })
 
 test("% over the period is close to close everywhere: candle summary, candle header and chart_compare agree", async () => {
-  // First bar opens at 101 but closes at 100; the last close is 110 → +10%, not +8.91%.
+  // Thanh đầu mở cửa ở 101 nhưng đóng cửa ở 100; giá đóng cửa cuối là 110 → +10%, không phải +8.91%.
   const ref = refOf(await callTool(batchTool({ FPT: [100, 102, 104, 106, 110] })))!
   const candle = await render({ kind: "candlestick", from_call: ref })
   expect(candle.output).toContain("(+10% over the period)")
@@ -209,7 +209,7 @@ test("chart_compare symbols filter the union of refs: r1 holds FPT, r2 holds HPG
   const b = refOf(await callTool(batchTool({ HPG: [20, 25] })))!
   const res = (await chartCompareTool().execute({ from_calls: [a, b], symbols: ["FPT", "HPG"] }, ctx())) as ToolResult
   expect(res.output).toContain("FPT +10%, HPG +25%")
-  // Only a symbol no ref holds is reported.
+  // Chỉ báo những mã mà không ref nào giữ.
   const err = await chartCompareTool()
     .execute({ from_calls: [a, b], symbols: ["FPT", "VCB"] }, ctx())
     .catch((e: Error) => e.message)
@@ -235,17 +235,17 @@ test("bar from_call over 200 rows keeps each label with its own value (the last 
 test("refs belong to the session they were fetched in; a resumed session never reuses its refs", async () => {
   const { useResultSession } = await import("../src/core/tools/refs")
   try {
-    // Session A fetched FPT as r1 in an earlier process; this process opens B first.
+    // Session A đã lấy FPT dưới dạng r1 trong một process trước; process này mở B trước.
     useResultSession("B")
     const vcb = refOf(await callTool(candleTool("VCB", [56, 57, 58])))!
     expect(vcb).toBe("r1")
-    // Resume A, whose history names r1 (FPT) and r4.
+    // Tiếp tục A, có lịch sử nêu r1 (FPT) và r4.
     useResultSession("A", JSON.stringify([{ content: "FPT [ref r1] … [ref r4]" }]))
     await expect(render({ kind: "line", from_call: "r1" })).rejects.toThrow("is no longer in the open session")
     expect(recallResult("r1")).toBeUndefined()
     const next = refOf(await callTool(candleTool("FPT", [100, 101, 102])))!
     expect(next).toBe("r5")
-    // Back in B, its own r1 still resolves.
+    // Quay lại B, r1 riêng của nó vẫn phân giải được.
     useResultSession("B")
     expect(recallResult("r1")!.text).toContain("VCB")
   } finally {

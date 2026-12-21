@@ -32,7 +32,7 @@ test("writeClipboard: text over maxOsc52 skips OSC52 but still reaches the OS co
     expect(await result.native).toBe(true)
     expect(seen).toEqual([{ text: big, timeoutMs: 15_000 }])
   }
-  // At or under the cap, OSC52 goes out as before.
+  // Bằng hoặc dưới mức giới hạn, OSC52 được gửi đi như trước.
   expect(writeClipboard("x".repeat(100), (t) => (osc.push(t), true), { maxOsc52: 100 }).osc52).toBe(true)
 })
 
@@ -61,7 +61,7 @@ test("copied text is cleaned: no trailing spaces on any line, no trailing blank 
   expect(cleanSelection("a\r\nb  ")).toBe("a\nb")
 })
 
-/** Emoji-presentation or font-fragile glyphs: Windows Terminal draws ⚠ in colour, two cells wide. */
+/** Các ký hiệu hiển thị dạng emoji hoặc dễ lỗi font: Windows Terminal vẽ ⚠ có màu, rộng hai ô. */
 const BANNED = ["⚠", "✔", "↗", "☐", "☒", "✎", "⌕", "◯"]
 
 function files(dir: string): string[] {

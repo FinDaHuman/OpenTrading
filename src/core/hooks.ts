@@ -1,8 +1,8 @@
 import type { ModelMessage } from "ai"
 
 /**
- * In-process lifecycle hooks (the Claude Code / Codex event names, without shell hooks).
- * Memory providers and future extensions plug in here instead of editing the agent loop.
+ * Các hook vòng đời chạy trong tiến trình (tên sự kiện của Claude Code / Codex, không có shell hook).
+ * Các memory provider và phần mở rộng sau này cắm vào đây thay vì sửa agent loop.
  */
 export type HookEvent =
   | { type: "session-start"; sessionId: string; source: "startup" | "resume" | "clear" }
@@ -11,15 +11,15 @@ export type HookEvent =
   | { type: "session-end"; sessionId: string }
 
 export interface HookResult {
-  /** user-prompt only: refuse the turn with this reason; nothing is sent to the model. */
+  /** Chỉ cho user-prompt: từ chối lượt với lý do này; không gì được gửi tới model. */
   block?: string
-  /** user-prompt only: extra context for this turn, sent as a reminder (capped). */
+  /** Chỉ cho user-prompt: ngữ cảnh bổ sung cho lượt này, gửi dưới dạng lời nhắc (có giới hạn). */
   additionalContext?: string
 }
 
 export type Hook<E extends HookEvent = HookEvent> = (event: E) => HookResult | void | Promise<HookResult | void>
 
-/** Max characters of hook context per turn (~2,500 tokens, as in Codex). */
+/** Số ký tự tối đa của ngữ cảnh từ hook mỗi lượt (~2.500 token, như trong Codex). */
 export const MAX_HOOK_CONTEXT_CHARS = 10_000
 const HOOK_TIMEOUT_MS = 5_000
 
@@ -40,8 +40,8 @@ export class HookBus {
   }
 
   /**
-   * Run every hook for the event in registration order. A hook that throws or takes longer
-   * than 5s is reported in `errors` and skipped — one broken extension never breaks a turn.
+   * Chạy mọi hook của sự kiện theo thứ tự đăng ký. Hook nào throw hoặc chạy lâu hơn
+   * 5s sẽ được báo trong `errors` và bị bỏ qua — một phần mở rộng hỏng không bao giờ làm hỏng một lượt.
    */
   async emit(event: HookEvent): Promise<HookOutcome> {
     const outcome: HookOutcome = { context: [], errors: [] }

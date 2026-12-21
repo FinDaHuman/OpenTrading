@@ -1,7 +1,7 @@
 /**
- * Domain presets for Vietnamese market research, and the hosts web_fetch may read without
- * asking (Claude Code asks per domain; the user chose to exempt Vietnamese finance, news
- * and government sources).
+ * Các preset domain cho nghiên cứu thị trường Việt Nam, và các host mà web_fetch có thể đọc mà không cần
+ * hỏi (Claude Code hỏi theo từng domain; người dùng đã chọn miễn hỏi cho các nguồn tài chính, tin tức
+ * và chính phủ Việt Nam).
  */
 export const PRESETS = {
   vn_finance: ["cafef.vn", "vietstock.vn", "ndh.vn", "ssi.com.vn", "hsx.vn", "hnx.vn", "vsd.vn", "fireant.vn", "tinnhanhchungkhoan.vn", "vneconomy.vn", "cafebiz.vn", "vnexpress.net"],
@@ -11,7 +11,7 @@ export const PRESETS = {
 
 export type Preset = keyof typeof PRESETS
 
-/** `cafef.vn` matches cafef.vn and s.cafef.vn, never notcafef.vn. */
+/** `cafef.vn` khớp với cafef.vn và s.cafef.vn, không bao giờ khớp notcafef.vn. */
 export function hostMatches(host: string, domain: string) {
   const h = host.toLowerCase().replace(/\.$/, "")
   const d = domain.toLowerCase().replace(/^\*\./, "").replace(/^www\./, "")
@@ -20,13 +20,13 @@ export function hostMatches(host: string, domain: string) {
 
 const EXEMPT = [...new Set(Object.values(PRESETS).flat())]
 
-/** Read without a prompt: the presets' hosts and every *.gov.vn site. */
+/** Đọc không cần prompt: các host trong preset và mọi trang *.gov.vn. */
 export function isPreapproved(host: string) {
   const h = host.toLowerCase()
   return h === "gov.vn" || h.endsWith(".gov.vn") || EXEMPT.some((d) => hostMatches(h, d))
 }
 
-/** Normalise a domain list from the model: bare hosts, no scheme or path. */
+/** Chuẩn hóa danh sách domain từ model: chỉ host trần, không có scheme hay path. */
 export function cleanDomains(list: string[] | undefined) {
   return (list ?? [])
     .map((d) => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, ""))
