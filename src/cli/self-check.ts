@@ -1,7 +1,7 @@
 /**
- * `opentrading --self-check` (hidden): load what a binary must carry — bundled skills, agents,
- * prompts, the market calendar, OpenTUI's native library and its tree-sitter worker — and exit
- * non-zero when any is missing. scripts/build.ts and CI run it on every fresh binary.
+ * `opentrading --self-check` (ẩn): nạp những gì một binary bắt buộc phải mang theo — các skill, agent,
+ * prompt được bundle sẵn, lịch thị trường, thư viện native của OpenTUI và tree-sitter worker của nó — và thoát
+ * với mã khác 0 khi thiếu bất kỳ thứ nào. scripts/build.ts và CI chạy nó trên mọi binary vừa build.
  */
 export async function selfCheck(): Promise<number> {
   const { BUNDLED_ROOT } = await import("../core/bundle")

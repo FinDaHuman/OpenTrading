@@ -1,21 +1,21 @@
 /**
- * What the `ot` / `opentrading` shims run (src/cli/install.ts): the checkout's own code, but
- * from a bundle built once per state of the code instead of transforming every .tsx file with
- * the Solid plugin on each start (about 3 s from source, about 0.4 s from the bundle).
+ * Thứ mà các shim `ot` / `opentrading` chạy (src/cli/install.ts): chính code của checkout, nhưng
+ * từ một bundle được build một lần cho mỗi trạng thái của code, thay vì biến đổi mọi file .tsx bằng
+ * Solid plugin ở mỗi lần khởi động (khoảng 3 s khi chạy từ source, khoảng 0.4 s từ bundle).
  *
- * The bundle is keyed on the git trees of what it compiles in (src, package.json, bun.lock)
- * and on the Bun version, and lives in node_modules/.opentrading-dev/<key>/, where packages
- * resolve from the checkout's node_modules and src/core/bundle.ts finds the repo two folders
- * up. While any of those has uncommitted changes (work in progress), the source runs as before,
- * so the shims always run what is checked out. Plain TypeScript: no JSX runtime needed here.
+ * Bundle được đánh khóa theo các git tree của những gì nó biên dịch vào (src, package.json, bun.lock)
+ * và theo phiên bản Bun, và nằm ở node_modules/.opentrading-dev/<key>/, nơi các package
+ * được phân giải từ node_modules của checkout và src/core/bundle.ts tìm thấy repo ở hai thư mục
+ * phía trên. Khi bất kỳ thứ nào trong số đó có thay đổi chưa commit (đang làm dở), source sẽ chạy như trước,
+ * nên các shim luôn chạy đúng những gì đang được checkout. TypeScript thuần: ở đây không cần JSX runtime.
  */
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs"
 import path from "node:path"
 
-/** The inputs a bundle is built from; a change to any of them means another bundle. */
+/** Các đầu vào để build một bundle; thay đổi bất kỳ đầu vào nào nghĩa là một bundle khác. */
 export const BUNDLE_INPUTS = ["src", "package.json", "bun.lock"]
-/** Bundles kept besides the one in use (another branch checked out and back). */
+/** Số bundle được giữ lại ngoài bundle đang dùng (khi checkout sang branch khác rồi quay lại). */
 export const KEEP_BUNDLES = 3
 
 export type Git = (args: string[]) => { ok: boolean; out: string }
@@ -27,7 +27,7 @@ const realGit =
     return { ok: run.success, out: run.stdout.toString() }
   }
 
-/** The bundle key for this checkout, or undefined when the source must run (uncommitted changes, no git). */
+/** Khóa bundle cho checkout này, hoặc undefined khi phải chạy source (có thay đổi chưa commit, không có git). */
 export function bundleKey(git: Git, bunVersion = Bun.version): string | undefined {
   const status = git(["status", "--porcelain", "--", ...BUNDLE_INPUTS])
   if (!status.ok || status.out.trim() !== "") return undefined
@@ -39,19 +39,19 @@ export function bundleKey(git: Git, bunVersion = Bun.version): string | undefine
 export const bundlesDir = (root: string) => path.join(root, "node_modules", ".opentrading-dev")
 
 /**
- * Packages left in node_modules, loaded at run time as from source (native OpenTUI and its
- * tree-sitter worker among them). Not solid-js and @opentui/solid: resolved without the Solid
- * plugin in front, solid-js would load its server build, where effects never run again; bundled,
- * the plugin swaps in the client build as the release binary does.
+ * Các package được để lại trong node_modules, nạp lúc chạy như khi chạy từ source (trong đó có OpenTUI native và
+ * tree-sitter worker của nó). Không gồm solid-js và @opentui/solid: nếu phân giải mà không có Solid
+ * plugin đứng trước, solid-js sẽ nạp bản build cho server, nơi các effect không bao giờ chạy lại; khi được bundle,
+ * plugin thay vào bản build cho client giống như binary release.
  */
 export async function externals(root: string): Promise<string[]> {
   const pkg = (await Bun.file(path.join(root, "package.json")).json()) as { dependencies?: Record<string, string> }
   const kept = Object.keys(pkg.dependencies ?? {}).filter((name) => name !== "solid-js" && name !== "@opentui/solid")
-  // index.tsx skips the preload in the bundle (build-info `prebundled`); keep it out of it too.
+  // index.tsx bỏ qua preload trong bundle (build-info `prebundled`); cũng để nó ngoài bundle.
   return [...kept, "@opentui/core-*", "@opentui/solid/preload"]
 }
 
-/** Build the bundle into a temp folder, then move it in place; another start doing the same wins harmlessly. */
+/** Build bundle vào một thư mục tạm, rồi chuyển nó vào đúng chỗ; nếu một lần khởi động khác cũng làm vậy thì bên đó thắng mà không gây hại. */
 async function build(root: string, dir: string) {
   const { createSolidTransformPlugin } = await import("@opentui/solid/bun-plugin")
   const tmp = `${dir}.${process.pid}.tmp`
@@ -77,11 +77,11 @@ async function build(root: string, dir: string) {
   }
 }
 
-/** Remove all but the newest `keep` bundles other than `current`. */
+/** Xóa tất cả, chỉ giữ `keep` bundle mới nhất ngoài `current`. */
 export function pruneBundles(base: string, current: string, keep = KEEP_BUNDLES) {
   let names: string[]
   try {
-    // A ".tmp" folder is another start building right now.
+    // Một thư mục ".tmp" là một lần khởi động khác đang build ngay lúc này.
     names = readdirSync(base).filter((n) => n !== current && !n.endsWith(".tmp"))
   } catch {
     return
@@ -92,7 +92,7 @@ export function pruneBundles(base: string, current: string, keep = KEEP_BUNDLES)
   for (const { n } of aged.slice(keep)) rmSync(path.join(base, n), { recursive: true, force: true })
 }
 
-/** The entry to import: the bundle for this checkout (built now if missing), or the source. */
+/** Entry cần import: bundle cho checkout này (build ngay nếu còn thiếu), hoặc source. */
 export async function launchEntry(root: string, git: Git = realGit(root)): Promise<string> {
   const source = path.join(root, "src", "index.tsx")
   if (process.env.OPENTRADING_FROM_SOURCE === "1") return source
@@ -108,7 +108,7 @@ export async function launchEntry(root: string, git: Git = realGit(root)): Promi
     pruneBundles(base, key)
     return entry
   } catch (error) {
-    // The source still works: say why once and run it.
+    // Source vẫn chạy được: báo lý do một lần rồi chạy nó.
     process.stderr.write(`opentrading: chạy từ source (không dựng được bản nhanh: ${error instanceof Error ? error.message : String(error)})\n`)
     return source
   }

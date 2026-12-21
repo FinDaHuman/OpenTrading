@@ -1,8 +1,8 @@
-/** Platforms the release ships (scripts/build.ts, scripts/package.ts, install scripts). */
+/** Các nền tảng mà bản release phát hành (scripts/build.ts, scripts/package.ts, các install script). */
 export interface Target {
   os: "windows" | "linux" | "darwin"
   arch: "x64" | "arm64"
-  /** x64 CPUs without AVX2. */
+  /** CPU x64 không có AVX2. */
   baseline?: boolean
 }
 

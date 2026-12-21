@@ -1,7 +1,7 @@
 /**
- * What the npm registry serves to users, as opposed to what `npm publish` accepted: a version can
- * take minutes to appear after a successful publish (0.5.0: 2 to 6 minutes, and two platform
- * packages became visible after the main one). No dependencies: the release job has no install.
+ * Những gì npm registry thực sự phục vụ cho người dùng, khác với những gì `npm publish` đã chấp nhận: một phiên bản có thể
+ * mất vài phút mới xuất hiện sau khi publish thành công (0.5.0: 2 đến 6 phút, và hai package
+ * nền tảng hiện ra sau package chính). Không có dependency: job release không chạy bước install.
  */
 
 const REGISTRY = "https://registry.npmjs.org"
@@ -10,7 +10,7 @@ const escaped = (name: string) => name.replace("/", "%2f")
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 
 export interface WaitOptions {
-  /** Also require `dist-tags.latest` to be the version (what `npm i <name>` installs). */
+  /** Yêu cầu thêm `dist-tags.latest` phải là phiên bản này (thứ mà `npm i <name>` cài đặt). */
   latest?: boolean
   timeoutMs?: number
   everyMs?: number
@@ -20,11 +20,11 @@ export interface WaitOptions {
   log?: (line: string) => void
 }
 
-/** Why `npm i <name>@<version>` would not work right now, or undefined when it would. */
+/** Lý do `npm i <name>@<version>` lúc này sẽ không chạy được, hoặc undefined khi nó chạy được. */
 export async function missingFromNpm(name: string, version: string, opts: Pick<WaitOptions, "latest" | "fetch"> = {}): Promise<string | undefined> {
   const fetchFn = opts.fetch ?? fetch
   try {
-    // The document npm itself reads to resolve a version.
+    // Tài liệu mà chính npm đọc để phân giải một phiên bản.
     const res = await fetchFn(`${REGISTRY}/${escaped(name)}`, {
       headers: { accept: "application/vnd.npm.install-v1+json" },
       signal: AbortSignal.timeout(20_000),
@@ -37,12 +37,12 @@ export async function missingFromNpm(name: string, version: string, opts: Pick<W
     const file = await fetchFn(tarball, { method: "HEAD", signal: AbortSignal.timeout(20_000) })
     return file.ok ? undefined : `tarball HTTP ${file.status}`
   } catch (error) {
-    // No network, a timeout, a broken body: not ready, ask again.
+    // Không có mạng, bị timeout, body hỏng: chưa sẵn sàng, hỏi lại.
     return error instanceof Error ? error.message : String(error)
   }
 }
 
-/** Wait until npm serves `version` of every package; throws with what is missing after the timeout. */
+/** Chờ đến khi npm phục vụ `version` của mọi package; sau timeout thì throw kèm những gì còn thiếu. */
 export async function waitForNpm(names: string[], version: string, opts: WaitOptions = {}): Promise<void> {
   const { timeoutMs = 20 * 60_000, everyMs = 15_000 } = opts
   const sleep = opts.sleep ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)))
@@ -64,7 +64,7 @@ export async function waitForNpm(names: string[], version: string, opts: WaitOpt
   }
 }
 
-/** Whether a published version came from a trusted publisher (OIDC) rather than a token. */
+/** Một phiên bản đã publish có đến từ trusted publisher (OIDC) chứ không phải từ token hay không. */
 export async function trustedPublisher(name: string, version: string, fetchFn: Fetch = fetch): Promise<boolean | undefined> {
   try {
     const res = await fetchFn(`${REGISTRY}/${escaped(name)}/${version}`, { signal: AbortSignal.timeout(20_000) })

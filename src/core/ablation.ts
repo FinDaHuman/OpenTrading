@@ -1,6 +1,6 @@
 /**
- * Parts of the loop an eval can switch off one at a time, to see which ones earn their place.
- * Only the eval runner sets these: no config or flag reaches them, so a user's run has them all.
+ * Các phần của vòng lặp mà một eval có thể tắt từng cái một, để xem phần nào thực sự đáng giữ lại.
+ * Chỉ eval runner đặt các giá trị này: không config hay flag nào chạm tới chúng, nên lượt chạy của người dùng luôn có đủ tất cả.
  */
 export const ABLATIONS = [
   "gate-empty",

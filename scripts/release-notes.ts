@@ -1,8 +1,8 @@
 import path from "node:path"
 
 /**
- * The CHANGELOG section of one version, used as the GitHub release notes.
- * Cách chạy: bun scripts/release-notes.ts 0.2.0 > notes.md   (exits 1 when the section is missing)
+ * Mục CHANGELOG của một phiên bản, dùng làm release notes trên GitHub.
+ * Cách chạy: bun scripts/release-notes.ts 0.2.0 > notes.md   (thoát với mã 1 khi thiếu mục đó)
  */
 export function releaseNotes(changelog: string, version: string): string | undefined {
   const lines = changelog.split(/\r?\n/)

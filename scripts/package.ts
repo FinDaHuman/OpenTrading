@@ -3,9 +3,9 @@ import path from "node:path"
 import { TARGETS, archiveName, targetName } from "./targets"
 
 /**
- * Archive every built dist/opentrading-<target>/bin into dist/release/opentrading-<target>.zip
- * (Windows, macOS) or .tar.gz (Linux), with the binary at the archive root. Run after
- * scripts/build.ts on the same runner; the release job adds SHA256SUMS over all of them.
+ * Nén mọi dist/opentrading-<target>/bin đã build thành dist/release/opentrading-<target>.zip
+ * (Windows, macOS) hoặc .tar.gz (Linux), với binary nằm ở gốc file nén. Chạy sau
+ * scripts/build.ts trên cùng runner; job release thêm SHA256SUMS cho tất cả các file đó.
  * Cách chạy: bun scripts/package.ts
  */
 
@@ -22,8 +22,8 @@ for (const target of TARGETS) {
   await Bun.file(archive).delete().catch(() => {})
   const command =
     process.platform === "win32"
-      ? // Windows' own bsdtar writes both formats (-a picks it from the name); Git's GNU tar on PATH
-        // can do neither zip nor D:\ paths. No exec bit from NTFS: the install scripts chmod.
+      ? // bsdtar có sẵn của Windows ghi được cả hai định dạng (-a chọn theo tên file); GNU tar của Git trên PATH
+        // không làm được zip lẫn đường dẫn D:\. NTFS không có exec bit: các install script sẽ chmod.
         [path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), "-a", "-cf", archive, "-C", bin, exe]
       : target.os === "linux"
         ? ["tar", "-czf", archive, "-C", bin, exe]

@@ -6,18 +6,18 @@ import { trustedPublisher, waitForNpm } from "./npm-registry"
 import { TARGETS, archiveName, targetName, type Target } from "./targets"
 
 /**
- * npm packages, the way opencode ships its binary: one package per platform
- * (`opentrading-<target>`, with `os`/`cpu` so npm installs only the matching ones) and the
- * `@findahuman/opentrading` package that depends on all of them optionally; its `opentrading` and `ot` commands
- * are a small Node launcher that runs the matching binary (scripts/npm/launcher.cjs). opencode puts
- * the binary in place with postinstall instead, but npm 12 blocks install scripts by default.
+ * Các package npm, theo cách opencode phát hành binary của nó: mỗi nền tảng một package
+ * (`opentrading-<target>`, có `os`/`cpu` để npm chỉ cài những package khớp) và
+ * package `@findahuman/opentrading` phụ thuộc tùy chọn (optional) vào tất cả chúng; các lệnh `opentrading` và `ot` của nó
+ * là một launcher Node nhỏ chạy binary khớp với máy (scripts/npm/launcher.cjs). opencode thì đặt
+ * binary vào chỗ bằng postinstall, nhưng npm 12 mặc định chặn các install script.
  *
  * Cách chạy:
- *   bun scripts/npm.ts                       pack from dist/opentrading-<target>/bin (bun run build)
- *   bun scripts/npm.ts --archives release    pack from release archives (.zip / .tar.gz)
- *   add --publish to publish (skips versions already on npm; trusted publishing or NODE_AUTH_TOKEN, --provenance
- *   in CI) and wait until npm serves them: the platform packages before the main one goes out, then the main one
- * Output: dist/npm/<package>/ and dist/npm/<package>-<version>.tgz
+ *   bun scripts/npm.ts                       đóng gói từ dist/opentrading-<target>/bin (bun run build)
+ *   bun scripts/npm.ts --archives release    đóng gói từ các file nén release (.zip / .tar.gz)
+ *   thêm --publish để publish (bỏ qua các phiên bản đã có trên npm; trusted publishing hoặc NODE_AUTH_TOKEN, --provenance
+ *   trong CI) và chờ đến khi npm phục vụ chúng: các package nền tảng trước khi package chính được phát hành, rồi đến package chính
+ * Đầu ra: dist/npm/<package>/ và dist/npm/<package>-<version>.tgz
  */
 
 const root = path.resolve(import.meta.dir, "..")
@@ -89,8 +89,8 @@ await Bun.write(
   ),
 )
 
-// Platform packages first, and not only accepted but served: the main package is what `npm i -g`
-// and the update notice see, so it must never point at versions npm still lacks.
+// Các package nền tảng đi trước, và không chỉ được chấp nhận mà phải được phục vụ: package chính là thứ `npm i -g`
+// và thông báo cập nhật nhìn thấy, nên nó không bao giờ được trỏ tới các phiên bản npm còn chưa có.
 for (const name of [...Object.keys(platforms), NPM_PACKAGE]) {
   const dir = name === NPM_PACKAGE ? main : path.join(out, name)
   const packed = npm(["pack", "--pack-destination", out], dir)
@@ -108,7 +108,7 @@ for (const name of [...Object.keys(platforms), NPM_PACKAGE]) {
 }
 if (publish) {
   await waitForNpm([NPM_PACKAGE], version, { latest: true })
-  // npm falls back to the token without a word when OIDC is refused, so say which one it was.
+  // npm lặng lẽ fallback về token khi OIDC bị từ chối, nên cần báo rõ đã dùng cách nào.
   for (const name of [...Object.keys(platforms), NPM_PACKAGE]) {
     if ((await trustedPublisher(name, version)) === false) {
       console.log(`::warning::${name}@${version} was published with a token, not by the trusted publisher (docs/release.md)`)
@@ -116,7 +116,7 @@ if (publish) {
   }
 }
 
-/** Copy the binary for `target` into `binDir` from the build folder or a release archive. */
+/** Sao chép binary cho `target` vào `binDir` từ thư mục build hoặc từ một file nén release. */
 async function binaryInto(target: Target, binDir: string, exe: string): Promise<boolean> {
   if (!archives) {
     const built = path.join(root, "dist", `opentrading-${targetName(target)}`, "bin", exe)
@@ -127,7 +127,7 @@ async function binaryInto(target: Target, binDir: string, exe: string): Promise<
   const archive = path.join(archives, archiveName(target))
   if (!(await Bun.file(archive).exists())) return false
   const tar = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar"
-  // bsdtar (Windows, macOS) reads zip too; GNU tar on Linux does not.
+  // bsdtar (Windows, macOS) đọc được cả zip; GNU tar trên Linux thì không.
   const command = archive.endsWith(".zip") && process.platform === "linux" ? ["unzip", "-q", "-o", archive, "-d", binDir] : [tar, "-xf", archive, "-C", binDir]
   const run = Bun.spawnSync(command, { stdout: "ignore", stderr: "pipe" })
   if (!run.success) throw new Error(`extracting ${archive}: ${run.stderr}`)

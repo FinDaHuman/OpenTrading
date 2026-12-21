@@ -20,7 +20,7 @@ export interface UpdateDeps {
   apply?: typeof applyUpdate
 }
 
-/** `opentrading update …`; returns the exit code. */
+/** `opentrading update …`; trả về exit code. */
 export async function runUpdateCli(args: string[], deps: UpdateDeps = {}): Promise<number> {
   const out = deps.out ?? ((t) => process.stdout.write(t))
   const err = deps.err ?? ((t) => process.stderr.write(t))
@@ -53,7 +53,7 @@ export async function runUpdateCli(args: string[], deps: UpdateDeps = {}): Promi
       return 0
     }
     if (install.kind === "npm") {
-      // npm replaces the folder this binary runs from, which Windows refuses while it runs.
+      // npm thay thế thư mục mà binary này đang chạy từ đó, điều Windows từ chối khi binary đang chạy.
       out(`Có OpenTrading ${latest} (đang dùng ${current}). Cài bằng npm nên cập nhật bằng:\n\n  npm i -g ${NPM_PACKAGE}@${wanted ?? "latest"}\n`)
       return 0
     }

@@ -24,9 +24,9 @@ import { readJson } from "../core/store"
 import { ToolRegistry } from "../core/tools/registry"
 
 /**
- * `opentrading mcp …` — manage MCP servers without opening the TUI, modelled on
- * `claude mcp` and `opencode mcp`. Config goes to ~/.opentrading/mcp.json (`--scope user`,
- * default) or ./.mcp.json (`--scope project`); secrets go to ~/.opentrading/mcp-auth.json.
+ * `opentrading mcp …` — quản lý các MCP server mà không cần mở TUI, theo mẫu của
+ * `claude mcp` và `opencode mcp`. Config được ghi vào ~/.opentrading/mcp.json (`--scope user`,
+ * mặc định) hoặc ./.mcp.json (`--scope project`); các secret được ghi vào ~/.opentrading/mcp-auth.json.
  */
 
 const HELP = `Quản lý MCP server
@@ -58,7 +58,7 @@ class UsageError extends Error {}
 
 interface Parsed {
   positional: string[]
-  /** Everything after `--`. */
+  /** Mọi thứ đứng sau `--`. */
   rest: string[]
   flags: Map<string, string[]>
 }
@@ -110,7 +110,7 @@ function fileFor(scope: Scope, home: string, cwd: string) {
   return configFiles(home, cwd)[scope]
 }
 
-/** Build a server config from `mcp add` arguments. Exported for tests. */
+/** Dựng config của server từ các đối số của `mcp add`. Được export để dùng trong test. */
 export function configFromArgs(p: Parsed): ServerConfig {
   const transport = flag(p, "transport")
   const url = p.positional[2]
@@ -119,8 +119,8 @@ export function configFromArgs(p: Parsed): ServerConfig {
     const i = h.indexOf(":")
     if (i <= 0) throw new UsageError(`Header phải có dạng "Tên: giá trị" (nhận: ${h}).`)
     const value = h.slice(i + 1).trim()
-    // `-H "Authorization: Bearer ${TOKEN}"` in double quotes: the shell already replaced
-    // ${TOKEN} (usually with nothing) before we ever saw it.
+    // `-H "Authorization: Bearer ${TOKEN}"` trong dấu nháy kép: shell đã thay thế
+    // ${TOKEN} (thường bằng chuỗi rỗng) trước khi chúng ta kịp nhìn thấy nó.
     if (value === "" || /^(bearer|token|basic)$/i.test(value)) {
       throw new UsageError(
         `Header "${h}" không có giá trị — có thể shell đã thay \${BIẾN} bằng chuỗi rỗng. Dùng nháy đơn: -H 'Authorization: Bearer \${TÊN_BIẾN}'`,
@@ -203,7 +203,7 @@ async function readLine(prompt: string): Promise<string> {
   return ""
 }
 
-/** Claude Code (~/.claude.json, user + this project) and Claude Desktop configs. */
+/** Các config của Claude Code (~/.claude.json, user + project này) và Claude Desktop. */
 async function claudeServers(cwd: string) {
   const found: { name: string; from: string; config: unknown }[] = []
   const claudeJson = path.join(os.homedir(), ".claude.json")
@@ -224,7 +224,7 @@ async function claudeServers(cwd: string) {
 
 type Out = (line: string) => void
 
-/** Entry point; returns the process exit code. `out` is injectable for tests. */
+/** Điểm vào; trả về exit code của tiến trình. `out` có thể được inject khi test. */
 export async function runMcpCli(argv: string[], opts: { home?: string; cwd?: string; out?: Out; err?: Out } = {}): Promise<number> {
   const home = opts.home ?? dataDir()
   const cwd = opts.cwd ?? process.cwd()
@@ -291,8 +291,8 @@ export async function runMcpCli(argv: string[], opts: { home?: string; cwd?: str
         const existing = (await loadServers(home, cwd)).find((e) => e.name === name && e.scope === scope)
         if (existing && !has(p, "force")) throw new UsageError(`Đã có server "${name}" trong ${file}. Thêm --force để ghi đè.`)
         await putServer(file, name!, config)
-        // The user added this server themselves, so it is on and approved — even in a
-        // project .mcp.json, where servers from elsewhere still need approval in /mcp.
+        // Người dùng tự thêm server này, nên nó được bật và được chấp thuận — kể cả trong
+        // .mcp.json của project, nơi các server đến từ chỗ khác vẫn cần được chấp thuận trong /mcp.
         if (scope === "project") await new TrustStore(path.join(home, "mcp-trust.json")).trust(trustKey(cwd, name!, config))
         out(`Đã thêm "${name}" vào ${file} (đang bật).`)
         const { missing } = expandConfig(config, process.env, await secretEnv(home))
@@ -335,7 +335,7 @@ export async function runMcpCli(argv: string[], opts: { home?: string; cwd?: str
             out(`  bỏ qua ${f.name}: không hỗ trợ (${parsed.error.issues[0]?.message})`)
             continue
           }
-          // Keep the user's original object (e.g. a missing `type` stays missing).
+          // Giữ nguyên object gốc của người dùng (ví dụ `type` đang thiếu thì vẫn để thiếu).
           await putServer(file, f.name, f.config as ServerConfig)
           existing.add(f.name)
           out(`  đã nhập ${f.name} (${f.from})`)
@@ -418,8 +418,8 @@ export async function runMcpCli(argv: string[], opts: { home?: string; cwd?: str
       case "debug": {
         const entry = (await loadServers(home, cwd)).find((e) => e.name === need())
         if (!entry?.config) throw new UsageError(entry ? entry.error! : `Không có server "${name}".`)
-        // debug sends expanded headers (saved secrets) to the URL: never for a project
-        // server the user has not approved.
+        // debug gửi các header đã được mở rộng (các secret đã lưu) tới URL: không bao giờ làm vậy với một server
+        // của project mà người dùng chưa chấp thuận.
         if (entry.scope === "project" && !(await new TrustStore(path.join(home, "mcp-trust.json")).isTrusted(trustKey(cwd, entry.name, entry.config)))) {
           throw new UsageError(`Server "${name}" khai báo trong .mcp.json của project và chưa được cho phép. Mở TUI → /mcp để xem và cho phép trước.`)
         }

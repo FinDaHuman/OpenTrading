@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// `opentrading` / `ot` of the npm package: run the binary from this machine's platform package
-// (opentrading-<os>-<arch>[-baseline], an optionalDependency). A launcher rather than a
-// postinstall step: npm 12 blocks install scripts unless the user allows them.
+// `opentrading` / `ot` của package npm: chạy binary từ package nền tảng của máy này
+// (opentrading-<os>-<arch>[-baseline], một optionalDependency). Dùng launcher thay vì một
+// bước postinstall: npm 12 chặn các install script trừ khi người dùng cho phép.
 "use strict"
 const { spawn, spawnSync } = require("node:child_process")
 const fs = require("node:fs")
@@ -27,7 +27,7 @@ function hasAvx2() {
     }
   }
   if (process.platform === "darwin") return (spawnSync("sysctl", ["-n", "hw.optional.avx2_0"], { encoding: "utf8" }).stdout || "").trim() === "1"
-  return true // Windows: try the AVX2 build first; the baseline one is the fallback below.
+  return true // Windows: thử bản build AVX2 trước; bản baseline là fallback bên dưới.
 }
 
 function find() {
@@ -38,20 +38,20 @@ function find() {
       const file = path.join(path.dirname(require.resolve(`${name}/package.json`)), "bin", exe)
       if (fs.existsSync(file)) return file
     } catch {
-      // not installed
+      // chưa được cài
     }
   }
   fail(`the binary package ${names.join(" / ")} is missing. Reinstall (npm i -g @findahuman/opentrading), or use the installer: https://github.com/FinDaHuman/OpenTrading#readme`)
 }
 
 const child = spawn(find(), process.argv.slice(2), { stdio: "inherit", windowsHide: false })
-// The TUI reads ctrl+c itself (raw mode); the launcher only passes signals on and waits.
+// TUI tự đọc ctrl+c (raw mode); launcher chỉ chuyển tiếp tín hiệu và chờ.
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
     try {
       child.kill(signal)
     } catch {
-      // already gone
+      // tiến trình đã kết thúc
     }
   })
 }

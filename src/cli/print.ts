@@ -19,45 +19,45 @@ import { loadSkills, skillRoots } from "../core/skills/loader"
 import type { PrintFormat } from "./args"
 
 /**
- * `ot -p "câu hỏi"`: one turn through the same agent loop as the TUI, without the TUI. The
- * reference harnesses have the same command (`claude -p`, `codex exec`, `opencode run`), so a
- * benchmark can drive all of them the same way.
+ * `ot -p "câu hỏi"`: một lượt chạy qua cùng agent loop như TUI, nhưng không có TUI. Các
+ * harness tham chiếu cũng có lệnh tương tự (`claude -p`, `codex exec`, `opencode run`), nên một
+ * benchmark có thể điều khiển tất cả chúng theo cùng một cách.
  *
- * - Nobody can answer a prompt: every call that would ask is refused (the gate is not
- *   interactive), so the model reads a denial. `--yolo` runs them instead (▸▸▸ bypass), except
- *   what bypass still keeps for the user, which is refused too.
- * - stdout holds only the answer (text) or one JSON object (json); progress goes to stderr.
- * - The turn is saved as a session like any other (`ot -r <id>` opens it later).
- * - Exit code: 0 answered, 1 otherwise (no answer, an error, bad arguments).
+ * - Không ai có thể trả lời một yêu cầu xin quyền: mọi lệnh gọi cần hỏi đều bị từ chối (gate không
+ *   tương tác), nên model sẽ đọc được thông báo từ chối. `--yolo` thì cho chạy luôn (▸▸▸ bypass), trừ
+ *   những gì bypass vẫn dành cho người dùng quyết định, những thứ đó cũng bị từ chối.
+ * - stdout chỉ chứa câu trả lời (text) hoặc một object JSON (json); tiến trình chạy được ghi ra stderr.
+ * - Lượt chạy được lưu thành một session như mọi session khác (`ot -r <id>` mở lại sau).
+ * - Exit code: 0 là đã trả lời, 1 trong các trường hợp khác (không có câu trả lời, có lỗi, đối số sai).
  */
 
 export interface PrintOptions {
   prompt?: string
   yolo?: boolean
-  /** `--sandbox`: the shell tool runs in the OS sandbox (also config `shell.sandbox`). */
+  /** `--sandbox`: shell tool chạy trong sandbox của hệ điều hành (cũng có thể bật bằng config `shell.sandbox`). */
   sandbox?: boolean
-  /** `provider/model`. */
+  /** Dạng `provider/model`. */
   model?: string
   format: PrintFormat
-  /** `--profile machine`: a program reads the answer (prompt/assemble.ts PromptProfile). */
+  /** `--profile machine`: một chương trình sẽ đọc câu trả lời (prompt/assemble.ts PromptProfile). */
   profile?: "machine"
-  /** `--turn-requests`: the turn's cap on model requests (core/request-budget.ts). */
+  /** `--turn-requests`: giới hạn số request tới model của lượt chạy (core/request-budget.ts). */
   maxRequests?: number
 }
 
 export interface PrintResult {
   type: "result"
   answer: string
-  /** "completed", or how the turn ended (agent.ts `done.outcome`). */
+  /** "completed", hoặc cách lượt chạy kết thúc (agent.ts `done.outcome`). */
   outcome: string
   unanswered: boolean
   provider: string
   model: string
   permission_mode: string
   session_id: string
-  /** Absolute path of the session file; absent when it could not be written. */
+  /** Đường dẫn tuyệt đối của file session; không có khi không ghi được file. */
   session_file?: string
-  /** Model requests sent, the main agent's and its subagents' (and their retries). */
+  /** Số request đã gửi tới model, của agent chính và các subagent của nó (kể cả các lần retry). */
   requests: number
   steps: number
   input_tokens: number
@@ -67,7 +67,7 @@ export interface PrintResult {
   errors: string[]
 }
 
-/** The answer the turn kept: a draft the stop gate sent back is streamed but not in it. */
+/** Câu trả lời mà lượt chạy giữ lại: bản nháp bị stop gate trả về thì đã được stream nhưng không nằm trong đó. */
 function finalText(messages: ModelMessage[]) {
   const content = messages.findLast((m) => m.role === "assistant")?.content
   if (typeof content === "string") return content
@@ -80,10 +80,10 @@ async function readStdin(): Promise<string> {
 }
 
 const err = (line: string) => process.stderr.write(`${line}\n`)
-/** stdout, flushed before the caller exits: a runner reads it through a pipe. */
+/** stdout, được flush trước khi nơi gọi thoát: runner đọc nó qua một pipe. */
 const print = (text: string) => new Promise<void>((resolve) => process.stdout.write(text, () => resolve()))
 
-/** Run one turn and print it. Returns the exit code. */
+/** Chạy một lượt và in kết quả ra. Trả về exit code. */
 export async function runPrint(opts: PrintOptions, deps: { runtime?: Runtime; target?: Target; stdin?: () => Promise<string> } = {}): Promise<number> {
   const prompt = (opts.prompt ?? (await (deps.stdin ?? readStdin)())).trim()
   if (!prompt) {
@@ -91,9 +91,9 @@ export async function runPrint(opts: PrintOptions, deps: { runtime?: Runtime; ta
     return 1
   }
   const config = await loadConfig()
-  // A folder's own skills and agents only once the user trusted it in the TUI: --yolo is about
-  // approvals, not about letting a downloaded repo steer the prompt. Project `.mcp.json` servers
-  // keep their own per-server approval (mcp/trust.ts): untrusted ones never start here.
+  // Skill và agent riêng của một thư mục chỉ được dùng khi người dùng đã tin thư mục đó trong TUI: --yolo là về
+  // việc duyệt quyền, không phải để một repo tải về điều khiển prompt. Các server trong `.mcp.json` của project
+  // vẫn giữ cơ chế chấp thuận riêng cho từng server (mcp/trust.ts): server chưa được tin sẽ không bao giờ khởi động ở đây.
   const folder = deps.runtime?.mcp.cwd ?? process.cwd()
   const extras = await projectExtras(folder)
   const trusted = !extras || (await new FolderTrust().isTrusted(folder))
@@ -104,7 +104,7 @@ export async function runPrint(opts: PrintOptions, deps: { runtime?: Runtime; ta
   const gate = runtime.permissions
   gate.setMode(startMode(config.permissions))
   if (opts.yolo) {
-    // The setter ignores bypass until the flag made it reachable.
+    // Setter bỏ qua chế độ bypass cho tới khi flag làm cho nó khả dụng.
     gate.bypassAvailable = true
     gate.setMode("bypass")
     err(`${MODE_LABEL.bypass} (--yolo): ghi file, chạy lệnh và tool ghi chạy luôn, không ai duyệt. Vẫn chặn: luật deny/ask, file khoá, .git/.opentrading/.ssh, ngoài workspace.`)
@@ -127,7 +127,7 @@ export async function runPrint(opts: PrintOptions, deps: { runtime?: Runtime; ta
   const controller = new AbortController()
   const onSigint = () => controller.abort()
   process.on("SIGINT", onSigint)
-  // Put back after the turn: a caller may pass its own runtime (deps.runtime) and keep using it.
+  // Khôi phục lại sau lượt chạy: nơi gọi có thể truyền runtime riêng (deps.runtime) và tiếp tục dùng nó.
   let restoreShell = () => {}
   try {
     const slash = opts.model?.indexOf("/") ?? -1
@@ -135,7 +135,7 @@ export async function runPrint(opts: PrintOptions, deps: { runtime?: Runtime; ta
     await runtime.mcp.start()
     setConversation(session.id)
     const before = new Set(runtime.subagents.list().map((v) => v.id))
-    // Nobody can approve a command here unless --yolo: the calculator is all of shell that runs.
+    // Ở đây không ai duyệt được lệnh nếu không có --yolo: calculator là phần duy nhất của shell được chạy.
     if (opts.profile === "machine" && !opts.yolo) restoreShell = useCalculatorShell(runtime.registry)
     for await (const event of runAgent({
       history: [],
@@ -165,7 +165,7 @@ export async function runPrint(opts: PrintOptions, deps: { runtime?: Runtime; ta
         result.output += event.outputTokens
       } else if (event.type === "done") {
         result.outcome = event.outcome ?? "completed"
-        // A failed or stopped turn closes with a marker for the transcript, not an answer.
+        // Một lượt bị lỗi hoặc bị dừng kết thúc bằng một dấu đánh dấu cho transcript, không phải câu trả lời.
         const text = finalText(event.messages).trim()
         result.text = result.outcome !== "completed" && (text === "(lỗi)" || text === "(đã dừng)") ? "" : text
         result.unanswered = event.unanswered ?? false
@@ -173,7 +173,7 @@ export async function runPrint(opts: PrintOptions, deps: { runtime?: Runtime; ta
         result.messages = event.messages
       }
     }
-    // Background subagents end with the turn: nobody is left to read their results.
+    // Các subagent chạy nền kết thúc cùng lượt chạy: không còn ai đọc kết quả của chúng.
     runtime.subagents.stopAll()
     await runtime.subagents.flush()
     for (const view of runtime.subagents.list()) {

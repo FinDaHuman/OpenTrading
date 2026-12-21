@@ -4,18 +4,18 @@ import path from "node:path"
 import { YOLO_FLAGS } from "../core/permission/mode"
 
 /**
- * Top-level command line, parsed without touching the TUI so the help, version and error
- * paths start instantly and work in any folder. `opentrading mcp …` keeps its own parser.
+ * Dòng lệnh cấp cao nhất, được phân tích mà không đụng tới TUI để các nhánh help, version và lỗi
+ * khởi động tức thì và chạy được ở mọi thư mục. `opentrading mcp …` có parser riêng của nó.
  */
 export type Cli =
   | { kind: "help" }
   | { kind: "version" }
-  /** Hidden: smoke test of a built binary (src/cli/self-check.ts). */
+  /** Ẩn: smoke test cho một binary đã build (src/cli/self-check.ts). */
   | { kind: "self-check" }
   | { kind: "mcp"; args: string[] }
   | { kind: "update"; args: string[] }
   | { kind: "tui"; dir?: string; resume?: string; yolo?: boolean; sandbox?: boolean }
-  /** `-p`: one turn without the TUI (src/cli/print.ts). No prompt = read stdin. */
+  /** `-p`: một lượt chạy không có TUI (src/cli/print.ts). Không có prompt = đọc stdin. */
   | { kind: "print"; prompt?: string; dir?: string; yolo?: boolean; sandbox?: boolean; model?: string; format: PrintFormat; profile?: "machine"; maxRequests?: number }
   | { kind: "error"; message: string }
 
@@ -49,7 +49,7 @@ export const HELP = `OpenTrading — harness AI phân tích chứng khoán Việ
 export type PrintFormat = "text" | "json"
 const FORMATS: PrintFormat[] = ["text", "json"]
 
-/** A `-r` value is a session id, not a folder: ids never hold a path separator or a dot. */
+/** Giá trị của `-r` là một session id, không phải thư mục: id không bao giờ chứa dấu phân cách đường dẫn hay dấu chấm. */
 const looksLikeId = (arg: string) => !arg.startsWith("-") && !/[\\/.:]/.test(arg)
 
 export function parseCli(argv: string[]): Cli {
@@ -66,7 +66,7 @@ export function parseCli(argv: string[]): Cli {
   let format: PrintFormat | undefined
   let profile: "machine" | undefined
   let maxRequests: number | undefined
-  /** The value after a flag, or the error to return. */
+  /** Giá trị đứng sau một flag, hoặc lỗi cần trả về. */
   const value = (i: number, flag: string): string | Cli => {
     const next = argv[i + 1]
     return next === undefined || next.startsWith("-") ? { kind: "error", message: `${flag} cần một giá trị. Xem: opentrading --help` } : next
@@ -85,7 +85,7 @@ export function parseCli(argv: string[]): Cli {
     }
     if (arg === "-p" || arg === "--print") {
       print = true
-      // The next word is the question unless it is another flag; "-" (or nothing) reads stdin.
+      // Từ kế tiếp là câu hỏi, trừ khi nó là một flag khác; "-" (hoặc không có gì) thì đọc stdin.
       const next = argv[i + 1]
       if (next === "-") i++
       else if (next !== undefined && !next.startsWith("-")) {
@@ -153,7 +153,7 @@ export function parseCli(argv: string[]): Cli {
   return { kind: "tui", dir, resume, ...(yolo ? { yolo } : {}), ...(sandbox ? { sandbox } : {}) }
 }
 
-/** The folder to open, resolved against `cwd` (PowerShell sets no PWD, so never read it). */
+/** Thư mục cần mở, được phân giải theo `cwd` (PowerShell không đặt PWD, nên không bao giờ đọc nó). */
 export function resolveDir(dir: string, cwd = process.cwd()): { path: string } | { error: string } {
   const target = path.resolve(cwd, dir)
   const stat = (() => {

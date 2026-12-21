@@ -3,10 +3,10 @@ import os from "node:os"
 import path from "node:path"
 
 /**
- * `bun run install:global` — put `opentrading` and `ot` on PATH so the TUI opens in whatever
- * folder they are typed in. Like Claude Code and Codex, the launchers go to ~/.local/bin and
- * PATH is never edited, only explained. They run this checkout's source (update = git pull),
- * with flags that keep the folder's own bunfig.toml (preload = code) and .env out of Bun.
+ * `bun run install:global` — đưa `opentrading` và `ot` lên PATH để TUI mở ra ở bất kỳ
+ * thư mục nào mà lệnh được gõ. Giống Claude Code và Codex, các launcher được đặt vào ~/.local/bin và
+ * PATH không bao giờ bị sửa, chỉ được hướng dẫn. Chúng chạy source của checkout này (cập nhật = git pull),
+ * với các flag giữ bunfig.toml riêng của thư mục (preload = code) và .env ở ngoài Bun.
  */
 
 export const SHIM_MARK = "opentrading-shim"
@@ -18,16 +18,16 @@ export interface ShimFile {
 }
 
 export interface InstallOptions {
-  /** The checkout the shims run (holds src/index.tsx). */
+  /** Checkout mà các shim chạy (chứa src/index.tsx). */
   root: string
-  /** Where the shims go. */
+  /** Nơi đặt các shim. */
   dir: string
-  /** Bun to run (default: the one running this script, so a bun.cmd shim on PATH is skipped); `bun` on PATH if it is gone. */
+  /** Bun dùng để chạy (mặc định: Bun đang chạy script này, để bỏ qua shim bun.cmd trên PATH); dùng `bun` trên PATH nếu nó không còn. */
   bun?: string
   platform?: NodeJS.Platform
 }
 
-/** A POSIX single-quoted word. */
+/** Một từ được đặt trong dấu nháy đơn kiểu POSIX. */
 const shQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
 
 export function shimFiles(opts: InstallOptions): ShimFile[] {
@@ -36,7 +36,7 @@ export function shimFiles(opts: InstallOptions): ShimFile[] {
   const bun = opts.bun ?? process.execPath
   for (const name of SHIM_NAMES) {
     if (platform === "win32") {
-      // `%` starts a variable in a .cmd file, even inside quotes.
+      // `%` mở đầu một biến trong file .cmd, kể cả khi nằm trong dấu nháy.
       const root = path.win32.resolve(opts.root).replaceAll("%", "%%")
       files.push({
         file: path.join(opts.dir, `${name}.cmd`),
@@ -46,7 +46,7 @@ export function shimFiles(opts: InstallOptions): ShimFile[] {
           "setlocal",
           `set "OT_BUN=${bun.replaceAll("%", "%%")}"`,
           `if not exist "%OT_BUN%" set "OT_BUN=bun"`,
-          // An older commit checked out there has no launcher yet: its source runs.
+          // Một commit cũ hơn được checkout ở đó chưa có launcher: source của nó sẽ chạy.
           `set "OT_ENTRY=${root}\\src\\cli\\dev-launch.ts"`,
           `if not exist "%OT_ENTRY%" set "OT_ENTRY=${root}\\src\\index.tsx"`,
           `"%OT_BUN%" --config="${root}\\src\\cli\\launcher.bunfig.toml" --no-env-file --no-install "%OT_ENTRY%" %*`,
@@ -54,7 +54,7 @@ export function shimFiles(opts: InstallOptions): ShimFile[] {
         ].join("\r\n"),
       })
     }
-    // Also on Windows: Git Bash looks for the bare name, never for .cmd.
+    // Cả trên Windows: Git Bash tìm tên trần, không bao giờ tìm .cmd.
     const root = opts.root.replaceAll("\\", "/")
     files.push({
       file: path.join(opts.dir, name),
@@ -62,7 +62,7 @@ export function shimFiles(opts: InstallOptions): ShimFile[] {
         "#!/bin/sh",
         `# ${SHIM_MARK}: written by "bun run install:global" in ${root}; run it again to update.`,
         `b=${shQuote(bun.replaceAll("\\", "/"))}; [ -x "$b" ] || b=bun`,
-        // An older commit checked out there has no launcher yet: its source runs.
+        // Một commit cũ hơn được checkout ở đó chưa có launcher: source của nó sẽ chạy.
         `e=${shQuote(`${root}/src/cli/dev-launch.ts`)}; [ -f "$e" ] || e=${shQuote(`${root}/src/index.tsx`)}`,
         `exec "$b" --config=${shQuote(`${root}/src/cli/launcher.bunfig.toml`)} --no-env-file --no-install "$e" "$@"`,
         "",
@@ -80,7 +80,7 @@ async function ours(file: string) {
 
 export interface InstallResult {
   written: string[]
-  /** Files of the same name that some other program owns: never overwritten. */
+  /** Các file cùng tên thuộc về chương trình khác: không bao giờ bị ghi đè. */
   skipped: string[]
 }
 
@@ -99,7 +99,7 @@ export async function installShims(opts: InstallOptions): Promise<InstallResult>
   return result
 }
 
-/** Removes only files this script wrote; returns them. */
+/** Chỉ xóa các file do script này ghi; trả về danh sách các file đó. */
 export async function uninstallShims(opts: InstallOptions): Promise<string[]> {
   const removed: string[] = []
   for (const shim of shimFiles(opts)) {
@@ -122,7 +122,7 @@ export function onPath(dir: string, pathEnv = process.env.PATH ?? process.env.Pa
     .some((p) => norm(p) === target)
 }
 
-/** How to put `dir` on PATH, for the user to run (we never edit their profile). */
+/** Cách đưa `dir` lên PATH, để người dùng tự chạy (chúng ta không bao giờ sửa profile của họ). */
 export function pathHint(dir: string, platform = process.platform, shell = process.env.SHELL ?? "") {
   if (platform === "win32") {
     return [
