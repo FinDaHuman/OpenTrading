@@ -6,9 +6,9 @@ import { color } from "./theme"
 import { enterGrace } from "./ui/clock"
 
 /**
- * The card of a turn held before anything was sent: the investor profile or the user's constraints
- * could not be read. Nothing goes to the model until the user picks; the run-anyway button names
- * exactly the sources that failed, and applies to this turn only.
+ * Thẻ của một lượt bị giữ lại trước khi gửi bất cứ gì: không đọc được hồ sơ nhà đầu tư hoặc các ràng buộc
+ * của người dùng. Không có gì gửi tới model cho tới khi người dùng chọn; nút "vẫn chạy" nêu đúng
+ * các nguồn bị lỗi, và chỉ áp dụng cho lượt này.
  *
  *   Chưa gửi câu hỏi: không đọc được hồ sơ nhà đầu tư (INVESTOR.md): không có quyền đọc file.
  *   ❯ Thử lại / Chạy lượt này không có hồ sơ / Huỷ
@@ -18,7 +18,7 @@ const ROWS: HoldChoice[] = ["retry", "waive", "cancel"]
 
 export function HoldCard(props: { card: TurnHoldCard }) {
   const [row, setRow] = createSignal<HoldChoice>("retry")
-  // Enter right after the card appears was meant for the prompt.
+  // Enter ngay sau khi thẻ xuất hiện là dành cho prompt (nên bỏ qua).
   const inGrace = enterGrace()
   const label = (choice: HoldChoice) => (choice === "retry" ? "Thử lại" : choice === "waive" ? props.card.waive : "Huỷ")
 

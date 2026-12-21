@@ -2,18 +2,18 @@ import { readFile, rm, stat } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 
-/** An image attached to the prompt, base64 like the providers want it. */
+/** Một ảnh đính kèm vào prompt, ở dạng base64 như các provider yêu cầu. */
 export type PromptImage = { data: string; mediaType: string }
 
-/** Anthropic's per-image cap is 5 MB of base64; Claude Code aims at 3.75 MB of raw bytes. */
+/** Giới hạn mỗi ảnh của Anthropic là 5 MB base64; Claude Code nhắm tới 3.75 MB byte thô. */
 export const MAX_IMAGE_BASE64 = 5 * 1024 * 1024
 const TARGET_BYTES = 3.75 * 1024 * 1024
-/** Longest side kept (Claude Code resizes to 2000×2000). */
+/** Cạnh dài nhất được giữ (Claude Code thu nhỏ về 2000×2000). */
 const MAX_SIDE = 2000
 
 export const IMAGE_EXTENSIONS = /\.(png|jpe?g|gif|webp)$/i
 
-/** The media type from the file's first bytes (the extension can lie). */
+/** Kiểu media lấy từ các byte đầu của file (phần mở rộng có thể sai). */
 export function sniffImage(bytes: Uint8Array): string | undefined {
   const b = bytes
   if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png"
@@ -25,8 +25,8 @@ export function sniffImage(bytes: Uint8Array): string | undefined {
 }
 
 /**
- * A pasted or dragged-in path to an image: one line, optional quotes, `file://` URLs,
- * shell-escaped spaces (except on Windows, where `\` is the separator).
+ * Đường dẫn tới ảnh được dán hoặc kéo thả vào: một dòng, có thể có dấu nháy, URL `file://`,
+ * dấu cách được escape kiểu shell (trừ trên Windows, nơi `\` là dấu phân cách).
  */
 export function imagePath(text: string, platform: NodeJS.Platform = process.platform): string | undefined {
   let value = text.trim()
@@ -40,7 +40,7 @@ export function imagePath(text: string, platform: NodeJS.Platform = process.plat
       return undefined
     }
   } else if (platform !== "win32") value = value.replace(/\\(.)/g, "$1")
-  // The platform's own rules (a test on Linux still checks Windows paths correctly).
+  // Theo quy tắc của chính nền tảng (test trên Linux vẫn kiểm tra đúng đường dẫn Windows).
   if (!IMAGE_EXTENSIONS.test(value) || !(platform === "win32" ? path.win32 : path.posix).isAbsolute(value)) return undefined
   return value
 }
@@ -49,8 +49,8 @@ type Spawn = (command: string[]) => Promise<{ code: number; stdout: string }>
 
 const spawnText: Spawn = async (command) => {
   try {
-    // windowsHide: its own hidden console. Sharing ours, powershell.exe reset the code page and title
-    // of a conhost window (Vietnamese turned to "?", #353).
+    // windowsHide: console ẩn riêng của nó. Nếu dùng chung console của ta, powershell.exe đã đặt lại code page và tiêu đề
+    // của cửa sổ conhost (tiếng Việt bị biến thành "?", #353).
     const proc = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore", windowsHide: true })
     const timer = setTimeout(() => proc.kill(), 15_000)
     const stdout = await new Response(proc.stdout).text()
@@ -63,9 +63,9 @@ const spawnText: Spawn = async (command) => {
 }
 
 /**
- * PowerShell that takes the clipboard image (or a file), shrinks it to MAX_SIDE, and
- * prints "<mime>\n<base64>": PNG, or JPEG when the PNG would still be too large.
- * System.Drawing ships with Windows PowerShell, so no image library is needed.
+ * Đoạn PowerShell lấy ảnh từ clipboard (hoặc từ file), thu nhỏ về MAX_SIDE, và
+ * in ra "<mime>\n<base64>": PNG, hoặc JPEG khi PNG vẫn còn quá lớn.
+ * System.Drawing có sẵn trong Windows PowerShell, nên không cần thư viện ảnh nào.
  */
 function windowsScript(source: { file: string } | "clipboard") {
   const load =
@@ -97,7 +97,7 @@ async function fromBytes(bytes: Uint8Array): Promise<PromptImage | undefined> {
   return { mediaType, data: Buffer.from(bytes).toString("base64") }
 }
 
-/** The image on the system clipboard, or undefined when there is none. */
+/** Ảnh trên clipboard hệ thống, hoặc undefined khi không có. */
 async function readClipboardImageOs(spawn: Spawn = spawnText): Promise<PromptImage | undefined> {
   if (process.platform === "win32") {
     const out = await spawn(powershell(windowsScript("clipboard")))
@@ -125,13 +125,13 @@ async function readClipboardImageOs(spawn: Spawn = spawnText): Promise<PromptIma
       const bytes = new Uint8Array(await new Response(proc.stdout).arrayBuffer())
       if ((await proc.exited) === 0) return await fromBytes(bytes)
     } catch {
-      // try the next tool
+      // thử công cụ tiếp theo
     }
   }
   return undefined
 }
 
-/** An image file, shrunk on Windows when it is too big to send as is. */
+/** Một file ảnh, được thu nhỏ trên Windows khi quá lớn để gửi nguyên trạng. */
 async function readImageFileOs(file: string, spawn: Spawn = spawnText): Promise<PromptImage | undefined> {
   try {
     if (!(await stat(file)).isFile()) return undefined
@@ -154,7 +154,7 @@ export type ImageReader = {
 const osReader: ImageReader = { clipboard: () => readClipboardImageOs(), file: (f) => readImageFileOs(f) }
 let reader: ImageReader = osReader
 
-/** Tests replace the OS side so CI never starts powershell or osascript. */
+/** Test thay thế phần phụ thuộc hệ điều hành để CI không bao giờ khởi chạy powershell hay osascript. */
 export function setImageReader(next: Partial<ImageReader> | undefined) {
   reader = next ? { ...osReader, ...next } : osReader
 }

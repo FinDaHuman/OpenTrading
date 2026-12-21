@@ -3,9 +3,9 @@ import { deskKeywordRange } from "../../core/desk/keyword"
 import { offsetWidth } from "./parts"
 
 /**
- * Colours the `ultradesk` keyword in the prompt (Claude Code highlights `ultracode`), so the
- * user sees the request will be allowed to run a playbook. A plain, non-virtual extmark:
- * the text stays editable like any other.
+ * Tô màu từ khoá `ultradesk` trong prompt (Claude Code tô sáng `ultracode`), để
+ * người dùng thấy request sẽ được phép chạy một playbook. Là extmark thường, không ảo:
+ * văn bản vẫn sửa được như mọi văn bản khác.
  */
 export class KeywordMark {
   private typeId: number | undefined
@@ -16,7 +16,7 @@ export class KeywordMark {
     private styleId: () => number | undefined,
   ) {}
 
-  /** The text was replaced (setText may drop extmarks): the next update redraws. */
+  /** Văn bản đã bị thay (setText có thể làm mất extmark): lần cập nhật sau sẽ vẽ lại. */
   reset() {
     this.last = undefined
   }

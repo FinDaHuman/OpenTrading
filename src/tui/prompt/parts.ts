@@ -2,22 +2,22 @@ import type { TextareaRenderable } from "@opentui/core"
 import type { PromptImage } from "./image"
 
 /**
- * Large pastes and images live in the prompt as short "pills" — `[Pasted text #1 +49 lines]`,
- * `[Image #2]` — like Claude Code. Each pill is a virtual extmark: the cursor jumps over it
- * and one Backspace deletes all of it (OpenTUI does both). The full text is put back when
- * the prompt is sent.
+ * Các lần dán lớn và ảnh nằm trong prompt dưới dạng "pill" ngắn — `[Pasted text #1 +49 lines]`,
+ * `[Image #2]` — giống Claude Code. Mỗi pill là một extmark ảo: con trỏ nhảy qua nó
+ * và một lần Backspace xoá toàn bộ nó (OpenTUI làm cả hai việc). Văn bản đầy đủ được đặt lại khi
+ * prompt được gửi.
  *
- * OpenTUI 0.9 drops a virtual extmark when an edit removes only part of it, so each pill also
- * has a plain (non-virtual) span mark over the same range: the buffer shrinks that one instead,
- * which is how a cut pill is still found and swept. Undo brings both back.
+ * OpenTUI 0.9 bỏ extmark ảo khi một lần sửa chỉ xoá một phần của nó, nên mỗi pill còn
+ * có một span mark thường (không ảo) trên cùng khoảng: buffer co cái đó lại thay vào,
+ * nhờ vậy một pill bị cắt vẫn được tìm thấy và quét dọn. Undo mang cả hai trở lại.
  */
 export type PastePart =
   | { kind: "text"; text: string }
   | ({ kind: "image" } & PromptImage)
-  /** A file picked from the `@` list: the pill is the mention itself (`@src/x.ts`), sent as typed. */
+  /** Một file chọn từ danh sách `@`: pill chính là mention đó (`@src/x.ts`), gửi đúng như đã gõ. */
   | { kind: "file"; mention: string }
 
-/** Claude Code: more than 800 characters, or more than two line breaks. */
+/** Như Claude Code: hơn 800 ký tự, hoặc hơn hai dấu xuống dòng. */
 export const PASTE_MAX_CHARS = 800
 export const PASTE_MAX_NEWLINES = 2
 
@@ -25,7 +25,7 @@ const newlines = (text: string) => text.match(/\n/g)?.length ?? 0
 
 export const isLargePaste = (text: string) => text.length > PASTE_MAX_CHARS || newlines(text) > PASTE_MAX_NEWLINES
 
-/** Claude Code's label; "+N lines" counts line breaks. */
+/** Nhãn theo kiểu Claude Code; "+N lines" đếm số dấu xuống dòng. */
 export function pasteLabel(id: number, text: string) {
   const n = newlines(text)
   return n === 0 ? `[Pasted text #${id}]` : `[Pasted text #${id} +${n} lines]`
@@ -35,12 +35,12 @@ const labelOf = (id: number, part: PastePart) => (part.kind === "text" ? pasteLa
 
 const PART_LABEL = /\[(Pasted text|Image) #(\d+)(?: \+\d+ lines)?\]/g
 
-/** A draft set aside (Ctrl+S, Ctrl+R) or kept in history (pastes only). */
+/** Một bản nháp được cất tạm (Ctrl+S, Ctrl+R) hoặc giữ trong lịch sử (chỉ các lần dán). */
 export type DraftSnapshot = { text: string; pastes?: Record<string, string>; images?: Record<string, PromptImage>; files?: Record<string, string> }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" })
 
-/** Width in textarea offsets: display cells, where a line break counts as one (opencode). */
+/** Độ rộng tính theo offset của textarea: số ô hiển thị, trong đó dấu xuống dòng tính là một (như opencode). */
 export function offsetWidth(value: string) {
   let width = 0
   for (const part of graphemes.segment(value)) width += part.segment === "\n" ? 1 : Bun.stringWidth(part.segment)
@@ -58,17 +58,17 @@ function offsetIndex(value: string, offset: number) {
   return value.length
 }
 
-/** `value` between two textarea offsets (which are not string indices once text is wide). */
+/** `value` giữa hai offset của textarea (không còn là chỉ số chuỗi khi văn bản có ký tự rộng). */
 export function offsetSlice(value: string, start: number, end = offsetWidth(value)) {
   return value.slice(offsetIndex(value, start), offsetIndex(value, end))
 }
 
-/** What the prompt sends: pills expanded, images attached; `pastes` is for the history file. */
+/** Những gì prompt gửi đi: pill được mở rộng, ảnh được đính kèm; `pastes` dùng cho file lịch sử. */
 export type ExpandedPrompt = { text: string; images: PromptImage[]; pastes: Record<string, string> }
 
 export class PromptParts {
   private parts = new Map<number, PastePart>()
-  /** Span mark id → pill id. */
+  /** Id của span mark → id của pill. */
   private spans = new Map<number, number>()
   private nextId = 1
   private typeId: number | undefined
@@ -77,7 +77,7 @@ export class PromptParts {
   constructor(
     private input: () => TextareaRenderable | undefined,
     private styleId: () => number | undefined,
-    /** File pills have their own colour. */
+    /** Pill file có màu riêng. */
     private fileStyleId: () => number | undefined = styleId,
   ) {}
 
@@ -98,11 +98,11 @@ export class PromptParts {
     this.spans.set(span, id)
   }
 
-  /** Put a pill at the cursor (and a space after it, so typing goes on after it). */
+  /** Đặt một pill tại con trỏ (và một dấu cách sau nó, để gõ tiếp ở sau pill). */
   insert(part: PastePart): string | undefined {
     const input = this.input()
     if (!input) return undefined
-    // Pasting over a highlight replaces it: delete it first, or the cursor moves under us.
+    // Dán đè lên vùng chọn sẽ thay thế nó: xoá nó trước, nếu không con trỏ sẽ bị dời đi ngoài ý muốn.
     if (input.hasSelection()) input.deleteSelection()
     const id = this.nextId++
     const label = labelOf(id, part)
@@ -113,7 +113,7 @@ export class PromptParts {
     return label
   }
 
-  /** Each pill's mark with what it covers now: intact or cut. */
+  /** Mark của mỗi pill cùng phần nó đang phủ: còn nguyên hay bị cắt. */
   private all() {
     const input = this.input()
     if (!input || this.spanTypeId === undefined) return []
@@ -129,26 +129,26 @@ export class PromptParts {
 
   private sweeping = false
   /**
-   * Set by the key handler while an undo or redo key is handled ("undo" / "redo"; `true` counts as
-   * "undo"): the text it brings back is not swept, it is paired with the sweep's own steps instead.
+   * Được key handler đặt trong lúc xử lý phím undo hoặc redo ("undo" / "redo"; `true` tính là
+   * "undo"): văn bản nó mang lại không bị quét, mà được ghép với các bước của chính lần quét.
    */
   undoing: boolean | "undo" | "redo" = false
-  /** Undo steps the last sweep added (one per pill it removed), still to pair with an undo. */
+  /** Các bước undo mà lần quét gần nhất đã thêm (mỗi pill bị xoá một bước), còn chờ ghép với một lần undo. */
   private swept = 0
-  /** Sweep steps an undo took back, still to pair with a redo. */
+  /** Các bước quét mà một lần undo đã lấy lại, còn chờ ghép với một lần redo. */
   private unswept = 0
   /**
-   * The box's text right after the sweep's own edits. Change events can come after the edit that
-   * caused them: one that finds this text is the sweep's echo, not a new edit, and keeps the counts.
+   * Văn bản của box ngay sau các lần sửa của chính lần quét. Sự kiện thay đổi có thể đến sau lần sửa
+   * gây ra nó: sự kiện nào thấy đúng văn bản này là tiếng vọng của lần quét, không phải lần sửa mới, và giữ nguyên các bộ đếm.
    */
   private after: string | undefined
 
   /**
-   * A pill is one thing (#353): an edit that cut part of it (Ctrl+W, Alt+Backspace, a selection
-   * that took half of it) removes the rest too, instead of leaving its label as plain text.
-   * Called after every change of the box. The sweep is its own undo step, so one Ctrl+Z after it
-   * takes back both (the box never shows half a label), and one Ctrl+Y does both again.
-   * Returns how many extra edits it made (pills removed, or steps undone/redone), 0 when none.
+   * Một pill là một khối (#353): lần sửa nào cắt một phần của nó (Ctrl+W, Alt+Backspace, vùng chọn
+   * lấy mất một nửa) cũng xoá luôn phần còn lại, thay vì để nhãn của nó thành văn bản thường.
+   * Được gọi sau mỗi lần box thay đổi. Lần quét là một bước undo riêng, nên một Ctrl+Z sau đó
+   * lấy lại cả hai (box không bao giờ hiện nửa nhãn), và một Ctrl+Y làm lại cả hai.
+   * Trả về số lần sửa thêm đã thực hiện (pill bị xoá, hoặc bước undo/redo), 0 khi không có.
    */
   sweep(): number {
     const input = this.input()
@@ -158,13 +158,13 @@ export class PromptParts {
     this.after = undefined
     this.swept = 0
     this.unswept = 0
-    // A mark with nothing left under it is gone already; one with text left is a cut pill.
+    // Mark không còn gì bên dưới là đã mất rồi; mark còn văn bản là pill bị cắt.
     const cut = this.all().filter((m) => !m.intact && m.end > m.start)
     if (cut.length === 0) return 0
     this.sweeping = true
     try {
-      // Right to left: removing one leaves the offsets of those before it as they were. Only the
-      // text goes: the mark's entry and the pill's content stay, so Ctrl+Z brings the pill back whole.
+      // Từ phải sang trái: xoá một cái không làm đổi offset của các cái đứng trước. Chỉ văn bản
+      // bị xoá: mục của mark và nội dung của pill vẫn còn, nên Ctrl+Z mang pill trở lại nguyên vẹn.
       for (const m of cut.sort((a, b) => b.start - a.start)) {
         input.setSelection(m.start, m.end)
         input.deleteSelection()
@@ -178,8 +178,8 @@ export class PromptParts {
   }
 
   /**
-   * An undo right after a sweep took back one of its steps: take back the rest and the edit that
-   * cut the pill, so the pill is whole again in one key. A redo of that edit does the sweep again.
+   * Một lần undo ngay sau lần quét đã lấy lại một bước của nó: lấy lại nốt các bước còn lại và lần sửa
+   * đã cắt pill, để pill nguyên vẹn lại chỉ với một phím. Redo lần sửa đó sẽ quét lại lần nữa.
    */
   private pair(input: TextareaRenderable, kind: "undo" | "redo"): number {
     const n = kind === "undo" ? this.swept : this.unswept
@@ -202,9 +202,9 @@ export class PromptParts {
   }
 
   /**
-   * What a copy of the box between two offsets holds (#353): each whole pill in it is what it
-   * stands for (the pasted text, the file mention), not its label. An image stays its label: a
-   * terminal clipboard holds text.
+   * Nội dung khi copy box giữa hai offset (#353): mỗi pill nguyên vẹn trong đó là thứ nó
+   * đại diện (văn bản đã dán, mention file), không phải nhãn của nó. Ảnh vẫn là nhãn: clipboard
+   * của terminal chỉ chứa văn bản.
    */
   copyText(start: number, end: number): string {
     const input = this.input()
@@ -218,7 +218,7 @@ export class PromptParts {
     return out + offsetSlice(text, at, end)
   }
 
-  /** Pills still in the prompt and still intact, left to right. */
+  /** Các pill vẫn còn trong prompt và còn nguyên vẹn, từ trái sang phải. */
   private live() {
     const input = this.input()
     if (!input || this.spanTypeId === undefined) return []
@@ -229,18 +229,18 @@ export class PromptParts {
       .flatMap((m) => {
         const part = m.id === undefined ? undefined : this.parts.get(m.id)
         if (!part || m.id === undefined) return []
-        // Partly deleted and not swept yet (sweep() runs on the next change): not a pill any more.
+        // Đã bị xoá một phần và chưa được quét (sweep() chạy ở lần thay đổi tiếp theo): không còn là pill nữa.
         return m.slice === labelOf(m.id, part) ? [{ ...m, id: m.id, part }] : []
       })
       .sort((a, b) => a.start - b.start)
   }
 
-  /** Images still in the prompt (a deleted pill drops its image). */
+  /** Các ảnh vẫn còn trong prompt (pill bị xoá thì ảnh của nó cũng bị bỏ). */
   images(): PromptImage[] {
     return this.live().flatMap((m) => (m.part.kind === "image" ? [{ data: m.part.data, mediaType: m.part.mediaType }] : []))
   }
 
-  /** The prompt as sent: text pills replaced by what was pasted, `[Image #N]` kept next to the image. */
+  /** Prompt như khi gửi: pill văn bản được thay bằng nội dung đã dán, `[Image #N]` giữ cạnh ảnh. */
   expand(): ExpandedPrompt {
     const input = this.input()
     let text = input?.plainText ?? ""
@@ -254,7 +254,7 @@ export class PromptParts {
     return { text, images: this.images(), pastes }
   }
 
-  /** The draft as it reads in the box, with what its pills hold (history keeps only `pastes`). */
+  /** Bản nháp như hiển thị trong box, kèm nội dung các pill của nó (lịch sử chỉ giữ `pastes`). */
   snapshot(): DraftSnapshot {
     const pastes: Record<string, string> = {}
     const images: Record<string, PromptImage> = {}
@@ -267,15 +267,15 @@ export class PromptParts {
     return { text: this.input()?.plainText ?? "", pastes, images, files }
   }
 
-  /** Forget the pills (the text was replaced). Numbers keep counting up, as in Claude Code. */
+  /** Quên các pill (văn bản đã bị thay). Số thứ tự vẫn tiếp tục tăng, như trong Claude Code. */
   reset() {
     this.parts.clear()
     this.spans.clear()
   }
 
   /**
-   * After the box was set to some text (history, stash, search), turn the labels whose
-   * content is known back into pills. Others stay plain text (history keeps no images).
+   * Sau khi box được đặt một văn bản nào đó (lịch sử, stash, tìm kiếm), biến các nhãn đã biết
+   * nội dung trở lại thành pill. Các nhãn khác vẫn là văn bản thường (lịch sử không giữ ảnh).
    */
   restore(saved: Omit<DraftSnapshot, "text"> | undefined) {
     this.reset()
@@ -293,7 +293,7 @@ export class PromptParts {
       this.mark(input, offsetWidth(text.slice(0, match.index)), match[0], id)
       this.nextId = Math.max(this.nextId, id + 1)
     }
-    // File pills are their own text: find each, left to right.
+    // Pill file chính là văn bản của nó: tìm từng cái, từ trái sang phải.
     let from = 0
     for (const [key, mention] of Object.entries(saved.files ?? {}).sort((a, b) => Number(a[0]) - Number(b[0]))) {
       const at = text.indexOf(mention, from)

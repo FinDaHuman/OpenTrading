@@ -1,40 +1,40 @@
 import { setState, state } from "./state"
 
 /**
- * Short-lived messages, after Claude Code's footer notifications:
- * one message shows at a time in the footer, the rest wait by priority, a `key` keeps the
- * same message from piling up, `invalidates` retires messages a newer one makes stale
- * ("MCP reconnected" removes "MCP lost"), and `fold` merges repeats ("3 agents done").
- * Warnings and errors at high priority become toasts in the top-right corner instead
- * (opencode's ui/toast.tsx), up to three at once, each with its own timer.
+ * Thông điệp ngắn hạn, theo kiểu thông báo ở footer của Claude Code:
+ * mỗi lần footer hiện một thông điệp, số còn lại chờ theo độ ưu tiên, `key` ngăn cùng
+ * một thông điệp bị dồn đống, `invalidates` gỡ các thông điệp đã lỗi thời do thông điệp mới hơn
+ * ("MCP reconnected" xoá "MCP lost"), và `fold` gộp các lần lặp ("3 agents done").
+ * Cảnh báo và lỗi ở độ ưu tiên cao thì thay vào đó thành toast ở góc trên bên phải
+ * (như ui/toast.tsx của opencode), tối đa ba cái cùng lúc, mỗi cái có timer riêng.
  *
- * The transcript keeps what the user reads or copies later (command output, paths, turn
- * errors); a notification is for confirming something that just happened.
+ * Transcript giữ những gì người dùng sẽ đọc hoặc copy sau (output lệnh, đường dẫn, lỗi
+ * của lượt); thông báo dùng để xác nhận việc vừa xảy ra.
  */
 
 export type NoticeLevel = "info" | "success" | "warning" | "error"
 export type NoticePriority = "low" | "medium" | "high" | "immediate"
 
 export interface Notice {
-  /** Identity: a second notice with the same key while one waits or shows is dropped (or folded). */
+  /** Định danh: thông báo thứ hai cùng key trong khi một cái đang chờ hoặc đang hiện sẽ bị bỏ (hoặc gộp). */
   key: string
   text: string
   level?: NoticeLevel
-  /** Default "high": a confirmation of what the user just did should not wait behind tips. */
+  /** Mặc định "high": xác nhận việc người dùng vừa làm không nên chờ sau các mẹo. */
   priority?: NoticePriority
-  /** How long it shows, ms; 0 keeps it until {@link dismiss}. Default 5 s (toasts 8 s). */
+  /** Thời gian hiển thị, ms; 0 giữ nó cho tới khi {@link dismiss}. Mặc định 5 s (toast 8 s). */
   timeoutMs?: number
-  /** Keys this notice makes stale: removed from the queue, the toasts and the footer. */
+  /** Các key mà thông báo này làm lỗi thời: bị gỡ khỏi queue, các toast và footer. */
   invalidates?: string[]
-  /** Merge a repeat of the same key into the one waiting or showing. */
+  /** Gộp một lần lặp cùng key vào cái đang chờ hoặc đang hiện. */
   fold?: (current: Notice, incoming: Notice) => Notice
-  /** Show as a toast. Default: warnings and errors at high or immediate priority. */
+  /** Hiện dưới dạng toast. Mặc định: cảnh báo và lỗi ở độ ưu tiên high hoặc immediate. */
   toast?: boolean
-  /** Bold first line of a toast. */
+  /** Dòng đầu in đậm của một toast. */
   title?: string
 }
 
-/** What the footer and the toasts render (plain data, safe in the store). */
+/** Những gì footer và các toast render (dữ liệu thuần, an toàn khi để trong store). */
 export interface ShownNotice {
   key: string
   text: string
@@ -48,10 +48,10 @@ export const MAX_TOASTS = 3
 
 const RANK: Record<NoticePriority, number> = { immediate: 0, high: 1, medium: 2, low: 3 }
 
-/** Glyph in front of a message; never an emoji-prone one (see BANNED in test/clipboard.test.ts). */
+/** Ký tự đứng trước thông điệp; không bao giờ dùng ký tự dễ thành emoji (xem BANNED trong test/clipboard.test.ts). */
 export const LEVEL_GLYPH: Record<NoticeLevel, string> = { info: "", success: "✓ ", warning: "△ ", error: "✘ " }
 
-/** The text with its level glyph, unless the caller already wrote one. */
+/** Văn bản kèm ký tự cấp độ, trừ khi nơi gọi đã tự viết một ký tự. */
 export function noticeText(n: Pick<ShownNotice, "text" | "level">): string {
   const glyph = LEVEL_GLYPH[n.level]
   return glyph && !n.text.startsWith(glyph.trim()) ? glyph + n.text : n.text
@@ -80,7 +80,7 @@ function show(n: Notice | undefined) {
   if (n && ms > 0) timer = unref(setTimeout(next, ms))
 }
 
-/** The waiting notice with the best priority, first come first served within one priority. */
+/** Thông báo đang chờ có độ ưu tiên cao nhất, cùng độ ưu tiên thì đến trước phục vụ trước. */
 function next() {
   if (queue.length === 0) return show(undefined)
   let best = 0
@@ -98,7 +98,7 @@ function removeToast(key: string) {
 function toast(n: Notice) {
   const ms = n.timeoutMs ?? TOAST_TIMEOUT_MS
   const existing = state.toasts.find((t) => t.key === n.key)
-  // A repeat replaces the card in place (with a fresh timer); a new one goes on top.
+  // Lần lặp thay thẻ tại chỗ (với timer mới); thẻ mới thì nằm trên cùng.
   if (existing) setState("toasts", (list) => list.map((t) => (t.key === n.key ? shown(n) : t)))
   else {
     const kept = state.toasts.slice(0, MAX_TOASTS - 1)
@@ -109,7 +109,7 @@ function toast(n: Notice) {
   if (ms > 0) toastTimers.set(n.key, unref(setTimeout(() => removeToast(n.key), ms)))
 }
 
-/** Show a notification (see the module comment for the rules). */
+/** Hiện một thông báo (xem comment của module để biết các quy tắc). */
 export function notify(n: Notice) {
   if (n.invalidates?.length) {
     const stale = new Set(n.invalidates)
@@ -119,7 +119,7 @@ export function notify(n: Notice) {
   }
   if (isToast(n)) return toast(n)
 
-  // A repeat of the message on screen: fold it or replace it, and restart its timer.
+  // Lặp lại thông điệp đang trên màn hình: gộp hoặc thay nó, và khởi động lại timer.
   if (current?.key === n.key) return show(n.fold ? n.fold(current, n) : n)
   const waiting = queue.findIndex((q) => q.key === n.key)
   if (waiting >= 0) {
@@ -128,7 +128,7 @@ export function notify(n: Notice) {
     else return
   }
   if (priority(n) === "immediate") {
-    // Jumps the line; what it interrupts shows again afterwards (unless it was immediate too).
+    // Chen hàng; cái bị ngắt sẽ hiện lại sau đó (trừ khi nó cũng là immediate).
     if (current && priority(current) !== "immediate") queue.unshift(current)
     queue = queue.filter((q) => priority(q) !== "immediate")
     return show(n)
@@ -137,14 +137,14 @@ export function notify(n: Notice) {
   if (!current) next()
 }
 
-/** A one-off footer message (a key hint, "copied"): jumps the queue and is gone after `ms`. */
+/** Thông điệp footer một lần (gợi ý phím, "copied"): chen hàng và biến mất sau `ms`. */
 export function flash(text: string, ms = 2000, level: NoticeLevel = "info") {
   notify({ key: "flash", text, level, priority: "immediate", timeoutMs: ms, toast: false })
 }
 
 /**
- * Feedback on a command the user just ran ("✓ Đã lưu key", "Không có lệnh /x"): in the
- * footer where they are looking, never a toast. Errors and warnings stay longer.
+ * Phản hồi cho lệnh người dùng vừa chạy ("✓ Đã lưu key", "Không có lệnh /x"): ở
+ * footer nơi họ đang nhìn, không bao giờ là toast. Lỗi và cảnh báo ở lâu hơn.
  */
 export function say(text: string, level: NoticeLevel = "info", ms?: number) {
   const timeoutMs = ms ?? (level === "error" || level === "warning" ? 8000 : 4000)
@@ -152,21 +152,21 @@ export function say(text: string, level: NoticeLevel = "info", ms?: number) {
 }
 
 /**
- * Run a save started from a key press and say why it failed (a config file that cannot be
- * read is refused, not overwritten); a rejection left unhandled would end the TUI.
+ * Chạy thao tác lưu khởi phát từ một phím bấm và báo lý do nếu thất bại (file config không
+ * đọc được thì bị từ chối, không bị ghi đè); một rejection không được xử lý sẽ làm TUI kết thúc.
  */
 export function saySaveFailure(work: Promise<unknown>): void {
   work.catch((error) => say(`Không lưu được: ${error instanceof Error ? error.message : String(error)}`, "error"))
 }
 
-/** Remove a notification wherever it is (footer, queue or toast). */
+/** Gỡ một thông báo dù nó ở đâu (footer, queue hay toast). */
 export function dismiss(key: string) {
   queue = queue.filter((q) => q.key !== key)
   removeToast(key)
   if (current?.key === key) next()
 }
 
-/** Tests and /clear: nothing showing, nothing waiting, no timers left. */
+/** Cho test và /clear: không gì đang hiện, không gì đang chờ, không còn timer nào. */
 export function resetNotifications() {
   clearTimeout(timer)
   timer = undefined

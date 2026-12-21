@@ -13,9 +13,9 @@ import { Picker } from "./picker"
 import { AUTO_EXPLAIN } from "./auto-optin"
 
 /**
- * /permissions: the mode, the workspace, and every stored rule — "always allow" answers and
- * the deny/ask rules written in config — with `d` to remove one (Claude Code /permissions,
- * Rules tab). Approvals given "for this session" are not stored and not listed.
+ * /permissions: chế độ, workspace và mọi quy tắc đã lưu — các câu trả lời "luôn cho phép" và
+ * các quy tắc deny/ask ghi trong config — với `d` để xoá một quy tắc (giống /permissions của
+ * Claude Code, tab Rules). Các phê duyệt "cho session này" không được lưu và không được liệt kê.
  */
 
 type Kind = "allow" | "deny" | "ask"
@@ -40,7 +40,7 @@ function rowsOf(config: Config): Row[] {
 
 const keyOf = (r: Row) => `${r.kind}:${r.index}`
 
-/** What a rule covers, in words: the server identity or domain of an "always" answer, a pattern. */
+/** Phạm vi của một quy tắc, diễn đạt bằng lời: định danh server hoặc tên miền của một câu trả lời "luôn", hoặc một mẫu. */
 function coverage(r: Row) {
   const parts: string[] = []
   if (r.pattern) parts.push(`mẫu ${r.pattern}`)
@@ -58,7 +58,7 @@ export function PermissionsDialog(props: { mode: PermissionMode; workspace: Work
   const [open, setOpen] = createSignal<string>()
   const rows = createMemo(() => (config() ? rowsOf(config()!) : []))
   const selected = createMemo(() => rows().find((r) => keyOf(r) === open()))
-  /** ▸▸ auto mode's recent blocks, newest first (a snapshot: the dialog is reopened to refresh). */
+  /** Các lần chặn gần đây của auto mode ▸▸, mới nhất trước (là một snapshot: mở lại dialog để làm mới). */
   const denials: Denial[] = [...(props.auto?.recent ?? [])]
   const denial = createMemo(() => (open()?.startsWith("blocked:") ? denials[Number(open()!.slice("blocked:".length))] : undefined))
 
@@ -69,8 +69,8 @@ export function PermissionsDialog(props: { mode: PermissionMode; workspace: Work
   }
 
   async function remove(row: Row) {
-    // Against the rules as stored when written, and by value: a rule added meanwhile ("Luôn cho
-    // phép" from a subagent) survives, and a shifted index cannot remove the wrong one.
+    // So với các quy tắc như lúc được ghi, và so theo giá trị: một quy tắc được thêm trong lúc đó
+    // ("Luôn cho phép" từ một subagent) vẫn được giữ, và chỉ số bị lệch không thể xoá nhầm quy tắc.
     const same = (r: { tool: string; scope?: string; pattern?: string }) => r.tool === row.tool && r.scope === row.scope && r.pattern === row.pattern
     await saveConfig((current) => {
       const p = { ...current.permissions }
@@ -94,7 +94,7 @@ export function PermissionsDialog(props: { mode: PermissionMode; workspace: Work
     if (evt.name === "escape") return open() ? setOpen(undefined) : closeDialog()
     const row = selected()
     if (row && evt.name === "d") saySaveFailure(remove(row))
-    // ctrl+r, as in /agents: the retry puts the list back at once, and its filter would take a plain r.
+    // ctrl+r, như trong /agents: lần retry đưa danh sách về ngay, và bộ lọc của nó sẽ nuốt phím r thường.
     const d = denial()
     if (d && evt.ctrl && !evt.meta && evt.name === "r") {
       evt.preventDefault()
@@ -150,7 +150,7 @@ export function PermissionsDialog(props: { mode: PermissionMode; workspace: Work
               {truncate(line, 100)}
             </text>
           ))}
-          {/* The explanation the first switch to ▸▸ showed, for when it is on. */}
+          {/* Lời giải thích đã hiện ở lần đầu chuyển sang ▸▸, để xem lại khi chế độ đang bật. */}
           <Show when={(state.permissionMode ?? props.mode) === "auto"}>
             <box marginTop={1} flexDirection="column" flexShrink={0}>
               <For each={AUTO_EXPLAIN}>

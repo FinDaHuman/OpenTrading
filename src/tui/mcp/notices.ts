@@ -3,8 +3,8 @@ import { notify } from "../notify"
 import { truncate } from "../ui/text"
 
 /**
- * Toasts for MCP servers that change state: one that fails says so (with its error), and
- * coming back retires that toast. Servers that stay as they were say nothing.
+ * Toast cho các MCP server đổi state: server bị lỗi sẽ báo (kèm lỗi), và khi
+ * hoạt động lại thì toast đó được gỡ. Server giữ nguyên trạng thái thì không báo gì.
  */
 export function announceMcp(before: readonly Pick<McpServerStatus, "name" | "state">[], after: readonly Pick<McpServerStatus, "name" | "state" | "error">[]) {
   for (const s of after) {

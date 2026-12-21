@@ -13,10 +13,10 @@ import { BADGE, BADGE_LEGEND, toolBadge, toolMark } from "../ui/badges"
 import { Field, ToolDetail } from "../ui/tool-detail"
 
 /**
- * /mcp — modelled on Claude Code's /mcp screen: a full-width pane in
- * place of the prompt, servers grouped by where they are configured, one row per server
- * (`name · ✓ connected`), then a server menu → its tools → one tool's details. Built-in
- * catalog servers sit in their own group and stay off until enabled.
+ * /mcp — dựa theo màn hình /mcp của Claude Code: một pane rộng hết màn hình thay
+ * cho prompt, các server được nhóm theo nơi chúng được cấu hình, mỗi server một dòng
+ * (`name · ✓ connected`), rồi tới menu server → các tool của nó → chi tiết một tool. Các server
+ * catalog có sẵn nằm trong group riêng và tắt cho tới khi được bật.
  */
 
 type Screen =
@@ -99,7 +99,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
   }
   const server = (name: string) => state.mcp.find((s) => s.name === name)
 
-  /** Run one action at a time; resolves true when it succeeded. */
+  /** Chạy mỗi lần một hành động; resolve true khi thành công. */
   async function act(label: string, fn: () => Promise<unknown>): Promise<boolean> {
     if (busy()) return false
     setBusy(label)
@@ -115,7 +115,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
     }
   }
 
-  // ── list ──────────────────────────────────────────────────────────────
+  // ── danh sách ──────────────────────────────────────────────────────────────
   const rows = createMemo<Row[]>(() => {
     const out: Row[] = []
     const project = state.mcp.filter((s) => s.scope === "project")
@@ -162,7 +162,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
     void act(on ? "đang bật…" : "đang tắt…", () => props.mcp.setEnabled(row.name, on))
   }
 
-  // ── server menu ───────────────────────────────────────────────────────
+  // ── menu server ───────────────────────────────────────────────────────
   const [auth, { refetch: refetchAuth }] = createResource(
     () => {
       const s = screen()
@@ -221,25 +221,25 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
       items.push({ label: "Kết nối lại", run: () => act("đang kết nối lại…", () => props.mcp.restart(name)) })
       items.push({ label: "Tắt", run: () => act("đang tắt…", () => props.mcp.setEnabled(name, false)) })
     }
-    // Project servers live in the repo's .mcp.json (shared, often tracked): edit it by hand.
+    // Server của project nằm trong .mcp.json của repo (dùng chung, thường được track): sửa bằng tay.
     if (s.scope === "global") items.push({ label: "Xoá khỏi cấu hình…", danger: true, run: () => go({ kind: "remove", name }) })
     return items
   })
 
-  // ── tools ─────────────────────────────────────────────────────────────
+  // ── danh sách tools ───────────────────────────────────────────────────────
   const tools = createMemo<ToolDef[]>(() => {
     const sc = screen()
-    void state.mcp // re-read when tool lists change
+    void state.mcp // đọc lại khi danh sách tool thay đổi
     return sc.kind === "tools" || sc.kind === "tool" ? props.mcp.toolsOf(sc.name) : []
   })
 
   const toolRows = () => Math.max(4, Math.min(14, dims().height - 14))
   const toolStart = () => Math.max(0, Math.min(index() - Math.floor(toolRows() / 2), tools().length - toolRows()))
   const shortName = (t: ToolDef) => (t.displayName ?? t.name).split(" · ").pop()!
-  /** Names padded to one column so the [label] column lines up. */
+  /** Tên được đệm thành một cột để cột [label] thẳng hàng. */
   const toolNameWidth = createMemo(() => Math.min(Math.max(8, ...tools().map((t) => cells(shortName(t)))), Math.floor(dims().width * 0.45)))
 
-  // ── keys ──────────────────────────────────────────────────────────────
+  // ── phím ──────────────────────────────────────────────────────────────
   const count = () => {
     const sc = screen()
     if (sc.kind === "list") return selectable().length
@@ -253,7 +253,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
     const sc = screen()
     if (sc.kind === "list") return closeDialog()
     if (sc.kind === "auth") {
-      // Cancel a login in flight (its handler returns to the server screen); otherwise just go back.
+      // Huỷ lần đăng nhập đang diễn ra (handler của nó quay về màn hình server); nếu không thì chỉ quay lại.
       if (login) login.abort()
       else go({ kind: "server", name: sc.name })
       return
@@ -263,7 +263,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
       return go({ kind: "tools", name: sc.name }, Math.max(0, i))
     }
     if (sc.kind === "tools" || sc.kind === "remove") return go({ kind: "server", name: sc.name })
-    // Back to the list, keeping the server highlighted.
+    // Quay về danh sách, giữ server đang được tô sáng.
     const name = sc.kind === "server" ? sc.name : sc.kind === "catalog" ? sc.id : undefined
     const at = selectable().findIndex((r) => (r.kind === "server" && r.name === name) || (r.kind === "catalog" && r.id === name))
     go({ kind: "list" }, Math.max(0, at))
@@ -301,7 +301,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
       if (evt.name === "c" && sc.url) setCopied(renderer.copyToClipboardOSC52(sc.url))
       return
     }
-    if (typing) return // inputs own the keys; enter submits through onSubmit
+    if (typing) return // ô nhập nắm quyền các phím; enter gửi qua onSubmit
     const n = count()
     if (evt.name === "up" && n > 0) setIndex((i) => (i + n - 1) % n)
     else if (evt.name === "down" && n > 0) setIndex((i) => (i + 1) % n)
@@ -320,7 +320,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
   })
   onCleanup(() => login?.abort())
 
-  // ── catalog / custom submit ───────────────────────────────────────────
+  // ── gửi catalog / tuỳ chỉnh ───────────────────────────────────────────
   function enableCatalog(id: string) {
     const entry = MCP_CATALOG.find((e) => e.id === id)!
     const missing = missingRequirement(entry)
@@ -333,7 +333,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
         say(`Đã bật MCP server "${entry.name}".`, "success")
       })
       if (!ok) return
-      // Log in only after the enable action finished: one action at a time.
+      // Chỉ đăng nhập sau khi hành động bật đã xong: mỗi lần một hành động.
       if (entry.auth === "oauth" && server(entry.id)?.state === "needs-auth") startLogin(entry.id)
       else go({ kind: "server", name: entry.id })
     })()
@@ -358,7 +358,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
     })
   }
 
-  // ── view ──────────────────────────────────────────────────────────────
+  // ── hiển thị ──────────────────────────────────────────────────────────────
   const footer = () => {
     const sc = screen()
     switch (sc.kind) {
@@ -380,8 +380,8 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
   }
 
   /**
-   * Cut a long error to what fits the pane: the server screen's other rows are fixed, so a
-   * page-long error (an HTML 502 body, a stderr dump) must give way, never push them over.
+   * Cắt lỗi dài cho vừa pane: các dòng khác của màn hình server là cố định, nên một
+   * lỗi dài cả trang (body HTML 502, một đống stderr) phải nhường chỗ, không bao giờ đẩy chúng đi.
    */
   const clampError = (text: string, reserved: number) => {
     const cols = Math.max(20, dims().width - 8)
@@ -390,8 +390,8 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
   }
 
   /**
-   * Prompts packed into the lines the pane can spare (the menu must stay on screen), with
-   * "… +N" for the rest; the full list is in the / menu.
+   * Các prompt được xếp vào số dòng pane còn dư (menu phải ở lại trên màn hình), với
+   * "… +N" cho phần còn lại; danh sách đầy đủ nằm trong menu /.
    */
   const promptLines = (s: McpServerStatus) => {
     const cols = Math.max(20, dims().width - 22)
@@ -408,7 +408,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
     if (lines.length > budget) {
       const last = kept[kept.length - 1]!
       let shown = kept.flat().length
-      // Make room for "… +N" at the end of the last line.
+      // Chừa chỗ cho "… +N" ở cuối dòng cuối cùng.
       while (last.length > 1 && !fits([...last, `… +${names.length - shown}`])) {
         last.pop()
         shown--
@@ -522,7 +522,7 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
                 </Show>
               </box>
               <Show when={s().error && s().state !== "connecting"}>
-                {/* The one elastic row: it clips instead of overlapping the fields and menu. */}
+                {/* Dòng co giãn duy nhất: nó bị cắt thay vì đè lên các trường và menu. */}
                 <text fg={color.giam} marginTop={1} wrapMode="char" overflow="hidden">
                   {clampError(`Lỗi: ${cleanErrorText(s().error!)}`, 16 + serverMenu().length)}
                 </text>
@@ -715,8 +715,8 @@ export function McpPanel(props: { mcp: McpManager; cwd: string }) {
 }
 
 /**
- * Token entry that never shows the token: only `••••  N ký tự`, like /connect — users send
- * screenshots, and a pasted PAT must not be in them.
+ * Ô nhập token không bao giờ hiện token: chỉ `••••  N ký tự`, giống /connect — người dùng hay gửi
+ * ảnh chụp màn hình, và PAT đã dán không được xuất hiện trong đó.
  */
 function SecretField(props: { label: string; onChange: (v: string) => void; onSubmit: () => void }) {
   const [value, setValue] = createSignal("")
@@ -742,7 +742,7 @@ function SecretField(props: { label: string; onChange: (v: string) => void; onSu
   )
 }
 
-/** Without an input on screen, enter would otherwise be swallowed: a tiny keyboard hook. */
+/** Khi không có ô nhập trên màn hình, phím enter sẽ bị nuốt mất: một keyboard hook nhỏ. */
 function EnterToConfirm(props: { label: string; onEnter: () => void }) {
   useKeys((evt) => {
     if (evt.eventType !== "release" && evt.name === "return") props.onEnter()

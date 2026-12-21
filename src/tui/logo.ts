@@ -1,6 +1,6 @@
 /**
- * OpenTrading wordmark: rounded quadrant-block letters, 3 rows tall.
- * "Open" renders in the text colour, "Trading" in the brand green.
+ * Wordmark OpenTrading: chữ dựng bằng khối góc phần tư bo tròn, cao 3 dòng.
+ * "Open" được render bằng màu chữ, "Trading" bằng màu xanh lá của thương hiệu.
  */
 const GLYPHS: Record<string, [string, string, string]> = {
   O: ["▟▀▀▙", "█  █", "▜▄▄▛"],

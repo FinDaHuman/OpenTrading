@@ -22,8 +22,8 @@ function line(a: SubagentView) {
 }
 
 /**
- * Subagents of this session that are no longer in memory (a resumed session): their
- * .meta.json files next to the session.
+ * Các subagent của session này không còn trong bộ nhớ (session được resume): các file
+ * .meta.json của chúng nằm cạnh session.
  */
 async function storedAgents(): Promise<SubagentView[]> {
   const dir = sidechainDir(currentSession().dir)
@@ -56,17 +56,17 @@ async function storedAgents(): Promise<SubagentView[]> {
 }
 
 /**
- * /tasks (Claude Code's /tasks): this session's subagents, running first. Enter shows one
- * (brief, calls, result); x stops a running one, as stop_agent would.
+ * /tasks (như /tasks của Claude Code): các subagent của session này, cái đang chạy đứng trước. Enter
+ * xem một cái (brief, các lần gọi, kết quả); x dừng một cái đang chạy, như stop_agent.
  */
 export function TasksDialog(props: { runtime: Runtime }) {
-  // Enter on a row of the subagent panel opens that agent directly.
+  // Enter trên một dòng của panel subagent mở thẳng agent đó.
   const [open, setOpen] = createSignal<string | undefined>(state.tasksFocus)
   setState("tasksFocus", undefined)
   const [highlighted, setHighlighted] = createSignal<string>()
   const [stored] = createResource(storedAgents)
   const agents = createMemo(() =>
-    // Desk agents live in /desk, one run at a time.
+    // Các agent của desk nằm trong /desk, mỗi lần một lượt chạy.
     [...Object.values(state.agents).filter((a) => !a.deskRunId), ...(stored() ?? []).filter((s) => !state.agents[s.id])].sort(
       (a, b) => Number(active(b)) - Number(active(a)) || b.createdAt - a.createdAt,
     ),

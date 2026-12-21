@@ -16,10 +16,10 @@ function when(iso: string) {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-/** Pick a stored session and continue it. Sessions of this folder first; tab shows every folder. */
+/** Chọn một session đã lưu và tiếp tục nó. Session của thư mục này đứng trước; tab hiện mọi thư mục. */
 export function SessionsDialog(props: { runtime: Runtime }) {
   const [everywhere, setEverywhere] = createSignal(false)
-  // A string source: createResource never fetches for a falsy one (false = this folder).
+  // Nguồn là chuỗi: createResource không bao giờ fetch với nguồn falsy (false = thư mục này).
   const [sessions] = createResource(
     () => (everywhere() ? "all" : "here"),
     (scope) => listSessions(scope === "all" ? {} : { cwd: process.cwd() }),

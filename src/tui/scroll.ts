@@ -1,13 +1,13 @@
 import { MacOSScrollAccel, type ScrollAcceleration, type ScrollBoxRenderable } from "@opentui/core"
 
 /**
- * Transcript scrolling. OpenTUI's default is one row per wheel notch; opencode defaults to 3
- * (`scroll_speed`), the user picked 5. `scrollAcceleration` swaps in OpenTUI's macOS-style
- * curve (1 row per slow notch, up to 6× while the wheel spins fast), as opencode's option does.
+ * Cuộn transcript. Mặc định của OpenTUI là một dòng mỗi nấc con lăn; opencode mặc định là 3
+ * (`scroll_speed`), người dùng chọn 5. `scrollAcceleration` thay bằng đường cong kiểu macOS của OpenTUI
+ * (1 dòng mỗi nấc khi lăn chậm, tới 6× khi con lăn quay nhanh), giống tuỳ chọn của opencode.
  */
 
 export const DEFAULT_SCROLL_SPEED = 5
-/** /config cycles through these, then acceleration, then back. */
+/** /config xoay vòng qua các giá trị này, rồi tới chế độ tăng tốc, rồi quay lại. */
 export const SCROLL_SPEEDS = [3, 5, 8] as const
 
 export interface ScrollSetting {
@@ -23,7 +23,7 @@ export function scrollSetting(ui: { scrollSpeed?: number; scrollAcceleration?: b
   }
 }
 
-/** The next /config choice after `s`: 3 → 5 → 8 → accelerated → 3. */
+/** Lựa chọn /config kế tiếp sau `s`: 3 → 5 → 8 → tăng tốc → 3. */
 export function nextScrollSetting(s: ScrollSetting): ScrollSetting {
   if (s.accelerate) return { speed: SCROLL_SPEEDS[0], accelerate: false }
   const next = SCROLL_SPEEDS.find((n) => n > s.speed)
@@ -41,14 +41,14 @@ export function describeScroll(s: ScrollSetting) {
 
 let transcript: ScrollBoxRenderable | undefined
 
-/** The transcript registers its scrollbox here so the app's keys can move it. */
+/** Transcript đăng ký scrollbox của nó ở đây để các phím của app có thể di chuyển nó. */
 export function attachTranscript(box: ScrollBoxRenderable | undefined) {
   transcript = box
 }
 
 export type ScrollMove = "page-up" | "page-down" | "top" | "bottom"
 
-/** PageUp/PageDown move half a screen (opencode); top and bottom jump. False: no transcript. */
+/** PageUp/PageDown di chuyển nửa màn hình (như opencode); top và bottom thì nhảy hẳn. False: không có transcript. */
 export function scrollTranscript(move: ScrollMove): boolean {
   const box = transcript
   if (!box || box.isDestroyed) return false
@@ -56,7 +56,7 @@ export function scrollTranscript(move: ScrollMove): boolean {
   if (move === "page-up") box.scrollBy(-half)
   else if (move === "page-down") box.scrollBy(half)
   else if (move === "top") box.scrollTo(0)
-  // At the bottom the box sticks to it again: new text keeps it there.
+  // Khi ở đáy, box lại bám vào đáy: văn bản mới giữ nó ở đó.
   else box.scrollTo(box.scrollHeight)
   return true
 }

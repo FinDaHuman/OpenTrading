@@ -5,12 +5,12 @@ import type { Scratchpad } from "../core/fs/scratch"
 import type { Runtime } from "../core/runtime"
 
 /**
- * The scratchpad in the TUI (core/fs/scratch.ts): the folder each turn, the size warning
- * under an answer, old sessions pruned at startup, and /scratch.
+ * Scratchpad trong TUI (core/fs/scratch.ts): thư mục mỗi lượt, cảnh báo dung lượng
+ * dưới câu trả lời, dọn các session cũ lúc khởi động, và lệnh /scratch.
  */
 
 const MB = 1024 * 1024
-/** At the end of a turn, wait this long for a walk still running (a short turn ends first). */
+/** Cuối mỗi lượt, chờ chừng này cho lần duyệt thư mục còn đang chạy (lượt ngắn sẽ kết thúc trước). */
 const SETTLE_MS = 150
 let monitor: { pad: Scratchpad; watch: ScratchMonitor } | undefined
 
@@ -21,7 +21,7 @@ function watchFor(pad: Scratchpad) {
   return monitor.watch
 }
 
-/** A turn starts: make the session's folder, and now and then measure the project's folders. */
+/** Một lượt bắt đầu: tạo thư mục của session, và thỉnh thoảng đo các thư mục của project. */
 export async function scratchTurnStart(runtime: Runtime) {
   const pad = runtime.workspace.scratch
   if (!pad) return
@@ -29,7 +29,7 @@ export async function scratchTurnStart(runtime: Runtime) {
   watchFor(pad).start()
 }
 
-/** The size warning for the end of this turn, when a walk finished and crossed a step. */
+/** Cảnh báo dung lượng cho cuối lượt này, khi một lần duyệt đã xong và vượt qua một ngưỡng. */
 export async function scratchTurnWarning(runtime: Runtime): Promise<string | undefined> {
   const pad = runtime.workspace.scratch
   if (!pad) return undefined
@@ -40,7 +40,7 @@ export async function scratchTurnWarning(runtime: Runtime): Promise<string | und
   return watch.takeWarning()
 }
 
-/** At startup: delete session folders (every project) untouched for `keepDays`, never this session's. */
+/** Lúc khởi động: xoá các thư mục session (mọi project) không đụng tới trong `keepDays`, không bao giờ xoá của session này. */
 export async function pruneOldScratch(runtime: Runtime) {
   const pad = runtime.workspace.scratch
   if (!pad?.usable) return
@@ -49,7 +49,7 @@ export async function pruneOldScratch(runtime: Runtime) {
   if (days > 0) await pruneScratch(pad.base, days, { skip: mine ? [path.dirname(mine)] : [] }).catch(() => 0)
 }
 
-/** `/scratch` shows the folders; `/scratch clear [all]` deletes the other sessions' (and this one's). */
+/** `/scratch` hiện các thư mục; `/scratch clear [all]` xoá thư mục của các session khác (và của session này). */
 export async function scratchCommand(runtime: Runtime, args: string): Promise<{ text: string; level: "info" | "error" }> {
   const pad = runtime.workspace.scratch
   if (!pad?.usable) return { text: "Thư mục tạm của phiên đang tắt (/config → Thư mục tạm của phiên).", level: "info" }

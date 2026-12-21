@@ -9,30 +9,30 @@ import { pad, rank, truncate, width as cells } from "../ui/text"
 export interface PickerItem<T> {
   label: string
   hint?: string
-  /** One-cell glyph before the label (◇ ◆ ● …). */
+  /** Ký tự rộng một ô đứng trước nhãn (◇ ◆ ● …). */
   mark?: string
   markColor?: string
-  /** Fixed column after the description (e.g. a "[ghi]" label), padded so it lines up. */
+  /** Cột cố định sau phần mô tả (vd. nhãn "[ghi]"), được đệm cho thẳng hàng. */
   right?: string
   rightColor?: string
-  /** Items with the same group are shown under one heading (in the order given). */
+  /** Các mục cùng group được hiển thị dưới một tiêu đề (theo thứ tự đã cho). */
   group?: string
-  /** A shortcut row (favourites, recent): hidden while filtering, its item is listed anyway. */
+  /** Một dòng lối tắt (yêu thích, gần đây): ẩn khi đang lọc, vì mục của nó vẫn được liệt kê ở chỗ khác. */
   shortcut?: boolean
   value: T
 }
 
-/** Rows a list may use: a short terminal must still show the prompt and the panel frame. */
+/** Số dòng một danh sách được dùng: terminal thấp vẫn phải hiện được prompt và khung panel. */
 export function listRows(terminalHeight: number, wanted = 12) {
   return Math.max(4, Math.min(wanted, terminalHeight - 14))
 }
 
 /**
- * Filterable list. Every row is exactly one line — the lesson from opencode's
- * dialog-select: fixed cells never shrink, the label is padded to a shared column, and the
- * description is cut with "…" to the room that is left, so nothing wraps mid-word and
- * the columns stay straight. Type to filter (accent-insensitive), ↑↓ (wrapping) /
- * pgup / pgdn to move, enter to pick.
+ * Danh sách có thể lọc. Mỗi dòng đúng một line — bài học từ dialog-select của
+ * opencode: các ô cố định không bao giờ co lại, nhãn được đệm tới một cột chung, và phần
+ * mô tả bị cắt bằng "…" cho vừa chỗ còn lại, nên không có gì xuống dòng giữa chừng và
+ * các cột luôn thẳng. Gõ để lọc (không phân biệt dấu), ↑↓ (quay vòng) /
+ * pgup / pgdn để di chuyển, enter để chọn.
  */
 export function Picker<T>(props: {
   items: PickerItem<T>[]
@@ -40,17 +40,17 @@ export function Picker<T>(props: {
   placeholder?: string
   rows?: number
   initialFilter?: string
-  /** Called with the filter text as the user types (to give it back as initialFilter later). */
+  /** Được gọi với chuỗi lọc khi người dùng gõ (để sau này truyền lại làm initialFilter). */
   onFilter?: (text: string) => void
-  /** itemKey of the row highlighted at first (else the first row). */
+  /** itemKey của dòng được tô sáng lúc đầu (nếu không thì dòng đầu tiên). */
   initialKey?: string
-  /** Called when the highlighted item changes (for previews). */
+  /** Được gọi khi mục đang tô sáng thay đổi (dùng cho xem trước). */
   onHighlight?: (value: T | undefined) => void
-  /** Row identity: the highlight stays on the same row when the list changes (ctrl+f…). */
+  /** Định danh dòng: vệt tô sáng ở lại đúng dòng đó khi danh sách thay đổi (ctrl+f…). */
   itemKey?: (item: PickerItem<T>) => string
-  /** Extra keys; return true when handled. Runs before the picker's own. */
+  /** Phím bổ sung; trả về true khi đã xử lý. Chạy trước các phím riêng của picker. */
   onKey?: (evt: KeyEvent, highlighted: T | undefined) => boolean | void
-  /** ←/→ jump to the previous/next group while the filter is empty. */
+  /** ←/→ nhảy tới group trước/sau khi bộ lọc đang trống. */
   groupJump?: boolean
 }) {
   const dims = useTerminalDimensions()
@@ -70,12 +70,12 @@ export function Picker<T>(props: {
     const at = visible().findIndex((i) => props.itemKey!(i) === props.initialKey)
     if (at >= 0) setIndex(at)
   }
-  // Keep the highlight on the same row when the items change under it (a favourite toggled).
+  // Giữ vệt tô sáng ở đúng dòng khi danh sách mục thay đổi bên dưới (vd. bật/tắt một mục yêu thích).
   let highlightedKey: string | undefined
   let seenFilter = filter()
   createEffect(
     on(visible, (list) => {
-      // Typing moves to the best match (onInput); only a change of the items keeps the row.
+      // Gõ phím sẽ nhảy tới mục khớp nhất (onInput); chỉ khi danh sách mục thay đổi mới giữ nguyên dòng.
       if (filter() !== seenFilter) return void (seenFilter = filter())
       if (!props.itemKey || highlightedKey === undefined) return
       const at = list.findIndex((i) => props.itemKey!(i) === highlightedKey)
@@ -86,7 +86,7 @@ export function Picker<T>(props: {
     const item = visible()[index()]
     highlightedKey = item && props.itemKey ? props.itemKey(item) : undefined
   })
-  /** Index of the first item of each group, in order (only while not filtering). */
+  /** Chỉ số của mục đầu tiên trong mỗi group, theo thứ tự (chỉ khi không lọc). */
   const groupStarts = () => {
     const starts: number[] = []
     visible().forEach((item, i) => {
@@ -97,7 +97,7 @@ export function Picker<T>(props: {
   const clamp = (i: number) => Math.max(0, Math.min(visible().length - 1, i))
   const wrap = (i: number) => (visible().length === 0 ? 0 : (i + visible().length) % visible().length)
 
-  /** Display lines: group headings (only while not filtering) and items. */
+  /** Các dòng hiển thị: tiêu đề group (chỉ khi không lọc) và các mục. */
   const lines = createMemo(() => {
     const out: ({ heading: string } | { item: PickerItem<T>; at: number })[] = []
     let group: string | undefined
@@ -117,7 +117,7 @@ export function Picker<T>(props: {
     return all.slice(start, start + rows())
   })
 
-  // Column math: pane = terminal width − 4 (padding); row = gutter 2 + mark 2 + label + gap 2 + hint + right.
+  // Tính cột: pane = độ rộng terminal − 4 (padding); dòng = lề 2 + dấu 2 + nhãn + khoảng cách 2 + gợi ý + cột phải.
   const inner = () => Math.max(20, dims().width - 4)
   const labelWidth = createMemo(() => {
     const longest = Math.max(0, ...props.items.map((i) => cells(i.label)))

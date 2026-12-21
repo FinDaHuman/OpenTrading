@@ -13,8 +13,8 @@ const ACTIVATION: Record<string, string> = {
 }
 
 /**
- * /skill <name>: pin a skill for the whole session ("sticky"): its instructions ride along
- * with every request until switched off. Always-on skills are already in every request.
+ * /skill <name>: ghim một skill cho cả session ("sticky"): hướng dẫn của nó đi kèm
+ * mọi request cho tới khi tắt. Các skill luôn bật vốn đã có trong mọi request.
  */
 export function toggleSkill(name: string) {
   const skill = state.skills.find((s) => s.name === name)

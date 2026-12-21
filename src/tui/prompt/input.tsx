@@ -3,9 +3,9 @@ import { useRenderer, useTerminalDimensions } from "@opentui/solid"
 import { color, promptStyle } from "../theme"
 
 /**
- * Enter sends; Shift+Enter, Ctrl+J and Alt/Meta+Enter add a line (opencode, Claude Code).
- * OpenTUI's textarea defaults are the other way round (Enter = newline). Ctrl+Z / Ctrl+Y
- * undo and redo next to the built-in Ctrl+- / Ctrl+. (opencode adds Ctrl+Z on Windows).
+ * Enter để gửi; Shift+Enter, Ctrl+J và Alt/Meta+Enter thêm một dòng (như opencode, Claude Code).
+ * Mặc định của textarea OpenTUI thì ngược lại (Enter = xuống dòng). Ctrl+Z / Ctrl+Y
+ * để undo và redo, bên cạnh Ctrl+- / Ctrl+. có sẵn (opencode thêm Ctrl+Z trên Windows).
  */
 export const PROMPT_KEYS: KeyBinding[] = [
   { name: "return", action: "submit" },
@@ -14,33 +14,33 @@ export const PROMPT_KEYS: KeyBinding[] = [
   { name: "return", meta: true, action: "newline" },
   { name: "kpenter", meta: true, action: "newline" },
   { name: "linefeed", action: "newline" },
-  // With the kitty keyboard protocol Ctrl+J arrives as ctrl+j, not as a linefeed byte.
+  // Với giao thức bàn phím kitty, Ctrl+J tới dưới dạng ctrl+j, không phải byte linefeed.
   { name: "j", ctrl: true, action: "newline" },
   { name: "z", ctrl: true, action: "undo" },
   { name: "y", ctrl: true, action: "redo" },
 ]
 
-/** Undo and redo in the prompt: PROMPT_KEYS plus OpenTUI's own (Ctrl+- / Ctrl+. / Cmd+Z). */
+/** Undo và redo trong prompt: PROMPT_KEYS cộng với phím riêng của OpenTUI (Ctrl+- / Ctrl+. / Cmd+Z). */
 export const isUndoKey = (evt: { name?: string; ctrl?: boolean; super?: boolean }) =>
   (!!evt.ctrl && (evt.name === "z" || evt.name === "y" || evt.name === "-" || evt.name === ".")) || (!!evt.super && evt.name === "z")
 
-/** Which of the two an undo/redo key is (for pairing a pill's sweep with the edit that cut it). */
+/** Phím undo/redo là cái nào trong hai (để ghép lần quét pill với lần sửa đã cắt nó). */
 export const undoKeyKind = (evt: { name?: string; ctrl?: boolean; super?: boolean; shift?: boolean }): "undo" | "redo" | undefined =>
   !isUndoKey(evt) ? undefined : evt.name === "y" || evt.name === "." || (!!evt.super && !!evt.shift) ? "redo" : "undo"
 
-/** A thin blinking bar, like a document editor, instead of the terminal's block. */
+/** Một thanh mảnh nhấp nháy, giống trình soạn thảo văn bản, thay cho con trỏ khối của terminal. */
 export const PROMPT_CURSOR = { style: "line", blinking: true } as const
 
-/** Pasted text as the prompt keeps it: no escape sequences, "\n" line ends, tabs as 4 spaces. */
+/** Văn bản dán ở dạng prompt giữ: không có escape sequence, kết thúc dòng là "\n", tab thành 4 dấu cách. */
 export const normalizePaste = (text: string) =>
   stripAnsiSequences(text).replace(/\r\n?/g, "\n").replaceAll("\t", "    ")
 
-/** Tallest the prompt grows before it scrolls (opencode: max(6, a third of the screen)). */
+/** Chiều cao tối đa của prompt trước khi phải cuộn (opencode: max(6, một phần ba màn hình)). */
 export const promptMaxHeight = (rows: number) => Math.max(6, Math.floor(rows / 3))
 
 /**
- * The message box: wraps long text onto new lines and grows with it, up to a third of the
- * screen. Hidden — never unmounted — while a dialog or prompt covers it, so the draft survives.
+ * Ô nhập tin nhắn: tự xuống dòng với văn bản dài và cao dần theo, tối đa một phần ba
+ * màn hình. Bị ẩn — không bao giờ unmount — khi dialog hoặc prompt che nó, để bản nháp được giữ.
  */
 export function PromptInput(props: {
   ref: (input: TextareaRenderable) => void
@@ -49,10 +49,10 @@ export function PromptInput(props: {
   busy: boolean
   placeholder: string
   onChange: (text: string) => void
-  /** The cursor moved (typing, arrows, a click): the `@` list follows the word under it. */
+  /** Con trỏ di chuyển (gõ phím, phím mũi tên, cú bấm): danh sách `@` đi theo từ dưới con trỏ. */
   onCursor?: (offset: number) => void
   onSubmit: () => void
-  /** Pasted text, already normalised; the caller decides between text, pill and image. */
+  /** Văn bản dán, đã được chuẩn hoá; nơi gọi quyết định giữa văn bản, pill và ảnh. */
   onPaste: (text: string) => void
 }) {
   const dims = useTerminalDimensions()
@@ -70,7 +70,7 @@ export function PromptInput(props: {
       flexShrink={0}
       paddingLeft={1}
     >
-      {/* Not selectable: a drag starting on "›" must still count as a selection inside the prompt. */}
+      {/* Không chọn được: một lần kéo bắt đầu trên "›" vẫn phải tính là vùng chọn bên trong prompt. */}
       <text fg={props.busy ? color.tham : color.tang} flexShrink={0} selectable={false}>
         {"› "}
       </text>
@@ -78,7 +78,7 @@ export function PromptInput(props: {
         ref={(r: TextareaRenderable) => {
           input = r
           props.ref(r)
-          // opencode sets these once more after mount: the constructor default (block) can win.
+          // opencode đặt lại các giá trị này một lần nữa sau khi mount: mặc định của constructor (block) có thể thắng.
           setTimeout(() => {
             if (!input || input.isDestroyed) return
             input.cursorStyle = PROMPT_CURSOR
@@ -99,14 +99,14 @@ export function PromptInput(props: {
         cursorColor={color.tx}
         cursorStyle={PROMPT_CURSOR}
         keyBindings={PROMPT_KEYS}
-        // Styles the paste/image pills (extmark.paste).
+        // Style cho các pill dán/ảnh (extmark.paste).
         syntaxStyle={promptStyle(renderer.nativeScene)}
-        // The Solid typing says string, the core passes {}: read the text from the renderable.
+        // Kiểu của Solid nói là string, còn core truyền {}: đọc văn bản từ renderable.
         onContentChange={() => props.onChange(input?.plainText ?? "")}
         onCursorChange={() => props.onCursor?.(input?.cursorOffset ?? 0)}
         onSubmit={() => props.onSubmit()}
         onPaste={(event: PasteEvent) => {
-          // ConPTY (Windows Terminal) can paste CR-only line ends; tabs become spaces (Claude Code).
+          // ConPTY (Windows Terminal) có thể dán kết thúc dòng chỉ có CR; tab thành dấu cách (như Claude Code).
           event.preventDefault()
           props.onPaste(normalizePaste(decodePasteBytes(event.bytes)))
         }}

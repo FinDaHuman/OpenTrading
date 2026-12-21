@@ -10,11 +10,11 @@ import { color } from "./theme"
 import { width as cells } from "./ui/text"
 
 /**
- * The line under the prompt, after Claude Code's prompt footer: the permission mode
- * (with "(shift+tab đổi)" while there is room), what runs in the background, a key hint on
- * the left; notifications and exit prompts on the right. A notice too long for what is left
- * gets its own wrapped row under the line: a message cut off is worse than none. With nothing else to say,
- * the right side warns once the provider's prompt cache has likely expired (cache-usage.ts).
+ * Dòng bên dưới prompt, theo kiểu footer prompt của Claude Code: chế độ quyền
+ * (kèm "(shift+tab đổi)" khi còn chỗ), những gì đang chạy nền, một gợi ý phím ở
+ * bên trái; thông báo và lời nhắc thoát ở bên phải. Một thông báo quá dài so với chỗ còn lại
+ * có dòng riêng tự xuống dòng bên dưới: một thông điệp bị cắt còn tệ hơn không có. Khi không có gì khác để nói,
+ * bên phải cảnh báo một lần khi prompt cache của provider có lẽ đã hết hạn (cache-usage.ts).
  *
  *   ▸ sửa có hỏi (shift+tab đổi) · esc dừng                         ✓ Đã copy 42 ký tự
  */
@@ -23,7 +23,7 @@ export const NOTICE_COLOR: Record<NoticeLevel, string> = { info: color.tx2, succ
 
 export const MODE_COLOR = { "read-only": color.tx3, ask: color.tham, auto: color.tang, bypass: color.giam } as const
 
-// Desk agents count as their run, not one by one.
+// Các agent của desk được tính theo lượt chạy, không đếm từng cái.
 const running = () => Object.values(state.agents).filter((a) => !a.deskRunId && (a.status === "running" || a.status === "queued"))
 const deskLive = () => Object.values(state.deskRuns).filter((r) => r.status === "running" || r.status === "paused")
 
@@ -31,7 +31,7 @@ const time = (ms: number) => new Date(ms).toLocaleTimeString("vi-VN", { timeZone
 
 export function ModeLine(props: { hint?: string }) {
   const dims = useTerminalDimensions()
-  // The cache note counts idle minutes: a slow clock is enough.
+  // Ghi chú về cache đếm số phút rảnh: một đồng hồ chậm là đủ.
   const [now, setNow] = createSignal(Date.now())
   const tick = setInterval(() => setNow(Date.now()), 30_000)
   onCleanup(() => clearInterval(tick))
@@ -52,7 +52,7 @@ export function ModeLine(props: { hint?: string }) {
     return `${MODE_LABEL[state.permissionMode]}${paused}`
   }
   const modeColor = () => (state.yoloWarning ? color.giam : state.autoOptIn ? color.tham : MODE_COLOR[state.permissionMode])
-  /** Subagents at work (Claude Code's tasks pill): "2 subagent · 1 nền · ↓ quản lý". */
+  /** Các subagent đang làm việc (giống pill tasks của Claude Code): "2 subagent · 1 nền · ↓ quản lý". */
   const pills = () => {
     const list = running()
     const runs = deskLive()
@@ -66,7 +66,7 @@ export function ModeLine(props: { hint?: string }) {
     if ((list.length > 0 || runs.length > 0) && state.panelFocus === undefined) out[out.length - 1] += " · ↓ quản lý"
     return out
   }
-  /** Claude Code drops the cycle hint once the line has more than the mode on it. */
+  /** Claude Code bỏ gợi ý chuyển vòng khi dòng có nhiều thứ hơn chỉ chế độ. */
   const cycleHint = () => (pills().length === 0 && !state.autoOptIn && !state.yoloWarning ? " (shift+tab đổi)" : "")
   const left = () => [...pills(), ...(props.hint ? [props.hint] : [])].map((p) => ` · ${p}`).join("")
 
@@ -78,7 +78,7 @@ export function ModeLine(props: { hint?: string }) {
     const note = expiry()
     return note ? { text: note, fg: color.tham } : undefined
   }
-  /** Columns left of the line (3 + 2 of padding, 2 between the sides). */
+  /** Số cột còn lại của dòng (3 + 2 padding, 2 giữa hai bên). */
   const free = () => dims().width - 7 - cells(mode() + cycleHint() + left())
   const own = () => {
     const r = right()

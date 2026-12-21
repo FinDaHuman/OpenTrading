@@ -11,7 +11,7 @@ import { ToolDetail } from "../ui/tool-detail"
 import { DialogFrame } from "./frame"
 import { Picker } from "./picker"
 
-/** Where a tool comes from, as a heading: built-in, memory, or one MCP server. */
+/** Nguồn gốc của một tool, dùng làm tiêu đề: built-in, memory, hoặc một MCP server. */
 export function toolGroup(t: ToolDef) {
   const source = t.source ?? ""
   if (source === "mcp:resources") return "MCP · tài nguyên"
@@ -22,10 +22,10 @@ export function toolGroup(t: ToolDef) {
 
 const GROUP_ORDER = (g: string) => (g === "Có sẵn" ? 0 : g === "Memory" ? 1 : g.startsWith("MCP · tài nguyên") ? 3 : 2)
 
-/** Every tool the model can call right now, grouped by source; enter shows one tool. */
+/** Mọi tool mà model gọi được lúc này, nhóm theo nguồn; enter xem một tool. */
 export function ToolsDialog(props: { registry: ToolRegistry; runtime?: Runtime }) {
   const [tools, setTools] = createSignal(props.registry.list())
-  // Tool search state for the current model: which tools go out by name only, which are loaded.
+  // State tìm tool của model hiện tại: tool nào chỉ gửi đi bằng tên, tool nào đã được nạp.
   const [search] = createResource(tools, () =>
     previewContext({
       input: "",

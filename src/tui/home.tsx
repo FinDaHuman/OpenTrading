@@ -13,20 +13,20 @@ const TIPS = [
   ["/help", "tất cả lệnh"],
 ]
 
-/** `~` for the home folder, so the workspace line stays short. */
+/** `~` thay cho thư mục home, để dòng workspace ngắn gọn. */
 export function shortPath(p: string, home = os.homedir()) {
   const lower = (s: string) => (process.platform === "win32" ? s.toLowerCase() : s)
   return lower(p).startsWith(lower(home)) && /^[\\/]?$/.test(p.charAt(home.length)) ? `~${p.slice(home.length)}` : p
 }
 
-/** `workspace`: where the agent reads and writes; `fallback`: why it is not the folder we opened in. */
+/** `workspace`: nơi agent đọc và ghi; `fallback`: lý do nó không phải thư mục mà ta đã mở. */
 export function Home(props: { workspace?: string; fallback?: string }) {
   return (
-    // Shrinks (and clips) when the command list needs the room, never the other way round.
+    // Co lại (và bị cắt) khi danh sách lệnh cần chỗ, không bao giờ ngược lại.
     <box flexGrow={1} flexShrink={1} minHeight={0} overflow="hidden" flexDirection="column" alignItems="center" justifyContent="center">
-      {/* Solid card so the animated tape frames the wordmark instead of running through it. */}
-      {/* flexShrink 0: when the "/" list takes the room, the outer box clips this card
-          instead of squeezing its rows on top of each other ("/modelct"). */}
+      {/* Thẻ nền đặc để dải băng động bao quanh wordmark thay vì chạy xuyên qua nó. */}
+      {/* flexShrink 0: khi danh sách "/" chiếm chỗ, box bên ngoài cắt thẻ này
+          thay vì ép các dòng của nó đè lên nhau ("/modelct"). */}
       <box
         flexShrink={0}
         flexDirection="column"

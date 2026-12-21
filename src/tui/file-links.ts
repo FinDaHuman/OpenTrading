@@ -5,37 +5,37 @@ import { MAX_LINK_URL_BYTES, type CliRenderer } from "@opentui/core"
 import { createSignal, type Accessor } from "solid-js"
 
 /**
- * Clickable file paths in the transcript (#345): OSC 8 hyperlinks, through OpenTUI's own link support.
+ * Đường dẫn file bấm được trong transcript (#345): hyperlink OSC 8, qua cơ chế link sẵn có của OpenTUI.
  *
- * Nothing changes unless the terminal said it understands OSC 8 (`renderer.capabilities.hyperlinks`,
- * detected natively, multiplexers included): the fallback is the plain text shown before. Only existing
- * regular files under the workspace roots (the folder and the /add-dir ones) are linked, never one a click
- * could run (only viewable types; a script or program would run with its handler), never a UNC path (a stat there can stall a
- * frame), never a link longer than the renderer keeps. OPENTRADING_HYPERLINKS=0 turns it off;
- * OPENTRADING_HYPERLINKS=1 turns it on where the terminal cannot be detected (hyperlinkEnvironment).
+ * Không có gì thay đổi trừ khi terminal báo là hiểu OSC 8 (`renderer.capabilities.hyperlinks`,
+ * được phát hiện tự động, kể cả multiplexer): fallback là văn bản thường như trước. Chỉ link các file
+ * thường đang tồn tại dưới các gốc workspace (thư mục chính và các thư mục /add-dir), không bao giờ link file mà
+ * một cú bấm có thể chạy (chỉ các loại xem được; script hay chương trình sẽ chạy bằng handler của nó), không bao giờ link
+ * đường dẫn UNC (stat ở đó có thể làm treo một frame), không bao giờ link dài hơn mức renderer giữ. OPENTRADING_HYPERLINKS=0
+ * tắt tính năng; OPENTRADING_HYPERLINKS=1 bật nó ở nơi không phát hiện được terminal (hyperlinkEnvironment).
  */
 
 /**
- * Types a click opens to look at. An allowlist: on Windows a click goes to the file's handler, and a
- * script type (.bat, .ps1, .js, .py…) would run instead of opening.
+ * Các loại file mà cú bấm mở ra để xem. Là danh sách cho phép: trên Windows cú bấm đi tới handler của file,
+ * và một loại script (.bat, .ps1, .js, .py…) sẽ bị chạy thay vì được mở.
  */
 const VIEWABLE = new Set(
   "md markdown txt csv tsv json jsonl log yaml yml toml xml pdf png jpg jpeg gif webp svg xlsx xls docx pptx ts tsx".split(" "),
 )
 
-/** Where relative paths are looked up: the workspace roots. Set by the app. */
+/** Nơi tra cứu đường dẫn tương đối: các gốc workspace. Do app thiết lập. */
 let roots: () => readonly string[] = () => []
 export function setLinkRoots(get: () => readonly string[]) {
   roots = get
   known.clear()
 }
 
-/** Lookups by roots and token. A miss is kept briefly only: the file may be written a moment later. */
+/** Kết quả tra cứu theo gốc và token. Lần không tìm thấy chỉ được giữ ngắn: file có thể được ghi ngay sau đó. */
 const known = new Map<string, { href?: string; at: number }>()
 const KNOWN_MAX = 2000
 const MISS_MS = 2000
 
-/** The file a path token names, inside a root, as a file:// URL; undefined when it is not one to link. */
+/** File mà token đường dẫn chỉ tới, nằm trong một gốc, dưới dạng URL file://; undefined khi không phải file để link. */
 export function fileHref(token: string): string | undefined {
   const list = roots()
   const key = `${list.join("\u0000")}\u0000${token}`
@@ -54,7 +54,7 @@ const inside = (root: string, file: string) => {
 }
 
 function resolve(token: string, list: readonly string[]): string | undefined {
-  // A colon past a drive letter is a URL or an NTFS stream (x.exe::$DATA opens the exe).
+  // Dấu hai chấm sau ký tự ổ đĩa là URL hoặc NTFS stream (x.exe::$DATA sẽ mở file exe).
   if (!token || isUnc(token) || token.slice(/^[A-Za-z]:[\\/]/.test(token) ? 2 : 0).includes(":")) return undefined
   if (!VIEWABLE.has(path.extname(token).slice(1).toLowerCase())) return undefined
   const candidates = path.isAbsolute(token) ? [path.resolve(token)] : list.map((root) => path.resolve(root, token))
@@ -65,7 +65,7 @@ function resolve(token: string, list: readonly string[]): string | undefined {
     } catch {
       continue
     }
-    // Brackets and spaces would end a markdown destination; quotes are safe either way.
+    // Dấu ngoặc và khoảng trắng sẽ kết thúc đích của link markdown; dấu nháy thì an toàn cả hai cách.
     const href = pathToFileURL(file).href.replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))
     if (Buffer.byteLength(href) > MAX_LINK_URL_BYTES) return undefined
     return href
@@ -74,20 +74,20 @@ function resolve(token: string, list: readonly string[]): string | undefined {
 }
 
 /**
- * A path-looking run: optional drive, ./, ../ or / start, segments of letters (Vietnamese too), digits,
- * `._-+@`, joined by / or \, ending in an extension. `:12` or `:12:3` after it is kept out of the token.
+ * Một chuỗi trông như đường dẫn: tuỳ chọn bắt đầu bằng ổ đĩa, ./, ../ hoặc /, các đoạn gồm chữ cái (cả tiếng Việt),
+ * chữ số, `._-+@`, nối bằng / hoặc \, kết thúc bằng phần mở rộng. `:12` hoặc `:12:3` phía sau được để ngoài token.
  */
 const PATH = /(?:[A-Za-z]:[\\/]|\.{1,2}[\\/]|[\\/])?(?:[\p{L}\p{N}_.+@-]+[\\/])*[\p{L}\p{N}_+@-][\p{L}\p{N}_.+@-]*\.[\p{L}\p{N}]{1,10}/gu
 
 export type Segment = { text: string; href?: string }
 
-/** `text` cut into plain runs and linked file paths; one plain segment when nothing links. */
+/** `text` được cắt thành các đoạn thường và các đường dẫn file đã link; một đoạn thường khi không có gì để link. */
 export function linkSegments(text: string): Segment[] {
   const out: Segment[] = []
   let at = 0
   for (const m of text.matchAll(PATH)) {
     const start = m.index!
-    // Part of a longer word or a URL (…/x.html, a@b.com): left alone.
+    // Là một phần của từ dài hơn hoặc URL (…/x.html, a@b.com): để nguyên.
     const before = text[start - 1]
     if (before && /[\p{L}\p{N}_.:/\\@-]/u.test(before)) continue
     const href = fileHref(m[0])
@@ -101,10 +101,10 @@ export function linkSegments(text: string): Segment[] {
 }
 
 /**
- * Markdown with file paths made into links: an inline code span whose whole content is a file
- * (`` `src/x.ts` `` → `` [`src/x.ts`](file://…) ``) and a bare path in prose. Fenced and indented code,
- * existing links, autolinks, URLs and HTML are left as they are, so with links on the screen shows the
- * same characters.
+ * Markdown với đường dẫn file được biến thành link: một inline code span mà toàn bộ nội dung là một file
+ * (`` `src/x.ts` `` → `` [`src/x.ts`](file://…) ``) và một đường dẫn trần trong văn bản. Code block có rào và thụt lề,
+ * link có sẵn, autolink, URL và HTML được giữ nguyên, nên khi bật link màn hình vẫn hiện
+ * đúng các ký tự như cũ.
  */
 export function linkMarkdown(markdown: string): string {
   if (!markdown) return markdown
@@ -114,8 +114,8 @@ export function linkMarkdown(markdown: string): string {
   let inList = false
   return lines
     .map((line) => {
-      // Any indentation: a fence inside a list item is often indented 4+ spaces. Too much taken as a
-      // fence only costs a link.
+      // Thụt lề bao nhiêu cũng được: rào code trong một mục danh sách thường thụt 4+ dấu cách. Nhận nhầm
+      // quá nhiều thành rào chỉ làm mất một link.
       const opener = /^\s*(`{3,}|~{3,})/.exec(line)
       if (fence) {
         if (opener && opener[1]![0] === fence[0] && opener[1]!.length >= fence.length && !line.slice(opener[0].length).trim()) fence = undefined
@@ -128,9 +128,9 @@ export function linkMarkdown(markdown: string): string {
       const blank = !line.trim()
       if (!blank && /^ {0,3}([-*+]|\d{1,9}[.)])\s/.test(line)) inList = true
       else if (blank) {
-        /* a list goes on across a blank line while what follows is indented */
+        /* danh sách vẫn tiếp tục qua dòng trống khi phần theo sau được thụt lề */
       } else if (!/^\s/.test(line)) inList = false
-      // Indented code: four spaces (or a tab) after a blank line, outside a list.
+      // Code thụt lề: bốn dấu cách (hoặc một tab) sau một dòng trống, bên ngoài danh sách.
       const indentedCode = /^( {4}|\t)/.test(line) && prevBlank && !inList
       prevBlank = blank || (indentedCode && prevBlank)
       return indentedCode ? line : linkInline(line)
@@ -138,7 +138,7 @@ export function linkMarkdown(markdown: string): string {
     .join("\n")
 }
 
-/** Code spans, links, autolinks, URLs, HTML tags and backslash escapes: matched to be skipped or linked. */
+/** Code span, link, autolink, URL, thẻ HTML và escape bằng dấu gạch chéo ngược: được khớp để bỏ qua hoặc link. */
 const INLINE = /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|!?\[[^\]]*\]\([^)]*\)|!?\[[^\]]*\]\[[^\]]*\]|<[^>\s]+>|[a-z][a-z0-9+.-]+:\/\/\S+|\\[!-/:-@[-`{-~]/gi
 
 function linkInline(line: string): string {
@@ -149,7 +149,7 @@ function linkInline(line: string): string {
     out += linkProse(line.slice(at, start))
     const [whole, ticks, body] = m
     if (ticks && body !== undefined) {
-      // A code span is linked only when its whole content (trimmed of one space each side) is a file.
+      // Một code span chỉ được link khi toàn bộ nội dung (bỏ một dấu cách mỗi bên) là một file.
       const content = body.startsWith(" ") && body.endsWith(" ") && body.trim() ? body.slice(1, -1) : body
       const href = !content.trim() || content !== content.trim() ? undefined : fileHref(content)
       out += href ? `[${whole}](${href})` : whole
@@ -159,7 +159,7 @@ function linkInline(line: string): string {
   return out + linkProse(line.slice(at))
 }
 
-/** Bare paths in prose. Markdown specials in a path (`_`, `*`) would be read as emphasis: those stay. */
+/** Đường dẫn trần trong văn bản. Ký tự đặc biệt của markdown trong đường dẫn (`_`, `*`) sẽ bị đọc là nhấn mạnh: các đường dẫn đó giữ nguyên. */
 function linkProse(text: string): string {
   if (!text) return text
   return linkSegments(text)
@@ -168,9 +168,9 @@ function linkProse(text: string): string {
 }
 
 /**
- * Renderer environment for OPENTRADING_HYPERLINKS=1: forces OpenTUI's OSC 8 support on (its own
- * FORCE_HYPERLINK). Needed where the terminal cannot be detected, e.g. PowerShell opened with Win+R and
- * handed to Windows Terminal (no WT_SESSION, no XTVERSION answer). An explicit FORCE_HYPERLINK wins.
+ * Môi trường renderer cho OPENTRADING_HYPERLINKS=1: ép bật hỗ trợ OSC 8 của OpenTUI (qua
+ * FORCE_HYPERLINK của chính nó). Cần ở nơi không phát hiện được terminal, vd. PowerShell mở bằng Win+R rồi
+ * chuyển sang Windows Terminal (không có WT_SESSION, không trả lời XTVERSION). FORCE_HYPERLINK đặt tường minh sẽ được ưu tiên.
  */
 export function hyperlinkEnvironment(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
   return env.OPENTRADING_HYPERLINKS === "1" && env.FORCE_HYPERLINK === undefined ? { FORCE_HYPERLINK: "1" } : {}
@@ -179,8 +179,8 @@ export function hyperlinkEnvironment(env: NodeJS.ProcessEnv = process.env): Reco
 const perRenderer = new WeakMap<CliRenderer, Accessor<boolean>>()
 
 /**
- * True while the terminal takes OSC 8 links. `capabilities` is null until the terminal answers, so this
- * follows the renderer's "capabilities" event; one listener per renderer, however many rows ask.
+ * True khi terminal nhận link OSC 8. `capabilities` là null cho tới khi terminal trả lời, nên hàm này
+ * theo dõi sự kiện "capabilities" của renderer; một listener cho mỗi renderer, dù bao nhiêu dòng hỏi.
  */
 export function useLinks(renderer: CliRenderer): Accessor<boolean> {
   const known = perRenderer.get(renderer)

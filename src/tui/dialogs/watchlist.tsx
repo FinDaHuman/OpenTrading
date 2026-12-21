@@ -11,7 +11,7 @@ import { Picker } from "./picker"
 
 const [focus, setFocus] = createSignal<string>()
 
-/** Open /watchlist straight on one list (`/watchlist <tên>`). */
+/** Mở /watchlist thẳng vào một danh sách (`/watchlist <tên>`). */
 export const focusWatchlist = (name?: string) => setFocus(name?.trim().toUpperCase() || undefined)
 
 const num = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 })
@@ -28,9 +28,9 @@ export function quoteLine(r: QuoteRow) {
 const changeColor = (r: QuoteRow) => (r.changePct === undefined || r.changePct === 0 ? color.tham : r.changePct > 0 ? color.tang : color.giam)
 
 /**
- * /watchlist: the personal lists in `<home>/watchlists.json`. Enter opens one with live
- * quotes from the MCP server (vn_equity_quote_batch), r refreshes. Edits go through
- * `/watchlist new|add|rm|rename|del …` — the user's own actions, so no approval prompt.
+ * /watchlist: các danh sách cá nhân trong `<home>/watchlists.json`. Enter mở một danh sách với giá
+ * trực tiếp từ MCP server (vn_equity_quote_batch), r để làm mới. Chỉnh sửa đi qua
+ * `/watchlist new|add|rm|rename|del …` — là thao tác của chính người dùng, nên không hỏi phê duyệt.
  */
 export function WatchlistDialog(props: { runtime: Runtime }) {
   const [lists, { refetch: reloadLists }] = createResource(async (): Promise<{ store: WatchlistStore; error?: string }> => {
@@ -60,7 +60,7 @@ export function WatchlistDialog(props: { runtime: Runtime }) {
 
   useKeys((evt) => {
     if (evt.eventType === "release") return
-    // opened(), not focus(): `/watchlist <a name that is no list>` shows the lists, whose filter takes r.
+    // opened(), không phải focus(): `/watchlist <a name that is no list>` hiện các danh sách, mà bộ lọc của nó nuốt phím r.
     if (evt.name === "escape") return opened() ? setFocus(undefined) : closeDialog()
     if (evt.name === "r" && opened() && !quotes.loading) {
       evt.preventDefault()

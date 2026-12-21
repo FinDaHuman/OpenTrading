@@ -6,10 +6,10 @@ import { color } from "../theme"
 import { DialogFrame } from "./frame"
 
 /**
- * `ot --yolo` asks every time it opens (as Claude Code warns before its bypass mode): what the
- * mode skips, what still stops, and "no" exits. The gate keeps its configured mode until the
- * user says yes, so nothing runs unasked while this is open. Nothing is saved: the next launch
- * asks again.
+ * `ot --yolo` hỏi mỗi lần mở (như Claude Code cảnh báo trước chế độ bypass): chế độ này bỏ
+ * qua những gì, những gì vẫn bị chặn, và "không" thì thoát. Cổng kiểm soát giữ chế độ đã cấu hình
+ * cho tới khi người dùng đồng ý, nên không có gì chạy mà không hỏi khi hộp thoại này đang mở. Không
+ * lưu gì cả: lần khởi động sau sẽ hỏi lại.
  */
 
 type Choice = "exit" | "accept"
@@ -29,14 +29,14 @@ export const YOLO_EXPLAIN = [
 export function answerYolo(gate: PermissionGate, choice: Choice) {
   setState("yoloWarning", false)
   if (choice === "exit") return requestExit()
-  // A ▸▸ opt-in waiting behind (defaultMode "auto", never accepted) would ask next and its
-  // "no" would drop the session out of ▸▸▸: the user just chose a mode beyond it.
+  // Một lời mời bật ▸▸ đang chờ phía sau (defaultMode "auto", chưa từng chấp nhận) sẽ hỏi tiếp và
+  // câu "không" của nó sẽ đưa session ra khỏi ▸▸▸: người dùng vừa chọn một chế độ cao hơn nó.
   setState("autoOptIn", undefined)
   gate.setMode("bypass")
 }
 
 export function YoloWarningDialog(props: { gate: PermissionGate }) {
-  // "Không, thoát" is the default: Enter alone never turns the mode on.
+  // "Không, thoát" là mặc định: chỉ nhấn Enter thì không bao giờ bật chế độ này.
   const [selected, setSelected] = createSignal(0)
   const choose = (i: number) => answerYolo(props.gate, CHOICES[i]!.value)
 
