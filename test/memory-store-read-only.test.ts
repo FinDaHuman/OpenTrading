@@ -8,7 +8,7 @@ import { useTempStores } from "./helpers/memory-store"
 const t = useTempStores()
 const contender = path.join(import.meta.dir, "fixtures", "scripts", "memory-store-contender.ts")
 
-/** The error kind openStoreReadOnly throws, or "none". */
+/** Loại lỗi mà openStoreReadOnly ném ra, hoặc "none". */
 function kindOf(file: string) {
   try {
     const store = openStoreReadOnly(file)
@@ -19,7 +19,7 @@ function kindOf(file: string) {
   }
 }
 
-/** A store with constraints #1 (version 2), #2 (style) and #3, then closed. */
+/** Một store với các ràng buộc #1 (phiên bản 2), #2 (style) và #3, sau đó được đóng. */
 function seeded(name?: string) {
   const store = t.open({}, name)
   store.writer.addConstraint({ kind: "constraint", text: "Không dùng margin" })
@@ -54,9 +54,9 @@ describe("openStoreReadOnly", () => {
         ["constraint", 1, 2, "Không dùng margin, kể cả T+0"],
         ["constraint", 3, 1, "Tối đa 20% danh mục cho một mã"],
       ])
-      // The main agent's rules also let style out; the gate, not this module, decides.
+      // Các quy tắc của agent chính cũng cho style ra ngoài; cổng chặn, không phải module này, quyết định.
       expect(store.gate.read("main_agent", "system").map((i) => i.kind)).toEqual(["constraint", "constraint", "style"])
-      // No writer and no connection handle on the result (presence and tombstones are reads for the redaction check).
+      // Không có writer và không có handle kết nối trên kết quả (presence và tombstone là các thao tác đọc cho bước kiểm tra che).
       expect(Object.keys(store).sort()).toEqual(["close", "gate", "presence", "state", "tombstones"])
     } finally {
       store.close()
@@ -70,7 +70,7 @@ describe("openStoreReadOnly", () => {
     seeded("foreign.db")
     t.raw("foreign.db").run("PRAGMA application_id = 1234")
     seeded("damaged.db")
-    // A valid header and first page, garbage after: the open succeeds, the read finds the damage.
+    // Một header và trang đầu hợp lệ, phía sau là rác: việc mở thành công, việc đọc phát hiện ra hư hỏng.
     const good = readFileSync(t.file("damaged.db"))
     const bad = Buffer.from(good)
     for (let i = 4096; i < bad.length; i++) bad[i] = (i * 37) & 255
@@ -113,13 +113,13 @@ describe("openStoreReadOnly", () => {
     seeded()
     const raw = t.raw()
     raw.run("PRAGMA user_version = 0")
-    // Version 0 with tables and our application id: treated as nothing to read, and left at 0.
+    // Phiên bản 0 với các bảng và application id của chúng ta: được coi là không có gì để đọc, và giữ nguyên ở 0.
     expect(openStoreReadOnly(t.file()).state).toBe("empty")
     expect((raw.query("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(0)
   })
 
   test("the file goes between the look and the open: missing, nothing created", () => {
-    // The look says the file is there; it is not (another window moved it away a moment before).
+    // Lần kiểm tra nói rằng file có ở đó; thực ra không (một cửa sổ khác đã chuyển nó đi ngay trước đó).
     const exists = spyOn(readOnlyDisk, "exists").mockImplementationOnce(() => true)
     try {
       expect(openStoreReadOnly(t.file()).state).toBe("missing")
@@ -137,7 +137,7 @@ describe("openStoreReadOnly", () => {
       store.close()
       store.close()
     }
-    // Rename works on every OS only when no handle is open on Windows.
+    // Đổi tên chỉ hoạt động trên mọi OS khi không có handle nào đang mở trên Windows.
     const moved = t.file("moved.db")
     renameSync(t.file(), moved)
     expect(existsSync(moved)).toBe(true)

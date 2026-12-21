@@ -5,7 +5,7 @@ import path from "node:path"
 import type { ModelMessage } from "ai"
 import { z } from "zod"
 
-// Isolated state dir before core modules read it.
+// Thư mục state riêng biệt trước khi các module core đọc nó.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-native-defer-"))
 process.env.OPENTRADING_HOME = home
 process.env.OPENTRADING_RETRY_SCALE = "0"
@@ -27,10 +27,10 @@ const CATALOG = {
 type Block = { type: string; [k: string]: unknown }
 type Body = { tools?: { name: string; defer_loading?: boolean; cache_control?: unknown }[]; messages: { role: string; content: string | Block[] }[] }
 const bodies: Body[] = []
-/** What the fake model answers at request n (0-based, this test): a tool call or text. */
+/** Những gì model giả trả lời ở request n (đếm từ 0, trong test này): một tool call hoặc văn bản. */
 let script: ({ tool: string; input: object } | { text: string })[] = []
 
-/** An Anthropic Messages stream for one answer. */
+/** Một stream Anthropic Messages cho một câu trả lời. */
 function sse(reply: { tool: string; input: object } | { text: string }, n: number) {
   const events: object[] = [{ type: "message_start", message: { id: `m${n}`, type: "message", role: "assistant", model: "claude-haiku-5-5", content: [], stop_reason: null, usage: { input_tokens: 10, output_tokens: 1 } } }]
   if ("tool" in reply) {
@@ -116,29 +116,29 @@ test("native deferral: every deferred tool is declared from the start with defer
   const first = done(await collect(runAgent({ history: [], input: "Giá FPT?", skills: [], registry: r })))
   const second = await collect(runAgent({ history: first.messages, input: "Còn HPG?", skills: [], registry: r, prevClock: first.clock }))
   expect(bodies).toHaveLength(5)
-  // One tool list for the whole conversation, byte for byte.
+  // Một danh sách tool cho cả cuộc hội thoại, giống hệt từng byte.
   const lists = bodies.map((b) => JSON.stringify(b.tools))
   expect(new Set(lists).size).toBe(1)
-  // <tool_hoan> says that calling a deferred tool before loading it only loads it.
+  // <tool_hoan> nói rằng gọi một tool bị hoãn trước khi nạp nó thì chỉ nạp nó.
   expect(JSON.stringify(bodies[0])).toContain("only loads it")
   const t007 = bodies[0]!.tools!.find((t) => t.name === "mcp__big__t007")!
   expect(t007.defer_loading).toBe(true)
   expect(bodies[0]!.tools!.find((t) => t.name === "tool_search")?.defer_loading).toBeUndefined()
-  // From the request after the search on, its result is a tool_reference and nothing else.
+  // Từ request sau lần tìm kiếm trở đi, kết quả của nó là một tool_reference và không gì khác.
   for (const body of bodies.slice(1)) {
     const result = resultOf(body, "tool_search")
     expect(result?.content).toEqual([{ type: "tool_reference", tool_name: "mcp__big__t007" }])
   }
-  // The loaded tool ran, in both turns.
+  // Tool đã nạp đã chạy, trong cả hai lượt.
   const starts = second.filter((e) => e.type === "tool-start") as Extract<AgentEvent, { type: "tool-start" }>[]
   const ends = second.filter((e) => e.type === "tool-end") as Extract<AgentEvent, { type: "tool-end" }>[]
   expect(starts.map((e) => e.name)).toEqual(["mcp__big__t007"])
   expect(ends.map((e) => e.ok)).toEqual([true])
-  // History keeps the text result: resume, compaction and the transcript read its first line.
+  // Lịch sử giữ kết quả dạng văn bản: resume, compaction và transcript đọc dòng đầu tiên của nó.
   const stored = first.messages.flatMap((m) => (m.role === "tool" ? (m.content as { toolName: string; output: { type: string; value: unknown } }[]) : [])).find((p) => p.toolName === "tool_search")!
   expect(stored.output.type).toBe("text")
   expect(String(stored.output.value)).toStartWith("Tools loaded: mcp__big__t007")
-  // Cache marks within Anthropic's limit of 4.
+  // Các dấu cache nằm trong giới hạn 4 của Anthropic.
   for (const body of bodies) expect(JSON.stringify(body).match(/"cache_control"/g)?.length ?? 0).toBeLessThanOrEqual(4)
 })
 
@@ -157,7 +157,7 @@ test("native deferral: read_result is declared from the first request, so a resu
   const first = done(await collect(runAgent({ history: [], input: "Bảng và giá FPT?", skills: [], registry: r })))
   await collect(runAgent({ history: first.messages, input: "Còn HPG?", skills: [], registry: r, prevClock: first.clock }))
   expect(bodies).toHaveLength(6)
-  // Byte for byte the same on every request: before the mention, after it, after a load, across the turn.
+  // Giống hệt từng byte trên mọi request: trước khi nhắc tới, sau đó, sau một lần nạp, xuyên suốt lượt.
   expect(new Set(bodies.map((b) => JSON.stringify(b.tools))).size).toBe(1)
   const readResult = bodies[0]!.tools!.find((t) => t.name === "read_result")
   expect(readResult).toBeDefined()
@@ -210,12 +210,12 @@ test("nativeToolResults: references only for declared deferred tools; text kept 
       { type: "custom", providerOptions: { anthropic: { type: "tool-reference", toolName: "b" } } },
     ],
   })
-  // Idempotent: a second pass changes nothing (the step messages hold both shapes).
+  // Idempotent: lần chạy thứ hai không thay đổi gì (các message của bước chứa cả hai dạng).
   expect(nativeToolResults([converted!], deferred)[0]).toBe(converted)
-  // No match: the text stays.
+  // Không khớp: văn bản giữ nguyên.
   const none = result("tool_search", "No deferred tool matched.")
   expect(nativeToolResults([none], deferred)[0]).toBe(none)
-  // load_skill: the loaded line becomes the note; other results are untouched.
+  // load_skill: dòng đã nạp trở thành ghi chú; các kết quả khác không bị đụng tới.
   const [skill] = nativeToolResults([result("load_skill", "Tools loaded: a\nSkill folder: /s\n\nBody")], deferred)
   expect((skill!.content as { output: { value: string } }[])[0]!.output.value).toBe(`${skillToolsNote(["a"])}\nSkill folder: /s\n\nBody`)
   const other = result("mcp__x__y", "Tools loaded: a")
@@ -234,11 +234,11 @@ test("native deferral: a deferred tool called before anything loaded it does not
   const events = await collect(runAgent({ history: [], input: "Giá FPT?", skills: [], registry: r }))
   expect(runs).toBe(1)
   expect(new Set(bodies.map((b) => JSON.stringify(b.tools))).size).toBe(1)
-  // The first call's result went out as a tool_reference, and only that.
+  // Kết quả của lời gọi đầu tiên được gửi đi dưới dạng một tool_reference, và chỉ thế thôi.
   const first = bodies[1]!.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).find((b) => b.type === "tool_result")
   expect(first?.content).toEqual([{ type: "tool_reference", tool_name: "mcp__big__t099" }])
   expect(first?.is_error).not.toBe(true)
-  // History keeps the error line (resume reads it back as loaded).
+  // Lịch sử giữ dòng lỗi (resume đọc lại nó là đã nạp).
   const stored = done(events).messages.flatMap((m) => (m.role === "tool" ? (m.content as { output: { type: string; value: unknown } }[]) : []))[0]!
   expect(stored.output.type).toBe("error-text")
   expect(String(stored.output.value)).toStartWith("Tools loaded: mcp__big__t099")

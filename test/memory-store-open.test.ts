@@ -20,7 +20,7 @@ function caught(fn: () => unknown): MemoryStoreError {
   throw new Error("expected a MemoryStoreError")
 }
 
-/** The real migrations, counting how many steps ran. */
+/** Các migration thật, đếm xem bao nhiêu bước đã chạy. */
 function counted() {
   const runs = { n: 0 }
   const migrations: Migration[] = MIGRATIONS.map((step) => (db) => {
@@ -57,7 +57,7 @@ test("a store from a newer app is refused, left byte for byte, and the connectio
   expect(error.message).toContain("hiểu tới bản 1")
   expect(error.message).toContain("giữ nguyên")
   expect(Buffer.compare(before, readFileSync(t.file()))).toBe(0)
-  // Nothing holds the file: Windows would refuse this while a connection is open.
+  // Không có gì giữ file: Windows sẽ từ chối việc này khi một kết nối còn mở.
   rmSync(t.file())
   expect(existsSync(t.file())).toBe(false)
 })
@@ -97,8 +97,8 @@ test("a failing migration step rolls back: the version stays, and its tables are
 })
 
 test("a failed open never deletes the store file, even one it created; the next open builds the schema", () => {
-  // Two windows starting at once: this one may have created the file, and the other may already be
-  // using it. Deleting on failure would delete the other window's store (R61).
+  // Hai cửa sổ khởi động cùng lúc: cửa sổ này có thể đã tạo file, còn cửa sổ kia có thể đã
+  // đang dùng nó. Xóa khi thất bại sẽ xóa mất store của cửa sổ kia (R61).
   const failing: Migration = () => {
     throw new Error("boom")
   }
@@ -136,7 +136,7 @@ test("SQLite corruption and busy errors keep their meaning", () => {
 })
 
 test("deleted text is overwritten in the file, not left in free space", () => {
-  // Long enough to sit on overflow pages: deleting frees those pages, and only secure_delete zeroes them.
+  // Đủ dài để nằm trên các trang overflow: xóa sẽ giải phóng các trang đó, và chỉ secure_delete mới ghi đè chúng bằng số 0.
   const marker = "Chi tiết riêng tư không được sót lại trong file kho. "
   const detail = marker.repeat(70).trim()
   const store = t.open()
@@ -193,7 +193,7 @@ test("a delete leaves the old text neither in the store file nor in its WAL, whi
   const inFile = (f: string) => existsSync(f) && readFileSync(f).includes(Buffer.from(marker, "utf8"))
   expect(inFile(t.file())).toBe(false)
   expect(inFile(`${t.file()}-wal`)).toBe(false)
-  // The store keeps working after the checkpoint.
+  // Store vẫn hoạt động sau checkpoint.
   store.writer.addConstraint({ kind: "constraint", text: "Không dùng margin" })
   expect(store.reader.constraints("constraint")).toHaveLength(1)
 })

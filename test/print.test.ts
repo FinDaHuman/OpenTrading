@@ -4,9 +4,9 @@ import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 
-// Config, keys and sessions go to a scratch home; no request leaves the process.
+// Config, key và session được ghi vào một thư mục home tạm; không request nào rời khỏi tiến trình.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-print-"))
-// Not inside the home: a folder under OpenTrading's data dir becomes its own workspace.
+// Không nằm trong home: một thư mục dưới data dir của OpenTrading trở thành workspace riêng của nó.
 const work = await mkdtemp(path.join(os.tmpdir(), "ot-print-work-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -17,7 +17,7 @@ for (const env of ["GROQ_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "GEMINI_API_K
 const model = (id: string) => ({ id, name: id, tool_call: true, modalities: { input: ["text"], output: ["text"] }, limit: { context: 131072, output: 8000 } })
 const CATALOG = { groq: { id: "groq", name: "Groq", env: ["GROQ_API_KEY"], npm: "@ai-sdk/groq", models: { m: model("m"), other: model("other") } } }
 
-/** Each model request takes the next scripted reply: a tool call or a text answer. */
+/** Mỗi request tới model nhận câu trả lời kịch bản kế tiếp: một tool call hoặc một câu trả lời văn bản. */
 type Reply = { text: string } | { tool: string; args: object }
 let replies: Reply[] = []
 const seen: { model: string; body?: Record<string, unknown> }[] = []
@@ -88,7 +88,7 @@ test("parseCli: -p takes the question, flags in any order; stdin when it is miss
   expect(parseCli(["-p", "x", "--model", "m"]).kind).toBe("error")
   expect(parseCli(["-p", "x", "-c"]).kind).toBe("error")
   expect(parseCli(["--model", "groq/m"]).kind).toBe("error")
-  // --turn-requests: a whole number the answer and its retry fit in, with -p only.
+  // --turn-requests: một số nguyên đủ chứa câu trả lời và lần retry của nó, chỉ dùng với -p.
   expect(parseCli(["-p", "x", "--turn-requests", "24"])).toEqual({ kind: "print", prompt: "x", format: "text", maxRequests: 24 })
   expect(parseCli(["-p", "x", "--turn-requests", "1"])).toMatchObject({ maxRequests: 1 })
   for (const v of ["0", "-1", "2.5", "abc"]) expect(parseCli(["-p", "x", "--turn-requests", v]).kind).toBe("error")
@@ -112,7 +112,7 @@ test("json --yolo: a write runs with no prompt and no classifier request; the re
   expect(code).toBe(0)
   expect(readFileSync(path.join(work, "note.md"), "utf8")).toBe("# FPT\n")
   expect(result).toMatchObject({ type: "result", answer: "Đã ghi note.md.", outcome: "completed", unanswered: false, provider: "groq", model: "other", permission_mode: "bypass", requests: 2, errors: [] })
-  // Only the two turn requests, both to the model asked for: no reviewer, no title request.
+  // Chỉ có hai request của lượt, cả hai tới model được yêu cầu: không có reviewer, không có request tiêu đề.
   expect(seen.map((s) => s.model)).toEqual(["other", "other"])
   expect(existsSync(result.session_file)).toBe(true)
   expect(readFileSync(result.session_file, "utf8")).toContain("Ghi note.md")
@@ -131,7 +131,7 @@ test("--yolo still refuses what bypass keeps for the user: a write into .git", a
   replies = [{ tool: "write_file", args: { path: ".git/hooks/pre-commit", content: "x\n" } }, { text: "Bị từ chối." }]
   await runPrint({ prompt: "Ghi hook", format: "json", yolo: true }, { runtime: runtime() })
   expect(existsSync(path.join(work, ".git", "hooks", "pre-commit"))).toBe(false)
-  // Refused by the gate (nobody to ask), not failed for some other reason.
+  // Bị cổng chặn từ chối (không có ai để hỏi), không phải thất bại vì lý do khác.
   expect(readFileSync(JSON.parse(out.join("")).session_file, "utf8")).toContain("there is no interface to ask")
 })
 
@@ -175,7 +175,7 @@ test("question from stdin; a provider error is exit 1 and listed in errors", asy
 })
 
 test("--profile machine --turn-requests: the request carries the machine prompt and the calculator shell, and the cap holds", async () => {
-  // A model that keeps calling tools: the cap must end it with the summary step.
+  // Một model cứ liên tục gọi tool: giới hạn phải kết thúc nó bằng bước tóm tắt.
   replies = Array.from({ length: 10 }, () => ({ tool: "current_time", args: {} }))
   const rt = runtime()
   const code = await runPrint({ prompt: "Trả lời JSON: giá FPT?", format: "json", profile: "machine", maxRequests: 3 }, { runtime: rt })
@@ -188,6 +188,6 @@ test("--profile machine --turn-requests: the request carries the machine prompt 
   expect(shell?.function.description).toStartWith("Calculator")
   expect(seen.at(-1)!.body!.tool_choice).toBe("none")
   expect([0, 1]).toContain(code)
-  // The caller's own runtime gets its full shell back after the turn.
+  // Runtime riêng của nơi gọi được trả lại đầy đủ shell sau lượt.
   expect(rt.registry.get("shell")?.description).not.toStartWith("Calculator")
 })

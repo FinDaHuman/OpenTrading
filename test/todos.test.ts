@@ -27,7 +27,7 @@ const LIST: Todo[] = [
 
 test("todo_write accepts a valid list and reports progress on the first line", async () => {
   const result = await run(LIST)
-  // An instruction, not prose an answer could reuse (29/10), and no list to copy.
+  // Một chỉ dẫn, không phải văn xuôi mà câu trả lời có thể dùng lại (29/10), và không có danh sách để chép.
   expect(result.output.startsWith("[todo_write] Saved (1/3 done).")).toBe(true)
   expect(result.output).toContain("do NOT copy")
   expect(result.output).toContain("Next: Lấy BCTC 4 quý.")
@@ -46,7 +46,7 @@ test("todo_write rejects two in_progress items and duplicates with a fix-it mess
     { content: "lấy giá ", status: "pending" },
   ])
   expect(dup).toContain("Duplicate task")
-  // An empty item fails the schema itself.
+  // Một mục rỗng làm chính schema thất bại.
   expect(todoWriteTool().input.safeParse({ todos: [{ content: " ", status: "pending" }] }).success).toBe(false)
 })
 
@@ -80,10 +80,10 @@ test("a list the model stops updating expires after two user turns (it belonged 
     { role: "assistant", content: "ok" },
   ]
   const written: ModelMessage[] = [{ role: "user", content: "so sánh" }, call("1", list), result("1")]
-  expect(currentTodos(written)).toEqual(list) // recited on the next turn
-  expect(currentTodos([...written, ...turn("tiếp")])).toEqual(list) // still in play
-  expect(currentTodos([...written, ...turn("tiếp"), ...turn("giá VCB?")])).toEqual([]) // stale
-  // Updating it keeps it alive.
+  expect(currentTodos(written)).toEqual(list) // được đọc lại ở lượt sau
+  expect(currentTodos([...written, ...turn("tiếp")])).toEqual(list) // vẫn còn hiệu lực
+  expect(currentTodos([...written, ...turn("tiếp"), ...turn("giá VCB?")])).toEqual([]) // đã cũ
+  // Cập nhật nó giữ cho nó còn sống.
   expect(currentTodos([...written, ...turn("tiếp"), { role: "user", content: "tiếp nữa" }, call("2", list), result("2")])).toEqual(list)
 })
 
@@ -100,10 +100,10 @@ test("open todos are recited in the turn's reminder; a finished list is not", ()
   const open = assemble({ ...base, todos: LIST })
   const block = open.reminders.find((r) => r.startsWith("<viec_can_lam>"))
   expect(block).toContain("[>] Lấy BCTC 4 quý")
-  expect(open.system).not.toContain("viec_can_lam") // reminders never touch the cached system prompt
+  expect(open.system).not.toContain("viec_can_lam") // reminder không bao giờ đụng tới system prompt đã được cache
   const done = assemble({ ...base, todos: [{ content: "A", status: "completed" }] })
   expect(done.reminders.some((r) => r.startsWith("<viec_can_lam>"))).toBe(false)
-  // Without the tool there is nothing to recite.
+  // Không có tool thì không có gì để đọc lại.
   expect(assemble({ ...base, tools: [], todos: LIST }).reminders.some((r) => r.startsWith("<viec_can_lam>"))).toBe(false)
 })
 
@@ -127,10 +127,10 @@ test("an answer that leaves this turn's list open retires it: items unconfirmed,
   const { messages, left } = retireLeftTodos(history, turn)
   expect(left).toEqual(list.slice(1))
   expect(harnessMarks(messages.at(-1)!).retiredTodos).toEqual(list.slice(1))
-  // Not recited or pinned any more, and nothing claims the open items were done.
+  // Không còn được đọc lại hay ghim nữa, và không có gì khẳng định các mục còn mở đã được làm xong.
   expect(currentTodos([...history, ...messages])).toEqual([])
   expect(JSON.stringify(messages)).not.toContain('"status":"completed","content":"Phân tích"')
-  // A closed list, or a list from an earlier turn the model did not touch, is left alone.
+  // Một danh sách đã đóng, hoặc một danh sách từ lượt trước mà model không đụng tới, được để nguyên.
   const closed = list.map((t) => ({ ...t, status: "completed" as const }))
   expect(retireLeftTodos(history, [call("2", closed), result("2"), { role: "assistant", content: "Xong." }]).left).toEqual([])
   const earlier: ModelMessage[] = [...history, call("3", list), result("3"), { role: "assistant", content: "a" }, { role: "user", content: "giá VCB?" }]

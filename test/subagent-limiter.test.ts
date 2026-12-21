@@ -17,7 +17,7 @@ test("limiter: free slots start at once, the rest wait in FIFO order", async () 
   await tick()
   expect(limiter.stats()).toEqual({ running: 2, waiting: 2, max: 2 })
   a()
-  a() // releasing twice frees one slot only
+  a() // giải phóng hai lần chỉ trả lại một slot
   await tick()
   expect(order).toEqual(["c"])
   expect(limiter.stats()).toEqual({ running: 2, waiting: 1, max: 2 })

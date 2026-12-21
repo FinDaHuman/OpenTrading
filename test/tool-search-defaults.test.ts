@@ -10,7 +10,7 @@ import { globFilesTool, grepFilesTool } from "../src/core/tools/fs/search"
 import { sendMessageTool, stopAgentTool } from "../src/core/tools/subagent/spawn"
 import { webSearchTool } from "../src/core/tools/web/search"
 
-/** The real local tools a terminal turn defers or searches (#316, #317), not stand-ins. */
+/** Các tool local thật mà một lượt terminal hoãn lại hoặc tìm kiếm (#316, #317), không phải đồ thế chỗ. */
 function registry() {
   const root = mkdtempSync(path.join(os.tmpdir(), "ot-search-defaults-"))
   const ws = new Workspace(root, { home: root, data: path.join(root, ".opentrading") })
@@ -43,7 +43,7 @@ test("glob_files and doctor_local stay visible below the defer threshold; grep, 
   expect(built.names).toContain("doctor_local")
   expect(built.names).toContain("web_search")
   for (const name of ["grep_files", "session_list", "send_message", "stop_agent"]) expect(built.deferred).toContain(name)
-  // Past the threshold (defer: true) every deferrable tool still goes out by name only.
+  // Vượt ngưỡng (defer: true) thì mọi tool có thể hoãn vẫn chỉ được gửi đi bằng tên.
   const all = r.toToolSet({ defer: true })
   for (const name of ["glob_files", "doctor_local", "web_search"]) expect(all.deferred).toContain(name)
 })

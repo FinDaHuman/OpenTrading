@@ -27,7 +27,7 @@ const turn1: ModelMessage[] = [
       { type: "text", text: "Mấy giờ rồi?" },
     ],
   },
-  // A Gemini 3 call's thought signature must survive the round trip (else it is replayed unsigned).
+  // Thought signature của một lời gọi Gemini 3 phải giữ nguyên qua vòng đi-về (nếu không nó bị phát lại mà không có chữ ký).
   {
     role: "assistant",
     content: [{ type: "tool-call", toolCallId: "c1", toolName: "current_time", input: {}, providerOptions: { google: { thoughtSignature: "sig-c1" } } }],
@@ -45,12 +45,12 @@ const turn2: ModelMessage[] = [
 
 test("a session is created lazily, written turn by turn, and read back identically", async () => {
   const s = Session.create(new Date("2026-09-30T03:15:00Z"))
-  expect(s.path).toBeUndefined() // nothing on disk before the first turn
+  expect(s.path).toBeUndefined() // chưa có gì trên đĩa trước lượt đầu tiên
   await s.appendTurn(turn1, info)
   await s.appendTurn(turn2, { ...info, model: "m2" })
   expect(s.file!.split(path.sep).join("/")).toMatch(/^2026\/09\/20260930-031500-\w+\.jsonl$/)
 
-  // By id: sessions other tests write are dated now, so newer than this one.
+  // Theo id: các session mà test khác ghi đều mang ngày hiện tại, nên mới hơn session này.
   const summary = (await listSessions()).find((x) => x.id === s.id)
   expect(summary).toMatchObject({ id: s.id, title: "Mấy giờ rồi?", turns: 2, model: "m2" })
   const loaded = await loadSession(s.id)
@@ -58,12 +58,12 @@ test("a session is created lazily, written turn by turn, and read back identical
   expect(loaded.meta).toMatchObject({ type: "meta", format: 1, cwd: "/w", promptVersion: "abc" })
   expect(loaded.patched).toBe(0)
 
-  // Id prefixes are enough, as in `--resume 20260930`.
+  // Chỉ cần tiền tố của id, như trong `--resume 20260930`.
   expect((await loadSession(s.id.slice(0, 15))).summary.id).toBe(s.id)
 })
 
 test("continuing a session appends to the same file; newest session is listed first", async () => {
-  // Its own older session (it used to take the first test's, so it passed only in file order).
+  // Session cũ hơn của chính nó (trước đây nó lấy session của test đầu tiên, nên chỉ pass khi chạy đúng thứ tự file).
   const first = Session.create()
   await first.appendTurn(turn1, info)
   await first.appendTurn(turn2, info)
@@ -175,13 +175,13 @@ test("a compaction replaces the model's history on resume; the transcript still 
   const loaded = await loadSession(s.id)
   expect(loaded.messages).toEqual([...compacted, ...turn3])
   expect(loaded.contextTokens).toBe(9_500)
-  // Display: the original turns, then the marker and summary where the compaction happened.
+  // Hiển thị: các lượt gốc, rồi đến dấu mốc và bản tóm tắt ở chỗ đã compaction.
   expect(loaded.display).toEqual([...turn1, ...turn2, ...compacted.slice(0, 2), ...turn3])
   const items = transcriptFromMessages(loaded.display)
   expect(items.filter((i) => i.kind === "compact")).toEqual([{ kind: "compact", text: "TÓM TẮT" }])
   expect(JSON.stringify(items)).not.toContain("tom_tat_hoi_thoai")
 
-  // Pruning only (no summary): the model history is replaced, the transcript gains nothing.
+  // Chỉ cắt tỉa (không có tóm tắt): lịch sử của model bị thay thế, transcript không thêm gì.
   const p = Session.create(new Date("2026-10-06T04:10:00Z"))
   await p.appendTurn(turn1, info)
   await p.appendCompact({ trigger: "auto", before: 10_000, after: 4_000, messages: turn2 })
@@ -193,7 +193,7 @@ test("a compaction replaces the model's history on resume; the transcript still 
 
 test("a chart drawn during a turn is written with the turn and comes back on resume, keyed by its tool call", async () => {
   const session = Session.create()
-  // Drawn mid-turn, before the session file exists.
+  // Được vẽ giữa lượt, trước khi file session tồn tại.
   session.noteChart("call_7", { kind: "line", symbol: "FPT", series: [1, 2, 3] })
   await session.appendTurn(
     [
@@ -205,7 +205,7 @@ test("a chart drawn during a turn is written with the turn and comes back on res
   )
   const loaded = await loadSession(session.id)
   expect(loaded.charts.get("call_7")).toEqual({ kind: "line", symbol: "FPT", series: [1, 2, 3] })
-  // Written once: the next turn does not repeat it.
+  // Ghi một lần: lượt sau không lặp lại nó.
   await session.appendTurn([{ role: "user", content: "tiếp" }], { cwd: home })
   expect((await loadSession(session.id)).charts.size).toBe(1)
 })
@@ -215,7 +215,7 @@ test("sessions updated in the same millisecond list the one written last first",
   await a.appendTurn(turn2, info)
   const b = Session.create()
   await b.appendTurn(turn2, info)
-  // Same updatedAt on every line, as two writes in one millisecond produce.
+  // Cùng updatedAt trên mọi dòng, như khi hai lần ghi xảy ra trong cùng một mili giây.
   const same = (text: string) =>
     text
       .split("\n")
@@ -238,7 +238,7 @@ test("a generated title reaches the session list at once, even after a single tu
   const listed = (await listSessions()).find((s) => s.id === session.id)!
   expect(listed.title).toBe("Lời cảm ơn")
   expect(listed.turns).toBe(1)
-  // A blank title changes nothing.
+  // Tiêu đề rỗng không thay đổi gì.
   await session.setTitle("   ")
   expect((await listSessions()).find((s) => s.id === session.id)!.title).toBe("Lời cảm ơn")
 })
@@ -253,16 +253,16 @@ test("sessions are listed per folder; index lines from before `cwd` read it from
 
   expect((await listSessions())[0]).toMatchObject({ id: other.id, cwd: there })
   expect((await listSessions({ cwd: here })).map((s) => s.id)).toEqual([mine.id])
-  // Windows and macOS paths ignore case, as the workspace does.
+  // Đường dẫn trên Windows và macOS không phân biệt hoa thường, giống như workspace.
   if (process.platform === "win32") expect((await listSessions({ cwd: here.toUpperCase() })).map((s) => s.id)).toEqual([mine.id])
 
-  // An index written before this change has no cwd: it comes from the session file instead.
+  // Index được ghi trước thay đổi này không có cwd: nó được lấy từ file session thay thế.
   const index = path.join(sessionsDir(), "index.jsonl")
   const old = (await readFile(index, "utf8"))
     .split("\n")
     .filter(Boolean)
     .map((l) => {
-      // Lines that are not session objects stay as they are (the BUG-006 test adds `null` and `42`).
+      // Các dòng không phải object session được giữ nguyên (test BUG-006 thêm `null` và `42`).
       const entry = JSON.parse(l) as unknown
       if (entry === null || typeof entry !== "object") return l
       const { cwd: _drop, ...rest } = entry as Record<string, unknown>
@@ -284,7 +284,7 @@ test("harness-written turn texts (an MCP prompt's template) are recorded with th
   expect(loaded.messages).toHaveLength(4)
 })
 
-// Regression tests for the QA reports of 27/10/2026.
+// Regression test cho các báo cáo QA ngày 27/10/2026.
 
 test("an index line without updatedAt (valid JSON, wrong shape) is skipped; the good sessions still list (BUG-OT-20261027-006)", async () => {
   const s = Session.create()
@@ -317,11 +317,11 @@ test("a stored message with the wrong shape is dropped alone; resume keeps the r
 test("one failed write does not stop later turns from being saved; the meta line and the turn's chart still land (0s2)", async () => {
   const created = new Date("2026-11-03T05:00:00Z")
   const s = Session.create(created)
-  // A folder where the session file goes: the first append fails, on Linux and Windows alike.
+  // Một thư mục nằm đúng chỗ file session: lần append đầu tiên thất bại, trên Linux cũng như Windows.
   const blocker = path.join(sessionsDir(), "2026", "11", `${s.id}.jsonl`)
   await mkdir(blocker, { recursive: true })
   s.noteChart("call_1", { kind: "line", symbol: "VCB", series: [1, 2] })
-  // Writes never reject: the receipt says the turn is still waiting, and why.
+  // Việc ghi không bao giờ reject: biên nhận cho biết lượt vẫn đang chờ, và lý do.
   const failed = await s.appendTurn(turn1, info)
   expect(failed.saved).toEqual([])
   expect(failed.pending).toEqual([1])
@@ -329,7 +329,7 @@ test("one failed write does not stop later turns from being saved; the meta line
   expect(s.path).toBeUndefined()
 
   await rm(blocker, { recursive: true, force: true })
-  // The next turn is saved, and the waiting one is caught up first (not dropped).
+  // Lượt tiếp theo được lưu, và lượt đang chờ được ghi bù trước (không bị bỏ).
   expect((await s.appendTurn(turn2, info)).saved).toEqual([1, 2])
   const lines = (await readFile(s.path!, "utf8")).trim().split("\n").map((l) => JSON.parse(l))
   expect(lines[0]).toMatchObject({ type: "meta", id: s.id, cwd: "/w" })
@@ -337,7 +337,7 @@ test("one failed write does not stop later turns from being saved; the meta line
   const loaded = await loadSession(s.id)
   expect(loaded.messages).toEqual([...turn1, ...turn2])
   expect(loaded.charts.get("call_1")).toEqual({ kind: "line", symbol: "VCB", series: [1, 2] })
-  // Later writers of the queue (title, compaction) run too.
+  // Những nơi ghi vào queue sau đó (tiêu đề, compaction) cũng chạy.
   await s.setTitle("Phiên VCB")
   expect((await listSessions()).find((x) => x.id === s.id)?.title).toBe("Phiên VCB")
 })

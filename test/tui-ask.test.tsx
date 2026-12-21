@@ -3,8 +3,8 @@ import { z } from "zod"
 import { until } from "./helpers/tui"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// ask_user, Ctrl+C, copy on select, and approvals that arrive while a question or panel is open.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// ask_user, Ctrl+C, copy khi chọn, và các yêu cầu chấp thuận đến trong lúc một câu hỏi hoặc panel đang mở.
+// Tách ra từ tui.test.tsx (#348): file này khởi chạy app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { runtime, mock, osc52, ASK_MANY, state, show, connect, disarmExit, waitMcp, questionShown, closeQuestions } = app
 let setup: TuiSetup
@@ -23,7 +23,7 @@ test("ask_user: one single-choice question sends on pick and the turn goes on", 
     expect(frame).toMatch(/❯ 1\. Dưới 1 năm/)
     expect(frame).toContain("Lướt sóng, ưu tiên thanh khoản")
     expect(frame).toContain("4. Khác (tự nhập)")
-    expect(frame).not.toContain("Hỏi về thị trường") // the prompt input is hidden meanwhile
+    expect(frame).not.toContain("Hỏi về thị trường") // ô nhập prompt bị ẩn trong lúc đó
     await setup.mockInput.typeText("2")
     await waitMcp(() => !state.streaming)
     expect(lastTool()).toContain('The user answered: \\"Bạn đầu tư trong bao lâu?\\"=\\"1–3 năm\\"')
@@ -51,7 +51,7 @@ test("ask_user: esc declines without stopping the turn; 'Khác' takes a typed an
     await questionShown()
     await setup.mockInput.typeText("4")
     await setup.waitForFrame((f) => f.includes("Câu trả lời của bạn"))
-    setup.mockInput.pressEnter() // empty: nothing typed yet, the question stays open
+    setup.mockInput.pressEnter() // rỗng: chưa gõ gì, câu hỏi vẫn mở
     await setup.waitForFrame((f) => f.includes("Bạn đầu tư trong bao lâu?") && !f.includes("Câu trả lời của bạn"))
     expect(state.question).toBeDefined()
     await setup.mockInput.typeText("4")
@@ -72,7 +72,7 @@ test("ask_user: several questions have tabs, multi-select and a review before se
   await setup.waitFor(() => state.question !== undefined)
   let frame = await setup.waitForFrame((f) => f.includes("[ ] Khung TG") && f.includes("✓ Gửi"))
   show(frame)
-  await setup.mockInput.typeText("3") // single choice → next tab
+  await setup.mockInput.typeText("3") // một lựa chọn → tab tiếp theo
   frame = await setup.waitForFrame((f) => f.includes("Bạn quan tâm ngành nào?"))
   expect(frame).toContain("[x] Khung TG")
   await setup.mockInput.typeText("1")
@@ -102,7 +102,7 @@ test("Ctrl+C like Claude Code: the first press clears the draft and says press a
   show(frame)
   expect(frame).not.toContain("› bản nháp dở")
   expect(mock.exits).toBe(before)
-  // The hint goes away after the window; a late second press only arms again.
+  // Gợi ý biến mất sau khoảng thời gian chờ; một lần nhấn thứ hai muộn chỉ kích hoạt lại.
   await new Promise((r) => setTimeout(r, 900))
   await setup.waitForFrame((f) => !f.includes("lần nữa để thoát"))
   setup.mockInput.pressKey("c", { ctrl: true })
@@ -111,7 +111,7 @@ test("Ctrl+C like Claude Code: the first press clears the draft and says press a
   setup.mockInput.pressKey("c", { ctrl: true })
   await waitMcp(() => mock.exits === before + 1)
 
-  // Ctrl+D counts only on an empty prompt.
+  // Ctrl+D chỉ tính khi prompt rỗng.
   disarmExit()
   setup.mockInput.pressKey("d", { ctrl: true })
   await setup.waitForFrame((f) => f.includes("Nhấn Ctrl+D lần nữa để thoát"))
@@ -157,9 +157,9 @@ test("Ctrl+C while answering stops the answer (and arms exit); on an approval it
   expect(mock.exits).toBe(before)
   runtime.registry.unregister("xoa_thu")
   disarmExit()
-  // The denied prompt leaves on the next render; until then it still takes keys. Ending here without
-  // waiting made the next tests' keys go to it (8 failures per --parallel=8 run, 4/4 runs); a 900 ms
-  // sleep used to cover this.
+  // Prompt bị từ chối biến mất ở lần render tiếp theo; cho tới lúc đó nó vẫn nhận phím. Kết thúc ở đây mà không
+  // chờ đã khiến phím của các test tiếp theo đi vào nó (8 lỗi mỗi lần chạy --parallel=8, 4/4 lần chạy); trước đây một lần sleep
+  // 900 ms đã che đi điều này.
   await setup.waitForFrame((f) => !f.includes("Cần xác nhận"))
 })
 
@@ -172,7 +172,7 @@ test("highlighting with the mouse copies the words only (no ● / ⎿, no traili
   const row = rows.findLastIndex((l) => l.includes("● Xin chào! T+2.5"))
   const start = rows[row]!.indexOf("Xin")
   const before = osc52.length
-  // Drag from "Xin" across into the next lines of the same answer.
+  // Kéo từ "Xin" sang các dòng tiếp theo của cùng câu trả lời.
   await setup.mockMouse.drag(start, row, start + 20, row + 2)
   await waitMcp(() => osc52.length > before)
   const text = osc52.at(-1)!
@@ -182,7 +182,7 @@ test("highlighting with the mouse copies the words only (no ● / ⎿, no traili
   expect(text).not.toContain("⎿")
   expect(text.split("\n").every((l) => l === l.trimEnd())).toBe(true)
   await setup.waitForFrame((f) => f.includes("✓ Đã copy"))
-  // Clicking moved focus to the transcript; typing must still land in the prompt.
+  // Click đã chuyển focus sang transcript; gõ phím vẫn phải vào prompt.
   await setup.mockInput.typeText("gõ tiếp")
   await setup.waitForFrame((f) => f.includes("› gõ tiếp"))
   for (let i = 0; i < "gõ tiếp".length; i++) setup.mockInput.pressBackspace()
@@ -193,9 +193,9 @@ test("an approval in the middle of a question set keeps the answers already pick
   const { z } = await import("zod")
   const asking = runtime.questions.ask(ASK_MANY.questions as never, new AbortController().signal, "call_keep")
   await setup.waitForFrame((f) => f.includes("[ ] Khung TG"))
-  await setup.mockInput.typeText("3") // "Trên 3 năm" → moves to the next question
+  await setup.mockInput.typeText("3") // "Trên 3 năm" → chuyển sang câu hỏi tiếp theo
   await setup.waitForFrame((f) => f.includes("[x] Khung TG") && f.includes("Bạn quan tâm ngành nào?"))
-  await setup.mockInput.typeText("1") // Ngân hàng, picked but not sent
+  await setup.mockInput.typeText("1") // Ngân hàng, đã chọn nhưng chưa gửi
 
   runtime.registry.register({ name: "ghi_tam", description: "Ghi (tool thử)", input: z.object({}), readOnly: false, execute: async () => "ok" })
   const decision = runtime.permissions.check(runtime.registry.get("ghi_tam")!, {}, new AbortController().signal, "test · ghi_tam")
@@ -203,7 +203,7 @@ test("an approval in the middle of a question set keeps the answers already pick
   await setup.mockInput.typeText("4")
   expect((await decision).allow).toBe(false)
 
-  // The question set comes back exactly as it was left.
+  // Bộ câu hỏi trở lại đúng như lúc được để lại.
   frame = await setup.waitForFrame((f) => f.includes("Bạn quan tâm ngành nào?") && f.includes("[x] Khung TG"))
   expect(frame).toMatch(/\[x\] Ngân hàng/)
   setup.mockInput.pressArrow("right")
@@ -221,7 +221,7 @@ test("an approval while a panel is open keeps what was typed there; the panel ig
   await setup.mockInput.typeText("/connect")
   setup.mockInput.pressEnter()
   await setup.waitForFrame((f) => f.includes("Kết nối provider"))
-  setup.mockInput.pressEnter() // first provider
+  setup.mockInput.pressEnter() // provider đầu tiên
   await setup.waitForFrame((f) => f.includes("API key ·"))
   await setup.mockInput.pasteBracketedText("gsk_giu_nguyen")
   await setup.waitForFrame((f) => f.includes("14 ký tự"))
@@ -229,8 +229,8 @@ test("an approval while a panel is open keeps what was typed there; the panel ig
   runtime.registry.register({ name: "ghi_tam2", description: "Ghi (tool thử)", input: z.object({}), readOnly: false, execute: async () => "ok" })
   const decision = runtime.permissions.check(runtime.registry.get("ghi_tam2")!, {}, new AbortController().signal, "test · ghi_tam2")
   await setup.waitForFrame((f) => f.includes("Cần xác nhận") && !f.includes("14 ký tự"))
-  expect(state.dialog).toBe("connect") // not closed
-  await setup.mockInput.typeText("4") // answers the approval only; nothing typed into the key
+  expect(state.dialog).toBe("connect") // chưa đóng
+  await setup.mockInput.typeText("4") // chỉ trả lời yêu cầu chấp thuận; không gõ gì vào key
   expect((await decision).allow).toBe(false)
   await setup.waitForFrame((f) => f.includes("14 ký tự"))
   runtime.registry.unregister("ghi_tam2")

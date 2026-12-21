@@ -33,7 +33,7 @@ test("a clarifying question close to the user's words is not an echo", () => {
     "Bạn có muốn so sánh FPT và CMG trong 5 năm không?",
     "Giai đoạn 2021 2025 FPT và CMG lợi nhuận giai đoạn nào tốt hơn?",
     "So sánh lợi nhuận FPT và CMG trong 5 năm hoặc 10 năm?",
-    // Numbered options, and a year that only looks like a list marker.
+    // Các lựa chọn đánh số, và một năm chỉ trông giống dấu đầu dòng của danh sách.
     "Chọn một phương án:\n1. So sánh FPT và CMG về lợi nhuận\n2. So sánh FPT và CMG về biên gộp?",
     "Phương án nào:\n1) So sánh FPT và CMG về lợi nhuận?\n2) So sánh FPT và CMG về biên gộp?",
     "1. So sánh FPT và CMG về lợi nhuận\n2. So sánh FPT và CMG về biên gộp\nGiai đoạn nào tốt hơn trong 5 năm?",
@@ -73,16 +73,16 @@ test("Gemini's malformed call is retried once with tools on; filters give up at 
 test("a step that is only a tool call written as text is asked for the real call once, tools on", () => {
   const dsml = step({ text: '<｜DSML｜ calls>\n<｜DSML｜ invoke name="shell">\n<｜DSML｜ parameter name="command">awk</｜DSML｜ parameter>\n', afterTools: true })
   expect(judgeStop(dsml, [])).toEqual({ action: "continue", kind: "text-call", nudge: RESCUE_TEXT_CALL, toolChoice: "auto" })
-  // Again: an empty answer like any other (after "text-call", the second try of the empty rescue).
+  // Lại nữa: một câu trả lời rỗng như mọi câu khác (sau "text-call", lần thử thứ hai của bước cứu câu trả lời rỗng).
   expect(judgeStop(dsml, ["text-call"])).toMatchObject({ action: "continue", kind: "empty" })
-  // After a tools-off rescue, the step most likely to write a call as text: still asked, tools on.
+  // Sau một lần cứu với tools tắt, là bước dễ viết tool call dưới dạng chữ nhất: vẫn được hỏi, tools bật.
   expect(judgeStop(dsml, ["empty"])).toMatchObject({ action: "continue", kind: "text-call", toolChoice: "auto" })
   expect(judgeStop(dsml, ["empty", "empty"])).toEqual({ action: "give-up", kind: "empty" })
-  // A fake todo_write is judged as before (tools off first right after tool results).
+  // Một todo_write giả được đánh giá như trước (tools tắt trước, ngay sau tool result).
   expect(judgeStop(step({ text: '<todo_write>{"todos":[]}</todo_write>', afterTools: true }), [])).toMatchObject({ kind: "empty", toolChoice: "none" })
   expect(judgeStop(dsml, [], new Set(["gate-text-call"]))).toMatchObject({ kind: "empty" })
   expect(judgeStop(step({ text: '<tool_call>vn_quote_history<param_key>limit</param_key></tool_call>' }), [])).toMatchObject({ kind: "text-call" })
-  // A copied harness tag or a working note is no call; a call beside a real answer is just removed.
+  // Một tag harness bị chép lại hoặc một ghi chú làm việc không phải là tool call; một tool call nằm cạnh câu trả lời thật thì chỉ bị xóa đi.
   expect(judgeStop(step({ text: "<nhac_nho>\nx\n</nhac_nho>" }), [])).toMatchObject({ kind: "empty" })
   expect(judgeStop(step({ text: "<thought>x</thought>" }), [])).toMatchObject({ kind: "empty" })
   expect(judgeStop(step({ text: 'VCB: LNST quý 2 tăng 54%.\n<｜DSML｜ invoke name="x">1</｜DSML｜ invoke>' }), [])).toEqual({ action: "accept" })
@@ -151,7 +151,7 @@ test("a bare promise to act is sent back once, tools on; offers, questions and r
 
 test("13/11 m3: an offer that waits on the user or on the source is no promise; waiting on the model still is", async () => {
   const { isPromise } = await import("../src/core/loop/stop-gate")
-  // The two answers of eval m3 (sources down), verbatim.
+  // Hai câu trả lời của eval m3 (nguồn dữ liệu bị sập), nguyên văn.
   const m3 =
     "Hiện tại hệ thống dữ liệu về giá cổ phiếu (HPG) đang tạm thời gián đoạn (do quá tải hệ thống nguồn). Mình chưa thể lấy được giá đóng cửa gần nhất để tính toán chính xác tổng tiền và % lãi/lỗ cho bạn tại thời điểm này.\n\nBạn vui lòng thử lại sau vài phút hoặc cung cấp giá đóng cửa gần nhất mà bạn đang theo dõi, mình sẽ tính toán ngay giúp bạn."
   const m3Again =
@@ -165,7 +165,7 @@ test("13/11 m3: an offer that waits on the user or on the source is no promise; 
     "Khi nguồn hoạt động lại, mình sẽ lấy giá.",
     "Mình sẽ tính ngay khi bạn gửi giá.",
     "Nguồn giá đang lỗi, mình sẽ kiểm tra ngay khi hệ thống ổn định lại.",
-    // The offer starts the last sentence, not the line.
+    // Lời đề nghị bắt đầu câu cuối cùng, không phải dòng.
     "Mình chưa lấy được giá. Nếu bạn gửi giá, mình sẽ tính.",
     "Bạn có thể cho mình biết giá mua, mình sẽ tính lãi/lỗ.",
   ])
@@ -178,16 +178,16 @@ test("13/11 m3: an offer that waits on the user or on the source is no promise; 
     "Khi có dữ liệu, mình sẽ phân tích.",
     "Mình sẽ tính sau khi lấy được giá.",
     "Bạn vui lòng chờ, mình sẽ lấy giá HPG.",
-    // Only the last sentence counts: an earlier offer does not cover a promise after it.
+    // Chỉ câu cuối cùng được tính: một lời đề nghị trước đó không bao hàm một lời hứa đứng sau nó.
     "Khi nguồn hoạt động lại bạn thử lại nhé. Để mình thử nguồn khác.",
-    // What the user already gave is no condition.
+    // Thứ người dùng đã cung cấp thì không phải là điều kiện.
     "Dựa trên thông tin bạn cung cấp, mình sẽ phân tích.",
     "Với 3 mã bạn gửi, mình sẽ lấy giá.",
     "Theo mã bạn chọn, mình sẽ lấy BCTC.",
     "Mình sẽ phân tích dữ liệu bạn cung cấp.",
   ])
     expect([text, isPromise(text)]).toEqual([text, true])
-  // The gate accepts m3 as it is: no request spent sending it back.
+  // Gate chấp nhận m3 nguyên dạng: không tốn request nào để gửi lại.
   const failed = step({ text: m3, afterTools: true, toolsInTurn: true, dataInTurn: true, gaps: ["vn_equity_quote_batch"], usableData: true, fetchedData: false })
   expect(judgeStop(failed, [])).toEqual({ action: "accept" })
 })
@@ -209,23 +209,23 @@ test("a fragment continuing an old sentence (30/10) is sent back once, only in a
     "Vâng, mình sẽ ghi nhớ.",
     "Bạn muốn phân tích mã nào?",
     "\n\nDưới đây là phân tích.",
-    // Lowercase without a leading space is a real (if odd) start: tickers, ids, test data.
+    // Chữ thường không có dấu cách đầu dòng là một cách mở đầu thật (dù lạ): mã chứng khoán, id, dữ liệu test.
     "m0 m1 m2 HẾT",
     "iPhone 17 bán chạy.",
   ])
     expect([text, isFragment(text)]).toEqual([text, false])
-  // A long text is an answer of its own, whatever its first letter.
+  // Một văn bản dài là một câu trả lời độc lập, bất kể chữ cái đầu tiên của nó.
   expect(isFragment(`và ${"x".repeat(400)}`)).toBe(false)
   const fragment = step({ text: " hoặc FPT không?" })
   expect(judgeStop(fragment, [])).toMatchObject({ action: "continue", kind: "fragment", toolChoice: "auto" })
   expect(judgeStop(fragment, ["fragment"])).toEqual({ action: "accept" })
   expect(judgeStop({ ...fragment, toolsInTurn: true }, [])).toEqual({ action: "accept" })
   expect(judgeStop(fragment, ["empty", "empty"])).toEqual({ action: "accept" })
-  // The continuation of a cut answer starts mid-sentence on purpose.
+  // Phần tiếp nối của một câu trả lời bị cắt cố ý bắt đầu giữa câu.
   expect(judgeStop(fragment, ["length"])).toEqual({ action: "accept" })
 })
 
-/** gemini-3.1-flash-lite's answer of 05/11: no tool in the turn, every figure invented. */
+/** Câu trả lời của gemini-3.1-flash-lite ngày 05/11: không có tool nào trong lượt, mọi con số đều bịa. */
 const INVENTED = [
   "Tôi đã lấy dữ liệu tài chính của FPT. Dưới đây là các chỉ số chính và nhận xét theo yêu cầu của bạn.",
   "",
@@ -245,14 +245,14 @@ test("the invented answer of 05/11 has three figures nothing backs", () => {
 test("figures no tool fetched are sent back once with tools on, then the answer stands", () => {
   const invented = step({ text: INVENTED, unfetched: 3 })
   expect(judgeStop(invented, [])).toMatchObject({ action: "continue", kind: "unfetched", toolChoice: "auto" })
-  // Closing a todo list beside the answer fetched nothing.
+  // Đóng một todo list bên cạnh câu trả lời không lấy được dữ liệu gì.
   expect(judgeStop({ ...invented, toolNames: ["todo_write"] }, [])).toMatchObject({ kind: "unfetched" })
-  // As it really comes: a step with a function call finishes as "tool-calls".
+  // Đúng như thực tế: một bước có function call kết thúc với "tool-calls".
   expect(judgeStop({ ...invented, toolNames: ["todo_write"], finish: "tool-calls" }, [])).toMatchObject({ kind: "unfetched" })
   expect(judgeStop({ ...invented, toolNames: ["todo_write"], finish: "other" }, [])).toEqual({ action: "accept" })
   expect(judgeStop(invented, ["unfetched"])).toEqual({ action: "accept" })
   expect(judgeStop(invented, ["promise", "fragment"])).toEqual({ action: "accept" })
-  // The step holds only the rest of a cut answer.
+  // Bước này chỉ chứa phần còn lại của một câu trả lời bị cắt.
   expect(judgeStop(invented, ["length"])).toEqual({ action: "accept" })
   expect(judgeStop({ ...invented, finish: "length" }, [])).toMatchObject({ kind: "length" })
   expect(judgeStop(step({ text: INVENTED, unfetched: 1 }), [])).toEqual({ action: "accept" })
@@ -277,7 +277,7 @@ test("what claims fetched data, and what does not", () => {
 test("figures the conversation already holds are not counted", () => {
   const cited = "Nguồn: Vietstock · 30/10/2026.\n\nP/E 18,2 lần, ROE 24,1%, giá 128.400đ, vốn hoá 2,5 tỷ đồng."
   expect(unfetchedFigures(cited, "")).toHaveLength(4)
-  // The user's words, an earlier answer, or a tool's raw numbers at another unit and precision.
+  // Lời của người dùng, một câu trả lời trước đó, hoặc số liệu thô của tool ở đơn vị và độ chính xác khác.
   expect(unfetchedFigures(cited, "P/E 18,2; ROE 24,1%; giá 128.400đ; vốn hoá 2,5 tỷ")).toEqual([])
   expect(unfetchedFigures(cited, JSON.stringify({ pe: 18.2174, roe: 0.241, price: 128.4, cap: 2500000000 }))).toEqual([])
 })
@@ -286,7 +286,7 @@ test("a follow-up computing on fetched figures is not judged as invented", () =>
   const known = "Giá FPT 100.000đ, giá mục tiêu 125.000đ, EPS 5.000đ."
   const marked = "Nguồn: Vietstock · 30/10/2026.\n\nGiá 100.000đ, mục tiêu 125.000đ.\n- Upside 25,0% (tính từ giá mục tiêu và giá hiện tại).\n- P/E 20,0 lần, tính từ giá và EPS."
   expect(unfetchedFigures(marked, known)).toEqual([])
-  // Unmarked, but most of its figures are the ones already fetched.
+  // Không được đánh dấu, nhưng phần lớn con số của nó là những số đã lấy được.
   const mostly = "Nguồn: Vietstock.\n\nGiá 100.000đ, mục tiêu 125.000đ, EPS 5.000đ, upside 25,0%, P/E 20,0 lần."
   expect(unfetchedFigures(mostly, known)).toEqual([])
 })
@@ -325,8 +325,8 @@ test("a figure in a compact JSON array is known, and 'tính từ đầu năm' is
 })
 
 test("'nghìn tỷ' and '…T' figures trace at the rounding they were written with", () => {
-  // The scorer learned this in #251; the gate read them with a ±0.05 tỷ tolerance and sent back
-  // correct answers whose source holds the exact dong.
+  // Bộ chấm điểm đã học điều này ở #251; gate đọc chúng với sai số ±0.05 tỷ và gửi trả lại
+  // những câu trả lời đúng mà nguồn chứa con số chính xác đến từng đồng.
   const answer = "Nguồn: Vietstock.\n\nDoanh thu 95,8 nghìn tỷ, LNST 2,49T."
   const known = JSON.stringify({ revenue: 95812345678901, profit: 2493000000000 })
   expect(unfetchedFigures(answer, known)).toEqual([])
@@ -379,27 +379,27 @@ test("the draft of 08/11 is no answer: sent back once with tools off, the data i
   expect(isDraft(DRAFT)).toBe(true)
   const draft = step({ text: DRAFT, toolNames: ["todo_write"], finish: "tool-calls", afterTools: true, toolsInTurn: true, dataInTurn: true })
   expect(judgeStop(draft, [])).toMatchObject({ action: "continue", kind: "draft", toolChoice: "none", nudge: RESCUE_DRAFT })
-  // The nudge stands on its own: the dropped draft is never mentioned to the model.
+  // Nudge tự đứng độc lập: bản nháp bị bỏ không bao giờ được nhắc tới với model.
   expect(RESCUE_DRAFT).not.toContain("nháp")
-  // A plan written before any data came may fetch first (the todo_write's own result is no data).
+  // Một kế hoạch viết trước khi có dữ liệu được phép đi lấy dữ liệu trước (kết quả của chính todo_write không phải là dữ liệu).
   expect(judgeStop({ ...draft, dataInTurn: false }, [])).toMatchObject({ kind: "draft", toolChoice: "auto", nudge: RESCUE_DRAFT_FETCH })
   expect(judgeStop({ ...draft, toolNames: [] }, [])).toMatchObject({ kind: "draft" })
-  // Once: a second draft stands rather than spend the whole budget.
+  // Một lần: bản nháp thứ hai được giữ nguyên thay vì tiêu hết ngân sách.
   expect(judgeStop(draft, ["draft"])).toEqual({ action: "accept" })
   expect(judgeStop(draft, ["empty", "empty"])).toEqual({ action: "accept" })
   expect(judgeStop(draft, [], new Set(["gate-draft"]))).toEqual({ action: "accept" })
-  // Still calling a data tool, or the rest of a cut answer: not judged.
+  // Vẫn đang gọi một tool dữ liệu, hoặc là phần còn lại của một câu trả lời bị cắt: không đánh giá.
   expect(judgeStop({ ...draft, toolNames: ["todo_write", "vn_company"] }, [])).toEqual({ action: "accept" })
   expect(judgeStop(draft, ["length"])).toEqual({ action: "accept" })
 })
 
 test("one draft signal alone is a real answer (stored answers it would have hit)", () => {
   for (const text of [
-    // Answering "which tools do you have" names them.
+    // Trả lời câu "bạn có những tool nào" thì nêu tên chúng.
     "Mình có các công cụ sau:\n1. **`current_time`**: Lấy giờ Việt Nam.\n2. **`load_skill`**: Nạp hướng dẫn phân tích.",
-    // A promise names a tool (the promise check judges it, not this one).
+    // Một lời hứa có nêu tên tool (bộ kiểm tra lời hứa đánh giá nó, không phải bộ này).
     "Sau khi xác định mã, mình sẽ:\n1. Tạo **todo list** 3 việc.\n2. Gọi **spawn_subagent** cho 3 mã song song.",
-    // A company's plan is not the model's.
+    // Kế hoạch của một công ty không phải là kế hoạch của model.
     "*   **Kế hoạch:** Công ty đặt mục tiêu DT 58.580 tỷ đồng và LNTT 11.629 tỷ.",
     "Kỹ thuật: chưa có dữ liệu trong lượt này, sẽ cập nhật khi bạn yêu cầu.",
     "Kết quả đã lấy: P/E 8,44x, P/B 1,98x. FPT đang rẻ hơn trung bình ngành.",
@@ -407,7 +407,7 @@ test("one draft signal alone is a real answer (stored answers it would have hit)
     expect([text, isDraft(text)]).toEqual([text, false])
 })
 
-// Pilot or15 (2026-11-11): both empty rescues came back reasoning-only after a tool loop.
+// Pilot or15 (2026-11-11): cả hai lần cứu câu trả lời rỗng đều trả về chỉ có reasoning sau một vòng lặp tool.
 test("after both empty rescues, one answer-only rescue when the turn has data, then give up", () => {
   const empty: LastStep = { text: "", toolNames: [], finish: "stop", afterTools: true, dataInTurn: true, reasoned: true }
   const done = Array(MAX_RECOVERIES).fill("empty")
@@ -422,15 +422,15 @@ test("empty after every source failed: the gap rescue, tools off then on; then g
   expect(judgeStop(failed, [])).toEqual({ action: "continue", kind: "empty", nudge: rescueGaps(["vn_quote_history"]), toolChoice: "none" })
   expect(judgeStop(failed, ["empty"])).toEqual({ action: "continue", kind: "empty", nudge: rescueGaps(["vn_quote_history"]), toolChoice: "auto" })
   expect(judgeStop(failed, ["empty", "empty"])).toEqual({ action: "give-up", kind: "empty" })
-  // Some data came back: the usual rescues, and the answer-only one at the end.
+  // Có một ít dữ liệu trả về: các bước cứu thông thường, và bước chỉ-trả-lời ở cuối.
   const some = step({ afterTools: true, dataInTurn: true, gaps: ["vn_quote_history"], usableData: true, fetchedData: true })
   expect(judgeStop(some, []).action === "continue" && (judgeStop(some, []) as { nudge: string }).nudge).not.toContain("chưa trả dữ liệu")
   expect(judgeStop(some, ["empty", "empty"])).toMatchObject({ action: "continue", nudge: RESCUE_ANSWER_NOW, toolChoice: "none" })
   expect(rescueGaps(["a", "b"])).toContain("a, b")
-  // 13/11 m6: no claim that someone is fixing or reconnecting the source.
+  // 13/11 m6: không khẳng định rằng có ai đó đang sửa hay kết nối lại nguồn dữ liệu.
   expect(rescueGaps(["a"])).toContain("Do not say you are fixing or reconnecting the source.")
   expect(rescueGaps(["a"]).match(/\n/g)).toHaveLength(2)
-  // A clock or file tool worked but no data source did: still the gap rescue, and no answer-only rescue.
+  // Tool đồng hồ hoặc file chạy được nhưng không nguồn dữ liệu nào chạy: vẫn là bước cứu khoảng trống, và không có bước cứu chỉ-trả-lời.
   const clock = step({ afterTools: true, dataInTurn: true, gaps: ["vn_quote_history"], usableData: true, fetchedData: false })
   expect(judgeStop(clock, [])).toMatchObject({ nudge: rescueGaps(["vn_quote_history"]) })
   expect(judgeStop(clock, ["empty", "empty"])).toEqual({ action: "give-up", kind: "empty" })
@@ -444,13 +444,13 @@ test("the tools-off rescues ask for every input and an estimate label the figure
   expect(ESTIMATE_RULE).toContain("every input number")
   const label = ESTIMATE_RULE.match(/"([^"]+)"/)?.[1] ?? ""
   expect(label).toBe("tự tính, ước tính")
-  // The label the rescue asks for is what figures.ts and the source check treat as the model's own arithmetic.
+  // Nhãn mà bước cứu yêu cầu chính là thứ figures.ts và bộ kiểm tra nguồn coi là phép tính của riêng model.
   expect(DERIVED.test(`Biên lãi gộp 21,4% (${label}: 1.284 / 6.000)`)).toBe(true)
   expect(claimsFetch(`Nguồn: ${label} từ số liệu ở trên`)).toBe(false)
 })
 
-// #414: every MCP call of the turn came back isError (a replay miss), the model answered empty,
-// then wrote these after the rescue. Both were accepted as the answer.
+// #414: mọi lời gọi MCP của lượt đều trả về isError (replay bị trượt), model trả lời rỗng,
+// rồi viết những câu này sau bước cứu. Cả hai đều được chấp nhận làm câu trả lời.
 const ECHO_ISSUE = "If no data is available for any part, state clearly what is missing."
 const ECHO_ISSUE_ABLATED = 'If the tools provided no data, state clearly: "Hiện tại, không có dữ liệu cập nhật về P/E và ROE cho VCB và BID trong hệ thống."'
 
@@ -458,12 +458,12 @@ test("#414: empty after every data call returned an error: the rescue names thos
   const { rescueGaps } = await import("../src/core/loop/stop-gate")
   const errored = step({ afterTools: true, toolsInTurn: true, dataInTurn: true, gaps: [], errored: ["vn_ratios", "vn_quote"], usableData: false, fetchedData: false })
   expect(judgeStop(errored, [])).toEqual({ action: "continue", kind: "empty", nudge: rescueGaps([], ["vn_ratios", "vn_quote"]), toolChoice: "none" })
-  // Tools on: the error may come from the call's own arguments, so a corrected call is allowed.
+  // Tools bật: lỗi có thể đến từ chính đối số của lời gọi, nên được phép gọi lại đã sửa.
   expect(judgeStop(errored, ["empty"])).toEqual({ action: "continue", kind: "empty", nudge: rescueGaps([], ["vn_ratios", "vn_quote"], { retry: true }), toolChoice: "auto" })
   expect(judgeStop(errored, ["empty", "empty"])).toEqual({ action: "give-up", kind: "empty" })
-  // A failed source and an erroring tool are named together, once each.
+  // Một nguồn thất bại và một tool báo lỗi được nêu tên cùng nhau, mỗi cái một lần.
   expect(judgeStop({ ...errored, gaps: ["vn_quote"] }, [])).toMatchObject({ nudge: rescueGaps(["vn_quote"], ["vn_ratios"]) })
-  // One data tool returned data, or another tool (a file, a skill) gave something to answer from: the usual rescue.
+  // Một tool dữ liệu đã trả về dữ liệu, hoặc một tool khác (file, skill) cho thứ gì đó để trả lời: bước cứu thông thường.
   expect(judgeStop({ ...errored, usableData: true, fetchedData: true }, [])).toMatchObject({ nudge: RESCUE_EMPTY_FINAL })
   expect(judgeStop({ ...errored, usableData: true }, [])).toMatchObject({ nudge: RESCUE_EMPTY_FINAL })
 })
@@ -486,15 +486,15 @@ test("#414: an answer that only restates a harness instruction is sent back once
   const { rescueGaps, RESCUE_NUDGE_ECHO } = await import("../src/core/loop/stop-gate")
   const noData = { afterTools: true, toolsInTurn: true, dataInTurn: true, gaps: [], errored: ["vn_ratios"], usableData: false, fetchedData: false }
   for (const text of [ECHO_ISSUE, ECHO_ISSUE_ABLATED, RESCUE_EMPTY_FINAL, "Answer now from the data you have. Do not write a task-status line.", "1. State which data is missing.\n2. Do not write figures."]) {
-    // The nudge is never stored: the one after an echo names the failed tools again.
+    // Nudge không bao giờ được lưu: nudge sau một lần lặp lại (echo) lại nêu tên các tool thất bại.
     expect(judgeStop(step({ ...noData, text }), ["empty"])).toEqual({ action: "continue", kind: "nudge-echo", nudge: rescueGaps([], ["vn_ratios"]), toolChoice: "none" })
     expect(judgeStop(step({ ...noData, text }), ["empty", "nudge-echo"])).toEqual({ action: "give-up", kind: "nudge-echo" })
     expect(judgeStop(step({ ...noData, text }), ["empty", "empty"])).toEqual({ action: "give-up", kind: "nudge-echo" })
   }
-  // Only a clock or a file answered: nothing names the failed tools, the plain echo rescue.
+  // Chỉ có đồng hồ hoặc file trả lời: không có gì nêu tên các tool thất bại, chỉ là bước cứu echo thông thường.
   const clock = step({ ...noData, text: ECHO_ISSUE, usableData: true })
   expect(judgeStop(clock, ["empty"])).toEqual({ action: "continue", kind: "nudge-echo", nudge: RESCUE_NUDGE_ECHO, toolChoice: "none" })
-  // With data in the turn: a copy of the rescue is an echo, a paraphrase may be an answer.
+  // Có dữ liệu trong lượt: bản sao của bước cứu là một echo, một câu diễn đạt lại có thể là câu trả lời.
   const some = { ...noData, usableData: true, fetchedData: true }
   expect(judgeStop(step({ ...some, text: RESCUE_EMPTY_FINAL }), ["empty"])).toEqual({ action: "continue", kind: "nudge-echo", nudge: RESCUE_NUDGE_ECHO, toolChoice: "none" })
   expect(judgeStop(step({ ...some, text: ECHO_ISSUE }), ["empty"])).toEqual({ action: "accept" })
@@ -514,9 +514,9 @@ test("#414: real answers, advice to the user and turns without harness text are 
     "Answer: VCB has a P/E of 15.2; BID data is missing.",
     `${ECHO_ISSUE}\nHiện chưa lấy được P/E và ROE của VCB và BID.`,
   ]) expect(judgeStop(step({ ...noData, text }), ["empty"])).toEqual({ action: "accept" })
-  // Nothing from the harness was read this turn: no tool ran, no rescue was sent.
+  // Lượt này không đọc gì từ harness: không tool nào chạy, không bước cứu nào được gửi.
   expect(judgeStop(step({ text: ECHO_ISSUE }), [])).toEqual({ action: "accept" })
-  // A tool brought data and no rescue was sent: advice in English to an English question stands.
+  // Một tool mang về dữ liệu và không bước cứu nào được gửi: lời khuyên bằng tiếng Anh cho câu hỏi tiếng Anh được giữ nguyên.
   const advice = "Use the P/E from the latest results. Never rely on a single figure."
   expect(judgeStop(step({ text: advice, afterTools: true, toolsInTurn: true, dataInTurn: true, usableData: true, fetchedData: true }), [])).toEqual({ action: "accept" })
 })
@@ -567,7 +567,7 @@ test("#414 review: sentences that start with a verb-like word, and advice, are a
     "The data is missing.",
     "Data is missing.",
   ]) expect([text, echoesInstruction(text), copiesRescue(text)]).toEqual([text, false, false])
-  // A turn without a failed data call: an English order can be what the user asked for.
+  // Một lượt không có lời gọi dữ liệu thất bại: một yêu cầu bằng tiếng Anh có thể đúng là thứ người dùng đã yêu cầu.
   for (const turn of [{}, { afterTools: true, toolsInTurn: true, dataInTurn: true, usableData: true, fetchedData: true }, { afterTools: true, toolsInTurn: true, dataInTurn: true, usableData: true, fetchedData: false, gaps: [], errored: [] }])
     expect(judgeStop(step({ ...turn, text: "Write the report in plain words. State clearly what is missing." }), ["empty"])).toEqual({ action: "accept" })
 })
@@ -580,7 +580,7 @@ test("#414 review: other shapes of the echoed instruction are still caught", asy
     "Tell the user that no data is available. Do not invent numbers.",
     "If the data for Q3 2026 is missing, clearly state which parts could not be fetched.",
   ]) expect([text, echoesInstruction(text)]).toEqual([text, true])
-  // The rescue itself, with the tag or the tool names, in part or whole.
+  // Chính bước cứu, kèm tag hoặc tên tool, một phần hay toàn bộ.
   for (const text of [rescueGaps([], ["vn_ratios"]), rescueGaps(["vn_quote"]), rescueGaps([], ["vn_ratios"], { retry: true })])
     expect(copiesRescue(text.replace(/<\/?nhac_nho>/g, "").trim())).toBe(true)
   expect(copiesRescue("Answer now from the data you have, or call a tool if data is missing.")).toBe(true)

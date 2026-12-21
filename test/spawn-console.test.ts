@@ -2,9 +2,9 @@ import { expect, test } from "bun:test"
 import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
-// #353: a helper the TUI starts (powershell.exe for the clipboard or an image) must get its own hidden
-// console. Sharing the TUI's, it reset a conhost window's code page and title mid-session. The one
-// exception is the external editor, which is meant to take over the terminal.
+// #353: một helper do TUI khởi chạy (powershell.exe cho clipboard hoặc ảnh) phải có console ẩn
+// riêng. Khi dùng chung console của TUI, nó đã reset code page và tiêu đề của cửa sổ conhost giữa session. Ngoại lệ
+// duy nhất là external editor, vốn được thiết kế để chiếm terminal.
 const ROOT = path.join(import.meta.dir, "..", "src", "tui")
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []))

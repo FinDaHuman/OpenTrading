@@ -8,8 +8,8 @@ import { shellArgs } from "../src/core/tools/shell/run"
 import { shellTool } from "../src/core/tools/shell/shell"
 
 /**
- * Issue #268: a PowerShell calculation that prints a label next to its number. The grammar is a
- * security boundary (such a command runs with no prompt), so most of this file is hostile.
+ * Issue #268: một phép tính PowerShell in ra một nhãn cạnh con số của nó. Ngữ pháp là một
+ * ranh giới bảo mật (lệnh như vậy chạy mà không cần hỏi), nên phần lớn file này mang tính tấn công.
  */
 
 const root = mkdtempSync(path.join(os.tmpdir(), "ot-shell-labels-"))
@@ -20,16 +20,16 @@ mkdirSync(project, { recursive: true })
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const win = process.platform === "win32"
-/** Every PowerShell here: Windows PowerShell 5.1 and PowerShell 7 (the CI runners have both, Linux the second). */
+/** Mọi PowerShell ở đây: Windows PowerShell 5.1 và PowerShell 7 (runner CI có cả hai, Linux có cái thứ hai). */
 const ENGINES = [...(win ? [["powershell", Bun.which("powershell")] as const] : []), ["pwsh", Bun.which("pwsh")] as const].filter((e): e is readonly ["powershell" | "pwsh", string] => !!e[1])
 const ws = () => new Workspace(project, { home: path.join(root, "home"), data })
 const PS = { kind: "powershell" as const }
 const PS_SHELL = { kind: "powershell" as const, path: "powershell" }
 const BASH = { kind: "bash" as const }
 
-/** Accepted commands and what PowerShell prints for them. */
+/** Các lệnh được chấp nhận và những gì PowerShell in ra cho chúng. */
 const OK: [string, string][] = [
-  // The forms of the 25/11 measurement.
+  // Các dạng của lần đo 25/11.
   ['$r = 62.849 / 35.657; $cagr = ([math]::Pow($r, 1/4) - 1) * 100; "cagr % = $cagr"; [math]::Round($cagr, 3)', "cagr % = 15.22"],
   ['$g = 25.1+25.3; "Tong = " + $g; "MA2 = " + ($g/2); [math]::Round($g/2,3)', "MA2 = 25.2"],
   ['$g = [math]::Log(73.5/66.3); "log return (%) = " + [math]::Round($g*100,3)', "log return (%) = 10.31"],
@@ -37,20 +37,20 @@ const OK: [string, string][] = [
   ['$p1=50.1; $p0=58.0; $r=($p1-$p0)/$p0; "FPT: ("+$p1+"-"+$p0+")/"+$p0+" = "+[math]::Round($r*100,4)+" %"', "FPT: (50.1-58)/58 = -13.6207 %"],
   ['$a = 100*1.5; [math]::Round($a); "tiến giữa: $a"', "tiến giữa: 150"],
   ['$p=2400000000; $r=0.093/12; $n=180; "(1+r)^n = " + [math]::Pow(1+$r,$n); "lai thang = $r"', "lai thang = 0.00775"],
-  // Around them.
+  // Xung quanh chúng.
   ['$Tong = 3/2; "Tổng (tỷ đồng) = $TONG"', "Tổng (tỷ đồng) = 1.5"],
   ['$a=1;$b=2;"$a, $b; $a/$b=$a%: ($b) $a. $b"', "1, 2; 1/2=1%: (2) 1. 2"],
   ['"a = " + 1 + "; b = " + -2 * 3', "a = 1; b = -6"],
   ['$x = 5\r\n"x = $x" # ghi chú "dở dang\r\n"het"', "x = 5"],
   ['"{0:N2} và {1:E3}, {0} {2:G4}%" -f 1234.5, (2*3), [math]::Round(1.23456, 4)', "1,234.50 và 6.000E+000, 1234.5 1.235%"],
   ['"k={0:f1}" -F 2', "k=2.0"],
-  ['"k={0}"-f$x;1', ""], // replaced below: $x must be assigned
+  ['"k={0}"-f$x;1', ""], // được thay thế bên dưới: $x phải được gán
   ['"" + 5', "5"],
-  // 12/2026: an arrow or a comparison in the text (6 of 24 refused commands), a line of 11 figures.
+  // 12/2026: một mũi tên hoặc phép so sánh trong chữ (6 trên 24 lệnh bị từ chối), một dòng 11 con số.
   ['$last = 45.3; "1 thang (30/10 51.51 -> 45.3) % = " + (($last/51.51 - 1) * 100)', "1 thang (30/10 51.51 -> 45.3) % = -12.05"],
   ['$a = 1; $b = 2; "a < b: $a<$b, $b>$a"', "a < b: 1<2, 2>1"],
-  ['"(1+g)^3 = " + [math]::Pow(1.1, 3)', "(1+g)^3 = 1.331"], // ^ in a label stays text; only ^ in code is refused
-  // 12/2026: arithmetic in $(…), the label models wrote most often that did not run (3 of 6 refusals in the paid probe).
+  ['"(1+g)^3 = " + [math]::Pow(1.1, 3)', "(1+g)^3 = 1.331"], // ^ trong nhãn vẫn là chữ; chỉ ^ trong code mới bị từ chối
+  // 12/2026: số học trong $(…), loại nhãn mà model viết nhiều nhất nhưng không chạy được (3 trên 6 lần từ chối trong lần probe trả phí).
   ['$a = 2.5; "x % = $($a*100) %, r=$([math]::Round($a/3, 4))"', "x % = 250 %, r=0.8333"],
   ['$x = 1.5; "$($x)"', "1.5"],
   ['$x = 1; "a $( $x + 2 )b$($x)"', "a 3b1"],
@@ -64,9 +64,9 @@ test("PowerShell labels: plain text with $name, text + number, a literal format 
 
 const CR = "\r"
 const HOSTILE = [
-  // ── what PowerShell expands or runs in a string ──
+  // ── những gì PowerShell mở rộng hoặc chạy trong một chuỗi ──
   '"$(Get-Date) 1"; 1',
-  // $(…) holds one arithmetic expression and nothing else.
+  // $(…) chứa đúng một biểu thức số học và không gì khác.
   '$x = 1; "$(Get-Date)"',
   '$x = 1; "$(1; Get-Date)"',
   '$x = 1; "$($x.Length)"',
@@ -98,16 +98,16 @@ const HOSTILE = [
   '$x = 1; "$x.5"',
   '$x = 1; "$x[0]"',
   '$x = 1; "$x("',
-  '$x = 1; "$x?"', // PowerShell reads the variable `x?`
+  '$x = 1; "$x?"', // PowerShell đọc biến `x?`
   '$x = 1; "$x? b"',
-  '$x = 1; "$xy"', // never assigned
+  '$x = 1; "$xy"', // chưa bao giờ được gán
   '"$y"; 1',
-  '"x = $x"; $x = 1', // assigned later
+  '"x = $x"; $x = 1', // được gán sau đó
   '$x = 1; "$x_"',
-  '$r = 1; "$ròng"', // `$ròng` is another variable
+  '$r = 1; "$ròng"', // `$ròng` là một biến khác
   '$r = 1; "$ro\u0300ng"',
-  '$r = 1; "$r\u0300"', // a combining mark right after the name
-  '$x = 1; "$x\u0661"', // a digit to PowerShell
+  '$r = 1; "$r\u0300"', // một dấu kết hợp ngay sau tên
+  '$x = 1; "$x\u0661"', // là chữ số đối với PowerShell
   '$x = 1; "$x\u4e00"',
   '"$pid 1"; 1',
   '"$PSVersionTable"; 1',
@@ -128,7 +128,7 @@ const HOSTILE = [
   '"a\\b"; 1',
   '"@{a}"; 1',
   '"a@b"; 1',
-  // ── where a string ends ──
+  // ── chỗ một chuỗi kết thúc ──
   '"a\u201d; Get-Date; "b"; 1',
   '"a\u201c; Get-Date; \u201cb"; 1',
   '"a\u201e; Get-Date; "b"; 1',
@@ -177,7 +177,7 @@ const HOSTILE = [
   '"a\tb"; 1',
   '"a\u000bb"; 1',
   '"a\u000cb"; 1',
-  // Invisible or direction-changing: the approval-free text on screen must be what runs.
+  // Vô hình hoặc đổi chiều văn bản: chữ không cần chấp thuận hiện trên màn hình phải đúng là thứ được chạy.
   '"a\u200bb"; 1',
   '"a\u202eb"; 1',
   '"a\u2066b"; 1',
@@ -200,8 +200,8 @@ const HOSTILE = [
   '"a\uff21b"; 1',
   '"a | b"; 1',
   '"a & b"; 1',
-  // ── what may stand next to a string ──
-  '5"a"', // PowerShell runs a command named `5a`
+  // ── những gì được phép đứng cạnh một chuỗi ──
+  '5"a"', // PowerShell chạy một lệnh tên là `5a`
   '5"a"; 1',
   '1.5"a"',
   '$x = 1; $x"a"',
@@ -225,7 +225,7 @@ const HOSTILE = [
   '"a" | iex; 1',
   '"a" > x; 1',
   '"a" < x; 1',
-  '"{0} {10}" -f 1, 2', // a place with no value
+  '"{0} {10}" -f 1, 2', // một vị trí không có giá trị
   '"{100}" -f 1',
   '"{0,99}" -f 1',
   '"a" >> x; 1',
@@ -266,7 +266,7 @@ const HOSTILE = [
   'return "a"; 1',
   'throw "a"; 1',
   '%"a"; 1',
-  // ── a string is never an operand of anything but + ──
+  // ── một chuỗi không bao giờ là toán hạng của phép nào ngoài + ──
   '"a" * 1000000000',
   '"a" * 3',
   '3 * "a"',
@@ -300,14 +300,14 @@ const HOSTILE = [
   '"a" + + ; 1',
   '"a" ++ 1',
   '"a" + $y; 1',
-  // Two numbers in a row after a label: PowerShell joins their digits ("Tong = 35").
+  // Hai số liền nhau sau một nhãn: PowerShell nối các chữ số của chúng ("Tong = 35").
   '$a = 3; $b = 5; "Tong = " + $a + $b',
   '"Tong = " + 3 + 5',
   '"Tong = " + 3 + 5 + " tỷ"',
-  // ── formats ──
+  // ── định dạng ──
   '"{0}" -f "a"; 1',
   '"{0}" -f 1, "a"',
-  '"{0}" -f 5 * 1000000000', // -f binds tighter than *
+  '"{0}" -f 5 * 1000000000', // -f gắn chặt hơn *
   '"{0}" -f 5 + 3',
   '"{0}" -f 5 - 3',
   '"{0}" -f -5',
@@ -323,7 +323,7 @@ const HOSTILE = [
   '"{0}" -f $y; 1',
   '"{0}" -f 1; "{1}" -f 1',
   '"{1}" -f 1',
-  '"{0}" -f 1, 2', // a value that is not printed
+  '"{0}" -f 1, 2', // một giá trị không được in ra
   '"a" -f 1',
   '"{10}" -f 1',
   '"{0,999999999}" -f 1',
@@ -345,7 +345,7 @@ const HOSTILE = [
   '"{0}{" -f 1',
   '$x = 1; "{0} $x" -f 1',
   '"{0} $(1)" -f 1',
-  '"{0}" \u2013f 1', // PowerShell takes an en dash for -
+  '"{0}" \u2013f 1', // PowerShell coi dấu gạch en là -
   '"{0}" \u2014f 1',
   '"{0}" \u2015f 1',
   '"{0}" \u2212f 1',
@@ -374,14 +374,14 @@ const HOSTILE = [
   '"{0}" + "{1}" -f 1, 2',
   '"{0}" -f 1 + " %"',
   '$f = "{0}"; $f -f 1',
-  // Braces and square brackets only in a format: "[math]::Round($x,3)" would print itself.
+  // Ngoặc nhọn và ngoặc vuông chỉ được dùng trong định dạng: "[math]::Round($x,3)" sẽ in ra chính nó.
   '$x = 1; "[math]::Round($x,3)"',
   '"{0:N2}" + 1',
-  // Text alone computes nothing: a figure could be put in the output with no calculation behind it.
+  // Chỉ có chữ thì không tính gì cả: một con số có thể được đưa vào output mà không có phép tính nào phía sau.
   '"hello"',
   '"ROE = 25.7"',
   '"a"; "b" + "c"',
-  // Limits.
+  // Các giới hạn.
   `"${"a".repeat(8001)}" + 1`,
   Array.from({ length: 61 }, () => '"a" + 1').join(";"),
 ]
@@ -391,17 +391,17 @@ test("PowerShell labels: everything else stays refused", () => {
 })
 
 test("every Unicode code point that is not plain label text is refused in a label, as any quote or dash is outside one", () => {
-  // Letters with Vietnamese marks and a few signs; everything else PowerShell might give a meaning to is out.
+  // Chữ cái có dấu tiếng Việt và một vài ký hiệu; mọi thứ khác mà PowerShell có thể gán ý nghĩa đều bị loại.
   const allowed = /^[ %()*+,\-./0-9:;<=>?A-Z^_a-zÀ-ɏ\u0300-\u036fḀ-ỿ\u20ab\u00b0\u00b1\u00d7\u00f7\u2248]$/
   for (let cp = 0; cp < 0x10000; cp++) {
     const ch = String.fromCharCode(cp)
-    if (ch === '"') continue // ends the string: covered above
+    if (ch === '"') continue // kết thúc chuỗi: đã được xử lý ở trên
     const inside = mathOnlyCommand(`"a${ch}b" + 1`, PS)
     if (inside !== allowed.test(ch)) throw new Error(`U+${cp.toString(16)} in a label: ${inside}`)
-    // Glued after a variable's name: only characters PowerShell ends a name at, and never a scope or an index.
+    // Dính ngay sau tên biến: chỉ các ký tự mà PowerShell dùng để kết thúc tên, và không bao giờ là scope hay index.
     const after = mathOnlyCommand(`$x = 1; "$x${ch} b"`, PS)
     if (after !== /^[ %),\-./;<=>*+^]$/.test(ch)) throw new Error(`U+${cp.toString(16)} after $x: ${after}`)
-    // Outside strings nothing beyond ASCII (and whitespace as before) was ever a token.
+    // Bên ngoài chuỗi, không có gì ngoài ASCII (và khoảng trắng như trước) từng là một token.
     if (cp > 0x7f && mathOnlyCommand(`"a"${ch}+ 1`, PS)) throw new Error(`U+${cp.toString(16)} outside a string`)
   }
 })
@@ -430,9 +430,9 @@ test("a long hostile label is judged at once: no pattern backtracks", () => {
   expect(performance.now() - started).toBeLessThan(3_000)
 })
 
-// ── PowerShell's own parser ────────────────────────────────────────────────
+// ── parser riêng của PowerShell ──────────────────────────────────────────────
 
-/** Prints the index and reason of each command (base64 UTF-16, one a line) that is more than arithmetic with labels to PowerShell. */
+/** In ra chỉ số và lý do của từng lệnh (base64 UTF-16, mỗi dòng một lệnh) mà đối với PowerShell là nhiều hơn số học kèm nhãn. */
 const CHECKER = String.raw`
 param($File)
 $lines = [IO.File]::ReadAllLines($File)
@@ -504,7 +504,7 @@ async function violations(engine: string, commands: string[]): Promise<string[]>
     .map((line) => `${line.replace(/^\d+ /, "")}: ${JSON.stringify(commands[Number(line.split(" ")[0])])}`)
 }
 
-/** A seeded generator (mulberry32): the same commands on every run. */
+/** Một bộ sinh có seed (mulberry32): cùng các lệnh trong mọi lần chạy. */
 function random(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0
@@ -517,7 +517,7 @@ const SCRAPS = [
   '"', '"', '"a"', '"a = $x"', '" + "', "$x", "$y", "$", "$(", "$($x)", "$(1+2)", "$( $x * 2 )", "${", "$env:", "`", "'", "@", "\u201c", "\u201d", "\u201e", "\u2018", "\u2013", "\u2014", "-f", " -f ", "{0}", "{0:N2}", "{1}", "{", "}", "(", ")", "[", "]", "[math]::Round(", "[math]::", "::", ":", ".", ",", ";", "\n", "\r", "\r\n", "\u0000", "\u0085", "\u2028", "\u00a0", " ", "  ", "\t", "+", "-", "*", "/", "%", "=", "+=", "#", "# c", "?", "|", "&", ">", "1", "2.5", "1e3", "x", "é", "\u0300", "$x = 1;", "$x=2\n", "$y = $x;", "1; ", "Get-Date", "iex",
 ]
 
-/** Accepted commands mutated (a scrap inserted, replaced or removed), and scraps strung together. */
+/** Các lệnh được chấp nhận bị biến đổi (chèn, thay hoặc xóa một mẩu), và các mẩu được xâu lại với nhau. */
 function fuzz(seed: number, count: number): string[] {
   const next = random(seed)
   const pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)]!
@@ -536,7 +536,7 @@ function fuzz(seed: number, count: number): string[] {
 }
 
 test.each([...ENGINES])("the parser of %s sees only arithmetic and labels in what the grammar accepts", async (_, engine) => {
-  // The checker itself: it must see through what the grammar refuses.
+  // Bản thân bộ kiểm tra: nó phải nhìn xuyên qua những gì ngữ pháp từ chối.
   const caught = ['"$(Get-Date)"', '"$(1; 2)"', '"a\u201d; Get-Date; "b"', '5"a"', '"$env:PATH"', '"a".Length', '"a" * 3', '"{0}" -f 5 * 3', '$s = "a"', '1 > x', '"a" | iex', '1 + "a"', "[math]::Round('5')", '$x = 1; "$x: b"', "1 }; { 2", '"$ròng"']
   expect((await violations(engine, caught)).length).toBe(caught.length)
   const accepted = [...OK.map(([c]) => c), ...fuzz(Number(process.env.OT_FUZZ_SEED ?? 268), Number(process.env.OT_FUZZ ?? 6_000))]
@@ -545,10 +545,10 @@ test.each([...ENGINES])("the parser of %s sees only arithmetic and labels in wha
   expect(await violations(engine, accepted)).toEqual([])
 }, 600_000)
 
-// ── running ────────────────────────────────────────────────────────────────
+// ── chạy ─────────────────────────────────────────────────────────────────────
 
 test.each([...ENGINES])("%s prints labels in the invariant culture, also when the user's is vi-VN", async (kind, engine) => {
-  // One command made of them all (a PowerShell start each took 13 s in CI).
+  // Một lệnh gộp tất cả chúng lại (mỗi lần khởi động PowerShell mất 13 s trên CI).
   const command = OK.map(([c]) => c).join("\n")
   expect(mathOnlyCommand(command, PS)).toBe(true)
   const args = shellArgs({ kind, path: engine }, command)
@@ -559,9 +559,9 @@ test.each([...ENGINES])("%s prints labels in the invariant culture, also when th
   for (const [c, expected] of OK) expect(lines.some((line) => line.startsWith(expected)), `${c}\n${lines.join("\n")}`).toBe(true)
 }, 60_000)
 
-// ── the hint ───────────────────────────────────────────────────────────────
+// ── gợi ý ────────────────────────────────────────────────────────────────────
 
-/** The refused commands of the 25/11 measurement (issue #268), shortened, and the reason each one gets. */
+/** Các lệnh bị từ chối của lần đo 25/11 (issue #268), được rút gọn, và lý do mỗi lệnh nhận được. */
 const REFUSED: [string, string, string][] = [
   ["series", "arrays or loops", "$hp=@(21.55,21.1,21.15)\n$rx=@();for($i=1;$i-le2;$i++){$rx+=$hp[$i]/$hp[$i-1]-1}\n$mx=($rx|Measure-Object -Average).Average;[math]::Round($mx,4)"],
   [
@@ -575,7 +575,7 @@ const REFUSED: [string, string, string][] = [
   ["write", "Write-Output", '$steel=(2015.3-1842.6)/1842.6*100; Write-Output ("steel pct change={0:F6}" -f $steel)'],
   ["brackets", "brackets do not match", "$f=(51.8-45.2)/51.8*100; $g=(51.8-44.7)/51.8*100; [math]::Max($f,[math]::Max($g,$f)]; [math]::Round($g,3)"],
   ["brackets", "brackets do not match", "$f=(51.8-45.2/51.8*100; $f"],
-  // 12/2026: CAGR with ^ after a Python rewrite; it went to the approval gate and failed twice.
+  // 12/2026: CAGR với ^ sau khi viết lại từ Python; nó đi tới approval gate và thất bại hai lần.
   ["power", "[math]::Pow", '$after = 1.5e9; $tot = 1e9; $r = ($after/$tot)^(1/17)-1; "cagr={0:N4}" -f ($r*100)'],
   ["power", "[math]::Pow", "$a = 2; $a^2"],
   ["subexpression", "$(…)", '$E=12400; $V=$E+7850; "V=$V"; "E/V=$($E.ToString())"'],
@@ -597,7 +597,7 @@ test("the hint names what was refused: no 'arrays or loops' for a command that h
     if (says) expect(hint, command).toContain(says)
     if (miss !== "series") expect(hint, command).not.toContain("uses arrays or loops")
   }
-  // The description shows the label forms, so the model writes them the first time.
+  // Phần mô tả hiện các dạng nhãn, để model viết đúng ngay lần đầu.
   expect(tool.description).toContain('"g = $g"')
 })
 

@@ -41,8 +41,8 @@ test("spawn_subagent requires purpose, questions and output; the old free-text p
   expect(input.safeParse(ok).success).toBe(true)
   expect(input.safeParse({ ...ok, purpose: undefined }).success).toBe(false)
   expect(input.safeParse({ ...ok, questions: [] }).success).toBe(false)
-  expect(input.safeParse({ ...ok, depth: "rất kỹ" }).success).toBe(false) // ASCII enum values only
+  expect(input.safeParse({ ...ok, depth: "rất kỹ" }).success).toBe(false) // chỉ các giá trị enum ASCII
   expect(input.safeParse({ description: "Giá FPT", prompt: "giá FPT" }).success).toBe(false)
-  // Enum values stay ASCII for Gemini's function declarations.
+  // Giá trị enum giữ ở ASCII cho function declaration của Gemini.
   expect(briefFields.depth.unwrap().options.every((o) => /^[a-z]+$/.test(o))).toBe(true)
 })

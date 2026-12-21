@@ -8,7 +8,7 @@ afterEach(() => {
   globalThis.fetch = realFetch
 })
 
-/** Headers of the one request a generateText call sends, answered with an empty completion. */
+/** Các header của request duy nhất mà một lời gọi generateText gửi đi, được trả lời bằng một completion rỗng. */
 async function headersOf(provider: CatalogProvider, model: string) {
   let headers: Headers | undefined
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {

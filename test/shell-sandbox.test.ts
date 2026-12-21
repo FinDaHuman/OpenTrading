@@ -8,7 +8,7 @@ import { Workspace } from "../src/core/fs/workspace"
 import { shellTool } from "../src/core/tools/shell/shell"
 import { bwrapArgv, probeSandbox, sandboxDescription, sandboxedArgv, sandboxNotice, seatbeltArgv, type SandboxStatus } from "../src/core/tools/shell/sandbox"
 
-// Issue #352: the shell tool's optional OS sandbox.
+// Issue #352: OS sandbox tùy chọn của shell tool.
 
 const root = mkdtempSync(path.join(os.tmpdir(), "ot-sandbox-"))
 const home = path.join(root, "home")
@@ -24,7 +24,7 @@ const READY_BWRAP: SandboxStatus = { kind: "ready", tool: "bwrap", path: "/usr/b
 const MISSING: SandboxStatus = { kind: "missing", tool: "bwrap" }
 const WINDOWS: SandboxStatus = { kind: "unsupported", platform: "win32" }
 
-// ── switch: flag and config ─────────────────────────────────────────────────
+// ── công tắc: flag và config ────────────────────────────────────────────────
 
 test("--sandbox is parsed for the TUI and for -p; absent means off", () => {
   expect(parseCli(["--sandbox"])).toMatchObject({ kind: "tui", sandbox: true })
@@ -43,7 +43,7 @@ test("the sandbox is on with the flag or shell.sandbox: true, off by default", (
   expect(shellSandboxOn({ shell: { sandbox: false } }, true)).toBe(true)
 })
 
-// ── what the user and the model are told ───────────────────────────────────
+// ── những gì người dùng và model được thông báo ────────────────────────────
 
 test("Windows: a clear warning that nothing is isolated, and the model is told nothing about a sandbox", () => {
   const notice = sandboxNotice(true, WINDOWS)
@@ -51,7 +51,7 @@ test("Windows: a clear warning that nothing is isolated, and the model is told n
   expect(notice?.text).toContain("Windows chưa có cách ly")
   expect(notice?.text).toContain("chạy thẳng trên máy")
   expect(sandboxDescription(true, WINDOWS)).toBeUndefined()
-  // No recommendation to turn on what would not isolate anything.
+  // Không khuyến nghị bật thứ không cô lập được gì.
   expect(sandboxNotice(false, undefined, { bypass: true, platform: "win32" })).toBeUndefined()
 })
 
@@ -65,8 +65,8 @@ test("notices: missing bwrap says how to install it and that every command is re
   expect(broken?.text).toContain("user namespace")
   expect(sandboxNotice(true, READY_BWRAP)).toEqual({ level: "info", text: expect.stringContaining("không có mạng") })
   expect(sandboxNotice(false, READY_BWRAP)).toBeUndefined()
-  // ▸▸▸ without the sandbox: recommended once.
-  // Decided by platform, not by a trial run: the sandbox is off, so nothing is probed.
+  // ▸▸▸ không có sandbox: khuyến nghị một lần.
+  // Quyết định theo nền tảng, không theo một lần chạy thử: sandbox đang tắt, nên không probe gì cả.
   expect(sandboxNotice(false, undefined, { bypass: true, platform: "linux" })?.text).toContain("--sandbox")
   expect(sandboxNotice(false, undefined, { bypass: true, platform: "darwin" })?.text).toContain("--sandbox")
   expect(sandboxNotice(false, undefined, { platform: "linux" })).toBeUndefined()
@@ -76,7 +76,7 @@ test("a sandbox that cannot run gives the model an English error, never the bare
   const result = sandboxedArgv(MISSING, { writable: [project], readOnly: [] }, ["/bin/sh", "-c", "true"], project)
   expect(result).toEqual({ error: expect.stringContaining("The command did not run") })
   expect((result as { error: string }).error).toContain("bwrap is not installed")
-  // Windows: the command as it is (the user was warned).
+  // Windows: lệnh giữ nguyên (người dùng đã được cảnh báo).
   expect(sandboxedArgv(WINDOWS, { writable: [project], readOnly: [] }, ["pwsh", "-c", "1"], project)).toEqual(["pwsh", "-c", "1"])
 })
 
@@ -89,24 +89,24 @@ test("bwrap argv: read-only root, no network, workspace and temp writable, data 
   const argv = bwrapArgv("/usr/bin/bwrap", { writable: [project, root, inner, path.join(root, "khong-co")], readOnly: [data] }, ["/bin/bash", "-c", "echo hi"], project)
   expect(argv.slice(0, 4)).toEqual(["/usr/bin/bwrap", "--ro-bind", "/", "/"])
   for (const flag of ["--unshare-net", "--unshare-pid", "--die-with-parent"]) expect(argv).toContain(flag)
-  // /run (Docker socket, user buses) is emptied before anything is bound back.
+  // /run (Docker socket, bus của người dùng) được làm rỗng trước khi bind lại bất cứ thứ gì.
   const run = argv.findIndex((a, i) => a === "--tmpfs" && argv[i + 1] === "/run")
   expect(run).toBeGreaterThan(0)
   expect(run).toBeLessThan(argv.indexOf("--bind"))
   const at = (flag: string, dir: string) => argv.findIndex((a, i) => a === flag && argv[i + 1] === real(dir))
   expect(at("--bind", project)).toBeGreaterThan(0)
   expect(at("--ro-bind", data)).toBeGreaterThan(at("--bind", root))
-  // The reopened workspace comes after the read-only data folder (later binds win).
+  // Workspace được mở lại đứng sau thư mục dữ liệu chỉ-đọc (bind sau thắng).
   expect(argv.lastIndexOf(real(inner))).toBeGreaterThan(at("--ro-bind", data))
-  // A folder that does not exist is not bound (bwrap would refuse to start).
+  // Thư mục không tồn tại thì không được bind (bwrap sẽ từ chối khởi động).
   expect(argv.some((a) => a.includes("khong-co"))).toBe(false)
-  // The command after "--", untouched.
+  // Lệnh sau "--", giữ nguyên.
   expect(argv.slice(argv.indexOf("--") + 1)).toEqual(["/bin/bash", "-c", "echo hi"])
   expect(argv[argv.indexOf("--chdir") + 1]).toBe(project)
 })
 
 test("sandbox-exec argv: paths go in as -D parameters, never into the profile text", () => {
-  // A folder name that would be profile syntax if pasted in (quotes are not allowed in Windows names).
+  // Một tên thư mục sẽ thành cú pháp profile nếu được dán vào (dấu nháy không được phép trong tên trên Windows).
   const odd = path.join(root, process.platform === "win32" ? "quote) (allow network" : 'quote") (allow network*')
   mkdirSync(odd, { recursive: true })
   const argv = seatbeltArgv("/usr/bin/sandbox-exec", { writable: [odd], readOnly: [data] }, ["/bin/bash", "-c", "true"])
@@ -119,7 +119,7 @@ test("sandbox-exec argv: paths go in as -D parameters, never into the profile te
   expect(argv.slice(-3)).toEqual(["/bin/bash", "-c", "true"])
 })
 
-// ── the tool ───────────────────────────────────────────────────────────────
+// ── tool ─────────────────────────────────────────────────────────────────────
 
 test("shell tool: on and unable to run, nothing is spawned and the model reads why", async () => {
   const marker = path.join(project, "khong-duoc-tao.txt")
@@ -144,14 +144,14 @@ test("shell tool on Windows with the sandbox on: the command runs (not isolated,
   expect(String(out)).toContain("da-chay")
 })
 
-// ── the real sandbox (Linux: bwrap, macOS: sandbox-exec) ───────────────────
+// ── sandbox thật (Linux: bwrap, macOS: sandbox-exec) ───────────────────────
 
 const unix = process.platform === "linux" || process.platform === "darwin"
 const status = unix ? probeSandbox() : WINDOWS
 const real = status.kind === "ready"
 
-// Linux CI installs bubblewrap: there the real tests must run, never skip quietly.
-// Linux CI installs bubblewrap (ci.yml quality): there the real tests must run, never skip quietly.
+// CI Linux cài bubblewrap: ở đó các test thật phải chạy, không bao giờ lặng lẽ bỏ qua.
+// CI Linux cài bubblewrap (ci.yml quality): ở đó các test thật phải chạy, không bao giờ lặng lẽ bỏ qua.
 test.if(process.platform === "linux" && !!process.env.CI)("Linux CI: bubblewrap is installed and works", () => {
   expect(status).toMatchObject({ kind: "ready", tool: "bwrap" })
 })
@@ -164,13 +164,13 @@ const run = async (command: string, opts: { sandbox: boolean; dir?: string; time
   String(await shellTool(ws(opts.dir), { sandbox: opts.sandbox }).execute({ command, ...(opts.timeout_ms ? { timeout_ms: opts.timeout_ms } : {}) }, ctx()))
 
 test.if(real)("sandboxed: a write outside the workspace and temp is blocked; the same write in the workspace works", async () => {
-  // Home is outside both the workspace and the temp folder (on CI and on a dev machine).
+  // Home nằm ngoài cả workspace lẫn thư mục temp (trên CI và trên máy dev).
   const outside = path.join(os.homedir(), `.ot-sandbox-probe-${process.pid}-${Date.now()}`)
   try {
     const blocked = await run(`echo x > '${outside}'; echo "exit=$?"`, { sandbox: true })
     expect(blocked).not.toContain("exit=0")
     expect(existsSync(outside)).toBe(false)
-    // Control: the same command without the sandbox writes there (so the path itself is fine).
+    // Đối chứng: cùng lệnh đó khi không có sandbox ghi được vào đó (nên bản thân đường dẫn không có vấn đề).
     expect(await run(`echo x > '${outside}' && echo ok`, { sandbox: false })).toContain("ok")
     expect(existsSync(outside)).toBe(true)
   } finally {
@@ -203,7 +203,7 @@ test.if(real)("sandboxed: OpenTrading's data folder stays read-only even inside 
 test.if(real)("sandboxed: no network, even to a listener on 127.0.0.1 (control: reachable without the sandbox)", async () => {
   const server = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {}, open() {} } })
   try {
-    // bash's /dev/tcp: no DNS, no outside service, so a flaky runner network cannot fake a pass.
+    // /dev/tcp của bash: không DNS, không dịch vụ bên ngoài, nên mạng chập chờn của runner không thể giả một lần pass.
     const connect = `bash -c 'exec 3<>/dev/tcp/127.0.0.1/${server.port}' && echo connected || echo refused`
     expect(await run(connect, { sandbox: false })).toContain("connected")
     const sandboxed = await run(connect, { sandbox: true })
@@ -223,19 +223,19 @@ test.if(real)("sandboxed: exit codes come through, arithmetic still works, and a
   expect(Date.now() - started).toBeLessThan(10_000)
 })
 
-// A new network namespace does not stop connect() on a socket file: /run is emptied (Linux).
+// Một network namespace mới không chặn connect() trên một socket file: /run được làm rỗng (Linux).
 const docker = "/var/run/docker.sock"
 test.if(real && process.platform === "linux" && existsSync(docker) && !!Bun.which("curl"))("sandboxed: the Docker socket under /run is out of reach (control: reachable without the sandbox)", async () => {
   const ping = `curl -s --max-time 5 --unix-socket ${docker} http://localhost/_ping; echo " curl=$?"`
   const control = await run(ping, { sandbox: false })
-  // A runner user outside the docker group cannot reach it either way: nothing to show then.
+  // Người dùng runner nằm ngoài nhóm docker thì đằng nào cũng không truy cập được: khi đó không có gì để chứng minh.
   if (!control.includes("OK curl=0")) return
   const sandboxed = await run(ping, { sandbox: true })
   expect(sandboxed).not.toContain("OK curl=0")
   expect(sandboxed).not.toContain("curl=0")
 })
 
-// macOS: (deny network*) covers socket files too. A listener in home (outside the workspace and temp).
+// macOS: (deny network*) cũng bao gồm socket file. Một listener trong home (ngoài workspace và temp).
 test.if(real && process.platform === "darwin" && !!Bun.which("curl"))("sandboxed (macOS): a Unix socket listener is out of reach (control: reachable without the sandbox)", async () => {
   const sock = path.join(os.homedir(), `.ot-sbx-${process.pid}.sock`)
   rmSync(sock, { force: true })

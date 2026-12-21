@@ -54,15 +54,15 @@ test("going over the 1,500-character total is refused and nothing is saved or cu
   const { reader, writer } = t.open()
   for (let i = 0; i < 7; i++) writer.addConstraint({ kind: "constraint", text: "x".repeat(200) })
   writer.addConstraint({ kind: "constraint", text: "y".repeat(50) })
-  // 1,450 now; 80 more would be 1,530.
+  // Hiện là 1,450; thêm 80 nữa sẽ thành 1,530.
   const error = caught(() => writer.addConstraint({ kind: "constraint", text: "z".repeat(80) }))
   expect(error.kind).toBe("limit")
   expect(error.message).toContain("1450")
   expect(error.message).toContain("1500")
   expect(reader.constraints("constraint")).toHaveLength(8)
-  // Exactly up to the total is fine.
+  // Đúng bằng tổng thì vẫn ổn.
   expect(() => writer.addConstraint({ kind: "constraint", text: "z".repeat(50) })).not.toThrow()
-  // Revising counts the new text instead of the old one.
+  // Khi sửa đổi thì tính văn bản mới thay cho văn bản cũ.
   expect(caught(() => writer.reviseConstraint(8, 1, { text: "y".repeat(51) })).kind).toBe("limit")
 })
 

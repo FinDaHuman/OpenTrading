@@ -8,9 +8,9 @@ const t = useTempStores()
 const MARKER = "MARKER-quyet-dinh-presence-51c2"
 
 /**
- * HPG (theses 1–3) whose code was renamed HPX; ABC reused: an old subject that gave the alias up and a new
- * one using it, each with thesis version 1; VCB whose thesis was deleted; lesson 1 (live, two versions),
- * lesson 2 (deleted); a decision whose reason carries a marker.
+ * HPG (luận điểm 1–3) có mã đã đổi tên thành HPX; ABC được dùng lại: một chủ thể cũ đã nhường alias và một chủ thể mới
+ * đang dùng nó, mỗi cái có luận điểm phiên bản 1; VCB có luận điểm đã bị xóa; bài học 1 (còn hiệu lực, hai phiên bản),
+ * bài học 2 (đã xóa); một quyết định có lý do mang một dấu hiệu.
  */
 function seed() {
   const store = t.open()
@@ -128,7 +128,7 @@ describe("readPresence", () => {
     if (store.state !== "open") throw new Error(store.state)
     store.presence([{ kind: "thesis", name: "HPG", version: 3 }])
     store.close()
-    // Windows refuses to remove a file an open connection holds.
+    // Windows từ chối xóa một file mà một kết nối đang mở giữ.
     await rm(t.file(), { force: false })
   })
 })

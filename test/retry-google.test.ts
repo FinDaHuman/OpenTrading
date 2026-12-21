@@ -5,9 +5,9 @@ import { languageModel } from "../src/core/providers"
 import { retryMiddleware, type RetryNotice } from "../src/core/retry"
 
 /**
- * End to end through the real @ai-sdk/google adapter (fetch faked): a Gemini 429 must reach
- * the retry middleware as a rejected doStream with its body, and Esc must cut a real wait.
- * The 429 bodies follow Google's documented google.rpc details (no live capture exists).
+ * Đầu cuối qua adapter @ai-sdk/google thật (fetch được giả lập): một lỗi 429 của Gemini phải tới được
+ * middleware retry dưới dạng một doStream bị reject kèm body của nó, và Esc phải cắt được một lần chờ thật.
+ * Các body 429 theo các chi tiết google.rpc mà Google đã tài liệu hóa (không có bản ghi thật nào).
  */
 
 const GOOGLE: CatalogProvider = {

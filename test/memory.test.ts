@@ -5,7 +5,7 @@ import os from "node:os"
 import path from "node:path"
 import { z } from "zod"
 
-// Isolated state dir before core modules read it.
+// Thư mục state riêng biệt trước khi các module core đọc nó.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-memory-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -43,7 +43,7 @@ test("hook bus: block wins, context is collected, a failing hook is reported not
   expect((await hooks.emit({ type: "session-end", sessionId: "s" })).context).toEqual([])
 })
 
-/** A provider with one read-only tool and one hook, to watch switchMemory attach and detach them. */
+/** Một provider với một tool chỉ-đọc và một hook, để quan sát switchMemory gắn và gỡ chúng. */
 function fakeProvider(): MemoryProvider & { heard: string[] } {
   const heard: string[] = []
   return {
@@ -71,7 +71,7 @@ test("switching memory live swaps its tools and hooks", async () => {
   switchMemory(runtime, new NoopMemory())
   expect(runtime.memory.id).toBe("none")
   expect(runtime.registry.get("fake_read")).toBeUndefined()
-  // The old provider's hook is detached.
+  // Hook của provider cũ được gỡ ra.
   await runtime.hooks.emit({ type: "user-prompt", sessionId: "s", prompt: "B" })
   expect(m.heard).toEqual(["A"])
 
@@ -121,7 +121,7 @@ test("migrateLegacyMemory: a config naming the legacy memory is written back as 
   expect((await loadConfig()).memory?.provider).toBe("notebook")
   expect(await Promise.all(files.map(digest))).toEqual(before)
 
-  // Second start: nothing to move, nothing said.
+  // Lần khởi động thứ hai: không có gì để chuyển, không có gì được thông báo.
   expect(await migrateLegacyMemory(home)).toBeUndefined()
 })
 
@@ -130,7 +130,7 @@ test("migrateLegacyMemory: no old folder → moved, notice without a path; other
   const notice = await migrateLegacyMemory(home)
   expect(notice).toContain("Memory cũ đã được gỡ")
   expect(notice).not.toContain(path.join(home, "memory"))
-  // Only the provider changes: the card switch the user set stays.
+  // Chỉ provider thay đổi: công tắc thẻ mà người dùng đã đặt vẫn giữ nguyên.
   expect((await loadConfig()).memory).toEqual({ provider: "notebook", cards: false })
 
   await saveConfig({ memory: { provider: "none" } })

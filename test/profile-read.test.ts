@@ -22,7 +22,7 @@ afterEach(async () => {
 const file = () => path.join(dir, "INVESTOR.md")
 const code = (c: string) => Object.assign(new Error(`${c}: failed`), { code: c })
 
-/** The template the app shipped before this change, byte for byte. */
+/** Template mà ứng dụng phát hành trước thay đổi này, giống hệt từng byte. */
 const OLD_TEMPLATE = `# Hồ sơ nhà đầu tư
 
 <!-- OpenTrading đọc file này ở mỗi lượt hỏi. Xoá các dòng không đúng với bạn, sửa theo ý mình. -->
@@ -155,7 +155,7 @@ describe("profileForPrompt", () => {
     for (const line of OLD_TEMPLATE_EXAMPLES) expect(kept).not.toContain(line)
     expect(kept).toContain("- Không mua cổ phiếu ngân hàng")
     expect(kept).toContain("- (ví dụ: Không margin.) Tôi dùng margin tối đa 10%")
-    // Sections left with nothing in them go too: an empty "## Ràng buộc" could read as "no limits".
+    // Các mục bị bỏ trống cũng bị bỏ đi: một mục "## Ràng buộc" rỗng có thể bị đọc thành "không có giới hạn".
     expect(kept).not.toContain("## Khung đầu tư")
     expect(kept).not.toContain("## Cách tôi muốn được hỗ trợ")
     expect(kept).toBe(

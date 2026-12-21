@@ -40,7 +40,7 @@ const store = (rules: { deny?: { tool: string; pattern?: string }[]; ask?: { too
   lists: async () => ({ deny: rules.deny ?? [], ask: rules.ask ?? [] }),
 })
 
-/** Run through the gate the way the agent loop does, answering the first prompt with `choice`. */
+/** Chạy qua cổng chặn theo cách vòng lặp agent làm, trả lời prompt đầu tiên bằng `choice`. */
 async function viaGate(gate: PermissionGate, def: ToolDef, input: unknown, choice?: Parameters<PermissionGate["respond"]>[1]) {
   let settled = false
   const run = runTool(def, input, ctx(), new RwLock(), gate).then(
@@ -54,7 +54,7 @@ async function viaGate(gate: PermissionGate, def: ToolDef, input: unknown, choic
   return { asked, result: await run }
 }
 
-// ── where the folder is ─────────────────────────────────────────────────────
+// ── thư mục nằm ở đâu ─────────────────────────────────────────────────────
 
 test("folder name: the cwd with every non-alphanumeric as '-', cut to 60 characters plus a hash", () => {
   expect(scratchFolderName("D:\\Dau-tu\\Phan tich")).toBe("D--Dau-tu-Phan-tich")
@@ -117,7 +117,7 @@ test("the <quyen_tep> reminder names this session's folder; none when off", () =
   expect(new Workspace(project, { home, data }).describe()).not.toContain("Thư mục tạm")
 })
 
-// ── permission ──────────────────────────────────────────────────────────────
+// ── quyền ──────────────────────────────────────────────────────────────
 
 test("writeCheck: scratch: inside the folder (even under .git), key files and escapes still ask", () => {
   const { workspace, scratch } = setup()

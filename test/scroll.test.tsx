@@ -13,7 +13,7 @@ afterEach(() => {
   setup?.renderer.destroy()
   setup = undefined
 })
-// The store is shared with the other test files (tui.test.tsx must start on Home).
+// Store được dùng chung với các file test khác (tui.test.tsx phải bắt đầu ở Home).
 afterAll(() => {
   setState("lines", [])
   setState("scroll", { speed: DEFAULT_SCROLL_SPEED, accelerate: false })
@@ -42,10 +42,10 @@ describe("scroll settings", () => {
 
 const LINES: Line[] = Array.from({ length: 120 }, (_, i) => ({ kind: "info", text: `dòng-${i + 1}` }))
 
-/** The highest "dòng-N" on screen. */
+/** Giá trị "dòng-N" cao nhất trên màn hình. */
 const lastShown = (frame: string) => Math.max(0, ...[...frame.matchAll(/dòng-(\d+)/g)].map((m) => Number(m[1])))
 
-/** One frame, the check that runs right after it, and the frame that shows its result. */
+/** Một frame, bước kiểm tra chạy ngay sau nó, và frame hiển thị kết quả của nó. */
 async function settle(s: NonNullable<typeof setup>) {
   await s.renderOnce()
   await new Promise((r) => setTimeout(r, 0))
@@ -68,8 +68,8 @@ describe("transcript scrolling", () => {
     expect(bottom).toBe(120)
     await s.mockMouse.scroll(10, 5, "up")
     await s.renderOnce()
-    // Info lines are one row each, with a blank row between them (marginTop 1).
-    // 5 rows = 2 whole lines up.
+    // Các dòng thông tin mỗi dòng chiếm một hàng, với một hàng trống giữa chúng (marginTop 1).
+    // 5 hàng = cuộn lên 2 dòng trọn vẹn.
     expect(lastShown(s.captureCharFrame())).toBe(bottom - 2)
     await s.mockMouse.scroll(10, 5, "down")
     await s.renderOnce()
@@ -80,7 +80,7 @@ describe("transcript scrolling", () => {
     const s = await chat(8)
     await s.mockMouse.scroll(10, 5, "up")
     await s.renderOnce()
-    // 8 rows = 4 lines.
+    // 8 hàng = 4 dòng.
     expect(lastShown(s.captureCharFrame())).toBe(120 - 4)
   })
 
@@ -108,7 +108,7 @@ describe("transcript scrolling", () => {
     setState("lines", (lines) => [...lines, { kind: "info", text: "dòng-mới" }])
     await settle(s)
     expect(s.captureCharFrame()).toContain("↓ có nội dung mới · ctrl+end")
-    // Back at the bottom the chip goes, and the view sticks to new text again.
+    // Trở về cuối thì chip biến mất, và khung nhìn lại bám theo văn bản mới.
     scrollTranscript("bottom")
     await settle(s)
     expect(s.captureCharFrame()).not.toContain("ctrl+end")
@@ -119,15 +119,15 @@ describe("transcript scrolling", () => {
   })
 })
 
-// With the tape still, nothing keeps the renderer drawing: spinners must ask for their frames.
+// Khi băng hình đứng yên, không có gì giữ cho renderer tiếp tục vẽ: các spinner phải tự yêu cầu frame của chúng.
 test("a running tool's spinner keeps turning on an idle renderer", async () => {
   setState("lines", [{ kind: "tool", callId: "c1", name: "cho_lau", label: "cho_lau()", status: "running" }])
   setup = await testRender(() => <Transcript />, { width: 60, height: 10 })
   await setup.renderOnce()
   expect(setup.renderer.liveRequestCount).toBe(0)
   const first = setup.captureCharFrame()
-  // No renderOnce here: the frame must come from the spinner's own render request. Read it only
-  // between renders (captureIdle), and in real time: a busy machine can delay the spinner's tick.
+  // Ở đây không có renderOnce: frame phải đến từ chính yêu cầu render của spinner. Chỉ đọc nó
+  // giữa các lần render (captureIdle), và theo thời gian thực: một máy đang bận có thể làm trễ nhịp của spinner.
   const view = setup
   await until(async () => (await captureIdle(view)) !== first, 5_000, "the spinner to turn")
 })
@@ -140,7 +140,7 @@ test("the background animates on Home only: in a chat nothing keeps the renderer
   setQuiet(true)
   await setup.renderOnce()
   expect(setup.renderer.liveRequestCount).toBe(0)
-  // The still tape keeps its last frame (the gutters are not blanked).
+  // Băng hình đứng yên giữ frame cuối cùng của nó (các lề không bị xóa trắng).
   expect(setup.captureCharFrame().trim()).not.toBe("")
   setQuiet(false)
   await setup.renderOnce()

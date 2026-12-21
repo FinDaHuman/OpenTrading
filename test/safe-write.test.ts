@@ -3,8 +3,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import os from "node:os"
 import path from "node:path"
 
-// A read that fails must never turn into a write of only the change (MyToDoList "Nợ kỹ thuật"):
-// config.json losing provider/model, auth.json losing every other key.
+// Một lần đọc thất bại không bao giờ được biến thành việc chỉ ghi phần thay đổi (MyToDoList "Nợ kỹ thuật"):
+// config.json mất provider/model, auth.json mất mọi key khác.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-safe-write-"))
 const previous = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -29,7 +29,7 @@ beforeEach(async () => {
 
 const CORRUPT = '{"provider": "google", "model": "gemini-3.1-flash-lite"'
 
-/** `write` must reject and leave the corrupt file byte for byte, with no temp file beside it. */
+/** `write` phải reject và giữ nguyên file hỏng giống hệt từng byte, không có file tạm nào bên cạnh. */
 async function refusesCorrupt(file: string, write: () => Promise<unknown>) {
   await mkdir(path.dirname(file), { recursive: true })
   await writeFile(file, CORRUPT, "utf8")
@@ -52,7 +52,7 @@ test("readJsonForUpdate: missing → fallback; BOM ok; corrupt, an array or a fo
 
 test("saveConfig refuses a config.json it cannot read instead of keeping only the patch", async () => {
   await refusesCorrupt(configFile(), () => saveConfig({ effort: "high" }))
-  // The next save after the file is fixed works and keeps what is there.
+  // Lần lưu tiếp theo sau khi file được sửa sẽ hoạt động và giữ lại những gì đang có.
   await writeFile(configFile(), JSON.stringify({ provider: "google", model: "m" }), "utf8")
   await saveConfig({ effort: "high" })
   expect(await loadConfig()).toEqual({ provider: "google", model: "m", effort: "high" })
@@ -81,7 +81,7 @@ test('"always allow" racing a rule removal: both changes land', async () => {
   await Promise.all([
     configRuleStore.add!({ tool: "write_file", scope: "b" }),
     saveConfig((c) => ({ permissions: { ...c.permissions, allow: (c.permissions?.allow ?? []).filter((r) => r.tool !== "shell") } })),
-    configRuleStore.add!({ tool: "read_file", scope: "a" }), // already there: not added twice
+    configRuleStore.add!({ tool: "read_file", scope: "a" }), // đã có sẵn: không thêm hai lần
   ])
   expect((await loadConfig()).permissions?.allow).toEqual([
     { tool: "read_file", scope: "a" },

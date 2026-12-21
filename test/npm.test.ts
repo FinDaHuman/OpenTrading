@@ -3,17 +3,17 @@ import path from "node:path"
 import { Script } from "node:vm"
 import { TARGETS, targetName } from "../scripts/targets"
 
-// CI's `npm` job packs and installs the packages for real; this checks the parts it cannot.
+// Job `npm` của CI đóng gói và cài đặt các package thật; test này kiểm tra những phần mà job đó không thể.
 const launcher = path.resolve(import.meta.dir, "../scripts/npm/launcher.cjs")
 
 test("the npm launcher is plain Node that parses", async () => {
-  // Parsed in this process, as Node wraps a CommonJS module: under --parallel on the Windows
-  // runner a spawned `node --check` hung past 20 s (main d85b9a1, #243), and again past its own
-  // 15 s limit after the async spawn (#251, exit 143). Running it under real Node is the
-  // Package workflow's npm job (3 OSes, `ot --version` from the installed package).
+  // Được parse ngay trong tiến trình này, như cách Node bọc một module CommonJS: dưới --parallel trên runner
+  // Windows, một `node --check` được spawn đã treo quá 20 s (main d85b9a1, #243), và lại quá giới hạn
+  // 15 s riêng của nó sau khi chuyển sang spawn bất đồng bộ (#251, exit 143). Việc chạy dưới Node thật là
+  // job npm của workflow Package (3 OS, `ot --version` từ package đã cài).
   const source = (await Bun.file(launcher).text()).replace(/^#!.*\n/, "\n")
   expect(() => new Script(`(function (exports, require, module, __filename, __dirname) {${source}\n})`, { filename: launcher })).not.toThrow()
-  // The check would catch what Node rejects: TypeScript or an import in a .cjs file.
+  // Bước kiểm tra sẽ bắt được những gì Node từ chối: TypeScript hoặc một import trong file .cjs.
   expect(() => new Script("(function () { const x: number = 1 })")).toThrow()
   expect(() => new Script('(function () { import x from "y" })')).toThrow()
 })
@@ -23,7 +23,7 @@ test("the launcher asks for the package names scripts/npm.ts publishes", async (
   expect(text.startsWith("#!/usr/bin/env node\n")).toBe(true)
   expect(text).toContain("`opentrading-${osName}-${arch}`")
   expect(text).toContain("`${base}-baseline`")
-  // Every platform the launcher can compute exists as a target.
+  // Mọi nền tảng mà launcher có thể tính ra đều tồn tại dưới dạng một target.
   const names = new Set(TARGETS.map(targetName))
   for (const os of ["windows", "linux", "darwin"]) {
     for (const arch of ["x64", "arm64"]) expect(names.has(`${os}-${arch}`)).toBe(true)

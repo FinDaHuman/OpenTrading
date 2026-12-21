@@ -5,7 +5,7 @@ import path from "node:path"
 import { assemble, identityLayer, validatePromptDir, type AssembleInput } from "../src/core/prompt/assemble"
 import { GATE_TERMS, gate, holds, type GateContext } from "../src/core/prompt/gate"
 
-/** Conditional prompt lines (prompt/gate.ts): the system prompt carries only the rules the turn can use. */
+/** Các dòng prompt có điều kiện (prompt/gate.ts): system prompt chỉ mang các quy tắc mà lượt có thể dùng. */
 
 const prompts = path.join(import.meta.dir, "..", "prompts")
 const ctx = (tools: string[], over: Partial<GateContext> = {}): GateContext => ({ tools: new Set(tools), profile: "terminal", memory: false, ...over })

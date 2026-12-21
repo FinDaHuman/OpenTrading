@@ -6,7 +6,7 @@ import { removeTempDir, tempDirs } from "./helpers/temp"
 
 const temp = tempDirs()
 
-// Runs from a throwaway folder: if the guard ever broke, rm("") would empty this one, not the checkout.
+// Chạy từ một thư mục dùng một lần: nếu guard có lúc bị hỏng, rm("") sẽ làm rỗng thư mục này, không phải checkout.
 const sandbox = mkdtempSync(path.join(os.tmpdir(), "ot-temp-guard-"))
 const outside = path.join(sandbox, "kept.txt")
 writeFileSync(outside, "x")

@@ -5,7 +5,7 @@ import path from "node:path"
 import { testRender } from "@opentui/solid"
 import { renderedFrame, until } from "./helpers/tui"
 
-// Preferences and config go to a scratch home, never ~/.opentrading.
+// Preferences và config được ghi vào một thư mục home tạm, không bao giờ vào ~/.opentrading.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-model-picker-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -32,7 +32,7 @@ const catalog = {
   anthropic: { id: "anthropic", name: "Anthropic", env: [], npm: "@ai-sdk/anthropic", models: { "claude-sonnet-5-5": model("claude-sonnet-5-5", "Claude Sonnet 5.5") } },
 }
 
-// /model brings the catalog up to date when it opens and on ctrl+r: models.dev is faked here.
+// /model cập nhật catalog khi nó mở và khi nhấn ctrl+r: models.dev được giả lập ở đây.
 const realFetch = globalThis.fetch
 let served: object | Error = catalog
 let catalogFetches = 0
@@ -49,11 +49,11 @@ beforeAll(() => {
 afterEach(async () => {
   setup?.renderer.destroy()
   setup = undefined
-  // A write still in flight would fail once the scratch home is gone, and its warning
-  // would land in the next test file's notifications.
+  // Một thao tác ghi còn đang dở sẽ thất bại khi thư mục home tạm đã mất, và cảnh báo của nó
+  // sẽ rơi vào phần thông báo của file test kế tiếp.
   await modelPrefsSaved()
-  // Each test starts from the prefs it gives open(): a test after one that saved a recent model read
-  // that model back from model.json (seen with --randomize, seed 101).
+  // Mỗi test bắt đầu từ prefs mà nó truyền cho open(): một test chạy sau test đã lưu một model gần đây đã đọc
+  // lại model đó từ model.json (thấy được với --randomize, seed 101).
   await rm(modelPrefsFile(), { force: true })
   resetNotifications()
   setState({ dialog: undefined, modelPrefs: { favorite: [], recent: [] }, provider: undefined, model: undefined, effort: undefined, effortSettings: {}, askEffort: true })
@@ -92,7 +92,7 @@ test("groups: ★ favourites, recent (without the favourites), then each provide
     expect({ text, found: next > at }).toEqual({ text, found: true })
     at = next
   }
-  // The current model is ●, a favourite under its provider ★; shortcut rows name the provider.
+  // Model hiện tại là ●, một model yêu thích dưới provider của nó là ★; các dòng phím tắt ghi tên provider.
   expect(f).toMatch(/● Gemini 3\.5 Flash Lite\s+Google · 1M/)
   expect(f).toMatch(/★ Llama 4\s+Groq · 131k/)
   expect(f).toMatch(/Llama 4\s+Groq · 131k/)
@@ -100,20 +100,20 @@ test("groups: ★ favourites, recent (without the favourites), then each provide
 
 test("ctrl+f stars the highlighted model and keeps the highlight on it; it is saved to model.json", async () => {
   await open()
-  // Down to "Gemini 3.1 Pro" under Google (the first item is Gemini 3.1 Pro: sorted by name).
+  // Xuống tới "Gemini 3.1 Pro" dưới Google (mục đầu tiên là Gemini 3.1 Pro: sắp xếp theo tên).
   let f = await frameWith("Gemini 3.1 Pro")
   expect(selected(f)).toContain("Gemini 3.1 Pro")
   setup!.mockInput.pressKey("f", { ctrl: true })
   f = await frameWith("★ Yêu thích")
-  // The row moved nowhere: still the Google one, now starred; the favourite also sits on top.
+  // Dòng không di chuyển đi đâu: vẫn là dòng Google, giờ đã gắn sao; model yêu thích cũng nằm ở trên cùng.
   expect(selected(f)).toMatch(/❯ ★ Gemini 3\.1 Pro/)
   expect(state.modelPrefs.favorite).toEqual([{ provider: "google", model: "gemini-3.1-pro" }])
   await until(async () => (await loadModelPrefs()).favorite.some((f) => f.model === "gemini-3.1-pro"), 5_000, "the favourite in model.json")
   expect(await loadModelPrefs()).toEqual({ favorite: [{ provider: "google", model: "gemini-3.1-pro" }], recent: [] })
   expect(state.notification?.text).toContain("Đã thêm gemini-3.1-pro vào yêu thích")
-  // The filter did not move: ctrl+f is not the input's forward-char here.
+  // Bộ lọc không thay đổi: ở đây ctrl+f không phải là phím tiến-một-ký-tự của ô nhập.
   setup!.mockInput.pressKey("f", { ctrl: true })
-  // The confirmation is a notification: this test renders the dialog alone, without the toasts.
+  // Lời xác nhận là một thông báo: test này render riêng hộp thoại, không có các toast.
   await until(() => state.notification?.text.includes("Đã bỏ gemini-3.1-pro khỏi yêu thích") === true, 5_000, "the unstar notice")
   expect(state.modelPrefs.favorite).toEqual([])
 })
@@ -121,7 +121,7 @@ test("ctrl+f stars the highlighted model and keeps the highlight on it; it is sa
 test("←/→ jump between groups while the filter is empty; typing filters into one flat list", async () => {
   await open({ favorite: [{ provider: "groq", model: "llama-4" }], recent: [] })
   let f = await frameWith("★ Yêu thích")
-  expect(selected(f)).toContain("Llama 4") // the favourite
+  expect(selected(f)).toContain("Llama 4") // model yêu thích
   setup!.mockInput.pressArrow("right")
   f = await frameWith("Google")
   await setup!.renderOnce()
@@ -140,7 +140,7 @@ test("←/→ jump between groups while the filter is empty; typing filters into
   f = setup!.captureCharFrame()
   expect(f).not.toContain("★ Yêu thích")
   expect(rows(f).filter((r) => r.includes("Llama 4"))).toHaveLength(1)
-  setup!.mockInput.pressArrow("left") // moves the cursor in the filter, not the list
+  setup!.mockInput.pressArrow("left") // di chuyển con trỏ trong bộ lọc, không phải trong danh sách
   await setup!.renderOnce()
   expect(selected(setup!.captureCharFrame())).toContain("Llama 4")
 })
@@ -150,7 +150,7 @@ test("a favourite that cannot be used now is greyed with the reason; enter says 
   const f = await frameWith("[provider chưa kết nối]")
   expect(f).toMatch(/Claude Sonnet 5\.5.*\[provider chưa kết nối\]/)
   setup!.mockInput.pressEnter()
-  // A notification, not drawn here (the dialog is rendered without the toasts).
+  // Một thông báo, không được vẽ ở đây (hộp thoại được render không có các toast).
   await until(() => state.notification?.text.includes("Không dùng được claude-sonnet-5-5") === true, 5_000, "the reason")
   expect(state.notification).toMatchObject({ level: "error" })
   expect(state.notification?.text).toContain("provider chưa kết nối")
@@ -161,8 +161,8 @@ test("a favourite that cannot be used now is greyed with the reason; enter says 
 test("enter switches the model and puts it first in recent", async () => {
   await writeFile(path.join(home, "config.json"), "{}\n")
   await open({ favorite: [], recent: [{ provider: "google", model: "gemini-3.5-flash-lite" }] })
-  setup!.mockInput.pressArrow("right") // to Google
-  setup!.mockInput.pressArrow("right") // to Groq
+  setup!.mockInput.pressArrow("right") // tới Google
+  setup!.mockInput.pressArrow("right") // tới Groq
   setup!.mockInput.pressEnter()
   await until(() => state.model === "llama-4", 5_000, "the model switch")
   expect({ provider: state.provider, model: state.model }).toEqual({ provider: "groq", model: "llama-4" })
@@ -181,7 +181,7 @@ const settle = async () => {
 test("enter on a model with effort levels goes on to the effort step; nothing is saved until a level is picked", async () => {
   await writeFile(path.join(home, "config.json"), "{}\n")
   await open()
-  // The first row is Gemini 3.1 Pro: low and high only.
+  // Dòng đầu tiên là Gemini 3.1 Pro: chỉ có low và high.
   setup!.mockInput.pressEnter()
   let f = await frameWith("Effort cho gemini-3.1-pro")
   if (process.env.SHOW_FRAME) console.log(f)
@@ -189,7 +189,7 @@ test("enter on a model with effort levels goes on to the effort step; nothing is
   expect(f).toMatch(/○ low\s+thinkingLevel low/)
   expect(f).toMatch(/● high\s+thinkingLevel high/)
   expect(f).not.toContain("medium")
-  // The same enter did not pick a level on the step it opened.
+  // Cùng phím enter đó không chọn một mức ở bước mà nó vừa mở.
   await settle()
   expect(state.dialog).toBe("model")
   expect(state.model).toBe("gemini-3.5-flash-lite")
@@ -233,17 +233,17 @@ test("each model's own saved level is highlighted; another model's level never s
   await writeFile(path.join(home, "config.json"), JSON.stringify({ effort: "max", efforts }) + "\n")
   setState({ effortSettings: { effort: "max", efforts: efforts as never } })
   await open()
-  setup!.mockInput.pressArrow("down") // Gemini 3.5 Flash Lite: up to high, nothing saved for it
+  setup!.mockInput.pressArrow("down") // Gemini 3.5 Flash Lite: tối đa là high, không có gì được lưu cho nó
   setup!.mockInput.pressEnter()
   let f = await frameWith("Effort cho gemini-3.5-flash-lite")
-  // The older single max is not a level it has: auto, not "max runs as high".
+  // Mức max đơn lẻ cũ không phải là một mức nó có: auto, không phải "max chạy như high".
   expect(selected(f)).toMatch(/auto\s+đã lưu cho model này/)
   expect(f).not.toContain("chạy như")
   setup!.mockInput.pressEnter()
   await until(() => state.dialog === undefined, 5_000, "the dialog to close")
   expect(state.effort).toBeUndefined()
   expect(state.notification?.text).toContain("effort auto")
-  // Gemini 3.1 Pro has its own high.
+  // Gemini 3.1 Pro có mức high riêng của nó.
   await open()
   setup!.mockInput.pressEnter()
   f = await frameWith("Effort cho gemini-3.1-pro")
@@ -261,8 +261,8 @@ test("moving off the highlighted row and back, then enter, saves that row's leve
   setup!.mockInput.pressArrow("down") // Gemini 3.5 Flash Lite
   setup!.mockInput.pressEnter()
   await frameWith("Effort cho gemini-3.5-flash-lite")
-  setup!.mockInput.pressArrow("down") // high → auto (wraps)
-  setup!.mockInput.pressArrow("up") // back to high
+  setup!.mockInput.pressArrow("down") // high → auto (quay vòng)
+  setup!.mockInput.pressArrow("up") // quay lại high
   setup!.mockInput.pressEnter()
   await until(() => state.dialog === undefined, 5_000, "the dialog to close")
   expect(await configJson()).toEqual({ efforts: { google: { "gemini-3.5-flash-lite": "high", "gemini-3.1-pro": "low" } }, provider: "google", model: "gemini-3.5-flash-lite" })
@@ -273,10 +273,10 @@ test("auto is saved for the model, over the older single effort", async () => {
   await writeFile(path.join(home, "config.json"), '{"effort":"high"}\n')
   setState({ effortSettings: { effort: "high" } })
   await open()
-  setup!.mockInput.pressEnter() // Gemini 3.1 Pro: the older high is a level it has
+  setup!.mockInput.pressEnter() // Gemini 3.1 Pro: mức high cũ là một mức nó có
   const f = await frameWith("Effort cho gemini-3.1-pro")
   expect(selected(f)).toMatch(/● high\s+đã lưu cho model này/)
-  setup!.mockInput.pressArrow("down") // high → auto (wraps)
+  setup!.mockInput.pressArrow("down") // high → auto (quay vòng)
   setup!.mockInput.pressEnter()
   await until(() => state.dialog === undefined, 5_000, "the dialog to close")
   expect(await configJson()).toEqual({ effort: "high", efforts: { google: { "gemini-3.1-pro": "auto" } }, provider: "google", model: "gemini-3.1-pro" })
@@ -317,7 +317,7 @@ test("an OpenRouter model gets the effort step with the levels its catalog entry
     setup!.mockInput.pressEnter()
     const f = await frameWith("Effort cho anthropic/claude-sonnet-4.6")
     if (process.env.SHOW_FRAME) console.log(f)
-    // Claude on OpenRouter goes through its Messages API: effort is output_config.effort, off turns thinking off.
+    // Claude trên OpenRouter đi qua Messages API của nó: effort là output_config.effort, off sẽ tắt thinking.
     expect(f).toMatch(/○ low\s+effort low/)
     expect(f).toMatch(/◐ medium\s+effort medium/)
     expect(f).toMatch(/● high\s+(đã lưu cho model này\s+)?effort high/)
@@ -325,10 +325,10 @@ test("an OpenRouter model gets the effort step with the levels its catalog entry
     expect(f).not.toContain("xhigh")
     expect(f).not.toContain("none")
     expect(f).toMatch(/⊘ off\s+tắt suy luận\s+thinking disabled/)
-    setup!.mockInput.pressArrow("down") // off
-    setup!.mockInput.pressArrow("down") // low
-    setup!.mockInput.pressArrow("down") // medium
-    setup!.mockInput.pressArrow("down") // high
+    setup!.mockInput.pressArrow("down") // off (tắt)
+    setup!.mockInput.pressArrow("down") // low (thấp)
+    setup!.mockInput.pressArrow("down") // medium (trung bình)
+    setup!.mockInput.pressArrow("down") // high (cao)
     setup!.mockInput.pressEnter()
     await until(() => state.dialog === undefined, 5_000, "the dialog to close")
     expect(await configJson()).toEqual({ provider: "openrouter", model: "anthropic/claude-sonnet-4.6", efforts: { openrouter: { "anthropic/claude-sonnet-4.6": "high" } } })
@@ -393,7 +393,7 @@ test("model.json: recent is capped and de-duplicated; junk entries are dropped",
 
 
 test("ctrl+r reloads the catalog: a new model shows up under its provider, the highlight stays, and it is announced", async () => {
-  // As app.tsx does: each new copy of the catalog replaces the one in the TUI.
+  // Như app.tsx làm: mỗi bản catalog mới sẽ thay thế bản trong TUI.
   const off = onCatalogChange((c) => setState({ catalog: c as never }))
   try {
     await open()
@@ -401,7 +401,7 @@ test("ctrl+r reloads the catalog: a new model shows up under its provider, the h
     expect(f).toContain("cập nhật")
     const before = selected(f)
     const google = catalog.google
-    // A new Google model, and one of a provider that is not connected (not counted).
+    // Một model Google mới, và một model của provider chưa kết nối (không được tính).
     served = {
       ...catalog,
       google: { ...google, models: { ...google.models, "gemini-4-flash": model("gemini-4-flash", "Gemini 4 Flash") } },
@@ -414,7 +414,7 @@ test("ctrl+r reloads the catalog: a new model shows up under its provider, the h
     expect(selected(f)).toBe(before)
     await until(async () => state.notification?.text.includes("model mới") === true, 2_000, "the announcement")
     expect(state.notification?.text).toBe("Danh mục đã cập nhật: +1 model mới (Gemini 4 Flash)")
-    // Pressed again with nothing new.
+    // Nhấn lại khi không có gì mới.
     setup!.mockInput.pressKey("r", { ctrl: true })
     await until(async () => state.notification?.text === "Đã tải lại danh mục, không có model mới.", 2_000, "no new models")
   } finally {
@@ -437,11 +437,11 @@ test("ctrl+r offline says so and keeps the list; the line under it shows why", a
   }
 })
 
-// ctrl+r is named on the catalog line, not in the hint: there it cut "esc đóng" off at 80 columns.
+// ctrl+r được ghi tên trên dòng catalog, không phải trong gợi ý: ở đó nó đã cắt mất "esc đóng" tại 80 cột.
 test("at 80 columns the hint still ends with esc đóng", async () => {
   setState({ provider: "google", model: "gemini-3.5-flash-lite", dialog: "model" })
   setup = await testRender(() => <ModelDialog />, { width: 80, height: 40 })
-  // Either catalog line (the offline test above leaves its failure shown for five minutes).
+  // Một trong hai dòng catalog (test offline ở trên để lỗi của nó hiển thị trong năm phút).
   const f = await frameWith("ctrl+r")
   if (process.env.SHOW_FRAME) console.log(f)
   expect(f).toContain("esc đóng")

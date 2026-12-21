@@ -50,7 +50,7 @@ test("a denied call becomes a tool error the model reads, with the user's note",
   const text = String(await running)
   expect(text.split("\n")[0]).toBe("The user declined to run this tool. The user's message: dùng repo khác")
   expect(text).toContain("Do not do this same thing with another tool or command")
-  // A plain "no" asks the user what to do instead; it never says "go on with other work".
+  // Một câu "no" đơn thuần sẽ hỏi người dùng nên làm gì thay thế; nó không bao giờ nói "tiếp tục với việc khác".
   expect(text).not.toContain("làm tiếp")
 })
 
@@ -58,7 +58,7 @@ test("waiting for the user does not count against the tool timeout", async () =>
   const gate = new PermissionGate(memoryStore())
   gate.interactive = true
   const running = runTool({ ...write(), timeoutMs: 30 }, {}, ctx(), new RwLock(), gate)
-  await new Promise((r) => setTimeout(r, 80)) // longer than the timeout
+  await new Promise((r) => setTimeout(r, 80)) // lâu hơn timeout
   await gate.respond(gate.head()!.id, "once")
   expect(await running).toEqual({ output: "đã tạo" })
 })
@@ -77,12 +77,12 @@ test("parallel calls queue; 'for this session' lets the queued ones through with
   await gate.respond(gate.head()!.id, "session")
   expect(await a).toEqual({ output: "đã tạo" })
   expect(await b).toEqual({ output: "đã tạo" })
-  // A different tool still asks.
+  // Một tool khác vẫn hỏi.
   expect(gate.head()!.tool).toBe("mcp__gh__delete_repo")
   expect(shown).toHaveLength(2)
   await gate.respond(gate.head()!.id, "deny")
   expect(await other.catch((e: Error) => e.message)).toContain("declined")
-  // Later calls to the session-allowed tool run without asking.
+  // Các lời gọi sau tới tool đã được cho phép trong session sẽ chạy mà không hỏi.
   expect(await runTool(write(), {}, ctx(), lock, gate)).toEqual({ output: "đã tạo" })
 })
 
@@ -108,11 +108,11 @@ test("'always' is saved per server identity: a different server with the same na
   await first
   expect(store.rules).toEqual([{ tool: "mcp__gh__create_issue", scope: "gh@abc" }])
 
-  // New process: the saved rule applies to the same server…
+  // Tiến trình mới: quy tắc đã lưu áp dụng cho cùng server đó…
   const fresh = new PermissionGate(store)
   fresh.interactive = true
   expect(await fresh.check(write(), {}, new AbortController().signal)).toEqual({ allow: true })
-  // …but not to a project server that reuses the name with another URL.
+  // …nhưng không áp dụng cho một server của project dùng lại tên đó với URL khác.
   const impostor = fresh.check(write("mcp__gh__create_issue", "gh@other"), {}, new AbortController().signal)
   await tick()
   expect(fresh.head()?.tool).toBe("mcp__gh__create_issue")
@@ -137,7 +137,7 @@ test("'always' whose save fails: the call is denied with the reason, nothing is 
   expect(message).toContain("EACCES")
   expect(gate.head()).toBeUndefined()
   expect(heads.at(-1)).toBeUndefined()
-  // No session grant was left behind: the next call asks again.
+  // Không còn quyền session nào sót lại: lời gọi tiếp theo lại hỏi.
   const again = gate.check(write(), {}, new AbortController().signal)
   await tick()
   expect(gate.head()?.tool).toBe("mcp__gh__create_issue")
@@ -152,7 +152,7 @@ test("a write cancelled while it waits for the lock never runs", async () => {
   const def: ToolDef = { ...write(), approval: "never", execute: async () => (ran++, "đã ghi") }
   const controller = new AbortController()
   const waiting = runTool(def, {}, ctx(controller.signal), lock).catch((e: Error) => e.message)
-  // A reader queued behind the cancelled writer gets in once the holder leaves.
+  // Một reader xếp hàng sau writer đã bị hủy sẽ vào được khi bên đang giữ rời đi.
   const reader = runTool({ ...def, readOnly: true }, {}, ctx(), lock)
   await tick()
   controller.abort()
@@ -160,7 +160,7 @@ test("a write cancelled while it waits for the lock never runs", async () => {
   holder()
   expect(await reader).toEqual({ output: "đã ghi" })
   await tick()
-  expect(ran).toBe(1) // the reader only
+  expect(ran).toBe(1) // chỉ reader
 })
 
 test("wildcard rules cover a whole server", async () => {

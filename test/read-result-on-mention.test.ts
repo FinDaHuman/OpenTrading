@@ -5,14 +5,14 @@ import { readResultTool } from "../src/core/tools/builtin/read-result"
 import { ToolRegistry } from "../src/core/tools/registry"
 import { prunedEvidence } from "../src/core/compact"
 
-/** Issue #309 B2: read_result is offered only once a message names it (a pruned result, a summary, a capped table). */
+/** Issue #309 B2: read_result chỉ được cung cấp khi có một message nhắc tên nó (một kết quả bị cắt tỉa, một bản tóm tắt, một bảng bị giới hạn). */
 
 const registry = new ToolRegistry()
 registry.register({ name: "vn_quote", description: "Giá", input: { type: "object", properties: {} }, execute: async () => "{}" } as never)
 registry.register(readResultTool())
 const built = registry.toToolSet({})
 const user = (text: string): ModelMessage => ({ role: "user", content: text })
-/** The tools a request sends (agent.ts sendOrder). */
+/** Các tool mà một request gửi đi (agent.ts sendOrder). */
 const callable = (messages: ModelMessage[]) => sendOrder(built, toolPlan(built), messages)
 
 test("declared, but not offered while nothing names it", () => {
@@ -40,6 +40,6 @@ test("named mid-conversation, read_result joins at the end: the tools already se
   const set = reg.toToolSet({})
   const before = sendOrder(set, toolPlan(set), [user("Giá HPG?")])
   const after = sendOrder(set, toolPlan(set), [user("Giá HPG?"), user("đủ ở ref r3, read_result đọc nguyên văn")])
-  // By name it would sit between a_tool and z_tool, moving z_tool and breaking the cached tool list.
+  // Nếu xếp theo tên thì nó sẽ nằm giữa a_tool và z_tool, làm z_tool bị dời chỗ và phá vỡ danh sách tool đã cache.
   expect(after).toEqual([...before, "read_result"])
 })

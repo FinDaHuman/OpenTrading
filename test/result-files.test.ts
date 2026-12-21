@@ -10,9 +10,9 @@ import { clearResults, exportResultsTo, rememberResult, RESULT_FILE_MAX_BYTES, r
 import { shellTool } from "../src/core/tools/shell/shell"
 
 /**
- * Issue #309 A2: a shell command cannot read the tool results the model sees, so it re-typed the
- * numbers. Data results are also written as <ref>.json where a script can read them, and the
- * `<quyen_tep>` reminder says where.
+ * Issue #309 A2: một lệnh shell không thể đọc các tool result mà model thấy, nên nó đã gõ lại
+ * các con số. Các kết quả dữ liệu cũng được ghi thành <ref>.json ở nơi mà script có thể đọc, và
+ * lời nhắc `<quyen_tep>` cho biết ở đâu.
  */
 
 const root = mkdtempSync(path.join(os.tmpdir(), "ot-result-files-"))
@@ -30,7 +30,7 @@ test("a data result is written as <ref>.json, the JSON only (no label line)", ()
   useResultSession("s1")
   const ref = rememberResult("vn_quote_history", `[nguồn: snapshot]\n${quotes}`)
   expect(JSON.parse(readFileSync(path.join(dir, `${ref}.json`), "utf8"))).toEqual(JSON.parse(quotes))
-  // The text the model read is written, not the raw reply: a script sees the same (ISO) dates as the model.
+  // Văn bản mà model đã đọc được ghi ra, không phải câu trả lời thô: script thấy cùng các ngày (ISO) như model.
   const raw = JSON.stringify({ closes: [{ date: "/Date(1761782400000)/", close: 1 }] })
   const seen = JSON.stringify({ closes: [{ date: "2026-10-30T00:00:00.000Z", close: 1 }] })
   const ref2 = rememberResult("vn_quote_history", seen, { rawText: raw })
@@ -79,13 +79,13 @@ test("without a configured folder, files and the reminder line exist only in ▸
   useResultSession("s-mode")
   for (const mode of ["read-only", "ask", "auto"] as const) {
     runtime.permissions.setMode(mode)
-    // ‖ and ▸: a script that opens a file asks the user each time, unlike a typed arithmetic command.
+    // ‖ và ▸: một script mở file sẽ hỏi người dùng mỗi lần, khác với một lệnh số học được gõ.
     expect(resultExportDir()).toBeUndefined()
     expect(fileAccessNote(runtime.registry, mode)).not.toContain("rN.json")
     const ref = rememberResult("vn_quote_history", quotes)
     expect(existsSync(path.join(runtime.workspace.scratch!.dir()!, "ket-qua", `${ref}.json`))).toBe(false)
   }
-  runtime.permissions.bypassAvailable = true // as --yolo does
+  runtime.permissions.bypassAvailable = true // giống như --yolo
   runtime.permissions.setMode("bypass")
   const dir = resultExportDir()!
   expect(dir).toBe(path.join(runtime.workspace.scratch!.dir()!, "ket-qua"))

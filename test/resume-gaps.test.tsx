@@ -6,8 +6,8 @@ import { testRender } from "@opentui/solid"
 import type { ModelMessage } from "ai"
 import { renderedFrame } from "./helpers/tui"
 
-// #342: the "! N nguồn lỗi" line under an answer comes back when the session is reopened.
-// Isolated state dir before core modules read it; no network.
+// #342: dòng "! N nguồn lỗi" dưới một câu trả lời sẽ quay lại khi session được mở lại.
+// Thư mục state riêng biệt trước khi các module core đọc nó; không có mạng.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-resume-gaps-"))
 const previous = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -34,7 +34,7 @@ afterEach(async () => {
   setup?.renderer.destroy()
   setup = undefined
   if (runtime) {
-    // The next test file must not start on this file's session.
+    // File test kế tiếp không được bắt đầu trên session của file này.
     await startSession(runtime, "clear")
     await runtime.mcp.stop()
   }
@@ -64,7 +64,7 @@ test("loadSession places each turn's data gaps right after that turn's answer", 
     { gaps: ["a", "b"], at: 6 },
   ])
   expect(loaded.display[1]).toEqual(answer("Trả lời 1"))
-  // The model never reads the line.
+  // Model không bao giờ đọc dòng đó.
   expect(JSON.stringify(loaded.messages)).not.toContain("nguồn lỗi")
 })
 

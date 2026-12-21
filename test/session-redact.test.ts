@@ -7,12 +7,12 @@ import { maskedLesson, renderLessonBlock } from "../src/core/memory/notebook/ren
 import { createRedactionCheck } from "../src/core/memory/redaction/check"
 import { useTempStores } from "./helpers/memory-store"
 
-// Isolated state dir before core modules read it.
+// Thư mục state riêng biệt trước khi các module core đọc nó.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-session-redact-"))
 const previous = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
 
-// Namespace import: the seam (sessionFiles) is spied on as a property of the module's object.
+// Import theo namespace: điểm nối (sessionFiles) được spy dưới dạng một thuộc tính của object module.
 const store = await import("../src/core/session/store")
 const { loadSession, Session, sessionsDir } = store
 
@@ -39,7 +39,7 @@ const AT = "2026-11-01T08:00:00.000Z"
 
 const lesson = (id: number, marker: string) =>
   renderLessonBlock({ id, version: 1, title: "Cắt lỗ", summary: marker, appliesToDisplay: [], tags: [], createdAt: AT })
-/** A turn whose memory_read result is the lesson block. */
+/** Một lượt có kết quả memory_read là khối bài học. */
 const readTurn = (n: number, block: string): ModelMessage[] => [
   { role: "user", content: `câu ${n}` },
   { role: "assistant", content: [{ type: "tool-call", toolCallId: `c${n}`, toolName: "memory_read", input: { lesson: 7 } }] },
@@ -56,7 +56,7 @@ const entries = async (file: string) =>
     .split("\n")
     .filter((l) => l.trim())
     .flatMap((l) => {
-      // A torn line left by a crash stays in the file; the reader skips it, and so does this.
+      // Một dòng bị đứt do crash để lại vẫn nằm trong file; trình đọc bỏ qua nó, và chỗ này cũng vậy.
       try {
         return [JSON.parse(l)]
       } catch {
@@ -66,7 +66,7 @@ const entries = async (file: string) =>
 const turnsIn = async (file: string) => (await entries(file)).filter((e) => e.type === "turn_end").map((e) => e.turn)
 const ITEM7 = [{ kind: "lesson" as const, id: 7, versions: [1] }]
 
-/** A handwritten session file and its index line, the way an older build left them. */
+/** Một file session viết tay và dòng index của nó, theo cách một bản build cũ hơn để lại. */
 async function handwritten(id: string, lines: object[], turns: number) {
   const rel = `2026/09/${id}.jsonl`
   const ts = "2026-09-15T09:00:00.000Z"
@@ -158,7 +158,7 @@ describe("session_get (the main agent's tool for old sessions)", () => {
       expect(out).not.toContain("DANHDAU-7")
     }
     expect((await readFile(fileOf(s))).equals(before)).toBe(true)
-    // The tool reads through the check (its output never shows a block, so the call is what can be seen).
+    // Tool đọc thông qua bước kiểm tra (output của nó không bao giờ hiện một khối, nên lời gọi là thứ có thể thấy được).
     const real = createRedactionCheck(stores.file())
     let asked = 0
     await get({ file: real.file, check: (blocks) => (asked++, real.check(blocks)) })
@@ -191,12 +191,12 @@ describe("redact lines", () => {
     const r = await s.appendRedaction(ITEM7)
     expect(r).toMatchObject({ saved: [2], pending: [], pendingCompactions: 0, pendingRedactions: 0 })
     const after = await readFile(fileOf(s))
-    // Every line there before is still there byte for byte.
+    // Mọi dòng có ở đó từ trước vẫn còn nguyên giống hệt từng byte.
     expect(after.subarray(0, before.length).equals(before)).toBe(true)
     const all = await entries(fileOf(s))
     expect(all.at(-1)).toMatchObject({ type: "redact", items: ITEM7 })
     expect(all.at(-2)).toMatchObject({ type: "turn_end", turn: 2 })
-    // The turn is in the file verbatim: the block as the model saw it.
+    // Lượt nằm trong file nguyên văn: khối đúng như model đã thấy.
     expect(JSON.stringify(all.slice(0, -1))).toContain("DANHDAU-7")
     expect(JSON.stringify(all.at(-1))).not.toContain("DANHDAU-7")
   })
@@ -258,7 +258,7 @@ describe("loadSession", () => {
     const model = JSON.stringify(loaded.messages)
     expect(model.split("DANHDAU-7").length - 1).toBe(1)
     expect(model).toContain(JSON.stringify(maskedLesson(7)).slice(1, -1))
-    // The transcript: turn 1 masked, turn 2 (after the line) as written.
+    // Transcript: lượt 1 bị che, lượt 2 (sau dòng đó) giữ như đã ghi.
     expect(JSON.stringify(loaded.display).split("DANHDAU-7").length - 1).toBe(1)
     expect(loaded.redaction).toEqual({ fromFile: 1, confirmed: [] })
   })
@@ -274,7 +274,7 @@ describe("loadSession", () => {
     expect(JSON.stringify(loaded.messages)).not.toContain("DANHDAU-7")
     expect(JSON.stringify(loaded.display)).not.toContain("DANHDAU-7")
     expect(loaded.redaction).toEqual({ fromFile: 0, confirmed: ITEM7 })
-    // Reading never writes: recording the line is the caller's choice.
+    // Đọc không bao giờ ghi: việc ghi lại dòng đó là lựa chọn của nơi gọi.
     expect((await readFile(fileOf(s))).equals(fileBefore)).toBe(true)
   })
 
@@ -321,7 +321,7 @@ describe("loadSession", () => {
     await s.appendTurn(readTurn(1, block), info)
     await s.appendRedaction(ITEM7)
     await s.appendTurn(plain(2), info)
-    // The dispatch the loader had before this spec: meta, message, compact, turn_end, chart, harness.
+    // Cách phân luồng mà loader có trước spec này: meta, message, compact, turn_end, chart, harness.
     const known = new Set(["meta", "message", "compact", "turn_end", "chart", "harness"])
     const messages: ModelMessage[] = []
     for (const e of await entries(fileOf(s))) {

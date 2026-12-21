@@ -3,26 +3,26 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 
 /**
- * The repository is public: comments and docs may compare behaviour with Claude Code, but
- * never cite its internal source (file paths, symbols, constants), and never carry a
- * developer's local folders.
+ * Repository là public: comment và tài liệu có thể so sánh hành vi với Claude Code, nhưng
+ * không bao giờ trích dẫn mã nguồn nội bộ của nó (đường dẫn file, symbol, hằng số), và không bao giờ chứa
+ * các thư mục cục bộ của một lập trình viên.
  */
 const ROOT = path.join(import.meta.dir, "..")
 const DIRS = ["src", "test", "scripts", "prompts", "agents", "skills", "docs", "handbook", "examples", "resources", ".github"]
 const TEXT = /\.(ts|tsx|md|json|ya?ml|py)$/
 
-/** Anywhere in the tree. */
+/** Ở bất kỳ đâu trong cây thư mục. */
 const ALWAYS = [/\bCLAUDE_CODE_[A-Z0-9_]+/, /\b[A-Z]:[\\/]VsCode[\\/]/i]
 
-/** After "Claude Code" on a line. */
+/** Sau "Claude Code" trên một dòng. */
 const NEAR_CLAUDE_CODE = [
-  /\b[\w./*-]+\.tsx?\b/, // a source file
-  /\b(?:components|services|utils)\//, // a source folder
-  /\b[a-z]+(?:[A-Z][a-z0-9]+)+\b/, // a lowerCamelCase symbol
-  /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/, // an UPPER_CASE constant
-  /\b[A-Z]\w+(?:Tool|Dialog|Footer)\b/, // a component or tool class
+  /\b[\w./*-]+\.tsx?\b/, // một file mã nguồn
+  /\b(?:components|services|utils)\//, // một thư mục mã nguồn
+  /\b[a-z]+(?:[A-Z][a-z0-9]+)+\b/, // một symbol dạng lowerCamelCase
+  /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/, // một hằng số dạng UPPER_CASE
+  /\b[A-Z]\w+(?:Tool|Dialog|Footer)\b/, // một class component hoặc tool
 ]
-/** Public names the rules above would otherwise catch. */
+/** Các tên public mà các quy tắc trên nếu không có danh sách này sẽ bắt nhầm. */
 const ALLOWED = ["mcpServers", "ultracode", "ultradesk"]
 
 function files(dir: string): string[] {
@@ -50,7 +50,7 @@ function offenders(): string[] {
         const line = ALLOWED.reduce((s, word) => s.replaceAll(word, ""), raw)
         const where = `${path.relative(ROOT, file)}:${i + 1}`
         for (const rule of ALWAYS) if (rule.test(line)) found.push(`${where} ${rule}`)
-        // What follows the name is what the comment attributes to it.
+        // Những gì theo sau cái tên là điều mà comment gán cho nó.
         const at = line.indexOf("Claude Code")
         if (at >= 0) for (const rule of NEAR_CLAUDE_CODE) if (rule.test(line.slice(at))) found.push(`${where} ${rule}`)
       })

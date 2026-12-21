@@ -10,8 +10,8 @@ import { MATH_NEAR_MISS_PREFIX, shellTool } from "../src/core/tools/shell/shell"
 import { RwLock, runTool } from "../src/core/tools/wrap"
 
 /**
- * Arithmetic written in a form the math grammar does not take (issue #268, run R0 of 14/11): the
- * model is told the form that runs, where it used to be asked for an approval nobody could give.
+ * Phép tính số học viết ở dạng mà ngữ pháp math không nhận (issue #268, lượt chạy R0 ngày 14/11):
+ * model được chỉ cho dạng chạy được, thay vì trước đây bị yêu cầu một sự chấp thuận mà không ai cấp được.
  */
 
 const root = mkdtempSync(path.join(os.tmpdir(), "ot-compute-intent-"))
@@ -31,7 +31,7 @@ const failure = (run: Promise<unknown>) =>
     (e: Error) => e.message,
   )
 
-// The commands of run R0 that were denied, shortened.
+// Các lệnh của lượt chạy R0 đã bị từ chối, được rút gọn.
 const AWK_LOOP = `awk 'BEGIN{
   n = split("25.1 25.3 25 24.8", a, " ");
   sum = 0;
@@ -61,35 +61,35 @@ test("computeIntent names why arithmetic missed the grammar: a series, an interp
   expect(computeIntent('python -c "print(1.2*3)"', PS)).toBe("interpreter")
   for (const c of ["1,2*3", "2^3", "echo $((1+2))", "expr 3 + 4","$x = 5; $x -f 2*3"]) expect(computeIntent(c, PS), c).toBe("form")
   expect(computeIntent("$x = 5; Write-Output ($x*2)", PS)).toBe("write")
-  expect(computeIntent('$x = 5; "{0:N2}" -f ($x * 1.5)', PS)).toBeUndefined() // a label: runs (#268)
+  expect(computeIntent('$x = 5; "{0:N2}" -f ($x * 1.5)', PS)).toBeUndefined() // có nhãn: chạy được (#268)
   for (const c of ["3/2", "echo 1.5*3 | bc -l", `awk -v x=5 'BEGIN{print x*2}'`, `awk 'BEGIN{ printf "%s\\n", 1/3 }'`, `awk 'BEGIN{print 2**3}'`]) expect(computeIntent(c, BASH), c).toBe("form")
-  // What the grammar takes is no miss.
+  // Những gì ngữ pháp nhận thì không tính là trượt.
   expect(computeIntent("$x = 5; $x*2", PS)).toBeUndefined()
   expect(computeIntent(`awk 'BEGIN{x = 5; print x*2}'`, BASH)).toBeUndefined()
 })
 
 test("computeIntent says no to anything that does more than print numbers: the user is still asked about those", () => {
   for (const c of [
-    // Another module, a file, the system.
+    // Một module khác, một file, hệ thống.
     'python3 -c "import pandas as pd; print(pd.read_csv(\'gia.csv\').close.mean())"',
     'python3 -c "import os; print(os.listdir(\'.\'))"',
     "python3 -c \"print(open('/etc/passwd').read())\"",
     'python3 -c "print(__import__(\'os\').getcwd())"',
     'python3 -c "import subprocess; print(subprocess.run([\'id\']))"',
-    'python3 -c "x = 1"', // prints nothing
+    'python3 -c "x = 1"', // không in ra gì
     "python3 phan_tich.py",
     "python3 - <<'EOF'\nimport requests\nprint(requests.get('http://x').text)\nEOF",
-    "cat > /tmp/a.py << 'EOF'\nprint(1)\nEOF\npython3 /tmp/b.py", // runs another file
+    "cat > /tmp/a.py << 'EOF'\nprint(1)\nEOF\npython3 /tmp/b.py", // chạy một file khác
     "node -e \"console.log(require('fs').readdirSync('.'))\"",
     'node -e "console.log(process.env.HOME, 1)"',
-    // awk beyond printing numbers.
+    // awk làm nhiều hơn việc in số.
     `awk 'BEGIN{print 1 > "/tmp/x"}'`,
     `awk 'BEGIN{a = 1; b = 2; print a > b}'`,
     `awk 'BEGIN{print 1 | "sh"}'`,
     `awk 'BEGIN{system("id"); print 1}'`,
     `awk 'BEGIN{"date" | getline d; print d, 1}'`,
     `awk 'BEGIN{print ENVIRON["HOME"], 1}'`,
-    `awk 'BEGIN{x = 1}'`, // prints nothing
+    `awk 'BEGIN{x = 1}'`, // không in ra gì
     `awk 'BEGIN{print 1}' /etc/passwd`,
     `awk '{s += $1} END{print s/NR}' gia.txt`,
     `awk -f calc.awk`,
@@ -123,11 +123,11 @@ test("the hint says what was wrong and shows the form to use; it reads as a tool
   expect(ps.rewrite!({ command: PS_FOREACH })).toContain("$g = 128.4/112 - 1")
   expect(sh.rewrite!({ command: PY_MULTILINE })).toContain("Python or Node. Rewrite that calculation as awk")
   expect(ps.rewrite!({ command: 'python -c "print(1.2*3)"' })).toContain("as a PowerShell expression")
-  // The right form with a folder it does not need.
+  // Dạng đúng nhưng kèm một thư mục mà nó không cần.
   expect(ps.rewrite!({ command: "3/2", workdir: project })).toContain("without workdir")
   expect(ps.rewrite!({ command: "3/2" })).toBeUndefined()
   expect(sh.rewrite!({ command: "python3 phan_tich.py" })).toBeUndefined()
-  // Stop-gate and eval traces sort it with tool errors (the model fixes those), never with denials.
+  // Stop-gate và trace của eval xếp nó vào nhóm lỗi tool (model tự sửa được), không bao giờ vào nhóm bị từ chối.
   expect(classifyOutcome(false, series)).toBe("tool-error")
   for (const word of ["Không chạy.", "DỪNG", "lách", "Người dùng từ chối"]) expect(series).not.toContain(word)
 })
@@ -139,7 +139,7 @@ test("the gate answers with the hint where it would have asked, in every mode th
   for (const mode of ["read-only", "ask"] as const) {
     gate.setMode(mode)
     for (const interactive of [false, true]) {
-      // Interactive too: the user is not shown an approval box for a sum.
+      // Ở chế độ tương tác cũng vậy: người dùng không bị hiện hộp chấp thuận cho một phép cộng.
       gate.interactive = interactive
       expect(await gate.check(tool, { command: AWK_LOOP }, signal)).toMatchObject({ allow: false, reason: "rewrite" })
       expect(gate.pending()).toHaveLength(0)
@@ -158,7 +158,7 @@ test("the gate answers with the hint where it would have asked, in every mode th
   gate.setMode("auto")
   expect(await gate.check(tool, { command: PY_MULTILINE }, signal)).toMatchObject({ allow: false, reason: "rewrite" })
   expect(reviews).toBe(0)
-  // A command that is not arithmetic still goes to the classifier, or is refused headless.
+  // Lệnh không phải số học vẫn đi tới classifier, hoặc bị từ chối khi chạy headless.
   expect(await gate.check(tool, { command: "python3 phan_tich.py" }, signal)).toEqual({ allow: true })
   expect(reviews).toBe(1)
   gate.setMode("ask")
@@ -178,14 +178,14 @@ test("a command the user already allowed runs as written: ▸▸▸, a session a
   const always = new PermissionGate({ load: async () => [{ tool: "shell", scope: `native#${scope}` }], save: async () => {} })
   always.setMode("ask")
   expect(await always.check(tool, { command }, signal)).toEqual({ allow: true })
-  // ‖ ignores stored approvals for a shell command, so there the hint applies again.
+  // ‖ bỏ qua các chấp thuận đã lưu cho lệnh shell, nên ở đó gợi ý lại được áp dụng.
   always.setMode("read-only")
   expect(await always.check(tool, { command }, signal)).toMatchObject({ allow: false, reason: "rewrite" })
 
   const asking = new PermissionGate({ load: async () => [], save: async () => {}, lists: async () => ({ deny: [], ask: [{ tool: "shell", pattern: "python3*" }] }) })
   await asking.refreshRules()
   asking.setMode("ask")
-  // The user asked to see python commands: no hint, and with nobody to ask it is refused.
+  // Người dùng đã yêu cầu được xem các lệnh python: không có gợi ý, và khi không có ai để hỏi thì bị từ chối.
   expect(await asking.check(tool, { command }, signal)).toMatchObject({ allow: false, reason: "headless" })
 })
 

@@ -7,18 +7,18 @@ import { tempDirs } from "./helpers/temp"
 const temp = tempDirs()
 
 /**
- * Ratchet over the offline routing eval (test/helpers/routing-eval.ts). The floors are the
- * numbers measured when they were last raised; a change that lowers one fails here. Raise
- * them when a change improves routing. Per-case report: `bun scripts/dev/routing-eval.ts`.
+ * Bánh cóc (chỉ tăng không giảm) trên eval routing offline (test/helpers/routing-eval.ts). Các mức sàn là
+ * các con số đo được khi chúng được nâng lần gần nhất; một thay đổi làm giảm một mức sẽ fail ở đây. Hãy nâng
+ * chúng khi một thay đổi cải thiện routing. Báo cáo theo từng case: `bun scripts/dev/routing-eval.ts`.
  */
 const FLOOR = {
-  /** Cases whose expected MCP tool a keyword tool_search on the question loads. */
-  toolHits: 51, // of 70 (2026-10-14: +distribution_count, 2/2 new cases hit)
-  /** Existing and review regression cases; tool recall is unchanged. */
-  skillHits: 86, // minimum retained from the parallel PR review fix
-  /** Keep the stricter remote ratchet; macro trade exclusions remove Q267/Q268 overlap. */
-  maxWrongSuggestions: 18, // 2026-11-08: "phân tích cơ bản" no longer adds phan-tich-chuyen-sau-1-ma (Q301)
-  /** "No skill" cases that still get a suggestion. */
+  /** Các case mà tool MCP mong đợi được nạp bởi một lần tool_search theo từ khóa trên câu hỏi. */
+  toolHits: 51, // trên 70 (2026-10-14: +distribution_count, trúng 2/2 case mới)
+  /** Các case hiện có và các case hồi quy từ review; độ phủ tool không đổi. */
+  skillHits: 86, // mức tối thiểu được giữ lại từ bản sửa trong review PR song song
+  /** Giữ bánh cóc remote chặt hơn; các loại trừ giao dịch vĩ mô bỏ phần trùng lặp Q267/Q268. */
+  maxWrongSuggestions: 18, // 2026-11-08: "phân tích cơ bản" không còn thêm phan-tich-chuyen-sau-1-ma (Q301)
+  /** Các case "không có skill" nhưng vẫn nhận được một gợi ý. */
   maxNegativesSuggested: 5,
 
 }

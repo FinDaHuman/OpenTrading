@@ -41,12 +41,12 @@ describe("streamView", () => {
     expect(view("**Đậm").markdown).toBe("")
     expect(view("* Ý có *nghiêng*").markdown).toBe(`* Ý có *nghiêng*${STREAM_CURSOR}`)
     expect(view("- Ý **đậm").markdown).toBe(`- Ý${STREAM_CURSOR}`)
-    // Source links are cut until they close.
+    // Link nguồn bị cắt cho tới khi nó đóng lại.
     expect(view("Nguồn: [vnstock").markdown).toBe(`Nguồn:${STREAM_CURSOR}`)
     expect(view("Nguồn: [vnstock]").markdown).toBe(`Nguồn:${STREAM_CURSOR}`)
     expect(view("Nguồn: [vnstock](https://vnstock.site/d").markdown).toBe(`Nguồn:${STREAM_CURSOR}`)
     expect(view("Nguồn: [vnstock](https://x.vn) ngày").markdown).toBe(`Nguồn: [vnstock](https://x.vn) ngày${STREAM_CURSOR}`)
-    // Cut back to a bare marker, the item would become another block: nothing is shown.
+    // Nếu cắt về chỉ còn một dấu đầu dòng trơ trọi, mục đó sẽ thành một khối khác: không hiện gì cả.
     expect(view("Mở.\n- **Đậm").markdown).toBe("Mở.")
   })
 
@@ -54,16 +54,16 @@ describe("streamView", () => {
     const table = "Bảng:\n\n| Chỉ tiêu | FPT |\n| --- | --- |\n| P/E | 18,2 |\n"
     expect(view(table)).toEqual({ markdown: "Bảng:", heldTableRows: 2 })
     expect(view(`${table}| P/B | 4`)).toEqual({ markdown: "Bảng:", heldTableRows: 3 })
-    // A blank line or text after it ends the table: it is shown whole.
+    // Một dòng trống hoặc chữ đứng sau nó kết thúc bảng: bảng được hiện toàn bộ.
     expect(view(`${table}\n`).markdown).toBe(table.trimEnd())
     expect(view(`${table}Nhận xét`).markdown).toBe(`${table}Nhận xét${STREAM_CURSOR}`)
   })
 
   test("inside an open code fence the unfinished line is code", () => {
     expect(view("```ts\nconst x = 1\nconst y").markdown).toBe("```ts\nconst x = 1\nconst y")
-    // The closing fence being typed is not shown as code.
+    // Fence đóng đang được gõ không được hiện như code.
     expect(view("```ts\nconst x = 1\n``").markdown).toBe("```ts\nconst x = 1")
-    // Pipes in code are not a table.
+    // Dấu | trong code không phải là bảng.
     expect(view("```\n| a |\n").markdown).toBe("```\n| a |")
   })
 })

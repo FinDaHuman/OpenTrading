@@ -60,7 +60,7 @@ test("among a pattern's matches the newest release wins, not the first by name",
   }
   expect(pickAutoModel(catalog, ["anthropic"])).toEqual({ provider: "anthropic", model: "claude-haiku-5-5" })
   expect(pickAutoModel(catalog, ["openai"])).toEqual({ provider: "openai", model: "gpt-5-mini" })
-  // A haiku without the exact id still resolves to the newest one.
+  // Một haiku không có id chính xác vẫn được phân giải thành bản mới nhất.
   delete catalog.anthropic!.models["claude-haiku-5-5"]
   catalog.anthropic!.models["claude-haiku-4-0"] = model("claude-haiku-4-0", 200_000, "2025-05-01")
   expect(pickAutoModel(catalog, ["anthropic"])).toEqual({ provider: "anthropic", model: "claude-haiku-4-5" })

@@ -15,7 +15,7 @@ test("#350: requests are counted at fetch, refused past the cap, and an arm repo
   globalThis.fetch = (async () => new Response("{}")) as unknown as typeof fetch
   const send = countedFetch("p", "m")
   const meter = requestCap(3)
-  // An arm that retries: 2 real requests, whatever it claims.
+  // Một nhánh có retry: 2 request thật, dù nó khai báo thế nào.
   const arm = await meter.measure(async () => {
     await send("https://x")
     await send("https://x")
@@ -29,7 +29,7 @@ test("#350: requests are counted at fetch, refused past the cap, and an arm repo
   expect(meter.capped).toBe(true)
   expect(meter.refused).toBe(true)
   meter.stop()
-  // Stopped: no guard left behind for later code.
+  // Đã dừng: không để lại chốt chặn nào cho code chạy sau.
   await send("https://x")
 })
 

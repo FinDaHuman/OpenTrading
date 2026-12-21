@@ -2,14 +2,14 @@ import { beforeAll, expect, test } from "bun:test"
 import { z } from "zod"
 import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 
-// Approval prompts during a turn, and Esc while answering.
-// Split from tui.test.tsx (#348): this file starts its own app on a fresh home (helpers/tui-app.tsx).
+// Các prompt chấp thuận trong một lượt, và Esc khi đang trả lời.
+// Tách ra từ tui.test.tsx (#348): file này khởi chạy app riêng trên một home mới (helpers/tui-app.tsx).
 const app = await tuiApp({ connected: true })
 const { runtime, mock, state, show, waitMcp } = app
 let setup: TuiSetup
 beforeAll(async () => {
   setup = app.setup
-  // The first test calls the MCP demo's tool: its server must be up (in tui.test.tsx the /mcp tests ran first).
+  // Test đầu tiên gọi tool của MCP demo: server của nó phải đang chạy (trong tui.test.tsx các test /mcp chạy trước).
   await waitMcp(() => state.mcp[0]?.state === "connected")
 })
 
@@ -27,11 +27,11 @@ test("a write tool asks first: esc denies just that call (the turn goes on), 2 a
   expect(frame).toMatch(/❯ 1\. Có/)
   expect(frame).toContain("Có, cả phiên này")
   expect(frame).toContain("Luôn cho phép")
-  expect(frame).not.toContain("Hỏi về thị trường") // the prompt input is hidden meanwhile
-  // Esc answers the prompt with "no" — it must not also stop the turn.
+  expect(frame).not.toContain("Hỏi về thị trường") // ô nhập prompt bị ẩn trong lúc đó
+  // Esc trả lời prompt bằng "no" — nó không được đồng thời dừng lượt.
   setup.mockInput.pressEscape()
-  // The denial shows under its own tool row.
-  // The still background can leave a dot in the left gutter of any row: match past it.
+  // Lời từ chối hiện dưới dòng tool của chính nó.
+  // Nền tĩnh có thể để lại một dấu chấm ở rãnh bên trái của bất kỳ dòng nào: khớp vượt qua nó.
   frame = await setup.waitForFrame((f) => /● demo · ghi_chu.*\n[^\n]*⎿  ✘ Đã từ chối/.test(f))
   await waitMcp(() => !state.streaming)
   expect(toolResult()).toContain("The user declined to run this tool")
@@ -49,7 +49,7 @@ test("a write tool asks first: esc denies just that call (the turn goes on), 2 a
   await waitMcp(() => !state.streaming)
   expect(toolResult()).toContain("Đã lưu ghi chú #1")
 
-  // Allowed for the session: the third call runs without asking.
+  // Được cho phép trong session: lời gọi thứ ba chạy mà không hỏi.
   let asked = false
   const stop = runtime.permissions.onChange((head) => (asked ||= head !== undefined))
   await setup.mockInput.typeText("GHI-CHÚ lần ba")
@@ -61,8 +61,8 @@ test("a write tool asks first: esc denies just that call (the turn goes on), 2 a
 }, 30_000)
 
 test("esc on the approval prompt denies that call without stopping the turn", async () => {
-  // A fresh tool name per session would be cleaner; the session allow above covers ghi_chu,
-  // so deny through the gate directly for a tool that is not allowed yet.
+  // Dùng một tên tool mới cho mỗi session thì gọn hơn; quyền cho phép session ở trên bao gồm ghi_chu,
+  // nên từ chối trực tiếp qua gate cho một tool chưa được cho phép.
   const { z } = await import("zod")
   runtime.registry.register({
     name: "xoa_du_lieu",
@@ -84,7 +84,7 @@ test("esc on the approval prompt denies that call without stopping the turn", as
 })
 
 test("esc with the '/' list open while answering closes the list, not the answer; a second esc stops it", async () => {
-  // A tool that waits keeps the turn streaming long enough to type during it.
+  // Một tool chờ sẽ giữ lượt ở trạng thái streaming đủ lâu để gõ phím trong lúc đó.
   const { z } = await import("zod")
   let release: () => void = () => {}
   runtime.registry.register({
@@ -107,14 +107,14 @@ test("esc with the '/' list open while answering closes the list, not the answer
     await setup.waitForFrame((f) => f.includes("enter chạy · tab điền"))
     setup.mockInput.pressEscape()
     await setup.waitForFrame((f) => !f.includes("enter chạy · tab điền"))
-    expect(state.streaming).toBe(true) // the answer goes on
+    expect(state.streaming).toBe(true) // câu trả lời tiếp tục
     release()
     await waitMcp(() => !state.streaming)
     const answer = state.history.at(-1)
     expect(JSON.stringify(answer?.content)).toContain("HẾT-CÂU-TRẢ-LỜI")
     setup.mockInput.pressBackspace()
 
-    // With the list closed, esc stops a running answer as before.
+    // Khi danh sách đã đóng, esc dừng câu trả lời đang chạy như trước.
     await setup.mockInput.typeText("CHẬM lần nữa")
     setup.mockInput.pressEnter()
     await waitMcp(() => state.lines.filter((l) => l.kind === "tool" && l.label.includes("cho_lau")).length === 2)

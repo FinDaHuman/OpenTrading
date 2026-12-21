@@ -16,7 +16,7 @@ const ws = () => new Workspace(project, { home: path.join(root, "home"), data: p
 const ctx = () => ({ signal: new AbortController().signal, callId: "c" })
 const text = (r: string | ToolResult) => (typeof r === "string" ? r : r.output)
 
-/** A minimal ZIP writer for fixtures: even entries stored, odd ones deflated (CRC left 0; the reader ignores it). */
+/** Một trình ghi ZIP tối giản cho fixture: các mục chẵn được lưu nguyên, các mục lẻ được deflate (CRC để 0; trình đọc bỏ qua nó). */
 function zip(entries: Record<string, string>): Uint8Array {
   const enc = new TextEncoder()
   const locals: Uint8Array[] = []
@@ -80,7 +80,7 @@ test("readZip reads stored and deflated entries; an entry inflating past the cap
   expect(new TextDecoder().decode(files.get("a.txt")!())).toBe("một")
   expect(new TextDecoder().decode(files.get("b.txt")!())).toBe("hai hai hai hai")
   expect(() => readZip(new TextEncoder().encode("not a zip"))).toThrow("ZIP")
-  // 200 KB of zeros deflates to almost nothing: the cap is on what it inflates to.
+  // 200 KB số 0 deflate gần như chẳng còn gì: giới hạn áp lên kích thước sau khi giải nén.
   const bomb = readZip(zip({ "a.txt": "x", "big.xml": "0".repeat(200_000) }), 10_000)
   expect(() => bomb.get("big.xml")!()).toThrow("too large")
 })
@@ -138,7 +138,7 @@ test("docx: headings, list items, paragraphs and tables as markdown; old .doc/.x
   await expect(readFileTool(ws()).execute({ path: "hong.xlsx" }, ctx())).rejects.toThrow("Could not read")
 })
 
-// Regression tests for the QA reports of 25/10/2026.
+// Các test hồi quy cho báo cáo QA ngày 25/10/2026.
 const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 const RELS = '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>'

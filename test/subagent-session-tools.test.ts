@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { z } from "zod"
 
-// Isolated state dir before core modules read it (the session store resolves it on import).
+// Thư mục state cô lập, tạo trước khi các module core đọc nó (session store resolve nó khi import).
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-subagent-session-"))
 process.env.OPENTRADING_HOME = home
 afterAll(() => rm(home, { recursive: true, force: true }))
@@ -28,7 +28,7 @@ function parentWithHistory() {
 
 const origin = { id: "ag-1", type: "x", description: "x" }
 
-/** The child's tool names, or [] when the filter left nothing (childRegistry throws then). */
+/** Tên các tool của child, hoặc [] khi bộ lọc không để lại gì (lúc đó childRegistry throw). */
 function childNames(parent: InstanceType<typeof ToolRegistry>, filter?: (def: ToolDef) => boolean) {
   try {
     return childRegistry(parent, origin, filter)
@@ -56,19 +56,19 @@ test("no bundled agent type, nor one naming the history tools outright, gets the
     const names = childNames(parent, toolFilter(def))
     for (const name of historyNames) expect(names).not.toContain(name)
   }
-  // The named type still gets the read-only tools its "@chi-doc" allows.
+  // Loại được đặt tên vẫn nhận các tool chỉ-đọc mà "@chi-doc" của nó cho phép.
   expect(childNames(parent, toolFilter(custom))).toEqual([])
   expect(childNames(parent, toolFilter({ tools: ["@chi-doc"] }))).toEqual(["current_time", "web_search"])
-  // The main agent's registry is untouched.
+  // Registry của agent chính không bị đụng tới.
   const parentNames = parent.list().map((t) => t.name)
   for (const name of historyNames) expect(parentNames).toContain(name)
 })
 
-// SubagentManager.start (and the ultradesk, which starts its agents through the manager's
-// start, runtime.ts) builds the child registry before any model call and throws at once when
-// it is empty: a parent holding only history tools must leave the subagent with nothing.
-// The resume path (continue) needs a real sidechain file; it calls the same childRegistry,
-// so the childRegistry tests above cover it.
+// SubagentManager.start (và ultradesk, vốn khởi chạy các agent của nó qua start của manager,
+// runtime.ts) dựng child registry trước mọi lời gọi model và throw ngay khi
+// nó rỗng: một parent chỉ giữ các tool lịch sử phải để subagent không có gì.
+// Đường resume (continue) cần một file sidechain thật; nó gọi cùng childRegistry,
+// nên các test childRegistry ở trên đã bao phủ nó.
 test("SubagentManager.start never hands a subagent the history tools", () => {
   const parent = new ToolRegistry()
   for (const def of sessionHistoryTools()) parent.register(def)

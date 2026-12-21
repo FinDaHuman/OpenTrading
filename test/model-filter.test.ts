@@ -3,8 +3,8 @@ import type { CatalogModel, CatalogProvider } from "../src/core/catalog"
 import { chatModels, isChatModel } from "../src/core/providers"
 
 /**
- * Entries as models.dev lists them (Google/Groq/NVIDIA, 18/10/2026): ids, tool_call,
- * modalities and status copied from the catalog, names shortened.
+ * Các mục đúng như models.dev liệt kê (Google/Groq/NVIDIA, 18/10/2026): id, tool_call,
+ * modalities và status chép từ catalog, tên được rút gọn.
  */
 const m = (id: string, tool_call: boolean, input: string[], output: string[], status?: CatalogModel["status"]): CatalogModel => ({
   id,
@@ -37,7 +37,7 @@ const OTHERS: CatalogModel[] = [
   m("groq/compound", false, T, T),
   m("meta-llama/llama-prompt-guard-2-86m", false, T, T, "beta"),
   m("openai/gpt-oss-120b", true, T, T),
-  m("nvidia/nv-embedcode-7b-v1", true, T, T), // tool_call wrong in the catalog: the id still says embedding
+  m("nvidia/nv-embedcode-7b-v1", true, T, T), // tool_call sai trong catalog: id vẫn nói là embedding
   m("nvidia/nemotron-3.5-content-safety", true, TI, T),
   m("nvidia/llama-nemotron-rerank-vl-1b-v2", true, TI, T),
   m("o4-mini-deep-research", true, T, T),
@@ -69,8 +69,8 @@ test("other providers: guards, rerankers, embeddings, audio, OCR and alpha are h
 })
 
 test("matching is on id segments, and a missing tool_call counts as yes", () => {
-  expect(isChatModel({ id: "olive-1", name: "Olive", tool_call: true })).toBe(true) // contains "live", not the segment
-  expect(isChatModel({ id: "deliver-8b", name: "x" })).toBe(true) // no tool_call, no modalities
+  expect(isChatModel({ id: "olive-1", name: "Olive", tool_call: true })).toBe(true) // chứa "live", không phải phân đoạn
+  expect(isChatModel({ id: "deliver-8b", name: "x" })).toBe(true) // không có tool_call, không có modalities
   expect(isChatModel({ id: "imagenation-chat", name: "x" })).toBe(true)
 })
 

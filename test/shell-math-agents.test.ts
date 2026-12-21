@@ -47,9 +47,9 @@ test("read-only agents (@chi-doc, ultradesk) get shell for arithmetic only; type
   expect(shell.effect).toBeUndefined()
   expect(shell.description).toContain("Calculator")
 
-  // The ultradesk filter: read-only tools only.
+  // Bộ lọc của ultradesk: chỉ các tool chỉ-đọc.
   expect(childTools(reg.list(), (d) => d.readOnly).map((t) => t.name).sort()).toEqual(["mcp__data__quote", "shell"])
-  // A type that lists its tools by name gets no shell; one with every tool gets the full one.
+  // Loại liệt kê tool của nó theo tên thì không có shell; loại có mọi tool thì có shell đầy đủ.
   expect(childTools(reg.list(), toolFilter({ tools: ["mcp__data__*"] })).map((t) => t.name)).toEqual(["mcp__data__quote"])
   expect(childTools(reg.list(), toolFilter({ tools: [READ_ONLY], disallowedTools: ["shell"] })).map((t) => t.name)).toEqual(["mcp__data__quote"])
   expect(childTools(reg.list(), toolFilter({})).find((t) => t.name === "shell")).toBe(full)
@@ -61,8 +61,8 @@ test("a @chi-doc subagent's shell runs arithmetic and refuses anything else with
   const child = childRegistry(reg, { id: "ag-1", type: "phan-tich", description: "x" }, toolFilter({ tools: [READ_ONLY] }))
   const shell = child.get("shell")!
   expect(text(await runTool(shell, { command: ARITH }, ctx(), new RwLock(), child.gate))).toContain("6.91")
-  // Anything else: never put to the user (not interactive, an ask would say "headless"); the
-  // model reads a tool error with the accepted form, not a denial telling it to stop.
+  // Mọi trường hợp khác: không bao giờ hỏi người dùng (không tương tác, một lần hỏi sẽ báo "headless");
+  // model đọc một lỗi tool kèm dạng được chấp nhận, chứ không phải một lời từ chối bảo nó dừng lại.
   const other = win ? "Get-Date" : "date"
   expect(await child.gate!.check(shell, { command: other }, new AbortController().signal)).toEqual({ allow: true })
   const error = await runTool(shell, { command: other }, ctx(), new RwLock(), child.gate).then(
@@ -72,6 +72,6 @@ test("a @chi-doc subagent's shell runs arithmetic and refuses anything else with
   expect(error).toContain("is not pure arithmetic")
   expect(error).toContain(win ? "[math]::Round" : "awk 'BEGIN{")
   expect(error).not.toContain("Đừng thử lại")
-  // Without a gate the tool itself still refuses.
+  // Không có gate thì bản thân tool vẫn từ chối.
   await expect(shell.execute({ command: other }, ctx())).rejects.toThrow("not pure arithmetic")
 }, 30_000)

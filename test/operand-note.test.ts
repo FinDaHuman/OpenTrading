@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { ModelMessage } from "ai"
 import { operandNote, operandsOf, pythonComputation, untracedOperands } from "../src/core/loop/operands"
 
-/** The note after an arithmetic command whose typed numbers nothing read holds (issue #278 N2). */
+/** Ghi chú sau một lệnh số học có các con số được gõ vào mà không lần đọc nào chứa (issue #278 N2). */
 
 const question = "Lợi nhuận sau thuế 1.315.800.000.000 đồng, 215.000.000 cổ phiếu lưu hành. EPS?"
 const arithmetic = () => true
@@ -15,12 +15,12 @@ const step = (command: string, output = "[mã thoát 0 · 0.2s · /w]\n61200", t
 test("a dropped zero (15/11 EPS) is flagged; the right numbers, constants and unit changes are not", () => {
   expect(untracedOperands(step("$e = 1315800000000; $s = 21500000; $e / $s"), arithmetic)).toEqual(["21500000"])
   expect(untracedOperands(step("$e = 1315800000000; $s = 215000000; $e / $s"), arithmetic)).toEqual([])
-  // Tỷ đồng and percent as a fraction trace; 100 and 250 are constants.
+  // Tỷ đồng và phần trăm dưới dạng phân số đều truy được nguồn; 100 và 250 là hằng số.
   expect(untracedOperands(step("1315.8 / 215 * 100 * 250"), arithmetic)).toEqual([])
 })
 
 test("an array index is a position, not a figure", () => {
-  // The whole index goes, `$i-1` included.
+  // Toàn bộ chỉ số bị bỏ qua, kể cả `$i-1`.
   expect(operandsOf("data[6] = 48.5; $p[$i-1]; x[11]").map((o) => o.text)).toEqual(["48.5"])
   expect(untracedOperands(step("awk 'BEGIN{ d[6] = 1315800000000; print d[6] / 215000000 }'"), arithmetic)).toEqual([])
 })
@@ -31,12 +31,12 @@ test("#268: a PowerShell label is no format: the figures typed in it and between
   expect(texts('"P/25.7" + 1')).toEqual(["25.7", "1"])
   expect(texts('"a" + (21500000 % 7) + "b"')).toEqual(["21500000", "7"])
   expect(texts('"a"; $x = 21500000; "lai % = $x"')).toEqual(["21500000"])
-  // A value's place and its format are not figures, nor is a name with a digit in it.
+  // Vị trí của một giá trị và định dạng của nó không phải là số liệu, một cái tên có chữ số trong đó cũng không.
   expect(texts('"MA20 {0:N3} {5:F2}%" -f 48.5')).toEqual(["48.5"])
   expect(texts('"pe={10:N2} {11}" -f 48.5')).toEqual(["48.5"])
-  // Figures inside a label's $(…) are operands too.
+  // Các số liệu bên trong $(…) của một nhãn cũng là toán hạng.
   expect(texts('$f = 1; "P/E = $((7.92/$f - 1)*100)%"')).toEqual(["1", "7.92", "1", "100"])
-  // awk and Python as before: a printf format, a path.
+  // awk và Python như trước: một định dạng printf, một đường dẫn.
   expect(texts(String.raw`awk 'BEGIN{printf "lai 3 nam %.2f%%\n", 48.5*2}'`)).toEqual(["48.5", "2"])
 })
 
@@ -46,8 +46,8 @@ test("numbers from an earlier command's output trace; its status line does not",
     { role: "assistant", content: [{ type: "tool-call", toolCallId: "c2", toolName: "shell", input: { command: "61200 * 2 + 0.7" } }] },
     { role: "tool", content: [{ type: "tool-result", toolCallId: "c2", toolName: "shell", output: { type: "text", value: "[mã thoát 0 · 0.2s · /w]\n122400.7" } }] },
   ]
-  // 61200 is the first command's output; 0.7 only appears as the "0.7s" of its status line.
-  // (A one-decimal operand traces within ±0.05 of a source: 0.2 would match 0.215, a reading of 215 nghìn.)
+  // 61200 là output của lệnh đầu tiên; 0.7 chỉ xuất hiện dưới dạng "0.7s" trong dòng trạng thái của nó.
+  // (Một toán hạng một chữ số thập phân truy được nguồn trong phạm vi ±0.05: 0.2 sẽ khớp với 0.215, cách đọc của 215 nghìn.)
   expect(untracedOperands(messages, arithmetic)).toEqual(["0.7"])
 })
 
@@ -57,7 +57,7 @@ test("only the last step, only commands that ran, only arithmetic, at most five 
   expect(untracedOperands(step("python3 calc.py 21500000"), (c) => !c.startsWith("python"))).toEqual([])
   expect(untracedOperands(step("21500000", undefined, "calculate"), arithmetic)).toEqual([])
   expect(untracedOperands(step("11.1 + 22.2 + 33.3 + 44.4 + 55.5 + 66.6 + 77.7"), arithmetic)).toHaveLength(5)
-  // A later step without shell: nothing is said again.
+  // Một bước sau đó không có shell: không có gì được nói lại.
   const later: ModelMessage[] = [...step("$s = 21500000"), { role: "assistant", content: [{ type: "text", text: "EPS 61.200 đồng." }] }]
   expect(untracedOperands(later, arithmetic)).toEqual([])
 })
@@ -71,7 +71,7 @@ test("the note names the numbers, says the command ran, and leaves the decision 
 })
 
 test("what the user told the harness counts: constraints and profile (system), the memory index (context), an earlier answer", () => {
-  // The user's own threshold, not in any message of the turn.
+  // Ngưỡng riêng của người dùng, không có trong bất kỳ message nào của lượt.
   const command = "$pe = 96500 / 6120; $pe - 12.5"
   const turn: ModelMessage[] = [
     { role: "user", content: "P/E của FPT là bao nhiêu? Giá 96.500 đồng, EPS 6.120 đồng." },
@@ -94,7 +94,7 @@ test("a one-shot Python computation counts as arithmetic; other Python does not 
   ])
     expect([command, pythonComputation(command)]).toEqual([command, true])
   for (const command of ["python3 scripts/plot.py", "pip install pandas", "awk 'BEGIN{print 1}'"]) expect([command, pythonComputation(command)]).toEqual([command, false])
-  // The dropped zero is flagged in Python as in awk; the right figure, an index and a format are not.
+  // Số 0 bị rơi mất được đánh dấu trong Python cũng như trong awk; số liệu đúng, một chỉ số và một định dạng thì không.
   expect(untracedOperands(step('python3 -c "e = 1315800000000; s = 21500000; print(f\'{e/s:.2f}\')"'), pythonComputation)).toEqual(["21500000"])
   expect(untracedOperands(step('python3 -c "x = [1315800000000, 215000000]; print(x[0] / x[1])"'), pythonComputation)).toEqual([])
 })
@@ -129,12 +129,12 @@ test("a Python script that reads a result file: its path, slices, rounding and w
     { role: "tool", content: [{ type: "tool-result", toolCallId: "c1", toolName: "shell", output: { type: "text", value: "[mã thoát 0 · 0.3s · /w]\n41.207315 True" } }] },
   ]
   expect(untracedOperands(messages, pythonComputation)).toEqual([])
-  // A figure typed next to the file read is still checked: a price nothing returned is flagged.
+  // Một số liệu được gõ cạnh file đã đọc vẫn được kiểm tra: một mức giá không có gì trả về sẽ bị đánh dấu.
   const typed = structuredClone(messages)
   const call = (typed[3]!.content as { input: { command: string } }[])[0]!
   call.input.command = call.input.command.replace("print(round(v, 6)", "print(round(v * 25350 / 100, 6)")
   expect(untracedOperands(typed, pythonComputation)).toEqual(["25350"])
-  // Only slice syntax is a position: a list of dicts keeps its figures, and a slice with a step goes.
+  // Chỉ cú pháp slice mới là vị trí: một danh sách các dict giữ nguyên số liệu của nó, còn một slice có bước nhảy thì bị bỏ qua.
   expect(operandsOf(`python3 -c 'rows = [{"p": 21500000}, {"p": 1315800000000}]; print(rows[0]["p"])'`).map((o) => o.text)).toEqual(["21500000", "1315800000000"])
   expect(operandsOf("python3 -c 'print(sum(c[-61:-1:2]), c[a:b])'").map((o) => o.text)).toEqual([])
 })

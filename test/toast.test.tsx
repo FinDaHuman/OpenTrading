@@ -6,7 +6,7 @@ import { color } from "../src/tui/theme"
 import { renderedFrame } from "./helpers/tui"
 
 let setup: Awaited<ReturnType<typeof testRender>> | undefined
-// The toasts live in the shared store: leave it empty for the next test file.
+// Các toast nằm trong store dùng chung: để nó rỗng cho file test tiếp theo.
 afterAll(() => {
   setup?.renderer.destroy()
   resetNotifications()
@@ -21,7 +21,7 @@ test("a toast is a card in the top-right corner with bars in its level's colour"
   const rows = frame.split("\n")
   const title = rows.findIndex((r) => r.includes("MCP demo không kết nối được"))
   expect(title).toBeGreaterThanOrEqual(1)
-  // Right-aligned with a 2-column margin, framed by ┃ bars.
+  // Căn phải với lề 2 cột, được đóng khung bằng các thanh ┃.
   expect(rows[title]!.trimEnd().endsWith("┃")).toBe(true)
   expect(rows[title]!.length - rows[title]!.trimEnd().length).toBe(2)
   expect(rows[title]).toContain("┃ MCP demo")
@@ -29,7 +29,7 @@ test("a toast is a card in the top-right corner with bars in its level's colour"
   const bar = spans.lines[title]!.spans.find((s) => s.text.includes("┃"))!
   expect(bar.fg.toInts().slice(0, 3)).toEqual(hex(color.giam))
 
-  // Newest on top.
+  // Mới nhất ở trên cùng.
   notify({ key: "web", level: "warning", text: "Trang chậm, đang thử lại" })
   const framed = await frameWith("Trang chậm")
   if (process.env.SHOW_FRAME) console.log(framed)

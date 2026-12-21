@@ -33,7 +33,7 @@ beforeAll(async () => {
   await writeFile(path.join(root, "docs", "a.md"), "A\n")
   await writeFile(path.join(root, ".env"), "KEY=secret\n")
   await writeFile(path.join(root, "lon.txt"), Array.from({ length: 3000 }, (_, i) => `dòng số ${i + 1} ${"x".repeat(20)}`).join("\n"))
-  // 40k characters each (the cap test and the prune test both use them, in either order).
+  // Mỗi cái 40k ký tự (test giới hạn và test cắt tỉa đều dùng chúng, theo thứ tự nào cũng được).
   for (let i = 0; i < 4; i++) await writeFile(path.join(root, `lon-${i}.txt`), Array.from({ length: 1000 }, () => "z".repeat(39)).join("\n"))
   await writeFile(path.join(outside, "bi-mat.md"), "không được đọc\n")
   ws = new Workspace(root, { home: path.join(base, "home"), data: path.join(base, "data") })
@@ -50,7 +50,7 @@ describe("parseMentions", () => {
   test("@word, @\"with spaces\", line ranges; never inside an e-mail address", () => {
     expect(parseMentions("xem @ghi-chu.md và @\"báo cáo.md\" rồi mail a@b.com")).toEqual([[{ path: "ghi-chu.md" }], [{ path: "báo cáo.md" }]])
     expect(parseMentions("@src/x.ts#L10-20 @y.ts#5")).toEqual([[{ path: "src/x.ts", from: 10, to: 20 }], [{ path: "y.ts", from: 5, to: undefined }]])
-    // Sentence punctuation after the path is tried without it too.
+    // Dấu câu ở sau đường dẫn cũng được thử khi bỏ nó đi.
     expect(parseMentions("đọc @ghi-chu.md, rồi")).toEqual([[{ path: "ghi-chu.md," }, { path: "ghi-chu.md" }]])
     expect(mentionText("báo cáo.md")).toBe('@"báo cáo.md"')
     expect(mentionText("docs/a.md")).toBe("@docs/a.md")
@@ -59,7 +59,7 @@ describe("parseMentions", () => {
   test("a quoted path keeps the line range written after its closing quote", () => {
     expect(parseMentions('xem @"báo cáo.md"#L3-4')).toEqual([[{ path: "báo cáo.md", from: 3, to: 4 }]])
     expect(parseMentions('@"thư mục/ghi chú.md"#7, rồi @"a b.md"')).toEqual([[{ path: "thư mục/ghi chú.md", from: 7, to: undefined }], [{ path: "a b.md" }]])
-    // A range the wrong way round reads from its start; text after the quote that is not a range is left alone.
+    // Một khoảng bị ngược chiều thì đọc từ điểm đầu của nó; văn bản sau dấu nháy mà không phải khoảng thì để nguyên.
     expect(parseMentions('@"a b.md"#L9-2')).toEqual([[{ path: "a b.md", from: 9, to: undefined }]])
     expect(parseMentions('@"a b.md"#abc')).toEqual([[{ path: "a b.md" }]])
   })
@@ -108,7 +108,7 @@ describe("attachMentions", () => {
   })
 
   test("past the per-message cap, files are named for read_file instead", async () => {
-    // 40k characters each: two fill 40k at the per-file cap, the third gets the 10k left, the fourth none.
+    // Mỗi cái 40k ký tự: hai cái lấp đầy 40k ở giới hạn mỗi file, cái thứ ba nhận 10k còn lại, cái thứ tư không có gì.
     const a = await attach("@lon-0.txt @lon-1.txt @lon-2.txt @lon-3.txt")
     const sent = a.parts.filter((p) => !attachmentAttrs(p)?.tham_chieu)
     expect(sent.reduce((n, p) => n + p.length, 0)).toBeLessThan(MENTION_TOTAL_CHARS + 3_000)
@@ -117,16 +117,16 @@ describe("attachMentions", () => {
   })
 
   test("the same unchanged file again sends one line, not the content", async () => {
-    // Its own file: the end of this test changes it on disk, and other tests read ghi-chu.md.
+    // File riêng của nó: phần cuối của test này thay đổi nó trên đĩa, và các test khác đọc ghi-chu.md.
     await writeFile(path.join(root, "doi.md"), "dòng 1\ndòng 2\ndòng 3\ndòng 4\n")
     const first = await attach("@doi.md")
     const history = [asMessage("@doi.md", first)]
     const again = await attach("lại @doi.md", history)
     expect(again.files[0]!.note).toBe("doi.md (không đổi, đã gửi trước)")
     expect(again.parts[0]).not.toContain("dòng 1")
-    // Another range is another attachment.
+    // Một khoảng khác là một tệp đính kèm khác.
     expect((await attach("@doi.md#L1-2", history)).parts[0]).toContain("1\tdòng 1")
-    // Changed on disk: sent again.
+    // Đã thay đổi trên đĩa: được gửi lại.
     await writeFile(path.join(root, "doi.md"), "mới\n")
     const later = new Date(Date.now() + 5_000)
     const { utimes } = await import("node:fs/promises")
@@ -152,17 +152,17 @@ describe("pruneAttachments", () => {
   test("old attachments are cleared only once that saves enough; the last turns keep theirs", async () => {
     const big = (await attach("@lon.txt")).parts[0]!
     const small = (await attach("@docs/a.md")).parts[0]!
-    // One old big file (~5k tokens) is under the 20k batch: nothing changes.
+    // Một file lớn cũ (~5k token) nằm dưới lô 20k: không có gì thay đổi.
     const few = [...turn("1", big), ...turn("2", small), ...turn("3", small)]
     expect(pruneAttachments(few).pruned).toBe(0)
-    // Five old big files: cleared together; the last two turns are untouched.
+    // Năm file lớn cũ: được xóa cùng lúc; hai lượt cuối không bị đụng tới.
     const many = [...Array.from({ length: 5 }, (_, i) => turn(String(i), big)).flat(), ...turn("5", big), ...turn("6", big)]
     const { messages, pruned } = pruneAttachments(many)
     expect(pruned).toBe(5)
     const parts = messages.filter((m) => m.role === "user").map((m) => (m.content as { text: string }[])[1]!.text)
     expect(parts.slice(0, 5).every((p) => attachmentAttrs(p)?.da_don === "1" && !p.includes("dòng số"))).toBe(true)
     expect(parts.slice(5).every((p) => p === big)).toBe(true)
-    // A cleared file is no longer "sent before": attaching it again sends the content.
+    // Một file đã bị xóa thì không còn là "đã gửi trước đó": đính kèm lại sẽ gửi nội dung.
     const again = await attachMentions("@lon.txt", { workspace: ws, history: messages.slice(0, 10), images: false })
     expect(again.parts[0]).toContain("dòng số 1 ")
   })

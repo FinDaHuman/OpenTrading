@@ -39,7 +39,7 @@ test("characters are counted as a reader sees them", () => {
   expect(countChars("👍🏽")).toBe(1)
 })
 
-/** One way to store a text of a given length in each limited field. */
+/** Một cách lưu văn bản có độ dài cho trước vào từng trường bị giới hạn. */
 function writers(store: MemoryStore) {
   const w = store.writer
   const subject = (alias: string) => w.createSubject({ kind: "ticker", alias }).id
@@ -70,7 +70,7 @@ test("every text limit: exactly at the limit saves, one over is refused", () => 
   const cases = writers(t.open())
   for (const [key, save] of Object.entries(cases)) {
     const max = MEMORY_LIMITS[key as keyof typeof MEMORY_LIMITS].max
-    // Decomposed "à" (two code units) per character: the limit is in characters, not code units.
+    // Chữ "à" ở dạng tách rời (hai code unit) cho mỗi ký tự: giới hạn tính theo ký tự, không theo code unit.
     const at = "à".normalize("NFD").repeat(max)
     expect({ key, ok: (() => (save(at), true))() }).toEqual({ key, ok: true })
     const error = caught(() => save(`${at}b`))
@@ -103,7 +103,7 @@ test("special characters come back exactly as written", () => {
 
 test("surrounding whitespace is trimmed before counting and storing", () => {
   const { reader, writer } = t.open()
-  // A 200-character constraint pasted with a trailing newline is still 200 characters.
+  // Một ràng buộc 200 ký tự được dán kèm một dấu xuống dòng ở cuối vẫn là 200 ký tự.
   writer.addConstraint({ kind: "constraint", text: `  ${"x".repeat(200)}\n` })
   expect(reader.constraint(1)).toMatchObject({ text: "x".repeat(200) })
   writer.addLesson({ title: " Định giá ", summary: "Dùng P/B\n", tags: [" margin "] })
@@ -122,8 +122,8 @@ test("blank required fields are refused", () => {
 })
 
 /**
- * Fake keys of each pattern, assembled at run time so this file never holds a string a secret
- * scanner (or a reader) would take for a real key.
+ * Các key giả theo từng mẫu, được ghép lại lúc chạy để file này không bao giờ chứa một chuỗi mà trình quét
+ * bí mật (hoặc người đọc) sẽ tưởng là key thật.
  */
 const tail = (n: number, c = "x") => c.repeat(n)
 const FAKE_KEYS = [

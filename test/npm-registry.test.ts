@@ -10,7 +10,7 @@ const gone = () => new Response("", { status: 404 })
 
 type Answers = Record<string, Array<() => Response>>
 
-/** Answers per URL: a list is consumed one per call, the last one repeating; no list is a 404. */
+/** Các câu trả lời theo từng URL: một danh sách được tiêu thụ mỗi lần gọi một phần tử, phần tử cuối được lặp lại; không có danh sách thì là 404. */
 function registry(answers: Answers) {
   const calls: string[] = []
   const fetchFn: Fetch = async (asked) => {

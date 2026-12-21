@@ -114,7 +114,7 @@ test("the bundled skills all load cleanly", async () => {
   ])
 })
 
-// #418: thep-vn reads input prices with web_search; loading the skill must make it callable.
+// #418: thep-vn đọc giá đầu vào bằng web_search; nạp skill phải làm cho nó gọi được.
 test("thep-vn preloads web_search for ore and coal prices", async () => {
   const { skills } = await loadSkills(skillRoots(await root()).filter((r) => r.source === "bundled"))
   const steel = skills.find((s) => s.name === "thep-vn")!
@@ -122,12 +122,12 @@ test("thep-vn preloads web_search for ore and coal prices", async () => {
   expect(steel.uses_tools).toContain("financial_detail")
 })
 
-// #419: the model called the company-list tools directly; not preloaded, each call cost a step.
+// #419: model đã gọi trực tiếp các tool danh sách công ty; khi không được nạp sẵn, mỗi lời gọi tốn một bước.
 test("bao-hiem-vn preloads the tool that lists insurers, and its body names only preloaded ones", async () => {
   const { skills } = await loadSkills(skillRoots(await root()).filter((r) => r.source === "bundled"))
   const insurance = skills.find((s) => s.name === "bao-hiem-vn")!
   expect(insurance.uses_tools).toContain("vn_reference")
-  // vn_reference reads one exchange per call (default HOSE): a sample call without exchange misses HNX/UPCOM insurers.
+  // vn_reference đọc một sàn mỗi lời gọi (mặc định HOSE): một lời gọi mẫu không có exchange sẽ bỏ sót các công ty bảo hiểm HNX/UPCOM.
   for (const exchange of ["HOSE", "HNX", "UPCOM"]) expect(insurance.body).toContain(`exchange="${exchange}"`)
   for (const t of ["vn_reference", "vs_industry_tree", "stock_screener", "vs_categories"]) {
     if (insurance.body.includes(`\`${t}`)) expect(insurance.uses_tools).toContain(t)
@@ -199,7 +199,7 @@ test("requires_tools accepts short names, server/tool and wildcards", () => {
   expect(matchToolPattern("opentrading/vn_*", tools)).toEqual(["mcp__opentrading__vn_quote_history", "mcp__opentrading__vn_index_ohlcv"])
   expect(matchToolPattern("current_time", tools)).toEqual(["current_time"])
   expect(matchToolPattern("mcp__other__*", tools)).toEqual(["mcp__other__vn_quote_history"])
-  expect(matchToolPattern("quote", tools)).toEqual([]) // no substring matches without *
+  expect(matchToolPattern("quote", tools)).toEqual([]) // không khớp chuỗi con nếu không có *
   const skills = [make({ name: "prices", requires_tools: ["opentrading/vn_quote_history"] }), make({ name: "gone", requires_tools: ["x/y"] })]
   expect(availableSkills(skills, tools).map((s) => s.name)).toEqual(["prices"])
 })
@@ -213,21 +213,21 @@ test("trigger keywords match without Vietnamese diacritics, on word boundaries",
   ]
   expect(matchTriggers("hãy phan bien luận điểm FPT", skills).map((s) => s.name)).toEqual(["devil"])
   expect(matchTriggers("NIM của VCB?", skills).map((s) => s.name)).toEqual(["bank"])
-  expect(matchTriggers("animation", skills)).toEqual([]) // "nim" inside a word does not count
+  expect(matchTriggers("animation", skills)).toEqual([]) // "nim" nằm bên trong một từ thì không tính
 })
 
 test("soft routing names one bundled skill only when it clearly beats the others", async () => {
   const { skills } = await loadSkills(skillRoots(await root()).filter((r) => r.source === "bundled"))
   const soft = (q: string) => matchSoft(q, skills)?.name
-  // No keyword matches these phrasings (eval Q22, Q25); the soft layer does.
+  // Không keyword nào khớp các cách diễn đạt này (eval Q22, Q25); lớp soft thì khớp.
   const money = "Dòng tiền ở Việt Nam đang luân chuyển giữa cổ phiếu, vàng, USD, tiết kiệm với trái phiếu ra sao?"
   expect(matchTriggers(money, skills)).toEqual([])
   expect(soft(money)).toBe("chu-ky-tai-san-vn")
   expect(soft("P/E là gì vậy bạn? Bạn giải thích dễ hiểu kèm ví dụ số giúp tôi nhé.")).toBe("explain-term")
-  // Too little in common: no guess. Manual skills are never suggested.
+  // Quá ít điểm chung: không đoán. Skill thủ công không bao giờ được gợi ý.
   expect(soft("xin chào")).toBeUndefined()
   expect(soft("Nguồn dữ liệu nào còn sống, nhiều tool báo lỗi quá")).not.toBe("kiem-tra-nguon-du-lieu")
-  // Keyword hits and the soft match are merged without duplicates.
+  // Kết quả khớp keyword và khớp soft được gộp lại, không trùng lặp.
   const both = suggestSkills("chu kỳ thị trường đang ở pha nào, nhóm ngành nào dẫn dắt", skills).map((s) => s.name)
   expect(both.filter((n) => n === "dinh-vi-chu-ky-vn")).toHaveLength(1)
 })
@@ -325,8 +325,8 @@ test("real bundled catalog fits A with headroom; B preserves descriptions and C 
   const names = skills.filter((s) => s.activation === "auto").map((s) => s.name).sort()
   const full = renderCatalog(skills, 100_000)!
   expect(BUDGETS.skill_catalog).toEqual({ A: 2_600, B: 1_200, C: 280 })
-  // 82%: the English header asks for only the skill the question is about (20/11/2026 live routing eval:
-  // the shorter header picked an extra skill twice as often); 2 104 of 2 600 tokens measured.
+  // 82%: header tiếng Anh chỉ yêu cầu đúng skill mà câu hỏi đề cập (eval routing live ngày 20/11/2026:
+  // header ngắn hơn chọn thêm một skill thừa với tần suất gấp đôi); đo được 2 104 trên 2 600 token.
   expect(estimateTokens(full.text)).toBeLessThanOrEqual(BUDGETS.skill_catalog!.A! * 0.82)
   for (const tier of ["A", "B", "C"] as const) {
     const catalog = renderCatalog(skills, BUDGETS.skill_catalog![tier]!)!
@@ -338,7 +338,7 @@ test("real bundled catalog fits A with headroom; B preserves descriptions and C 
     if (tier === "B") {
       expect(entries.every((line) => /^- [a-z0-9-]+: .+/.test(line))).toBe(true)
       expect(catalog.text).toContain("…")
-      // Main's 28-skill B catalog allocated ~78 characters per shortened line.
+      // Catalog B gồm 28 skill của main cấp ~78 ký tự cho mỗi dòng rút gọn.
       expect(entries.filter((line) => line.endsWith("…")).every((line) => line.length > 78)).toBe(true)
       expect(catalog.text.length).toBeGreaterThan(renderCatalog(skills, 700)!.text.length)
     }
@@ -370,8 +370,8 @@ test("sector cycle intent selects the cycle skill and excludes all thirteen sect
 })
 
 
-// Owner decision 25/11/2026 (#437): the skills that answer "buy or not" may call it, never from thin data;
-// a brokerage's rating stays an input.
+// Quyết định của chủ dự án 25/11/2026 (#437): các skill trả lời "mua hay không" được phép đưa ra khuyến nghị, nhưng không bao giờ từ dữ liệu mỏng;
+// xếp hạng của một công ty chứng khoán vẫn chỉ là đầu vào.
 test("skills: a call is allowed with an exit for thin data, and brokerage ratings stay an input", async () => {
   const { skills } = await loadSkills(skillRoots(await root()).filter((r) => r.source === "bundled"))
   const body = (name: string) => skills.find((s) => s.name === name)!.body
@@ -382,7 +382,7 @@ test("skills: a call is allowed with an exit for thin data, and brokerage rating
   expect(body("ky-thuat-chuyen-sau")).toContain("it comes from the tool's levels, never invented")
   expect(body("tim-co-hoi-bao-cao-ctck")).toContain("A brokerage's rating is not your recommendation")
   expect(body("tim-co-hoi-bao-cao-ctck")).toContain("never invent a brokerage target price")
-  // The old ban is gone everywhere, so no skill argues with bat_bien 3.
+  // Lệnh cấm cũ đã bị gỡ ở mọi nơi, nên không skill nào mâu thuẫn với bat_bien 3.
   const BAN = /never a personal buy|not a personal buy|no (direct )?buy\/sell recommendation|never decide buy\/sell/i
   for (const s of skills) expect(s.body, s.name).not.toMatch(BAN)
 })

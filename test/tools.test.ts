@@ -32,7 +32,7 @@ test("a tool that ignores its signal still times out and releases the lock", asy
   const lock = new RwLock()
   const hang = def({ readOnly: false, timeoutMs: 50, execute: () => new Promise(() => {}) })
   await expect(runTool(hang, {}, ctx(), lock)).rejects.toThrow("timed out")
-  // The write lock must be free again.
+  // Khóa ghi phải được giải phóng trở lại.
   const ok = await runTool(def({ readOnly: false, execute: async () => "ok" }), {}, ctx(), lock)
   expect(ok).toEqual({ output: "ok" })
 })

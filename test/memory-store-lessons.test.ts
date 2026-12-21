@@ -93,6 +93,6 @@ test("'applies to' drops repeats in order and holds at most 20 subjects", () => 
   const error = caught(() => store.writer.addLesson({ ...BANK, appliesTo: ids }))
   expect(error.kind).toBe("limit")
   expect(error.message).toContain("20")
-  // Repeats are dropped before counting.
+  // Các bản lặp bị loại bỏ trước khi đếm.
   expect(store.writer.addLesson({ ...BANK, appliesTo: [...ids.slice(0, 20), ids[0]!] }).id).toBe(3)
 })

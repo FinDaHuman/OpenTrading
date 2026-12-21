@@ -5,7 +5,7 @@ import { imageLabel, isLargePaste, offsetSlice, offsetWidth, pasteLabel } from "
 test("paste pills: Claude Code's threshold and labels", () => {
   expect(isLargePaste("a".repeat(800))).toBe(false)
   expect(isLargePaste("a".repeat(801))).toBe(true)
-  expect(isLargePaste("1\n2\n3")).toBe(false) // two line breaks
+  expect(isLargePaste("1\n2\n3")).toBe(false) // hai dấu xuống dòng
   expect(isLargePaste("1\n2\n3\n4")).toBe(true)
   expect(pasteLabel(4, "x".repeat(900))).toBe("[Pasted text #4]")
   expect(pasteLabel(4, Array.from({ length: 50 }, () => "x").join("\n"))).toBe("[Pasted text #4 +49 lines]")

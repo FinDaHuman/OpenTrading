@@ -4,8 +4,8 @@ import { compactArgs } from "../src/core/mcp/manager"
 import { shortLabel } from "../src/core/tools/label"
 import { ToolRegistry } from "../src/core/tools/registry"
 
-// The label keeps the call's arguments uncut: the transcript cuts the collapsed row to its width,
-// ctrl+o shows them all (before 14/12/2026 the label itself ended at 57 characters).
+// Nhãn giữ nguyên đối số của lời gọi không cắt: transcript cắt dòng thu gọn theo độ rộng của nó,
+// ctrl+o hiện toàn bộ (trước 14/12/2026 bản thân nhãn kết thúc ở 57 ký tự).
 test("a tool label keeps every argument", () => {
   const input = { symbol: "FPT", period: "quarter", statement: "all", periods: 8, lang: "vi", tail: "ĐUÔI-THAM-SỐ" }
   const text = label(new ToolRegistry(), "financial_statements", input)

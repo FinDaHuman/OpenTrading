@@ -9,8 +9,8 @@ const t = useTempStores()
 const contender = path.join(import.meta.dir, "fixtures", "scripts", "memory-store-contender.ts")
 
 /**
- * Children started by the running test. Each test kills them in `finally`: a child left running
- * keeps memory.db open, and on Windows the temp folder then cannot be removed.
+ * Các tiến trình con do test đang chạy khởi động. Mỗi test kill chúng trong `finally`: một tiến trình con còn chạy
+ * sẽ giữ memory.db mở, và trên Windows thư mục tạm khi đó không thể xóa được.
  */
 const children: ReturnType<typeof Bun.spawn>[] = []
 
@@ -21,7 +21,7 @@ async function killChildren() {
   }
 }
 
-/** A child running the contender script, with its stdout read line by line. */
+/** Một tiến trình con chạy script tranh chấp, với stdout được đọc từng dòng. */
 function spawn(...args: string[]) {
   const child = Bun.spawn([process.execPath, contender, ...args], { stdout: "pipe", stderr: "inherit" })
   children.push(child)
@@ -143,7 +143,7 @@ test("changed() sees another connection's write once, and this connection's own 
 })
 
 test("a busy timeout that is not a finite, non-negative number falls back to the 1-second default", async () => {
-  // SQLite reads "PRAGMA busy_timeout = NaN" as 0 without an error: a bad option would silently mean "never wait".
+  // SQLite đọc "PRAGMA busy_timeout = NaN" thành 0 mà không báo lỗi: một tùy chọn sai sẽ âm thầm có nghĩa là "không bao giờ chờ".
   for (const busyTimeoutMs of [Number.NaN, -5]) {
     const { writer } = t.open({ busyTimeoutMs })
     try {

@@ -51,7 +51,7 @@ test("a ticker in the steel sector gets an internal id and a first thesis with o
     validFrom: FIXED_TIME.toISOString(),
     source: "manual",
   })
-  // "Not there yet" is a version mark too: a second first-save is a conflict.
+  // "Chưa có" cũng là một dấu phiên bản: lần lưu-đầu-tiên thứ hai là một xung đột.
   expect(caught(() => store.writer.saveThesis(id, null, { text: "Khác", conditions: [] })).kind).toBe("conflict")
 })
 
@@ -99,7 +99,7 @@ test("a renamed ticker is a new alias on the same subject, with alias history", 
     addedAt: "2026-11-01T08:00:00.000Z",
     retiredAt: "2026-11-02T08:00:01.000Z",
   })
-  // The last alias in use cannot go.
+  // Alias cuối cùng đang được dùng thì không thể bỏ.
   expect(caught(() => store.writer.retireAlias(id, "HPG2")).kind).toBe("invalid")
 })
 
@@ -143,7 +143,7 @@ test("changing the thesis state needs the current version and makes no new versi
     lastVersion: 1,
   })
   expect(caught(() => store.writer.setThesisState(id, 2, "closed")).kind).toBe("conflict")
-  // A new version puts it back under watch.
+  // Một phiên bản mới đưa nó trở lại diện theo dõi.
   store.writer.saveThesis(id, 1, { text: "Bản 2", conditions: [] })
   expect(store.reader.subject(id)!.thesisState).toBe("watching")
 })
@@ -155,7 +155,7 @@ test("setting the state it already has keeps the state date; 'none' is refused a
   clock.advance(5000)
   store.writer.setThesisState(id, 1, "watching")
   expect(store.reader.subject(id)!.thesisStateAt).toBe("2026-11-01T08:00:00.000Z")
-  // @ts-expect-error "none" means no thesis; a live thesis cannot be set to it
+  // @ts-expect-error "none" nghĩa là không có luận điểm; một luận điểm còn hiệu lực không thể được đặt thành nó
   expect(caught(() => store.writer.setThesisState(id, 1, "none")).kind).toBe("invalid")
   expect(store.reader.subject(id)!.thesisState).toBe("watching")
 })

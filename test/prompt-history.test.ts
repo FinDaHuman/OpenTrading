@@ -71,7 +71,7 @@ test("history: ↑/↓ cursor keeps the draft and restarts once the recalled tex
   expect(cursor.down("a")).toBe("b")
   expect(cursor.down("b")).toBe("c")
   expect(cursor.down("c")).toBe("draft")
-  // Editing a recalled entry makes it the new draft.
+  // Sửa một mục được gọi lại sẽ biến nó thành bản nháp mới.
   expect(cursor.up("draft")).toBe("c")
   expect(cursor.up("c edited")).toBe("c")
   expect(cursor.down("c")).toBe("c edited")

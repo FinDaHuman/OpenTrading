@@ -76,7 +76,7 @@ beforeEach(async () => {
   sent.length = 0
   script = []
   setOpenRouterMessages(true)
-  // saveConfig merges: set messagesApi back explicitly.
+  // saveConfig gộp dữ liệu: đặt lại messagesApi một cách tường minh.
   await saveConfig({ provider: "openrouter", model: "anthropic/claude-haiku-5.5", toolSearch: "on", openrouter: { messagesApi: true } })
 })
 afterEach(() => setOpenRouterMessages(true))
@@ -98,7 +98,7 @@ test("Claude on OpenRouter goes to its Messages API: Bearer key, app attribution
   expect(r.headers.get("x-session-id")).toBe("20261206-120000-ab12")
   expect(r.body.model).toBe("anthropic/claude-haiku-5.5")
   expect(r.body.provider).toEqual({ order: ["anthropic"], allow_fallbacks: false })
-  // The SDK knows no output limit for a dotted id and would send its 128k default: the catalog's.
+  // SDK không biết giới hạn output cho một id có dấu chấm và sẽ gửi mặc định 128k của nó: dùng giá trị của catalog.
   expect(r.body.max_tokens).toBe(64_000)
   expect(sdkOf(provider, "anthropic/claude-haiku-5.5")).toEqual({ npm: "@ai-sdk/anthropic", baseURL: "https://openrouter.ai/api/v1" })
   expect(marksCache({ model: "anthropic/claude-haiku-5.5", provider: provider as never })).toBe(true)
@@ -108,7 +108,7 @@ test("Claude on OpenRouter goes to its Messages API: Bearer key, app attribution
 test("other OpenRouter models, a gateway reusing the SDK, and messagesApi false stay on Chat Completions", async () => {
   await ask("deepseek/deepseek-v4")
   expect(sent[0]!.url).toBe("https://openrouter.ai/api/v1/chat/completions")
-  // An older Claude, without native tool deferral, gains nothing from the switch.
+  // Một Claude cũ hơn, không có tool deferral gốc, không được lợi gì từ việc chuyển đổi.
   await ask("anthropic/claude-3.7-sonnet")
   expect(sent.at(-1)!.url).toBe("https://openrouter.ai/api/v1/chat/completions")
   sent.splice(1, 1)
@@ -168,13 +168,13 @@ test("a session saved on Chat Completions keeps its Claude thinking on the Messa
       ],
     },
   ]
-  // The conversion itself.
+  // Bản thân phép chuyển đổi.
   const [, assistant] = carryReasoningSignatures(history)
   expect(((assistant!.content as { providerOptions?: { anthropic?: unknown } }[])[0]!.providerOptions!.anthropic)).toEqual({ signature })
-  // And what reaches OpenRouter: the thinking block, signed.
+  // Và những gì tới được OpenRouter: khối thinking, có chữ ký.
   script = [{ text: "HPG 27.000." }]
   for await (const _ of runAgent({ history, input: "Còn HPG?", skills: [], registry: registry() })) {
-    // drain
+    // tiêu thụ hết stream
   }
   const body = sent.find((s) => s.url.endsWith("/messages"))!.body
   expect(JSON.stringify(body.messages)).toContain(`"type":"thinking","thinking":"Cần lấy giá.","signature":"${signature}"`)

@@ -3,8 +3,8 @@ import { APICallError } from "ai"
 import { backoff, classifyFailure, describeFailure, inputTokensPerMinute, MAX_WAIT_MS, RATE_RETRIES, RequestOverQuota, RETRIES, requestedDelay, withRetries } from "../src/core/retry"
 
 /**
- * Gemini 429 bodies, shaped after Google's documented google.rpc error details
- * (QuotaFailure + RetryInfo). Not captured from a live response: no session log had one.
+ * Các body 429 của Gemini, theo dạng chi tiết lỗi google.rpc mà Google đã tài liệu hóa
+ * (QuotaFailure + RetryInfo). Không được ghi lại từ một response thật: không log session nào có nó.
  */
 const geminiBody = (quotaId: string, retryDelay = "38s") =>
   JSON.stringify({
@@ -116,7 +116,7 @@ test("withRetries: no retry for a daily quota or a wait longer than a minute", a
 })
 
 test("withRetries: Esc during the wait stops at once", async () => {
-  // Other test files zero the delays; this one needs the real 2s wait.
+  // Các file test khác đặt độ trễ về 0; file này cần lần chờ 2s thật.
   const saved = process.env.OPENTRADING_RETRY_SCALE
   process.env.OPENTRADING_RETRY_SCALE = "1"
   try {
@@ -129,7 +129,7 @@ test("withRetries: Esc during the wait stops at once", async () => {
         throw apiError(503)
       },
       controller.signal,
-      { random: () => 0 }, // the real abortable sleep: 2s unless aborted
+      { random: () => 0 }, // hàm sleep có thể hủy thật: 2s trừ khi bị hủy
     )
     setTimeout(() => controller.abort(), 20)
     await expect(run).rejects.toBeDefined()
@@ -150,7 +150,7 @@ test("the messages a user sees when quota runs out", () => {
 test("withRetries: each notice carries the deadline of the wait that is really slept", async () => {
   const saved = process.env.OPENTRADING_RETRY_SCALE
   try {
-    // Default sleep, scaled down 1000×: the deadline is ~2 ms away, not the nominal 2 s.
+    // sleep mặc định, thu nhỏ 1000×: hạn chót cách ~2 ms, không phải 2 s danh nghĩa.
     process.env.OPENTRADING_RETRY_SCALE = "0.001"
     const scaled: { delayMs: number; until: number; at: number }[] = []
     let calls = 0
@@ -165,7 +165,7 @@ test("withRetries: each notice carries the deadline of the wait that is really s
     expect(scaled[0]!.delayMs).toBe(2000)
     expect(scaled[0]!.until - scaled[0]!.at).toBeLessThanOrEqual(5)
 
-    // An injected sleep waits what it is given.
+    // Một hàm sleep được inject sẽ chờ đúng thời lượng được đưa cho nó.
     const injected: number[] = []
     calls = 0
     await withRetries(
@@ -183,7 +183,7 @@ test("withRetries: each notice carries the deadline of the wait that is really s
   }
 })
 
-/** A Gemini 429 for the per-minute input-token quota (shape as in geminiBody). */
+/** Một lỗi 429 của Gemini cho quota input-token theo phút (dạng như trong geminiBody). */
 const tpmBody = JSON.stringify({
   error: {
     code: 429,
@@ -229,7 +229,7 @@ test("a 2xx whose stream then broke is a network failure (retried), not a refusa
   const broken = Object.assign(apiError(200, "", {}, "Failed to process successful response"), { cause: new TypeError("terminated") })
   expect(classifyFailure(broken)).toEqual({ kind: "network", label: "kết nối bị ngắt giữa chừng" })
   expect(classifyFailure(apiError(400)).kind).toBe("fatal")
-  // A 200 whose body does not parse fails the same way every time: not retried.
+  // Một mã 200 mà body không parse được sẽ thất bại theo cùng một cách mỗi lần: không retry.
   const garbled = Object.assign(apiError(200, "", {}, "Failed to process successful response"), { cause: Object.assign(new Error("JSON parsing failed: Text: {\"x"), { name: "AI_JSONParseError" }) })
   expect(classifyFailure(garbled).kind).toBe("fatal")
   const invalid = Object.assign(apiError(200, "", {}, "Failed to process successful response"), { cause: Object.assign(new Error("Type validation failed"), { name: "AI_TypeValidationError" }) })

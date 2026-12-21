@@ -56,7 +56,7 @@ test("transcript: title + meta, each turn, tool input/output, errors, no reminde
   expect(md).toContain("google/gemini-3.1-flash-lite · 2 lượt")
   expect(md).toContain("## Bạn\n\nGiá VCB hôm nay?")
   expect(md).not.toContain("nhac_nho")
-  // One heading for the whole answer, even though tool calls split its text.
+  // Một tiêu đề cho toàn bộ câu trả lời, dù các tool call chia văn bản của nó ra.
   expect(md.match(/## OpenTrading/g)).toHaveLength(1)
   expect(md).toContain('#### ✓ quote({"symbol":"VCB"})')
   expect(md).toContain('```json\n{\n  "symbol": "VCB"\n}\n```')
@@ -110,7 +110,7 @@ test("writeExport: creates folders, keeps an existing file unless allowed", asyn
 test("writeExport without --force never overwrites a file created while it was getting ready (BUG-OT-20261027-005)", async () => {
   const fs = await import("node:fs")
   const file = path.join(home, "race", "b.md")
-  // writeExport runs until its first await (making the folder); another process then creates the file.
+  // writeExport chạy tới lần await đầu tiên (tạo thư mục); sau đó một tiến trình khác tạo file.
   const writing = writeExport(file, "bản xuất", { overwrite: false })
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, "của người khác")

@@ -14,7 +14,7 @@ const temp = tempDirs()
 const root = path.join(import.meta.dir, "..")
 const ctx = { signal: new AbortController().signal, callId: "c1" }
 
-// The report lists every problem by skill; `bun scripts/dev/skill-scan.ts` prints it.
+// Báo cáo liệt kê mọi vấn đề theo skill; `bun scripts/dev/skill-scan.ts` in nó ra.
 const report = await lintSkills(root, await temp.make("ot-lint-"))
 
 test("bundled skills only name tools that exist (MCP fixture + local tools)", () => {
@@ -57,7 +57,7 @@ test("copiedResults bắt đúng các dạng kết quả bảng, và không bắ
   expect(copiedResultHit("Mẫu ~8 Tết cho baskets (từ 2019), ~15 cho VNINDEX")).toBe("số mẫu")
   expect(copiedResultHit("mẫu mảng ~8–9 năm (từ 2018-10)")).toBe("số mẫu")
   expect(copiedResultHit("CNTT rất mạnh ở đáy 2020 nhưng chỉ trung bình ở đáy 2022")).toBe("kết quả gắn năm")
-  // the same shapes in English references
+  // cùng các dạng đó trong references tiếng Anh
   expect(copiedResultHit("steel **strongest in the whole table** after Tết")).toBe("so sánh nhất")
   expect(copiedResultHit("**steel led both troughs**; securities in the top 3 in both")).toBe("so sánh nhất")
   expect(copiedResultHit("Samples ~8 Tết for baskets (since 2019)")).toBe("số mẫu")
@@ -135,7 +135,7 @@ Q99. Ngoài cây
    tiếp Q1`)
   expect(decisionTreeIssues(terminalTransition)).toContain("Q3: ★ vừa kết luận vừa chuyển Q")
   expect(decisionTreeIssues(body.replace('Có → ★ "Thuận lợi"', 'Có → Q1 rồi ★ "Thuận lợi"'))).toContain("Q3: ★ vừa kết luận vừa chuyển Q")
-  // English skill bodies (E4) write "continue Q2"
+  // Thân skill tiếng Anh (E4) viết "continue Q2"
   expect(decisionTreeIssues(body.replace('Có → ★ "Thuận lợi"', 'Có → ★ "Thuận lợi", continue Q1'))).toContain("Q3: ★ vừa kết luận vừa chuyển Q")
   expect(decisionTreeIssues(`## Ví dụ
 Q1. Không phải cây

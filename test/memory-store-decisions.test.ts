@@ -14,7 +14,7 @@ function caught(fn: () => unknown): MemoryStoreError {
   throw new Error("expected a MemoryStoreError")
 }
 
-/** HPG at thesis version 2 and five constraint changes behind it. */
+/** HPG ở luận điểm phiên bản 2 và năm thay đổi ràng buộc phía sau nó. */
 function arranged() {
   const store = t.open()
   const { writer } = store
@@ -70,7 +70,7 @@ test("a basis that does not exist, is deleted, or belongs to another subject is 
 
 test("the writer has no way to edit a decision", () => {
   const { store } = arranged()
-  // @ts-expect-error decisions are append-only: there is no revise
+  // @ts-expect-error quyết định chỉ được thêm vào: không có revise
   expect(store.writer.reviseDecision).toBeUndefined()
   expect(Object.keys(store.writer).filter((k) => /decision/i.test(k)).sort()).toEqual(["addDecision", "deleteDecision"])
 })
@@ -110,7 +110,7 @@ test("optional fields are checked: dates, confidence, lengths", () => {
   const { store, hpg } = arranged()
   const base = { subjectId: hpg, action: "Mua HPG", reason: "Lý do" }
   expect(caught(() => store.writer.addDecision({ ...base, reviewOn: "2026-02-30" })).kind).toBe("invalid")
-  // @ts-expect-error only low / medium / high
+  // @ts-expect-error chỉ low / medium / high
   expect(caught(() => store.writer.addDecision({ ...base, confidence: "very" })).kind).toBe("invalid")
   expect(caught(() => store.writer.addDecision({ ...base, action: "x".repeat(121) })).kind).toBe("limit")
   expect(caught(() => store.writer.addDecision({ ...base, reason: "x".repeat(2001) })).kind).toBe("limit")

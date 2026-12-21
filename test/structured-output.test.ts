@@ -6,7 +6,7 @@ import { z } from "zod"
 import { until } from "./helpers/tui"
 import { chunkFor, sse } from "./helpers/chat"
 
-// Isolated state dir before core modules read it.
+// Thư mục state cô lập, tạo trước khi các module core đọc nó.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-structured-"))
 process.env.OPENTRADING_HOME = home
 process.env.OPENTRADING_RETRY_SCALE = "0"
@@ -29,7 +29,7 @@ type Reply = { call: { name: string; args: object } } | { text: string } | { sta
 const chunk = chunkFor("tooly")
 let ids = 0
 
-/** What the child answers, request by request; the last reply repeats. */
+/** Những gì child trả lời, theo từng request; câu trả lời cuối cùng được lặp lại. */
 let replies: Reply[] = []
 const bodies: Body[] = []
 
@@ -82,7 +82,7 @@ function manager() {
   return new SubagentManager({ parent: registry, skills: () => [] })
 }
 
-// The text of the last user message (a nudge joins it when the request already ends with one).
+// Nội dung của tin nhắn người dùng cuối cùng (một nudge được nối vào khi request đã kết thúc bằng một nudge).
 const lastUser = (body: Body) => JSON.stringify([...body.messages].reverse().find((m) => m.role === "user")?.content ?? "")
 
 test("a valid tra_ket_qua call ends the run with its data, without another request", async () => {
@@ -101,7 +101,7 @@ test("the last allowed step is forced to call tra_ket_qua", async () => {
   replies = [{ call: { name: "current_time", args: {} } }, { call: { name: RESULT_TOOL, args: { ticker: "MWG", score: 5 } } }]
   const result = await manager().start({ description: "chấm MWG", prompt: "Chấm điểm MWG", schema: SCORE, maxSteps: 2 }).done
   expect(result.data).toEqual({ ticker: "MWG", score: 5 })
-  // Step 1 is free; step 2 (the last) may only call the result tool.
+  // Bước 1 tự do; bước 2 (bước cuối) chỉ được gọi tool kết quả.
   expect(bodies[0]!.tool_choice).not.toEqual({ type: "function", function: { name: RESULT_TOOL } })
   expect(bodies[1]!.tool_choice).toEqual({ type: "function", function: { name: RESULT_TOOL } })
   expect(bodies[1]!.tools?.map((t) => t.function.name)).toEqual([RESULT_TOOL])
@@ -122,7 +122,7 @@ test("prose instead of the tool: reminder turns, then failed as invalid-output a
   expect(result.failure).toBe("invalid-output")
   expect(result.data).toBeUndefined()
   expect(bodies).toHaveLength(MAX_RESULT_ATTEMPTS)
-  // The reminder turn's request carries the reminder, then the forced last-step prompt.
+  // Request của lượt nhắc nhở mang theo lời nhắc, rồi đến prompt ép buộc bước cuối.
   expect(JSON.stringify(bodies[1]!.messages)).toContain(RESULT_REMINDER.slice(0, 20))
   expect(lastUser(bodies[1]!)).toContain(RESULT_TOOL)
 })
@@ -142,7 +142,7 @@ test("an invalid forced call is never followed by a tools-off retry (it could no
   const result = await manager().start({ description: "chấm SSI", prompt: "Chấm điểm SSI", schema: SCORE, maxSteps: 1 }).done
   expect(result.failure).toBe("invalid-output")
   expect(bodies.some((b) => b.tool_choice === "none")).toBe(false)
-  // At most maxSteps + MAX_RESULT_ATTEMPTS - 1 requests.
+  // Tối đa maxSteps + MAX_RESULT_ATTEMPTS - 1 request.
   expect(bodies.length).toBeLessThanOrEqual(1 + MAX_RESULT_ATTEMPTS - 1)
 })
 
@@ -170,7 +170,7 @@ test("a schema with a transform: the SDK's parsed output is the data, transforme
   replies = [{ call: { name: RESULT_TOOL, args: { score: "7", label: "FPT" } } }]
   const result = await manager().start({ description: "chấm", prompt: "Chấm", schema }).done
   expect(result.status).toBe("completed")
-  // A second parse would reject the number, or wrap the label twice ("[[FPT]]").
+  // Parse lần thứ hai sẽ từ chối con số, hoặc bọc nhãn hai lần ("[[FPT]]").
   expect(result.data).toEqual({ score: 7, label: "[FPT]" })
 })
 
@@ -198,11 +198,11 @@ test("a continued schema run must produce its own result, never return the previ
   replies = [{ call: { name: RESULT_TOOL, args: { ticker: "FPT", score: 7 } } }]
   const run = m.start({ description: "chấm", prompt: "Chấm FPT", schema: SCORE, maxSteps: 1 })
   expect((await run.done).data).toEqual({ ticker: "FPT", score: 7 })
-  // The continuation answers in prose only: no data, not the stale FPT result.
+  // Phần tiếp nối chỉ trả lời bằng văn xuôi: không dữ liệu, không phải kết quả FPT cũ.
   bodies.length = 0
   replies = [{ text: "Không chấm thêm." }]
   expect(await m.continue(run.id, "Chấm lại với dữ liệu mới", () => ({}))).toBe("resumed")
-  // continue() resumes the same run object: its `done` is the continuation's.
+  // continue() tiếp tục cùng object run đó: `done` của nó là của phần tiếp nối.
   const result = await run.done
   expect(result.data).toBeUndefined()
   expect(result.failure).toBe("invalid-output")
@@ -216,13 +216,13 @@ test("an agent restored from its sidechain keeps its desk run id (review #118)",
   const run = first.start({ description: "tra cứu", prompt: "Tra FPT", deskRunId: "dk-keep01" })
   await run.done
   await first.flush()
-  // A new manager (a resumed session): the agent is rebuilt from disk.
+  // Một manager mới (session được resume): agent được dựng lại từ đĩa.
   const second = manager()
   second.attachSession({ id: "s-desk", dir: sessionDir })
   replies = [{ text: "Thêm." }]
   await second.continue(run.id, "Thêm", () => ({}))
   expect(second.get(run.id)?.deskRunId).toBe("dk-keep01")
-  // The continued run answers in the background: let it end here, or its request lands in the next test.
+  // Run được tiếp nối trả lời ở chế độ nền: để nó kết thúc ở đây, nếu không request của nó sẽ rơi vào test tiếp theo.
   await until(() => !["queued", "running"].includes(second.get(run.id)?.status ?? ""), 10_000, "the continued run to end")
   await second.flush()
 })
@@ -248,7 +248,7 @@ test("ultradesk wiring: a playbook agent runs on the real manager, read-only, an
   const names = bodies[0]!.tools?.map((t) => t.function.name) ?? []
   expect(names).toContain("current_time")
   expect(names).not.toContain("ghi_file")
-  // A child never gets desk_run, not even deferred behind tool_search (no nested desk runs).
+  // Child không bao giờ có desk_run, kể cả dạng deferred sau tool_search (không có desk run lồng nhau).
   expect(names).not.toContain("desk_run")
   expect(names).not.toContain("tool_search")
   expect(subagents.list()[0]?.deskRunId).toBe(view.id)
@@ -277,7 +277,7 @@ test("a schema run whose data tool failed: the result names the gap, the desk no
   replies = [{ call: { name: "mcp__ot__price_history", args: {} } }, { call: { name: RESULT_TOOL, args: { ticker: "FPT", score: 5 } } }]
   const view = await (await desk.start("p", {})).done
   expect(view.status).toBe("done")
-  // The playbook still gets its typed data, unwrapped.
+  // Playbook vẫn nhận dữ liệu có kiểu của nó, đã được bóc vỏ.
   expect(view.result).toEqual({ ticker: "FPT", score: 5 })
   expect(view.agents[0]!.dataGaps).toEqual(["price_history"])
   expect(deskNotification(view)).toContain("FPT (price_history)")
@@ -299,7 +299,7 @@ test("desk_run (on demand) exists only in an opted-in turn: never in tool_search
   registry.register({ name: "sang_loc_data", description: "dữ liệu sàng lọc", input: z.object({}), readOnly: true, deferrable: true, async execute() { return "x" } })
   const search = toolSearchTool(registry)
   registry.register(search)
-  // tool_search neither finds nor loads it.
+  // tool_search không tìm thấy cũng không nạp nó.
   const found = String(await search.execute({ query: "sàng lọc playbook" } as never, { signal: new AbortController().signal, callId: "s" }))
   expect(found).toContain("sang_loc_data")
   expect(found).not.toContain("desk_run")

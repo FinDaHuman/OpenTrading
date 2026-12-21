@@ -7,7 +7,7 @@ import type { ModelMessage } from "ai"
 import { HPG_BLOCK_V3, HPG_V3, seedExample, useNotebookDir } from "./helpers/memory-notebook"
 import { chunkFor, sse } from "./helpers/chat"
 
-// Isolated state dir before core modules read it; no retry waits.
+// Thư mục state riêng biệt trước khi các module core đọc nó; không chờ retry.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-redaction-agent-"))
 const savedHome = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -26,7 +26,7 @@ const CATALOG = {
 
 type Body = { messages: { role: string; content?: unknown }[]; stream?: boolean }
 const bodies: Body[] = []
-/** Tool calls the fake model makes, one per request, before it answers in text. */
+/** Các tool call mà model giả thực hiện, mỗi request một cái, trước khi nó trả lời bằng văn bản. */
 let calls: { tool: string; args: object }[] = []
 
 const chunk = chunkFor("m")
@@ -94,13 +94,13 @@ afterEach(() => {
 })
 
 const nb = useNotebookDir()
-/** Lesson #7 of the shared example: its summary is the marker looked for in requests. */
+/** Bài học #7 của ví dụ dùng chung: phần tóm tắt của nó là dấu hiệu được tìm trong các request. */
 const MARK7 = "Dùng P/B và ROE"
 
 /**
- * A session the way the TUI drives it: the history is the TUI's, the masks the core confirms replace it
- * (memory-redaction), the turn's messages are appended. `restart()` is a new app: a new provider, nothing
- * in RAM, the same history (a resumed session).
+ * Một session theo cách TUI điều khiển nó: lịch sử là của TUI, các mặt nạ mà core xác nhận sẽ thay thế nó
+ * (memory-redaction), các message của lượt được nối thêm vào. `restart()` là một ứng dụng mới: một provider mới, không có gì
+ * trong RAM, cùng một lịch sử (một session được tiếp tục).
  */
 function session(extraTools: import("../src/core/tools/types").ToolDef[] = []) {
   let notebook = nb.notebook()
@@ -133,7 +133,7 @@ function session(extraTools: import("../src/core/tools/types").ToolDef[] = []) {
       if (e.type === "memory-redaction") history = e.kept
     }
     const done = events.find((e) => e.type === "done") as Extract<AgentEvent, { type: "done" }>
-    // keep: false is a turn the app dropped (cut for context) and will send again.
+    // keep: false là một lượt mà ứng dụng đã bỏ (bị cắt vì context) và sẽ gửi lại.
     if (o.keep !== false) history = [...history, ...done.messages]
     return { events, requests: bodies.slice(from) }
   }
@@ -152,7 +152,7 @@ function session(extraTools: import("../src/core/tools/types").ToolDef[] = []) {
 }
 
 const all = (requests: Body[]) => JSON.stringify(requests)
-/** The memory part of the turn's own user message in its first request. */
+/** Phần memory trong chính message người dùng của lượt, ở request đầu tiên của nó. */
 function memoryPart(requests: Body[]): string {
   const user = requests[0]!.messages.findLast((m) => m.role === "user")!
   const s = JSON.stringify(user.content)
@@ -198,7 +198,7 @@ describe("Story 1: a resumed session neither repeats nor misses blocks", () => {
     const ids = seedExample(other)
     const s = session()
     await s.turn("Hòa Phát?")
-    // Two typed turns later HPG has left the focus window (this turn and the two before), restart or not.
+    // Hai lượt gõ sau đó HPG đã rời cửa sổ tập trung (lượt này và hai lượt trước), dù có khởi động lại hay không.
     await s.turn("VCB có rẻ không?")
     await s.turn("Còn ACB?")
     other.writer.saveThesis(ids.hpg, 3, HPG_V4)
@@ -218,7 +218,7 @@ describe("Story 1: a resumed session neither repeats nor misses blocks", () => {
     await b.turn("Hòa Phát?")
     other.writer.saveThesis(ids.hpg, 3, HPG_V4)
     b.restart()
-    // Nothing in these words names HPG: only the window carries it.
+    // Không chữ nào ở đây nhắc tới HPG: chỉ có cửa sổ mang nó.
     const ta = memoryPart((await a.turn("Điều kiện thứ hai thì sao?")).requests)
     const tb = memoryPart((await b.turn("Điều kiện thứ hai thì sao?")).requests)
     expect(tb).toContain("bản 4 · ghi 20/10/2026 · người dùng tự ghi · thay cho bản 3 đã gửi trước đó trong phiên")
@@ -304,7 +304,7 @@ describe("held turns (spec 005) and running on without the store", () => {
     expect(event.record).toEqual([])
     expect(all(run.requests)).not.toContain(MARK7)
     expect(all(run.requests)).toContain(JSON.stringify(heldLesson(7, 1)).slice(1, -1))
-    // The history keeps the block: it comes back once the store can vouch for it.
+    // Lịch sử giữ lại khối: nó quay lại khi store có thể bảo đảm cho nó.
     expect(JSON.stringify(s.history())).toContain(MARK7)
   })
 })
@@ -399,7 +399,7 @@ describe("Story 2, the other scenarios, through the agent loop", () => {
     const s = session()
     calls = [{ tool: "memory_read", args: { lesson: 7 } }]
     await s.turn("Bài 7?")
-    // A second window: its own connection to the same file.
+    // Một cửa sổ thứ hai: kết nối riêng của nó tới cùng một file.
     const windowB = nb.store()
     windowB.writer.deleteLesson(7, 1)
     const t2 = await s.turn("Tiếp")
@@ -429,7 +429,7 @@ describe("Story 6, the other scenarios, through the agent loop", () => {
   test("3: the old result pruned from this step's request: memory_read gives the full block", async () => {
     const other = nb.store()
     seedExample(other)
-    // Long enough to be pruned (old tool results over 500 characters).
+    // Đủ dài để bị cắt tỉa (các tool result cũ hơn 500 ký tự).
     const id = other.writer.addLesson({ title: "Bài dài", summary: "Tóm tắt", detail: "chi tiết ".repeat(120) }).id
     const s = session()
     calls = [{ tool: "memory_read", args: { lesson: id } }]
@@ -439,7 +439,7 @@ describe("Story 6, the other scenarios, through the agent loop", () => {
     calls = [{ tool: "memory_read", args: { lesson: id } }]
     const pruned = await s.turn("Đọc lại bài dài", { compactAt: 1 })
     expect(toolOutputs(pruned.requests).at(-1)).toContain(`[Memory · bài học · #${id} · bản 1 ·`)
-    // Without the pruning, the same call is answered with the one sentence.
+    // Nếu không cắt tỉa, cùng lời gọi đó được trả lời bằng đúng một câu.
     calls = [{ tool: "memory_read", args: { lesson: id } }]
     const plain = await s.turn("Đọc lại lần nữa")
     expect(toolOutputs(plain.requests).at(-1)).toContain(alreadyShown.lesson(id, 1))
@@ -450,7 +450,7 @@ describe("Story 6, the other scenarios, through the agent loop", () => {
     const s = session()
     calls = [{ tool: "memory_read", args: { lesson: 7 } }]
     await s.turn("Bài 7?")
-    // What a compaction leaves: a summary in place of the older turns, the recent turns kept as they were.
+    // Những gì một lần compaction để lại: một bản tóm tắt thay cho các lượt cũ hơn, các lượt gần đây được giữ nguyên.
     const kept = s.history()
     s.setHistory([...compactPair("Tóm tắt phần đầu.", { tools: [], skills: [], todos: [] }), ...kept])
     calls = [{ tool: "memory_read", args: { lesson: 7 } }]
@@ -459,7 +459,7 @@ describe("Story 6, the other scenarios, through the agent loop", () => {
   })
 })
 
-// ── Spec 007: memory and compaction ──────────────────────────────────────────────────────────────
+// ── Spec 007: memory và compaction ──────────────────────────────────────────────────────────────
 
 describe("compaction (spec 007)", () => {
   const LESSON_7_TEXT = "Dùng P/B và ROE, không dùng P/E"
@@ -479,7 +479,7 @@ describe("compaction (spec 007)", () => {
     expect(cut).not.toContain(JSON.stringify(HPG_V3.text).slice(1, -1))
     expect(cut.split(JSON.stringify(LABELS_ONLY_NOTE).slice(1, -1)).length - 1).toBe(2)
     expect(cut).toContain("Tôi tự gõ dòng này")
-    // A message with no block is the very same object.
+    // Một message không có khối thì vẫn chính là object đó.
     expect(labelsOnly(history).at(-1)).toBe(typed)
   })
 
@@ -518,7 +518,7 @@ describe("compaction (spec 007)", () => {
     expect(memoryPart(t1.requests)).toContain(reminders.compacted(code1))
     const t2 = await s.turn("Thêm một câu.")
     expect(memoryPart(t2.requests)).not.toContain("đã được nén")
-    // A second compaction whose kept tail still holds the first note: its own note all the same.
+    // Một lần compaction thứ hai mà phần đuôi được giữ lại vẫn chứa ghi chú đầu tiên: dù vậy nó vẫn có ghi chú riêng.
     const second = compactPair("Tóm tắt lần hai.", carry)
     s.setHistory([...second, ...s.history().slice(-4)])
     const code2 = compactCode(s.history())!

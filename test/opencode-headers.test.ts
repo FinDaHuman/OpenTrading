@@ -70,7 +70,7 @@ test("OpenCode gets our own user agent and the current conversation, read at req
   const model = languageModel(go, MODEL.id, "k")
   setConversation("20261108-101500-ab12")
   await generateText({ model, prompt: "x", maxRetries: 0 })
-  // The same model object, a later conversation: the header follows the conversation.
+  // Cùng object model, một cuộc hội thoại sau đó: header đi theo cuộc hội thoại.
   setConversation("20261108-120000-cd34")
   await generateText({ model, prompt: "x", maxRetries: 0 })
   expect(sent.map((s) => [s.ua, s.session])).toEqual([
@@ -101,7 +101,7 @@ test("the agent loop sends a run's conversationId on every step", async () => {
   runtime.registry.register({ name: "fake_quote", description: "Giá giả", input: z.object({}), readOnly: true, execute: async () => "64,27" })
   setConversation("main-session")
   for await (const _ of runAgent({ history: [], input: "Giá FPT?", skills: [], registry: runtime.registry, target: await resolveTarget(), role: "subagent", conversationId: "main-session/ag-1" })) {
-    // drain
+    // tiêu thụ hết stream
   }
   const chats = sent.filter((s) => s.stream)
   expect(chats.length).toBe(2)
@@ -119,8 +119,8 @@ test("each eval question is its own conversation", async () => {
 })
 
 test("subagents and every conversation entry point set the id", async () => {
-  // Guards against a path that would send OpenCode requests without a session: the TUI session,
-  // `ot -p`, and the subagent manager's child runs.
+  // Chặn trước một đường đi có thể gửi request OpenCode mà không có session: session của TUI,
+  // `ot -p`, và các lần chạy con của trình quản lý subagent.
   const src = (file: string) => readFile(path.join(import.meta.dir, "..", file), "utf8")
   expect(await src("src/tui/session.ts")).toContain("setConversation(current.id)")
   expect(await src("src/cli/print.ts")).toContain("setConversation(session.id)")
@@ -128,13 +128,13 @@ test("subagents and every conversation entry point set the id", async () => {
 })
 
 test("native search on an OpenCode Anthropic model sends the headers and is counted", async () => {
-  // Go serves claude-haiku-5-5 through its Anthropic endpoint; web_search builds that client itself.
+  // Go phục vụ claude-haiku-5-5 qua endpoint Anthropic của nó; web_search tự tạo client đó.
   const models = { "claude-haiku-5-5": { ...MODEL, id: "claude-haiku-5-5", provider: { npm: "@ai-sdk/anthropic", api: "https://opencode.ai/inference/go/anthropic/v1" } } }
   const go = { id: "opencode-go", name: "OpenCode Go", env: [], npm: "@ai-sdk/openai-compatible", api: GO, models } as unknown as CatalogProvider
   const counted: string[] = []
   const stop = onModelRequest((r) => counted.push(`${r.provider}/${r.model}`))
   const seen: { session: string | null; ua: string | null }[] = []
-  // This file's fetch comes back after the test: tests after it (any order) expect the chat answers.
+  // fetch của file này được khôi phục sau test: các test chạy sau nó (theo thứ tự bất kỳ) mong đợi các câu trả lời chat.
   const fileFetch = globalThis.fetch
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(init?.headers)

@@ -24,7 +24,7 @@ test("release notes are one version's CHANGELOG section", () => {
   expect(releaseNotes(changelog, "0.2.0")).toBe("### Added\n\n- binaries")
   expect(releaseNotes(changelog, "0.1.0")).toBe("- first")
   expect(releaseNotes(changelog, "0.3.0")).toBeUndefined()
-  // "0.1" must not match "0.1.0"
+  // "0.1" không được khớp với "0.1.0"
   expect(releaseNotes(changelog, "0.1")).toBeUndefined()
   expect(releaseNotes(changelog.replaceAll("\n", "\r\n"), "0.1.0")).toBe("- first")
 })

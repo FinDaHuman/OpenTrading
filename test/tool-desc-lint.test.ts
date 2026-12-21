@@ -21,15 +21,15 @@ import type { ToolDef } from "../src/core/tools/types"
 import type { ToolRegistry } from "../src/core/tools/registry"
 
 /**
- * Tool-description lint, mirroring the Claude Code tool-prompt standard
+ * Lint cho mô tả tool, theo chuẩn tool-prompt của Claude Code
  * (Piebald-AI/claude-code-system-prompts, tool-description-todowrite.md):
- * a model-facing description says what the tool does, when to use it, when
- * NOT to use it (naming the right alternative), and shows one concrete example
- * where the call pattern is non-obvious.
+ * một mô tả hướng tới model phải nói tool làm gì, khi nào dùng nó, khi nào
+ * KHÔNG dùng (nêu tên lựa chọn thay thế đúng), và đưa ra một ví dụ cụ thể
+ * ở chỗ cách gọi không hiển nhiên.
  *
- * MCP descriptions come from the captured catalog fixture; builtin ones come
- * from the real tool factories. Name is the source of truth (input schema and
- * description are joined into <tool_schemas> / tool_search results verbatim).
+ * Mô tả MCP lấy từ fixture catalog đã ghi lại; mô tả builtin lấy
+ * từ các factory tool thật. Tên là nguồn sự thật (input schema và
+ * mô tả được nối nguyên văn vào <tool_schemas> / kết quả tool_search).
  */
 
 const root = path.resolve(import.meta.dir, "..")
@@ -46,7 +46,7 @@ const catalog: CatalogTool[] = JSON.parse(readFileSync(fixture, "utf8")).tools
 const mcpNames = new Set(catalog.map((t) => t.name))
 const shortName = (full: string) => full.replace(/^mcp__opentrading__/, "")
 
-/** Tool clusters whose members historically get confused with each other. */
+/** Các cụm tool mà các thành viên trước nay hay bị nhầm lẫn với nhau. */
 const CLUSTERS: Record<string, string[]> = {
   "market-picture": ["market_snapshot", "market_overview", "brief_build", "source_status", "dnse_market_status"],
   candles: ["market_candles_batch", "vn_quote_history", "vn_equity_ohlcv", "vn_equity_quote_batch"],
@@ -64,21 +64,21 @@ const CLUSTERS: Record<string, string[]> = {
 const clusterTools = new Map<string, string>()
 for (const [cluster, names] of Object.entries(CLUSTERS)) for (const n of names) clusterTools.set(n, cluster)
 
-/** Deliberately long operational guardrails (chars, not tokens). */
+/** Các guardrail vận hành cố ý viết dài (tính bằng ký tự, không phải token). */
 const LENGTH_CAPS: Record<string, number> = {
   analyst_consensus: 1800,
   backtest_strategies: 1100,
 }
 const MCP_CAP = 900
 const BUILTIN_CAP = 1600
-// desk_run lists every bundled playbook with its args (4 planned).
+// desk_run liệt kê mọi playbook đi kèm cùng args của nó (dự kiến 4).
 const BUILTIN_CAPS: Record<string, number> = { spawn_subagent: 2000, desk_run: 2000 }
 
 const descOf = (t: CatalogTool) => (t.description ?? "").replace(/\s+/g, " ").trim()
 const hasUse = (d: string) => /Dùng khi|Use (for|when|to|this|it)|Dùng để|Dùng lúc/i.test(d)
 const hasNotUse = (d: string) => /Không dùng khi|Do NOT call|Do not use|Not for|Don'?t (use|call)|prefer .* over|use .* instead|dùng .* thay/i.test(d)
 
-// ── MCP catalog ──────────────────────────────────────────────────────────────
+// ── catalog MCP ──────────────────────────────────────────────────────────────
 
 test("mcp catalog: cluster tools state when to use and when not (with the right alternative)", () => {
   const problems: string[] = []
@@ -121,7 +121,7 @@ test("mcp catalog: 'dùng X' cross-references point at real tools (no dead names
   expect(problems).toEqual([])
 })
 
-// ── builtin tools ────────────────────────────────────────────────────────────
+// ── tool builtin ─────────────────────────────────────────────────────────────
 
 const noopCtx = { signal: new AbortController().signal, callId: "lint" } as never
 
@@ -147,7 +147,7 @@ function builtin(name: string): ToolDef<never> {
       return chartRenderTool() as ToolDef<never>
     case "spawn_subagent":
       return spawnSubagentTool({} as never) as ToolDef<never>
-    // The workspace is only read when a call runs.
+    // Workspace chỉ được đọc khi một lời gọi chạy.
     case "read_file":
       return readFileTool({} as never) as ToolDef<never>
     case "glob_files":
@@ -171,7 +171,7 @@ function builtin(name: string): ToolDef<never> {
   }
 }
 
-/** Tools that never need a "when not" line (factoids, self-evident). */
+/** Các tool không bao giờ cần dòng "khi nào không" (thông tin vặt, tự hiển nhiên). */
 const NO_NOT_USE = new Set(["current_time", "tool_search", "load_skill", "chart_render"])
 
 test("builtin tools follow the Claude standard: purpose + when + (when not) + bounded length", () => {

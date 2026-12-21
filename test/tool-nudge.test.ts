@@ -6,7 +6,7 @@ import { TOOL_NUDGE, anthropicCacheMiddleware, nudgeAfterTools } from "../src/co
 import type { CatalogProvider } from "../src/core/catalog"
 import { languageModel, mergeGeminiTurns } from "../src/core/providers"
 
-/** What a step after tool results looks like in each provider's request body (no network). */
+/** Một bước sau tool result trông như thế nào trong request body của từng provider (không dùng mạng). */
 const messages: ModelMessage[] = [
   { role: "user", content: "giá FPT" },
   { role: "assistant", content: [{ type: "tool-call", toolCallId: "c1", toolName: "quote", input: {} }] },
@@ -54,7 +54,7 @@ test("google: the nudge is merged into the function-response turn, so turns alte
   ])
 })
 
-/** The body a catalog route sends for `messages`, captured at fetch (no network). */
+/** Body mà một route catalog gửi cho `messages`, được bắt tại fetch (không dùng mạng). */
 async function routeBody(npm: string, modelId: string, api?: string, cacheMarks = false) {
   const realFetch = globalThis.fetch
   let sent: { messages: { role: string; content: unknown }[] } | undefined
@@ -117,11 +117,11 @@ test("the nudge is sent only on routes whose request shape was checked", () => {
   expect(nudgeAfterTools(target("@ai-sdk/openai", "https://x.test/v1"))).toBe(false)
   expect(nudgeAfterTools(target("@ai-sdk/openai-compatible", "https://x.test/v1"))).toBe(false)
   expect(nudgeAfterTools(target("@ai-sdk/groq"))).toBe(true)
-  // OpenRouter itself (no base URL, or its own host); a gateway reusing its SDK is not.
+  // Chính OpenRouter (không có base URL, hoặc host riêng của nó); một gateway dùng lại SDK của nó thì không tính.
   expect(nudgeAfterTools(target("@openrouter/ai-sdk-provider"))).toBe(true)
   expect(nudgeAfterTools(target("@openrouter/ai-sdk-provider", "https://openrouter.ai/api/v1"))).toBe(true)
   expect(nudgeAfterTools(target("@openrouter/ai-sdk-provider", "https://gateway.example/v1"))).toBe(false)
-  // DeepSeek direct speaks through the OpenAI-compatible SDK: not opened.
+  // DeepSeek trực tiếp giao tiếp qua SDK tương thích OpenAI: không được mở.
   expect(nudgeAfterTools(target("@ai-sdk/openai-compatible", "https://api.deepseek.com/v1"))).toBe(false)
   expect(nudgeAfterTools(undefined)).toBe(false)
 })
@@ -160,6 +160,6 @@ test("google: after answerAfterTools a past turn's tool result no longer shares 
     ["model", "text"],
     ["user", "text"],
   ])
-  // The call keeps its own signature: no validator-skip sentinel is injected.
+  // Lời gọi giữ chữ ký riêng của nó: không có sentinel validator-skip nào được chèn vào.
   expect(sent!.contents[1]!.parts[0]!.thoughtSignature).toBe("sig")
 })

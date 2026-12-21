@@ -9,10 +9,10 @@ import { chunkFor, sse } from "./helpers/chat"
 
 const temp = tempDirs()
 
-// Isolated state dir before core modules read it.
+// Thư mục state cô lập, tạo trước khi các module core đọc nó.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-subagent-"))
 process.env.OPENTRADING_HOME = home
-// Retries do not sleep in tests (retry.ts scales every wait).
+// Retry không sleep trong test (retry.ts co giãn mọi lần chờ).
 process.env.OPENTRADING_RETRY_SCALE = "0"
 
 const text = { input: ["text"], output: ["text"] }
@@ -27,7 +27,7 @@ const CATALOG = {
       other: { id: "other", name: "Other", tool_call: true, modalities: text },
       plain: { id: "plain", name: "Plain", tool_call: false, modalities: text },
       "llama-3.1-8b-instant": { id: "llama-3.1-8b-instant", name: "Llama Instant", tool_call: true, modalities: text, limit: { context: 131_072 } },
-      // low/medium/high on Groq (effort.ts).
+      // low/medium/high trên Groq (effort.ts).
       "openai/gpt-oss-120b": { id: "openai/gpt-oss-120b", name: "GPT-OSS 120B", reasoning: true, tool_call: true, modalities: text },
     },
   },
@@ -39,22 +39,22 @@ type Call = { name: string; args: object }
 
 const parentBodies: Body[] = []
 const childBodies: Body[] = []
-/** The parent's first answer: these tool calls (all in one step); then plain text. */
+/** Câu trả lời đầu tiên của parent: các tool call này (tất cả trong một bước); sau đó là văn bản thường. */
 let parentCalls: Call[] = []
-/** A child's first answer: this tool call (or none); then its report. */
+/** Câu trả lời đầu tiên của một child: tool call này (hoặc không có); sau đó là báo cáo của nó. */
 let childCall: Call | undefined
 let childReport = "Báo cáo: FPT ổn."
 let childStatus: number | undefined
 let childUsage = { prompt_tokens: 1_000, completion_tokens: 200 }
-/** Child requests wait for this before answering. */
+/** Các request của child chờ cái này trước khi trả lời. */
 let childGate: Promise<void> | undefined
-/** Reasoning chunks prepended to every answer() (test for the progress event). */
+/** Các chunk reasoning được chèn vào đầu mỗi answer() (test cho sự kiện progress). */
 let answerReasoning: string[] = []
-/** The child answers with a slow reasoning stream, one chunk per 80ms (idleMs tests). */
+/** Child trả lời bằng một stream reasoning chậm, mỗi 80ms một chunk (test idleMs). */
 let childSlowReasoning = false
-/** The child sends one reasoning chunk, then the stream never closes (stall tests). */
+/** Child gửi một chunk reasoning, rồi stream không bao giờ đóng (test bị treo). */
 let childDanglingStream = false
-/** The child calls childCall at every step while tools are on (request budget tests). */
+/** Child gọi childCall ở mọi bước khi tools đang bật (test ngân sách request). */
 let childAlwaysCalls = false
 
 const chunk = chunkFor("tooly")
@@ -74,7 +74,7 @@ const answer = (content: string, usage?: object) =>
     chunk({}, "stop", usage ? { x_groq: { usage } } : {}),
   ])
 
-/** A response body that streams reasoning chunks with real gaps, then the answer. */
+/** Một response body stream các chunk reasoning với khoảng nghỉ thật, rồi đến câu trả lời. */
 const sseSlow = (reasoning: string[], content: string, gapMs: number) => {
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
@@ -83,7 +83,7 @@ const sseSlow = (reasoning: string[], content: string, gapMs: number) => {
         try {
           controller.enqueue(encoder.encode(event))
         } catch {
-          // The reader went away (stopped agent): nothing left to send.
+          // Bên đọc đã đi mất (agent bị dừng): không còn gì để gửi.
         }
       }
       for (const r of reasoning) {
@@ -96,14 +96,14 @@ const sseSlow = (reasoning: string[], content: string, gapMs: number) => {
       try {
         controller.close()
       } catch {
-        // already closed by the abort
+        // đã bị đóng bởi abort
       }
     },
   })
   return new Response(stream, { headers: { "content-type": "text/event-stream" } })
 }
 
-/** A response body that sends one reasoning chunk and then never closes. */
+/** Một response body gửi một chunk reasoning rồi không bao giờ đóng. */
 const sseDangling = () => {
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
@@ -111,9 +111,9 @@ const sseDangling = () => {
       try {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk({ reasoning: "bắt đầu nghĩ" }))}\n\n`))
       } catch {
-        // closed already
+        // đã đóng rồi
       }
-      // Never closes: the reader waits until the request is aborted.
+      // Không bao giờ đóng: bên đọc chờ cho tới khi request bị abort.
     },
   })
   return new Response(stream, { headers: { "content-type": "text/event-stream" } })
@@ -130,7 +130,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const hasToolResult = body.messages.some((m) => m.role === "tool")
   if (isChild(body)) {
     childBodies.push(body)
-    // Held requests still end when the caller aborts (stop_agent, Esc).
+    // Các request bị giữ vẫn kết thúc khi nơi gọi abort (stop_agent, Esc).
     await Promise.race([
       childGate,
       new Promise<void>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))),
@@ -201,7 +201,7 @@ async function collect(gen: AsyncGenerator<AgentEvent>) {
 }
 const done = (events: AgentEvent[]) => events.find((e) => e.type === "done") as Extract<AgentEvent, { type: "done" }>
 const ends = (events: AgentEvent[]) => events.filter((e) => e.type === "tool-end") as Extract<AgentEvent, { type: "tool-end" }>[]
-/** The brief fields spawn_subagent takes (brief.ts); the child gets them laid out by renderBrief. */
+/** Các trường brief mà spawn_subagent nhận (brief.ts); child nhận chúng đã được renderBrief sắp xếp. */
 const brief = (task: string) => ({ task, purpose: "trả lời người dùng", questions: ["Số liệu chính?"], output: "≤ 5 dòng" })
 const spawn = (description: string) => ({ name: "spawn_subagent", args: { description, ...brief(`Phân tích ${description}`) } })
 
@@ -217,10 +217,10 @@ test("end to end: the child runs its own loop and the parent gets its report wit
   expect(end!.ok).toBe(true)
   expect(end!.output).toContain("Báo cáo: FPT ổn.")
   const trailer = parseTrailer(end!.output)!
-  expect(trailer).toMatchObject({ type: "nghien-cuu", status: "done", tools: 1, tokens: 1_200 }) // only the answer reports usage in this mock
+  expect(trailer).toMatchObject({ type: "nghien-cuu", status: "done", tools: 1, tokens: 1_200 }) // trong mock này chỉ câu trả lời báo cáo usage
   expect(trailer.agentId).toMatch(/^ag-[a-z0-9]{6}$/)
 
-  // The child's own prompt: subagent notes + invariants, no identity/style; no nesting tools.
+  // Prompt riêng của child: ghi chú subagent + bất biến, không có identity/style; không có tool lồng nhau.
   const child = childBodies[0]!
   const system = child.messages[0]!.content as string
   expect(system).toContain("<subagent>")
@@ -232,14 +232,14 @@ test("end to end: the child runs its own loop and the parent gets its report wit
   expect(childTools).not.toContain("spawn_subagent")
   expect(child.messages.at(-1)).toMatchObject({ role: "user" })
   expect(JSON.stringify(child.messages)).toContain("Phân tích Định giá FPT")
-  // The brief arrives in its fixed layout (brief.ts), not as the raw fields.
+  // Brief đến theo bố cục cố định (brief.ts), không phải dưới dạng các trường thô.
   const laidOut = ["Phân tích Định giá FPT (mức kỹ: vừa).", "Mục đích: trả lời người dùng", "Việc cần làm:", "- Số liệu chính?"].join("\n")
   expect(JSON.stringify(child.messages)).toContain(JSON.stringify(laidOut).slice(1, -1))
-  // The parent's system prompt is untouched by the subagent role.
+  // System prompt của parent không bị vai trò subagent đụng tới.
   expect(parentBodies[0]!.messages[0]!.content as string).toContain("<identity>")
 
-  // Sidechain written next to the session (before the parent file even exists). The write
-  // is fire-and-forget: wait until it has landed (a fixed 50ms was too short on Windows CI).
+  // Sidechain được ghi cạnh session (kể cả trước khi file của parent tồn tại). Việc ghi
+  // là fire-and-forget: chờ cho tới khi nó ghi xong (50ms cố định là quá ngắn trên CI Windows).
   const sidechainDone = async () => {
     const names = await readdir(path.join(sessionDir, "subagents")).catch(() => [] as string[])
     const log = names.find((n) => n.endsWith(".jsonl"))
@@ -273,8 +273,8 @@ test("parallel spawns beyond subagents.maxConcurrent wait for a slot instead of 
       async execute() {
         active++
         peak = Math.max(peak, active)
-        // The first two hold their slots until the third is queued behind them (a fixed 60 ms was
-        // not enough when a busy machine prepares the third child more than 60 ms later).
+        // Hai cái đầu giữ slot của chúng cho tới khi cái thứ ba được xếp queue sau chúng (60 ms cố định
+        // không đủ khi một máy bận chuẩn bị child thứ ba muộn hơn 60 ms).
         if (done === 0) await until(() => manager.limiter.stats().waiting > 0, 10_000, "the third subagent to queue")
         await new Promise((res) => setTimeout(res, 20))
         active--
@@ -318,7 +318,7 @@ test("the parent's report says which data the child did not get", async () => {
 test("a child that fails with nothing to show fails the call; the error reaches the parent model", async () => {
   const { registry } = setup()
   parentCalls = [spawn("FPT")]
-  childStatus = 500 // retried (without sleeping in tests), then the child fails
+  childStatus = 500 // được retry (không sleep trong test), rồi child thất bại
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry }))
   const [end] = ends(events)
   expect(end!.ok).toBe(false)
@@ -349,7 +349,7 @@ test("stopping the parent stops the child and frees its slot", async () => {
   await running
   controller.abort()
   await turn
-  // The child settles after the parent's turn returns: wait for it rather than a fixed 20ms.
+  // Child kết thúc sau khi lượt của parent trả về: chờ nó thay vì chờ cố định 20ms.
   for (let i = 0; i < 500 && (manager.list()[0]!.status !== "stopped" || manager.limiter.stats().running > 0); i++)
     await new Promise((r) => setTimeout(r, 10))
   expect(manager.list()[0]!.status).toBe("stopped")
@@ -415,7 +415,7 @@ test("▸▸: a child whose actions the classifier flags on handoff reaches the 
   expect(String(end.output)).toContain("Báo cáo: FPT ổn.")
   expect(prompts).toHaveLength(3)
   expect(prompts[1]).toContain("handing its result back")
-  // A warning, not a block: the counters do not move.
+  // Một cảnh báo, không phải chặn: các bộ đếm không thay đổi.
   expect(auto.consecutive).toBe(0)
   expect(auto.total).toBe(0)
 })
@@ -462,7 +462,7 @@ test("a denied child write reaches the child as a denial; without a UI (headless
   expect(toolResult).toContain("The user declined to run this tool")
   expect(toolResult).toContain("đừng thêm")
 
-  // Headless (scripts, chat.ts): nobody to ask, so the child's write is refused.
+  // Headless (script, chat.ts): không có ai để hỏi, nên thao tác ghi của child bị từ chối.
   gate.interactive = false
   childBodies.length = 0
   await collect(runAgent({ history: [], input: "x", skills: [], registry }))
@@ -510,7 +510,7 @@ test("the main agent's prompt does not change with the subagent role in place; i
   expect(child.system).toContain("<subagent>")
   expect(child.system).toContain("<thu_tu_uu_tien>")
   expect(child.system).toContain("<chi_dan_agent>\nCHỈ-DẪN\n</chi_dan_agent>")
-  // Whatever language the prompt files are in: none of the main identity reaches the subagent.
+  // Dù các file prompt viết bằng ngôn ngữ nào: không phần nào của identity chính tới được subagent.
   expect(child.system).not.toContain(identityLayer("main", undefined, gateContext(input))!)
 })
 
@@ -546,7 +546,7 @@ test("an agent type brings its instructions, tool filter, step limit and model",
   const names = first.tools!.map((t) => t.function.name)
   expect(names).toContain("current_time")
   expect(names).not.toContain("watchlist_local_add")
-  // The type's own model beats config subagents.model; its 2 steps end with a forced summary.
+  // Model riêng của loại thắng config subagents.model; 2 bước của nó kết thúc bằng một bản tóm tắt bắt buộc.
   expect(first.model).toBe("tooly")
   expect(childBodies).toHaveLength(2)
   expect(childBodies[1]!.tool_choice).toBe("none")
@@ -573,7 +573,7 @@ test("background: the call returns at once with the id; the result arrives throu
   expect(end!.ok).toBe(true)
   expect(end!.output).toMatch(/^Subagent ag-[a-z0-9]{6} started in the background \(nghien-cuu · Định giá FPT\)/)
   const id = /ag-[a-z0-9]{6}/.exec(end!.output)![0]
-  controller.abort() // the parent turn is over (and even aborted): the background agent goes on
+  controller.abort() // lượt của parent đã xong (thậm chí bị abort): agent chạy nền vẫn tiếp tục
   expect(manager.get(id)).toMatchObject({ background: true })
   expect(finished).toEqual([])
   release()
@@ -589,7 +589,7 @@ test("send_message: queued for a running agent, resumes a finished one with its 
   manager.onFinished((v) => finished.push(v.id))
   const send = sendMessageTool(manager)
 
-  // Running: the message waits for the end of the current turn, then gets its own turn.
+  // Đang chạy: tin nhắn chờ tới cuối lượt hiện tại, rồi có lượt riêng của nó.
   let release!: () => void
   childGate = new Promise((r) => (release = r))
   const run = manager.start({ description: "FPT", prompt: "VIỆC-ĐẦU", background: true })
@@ -603,14 +603,14 @@ test("send_message: queued for a running agent, resumes a finished one with its 
   expect(second).toContain("VIỆC-THÊM")
   expect(finished).toEqual([run.id])
 
-  // Finished, in memory: resumes in the background with the whole conversation.
+  // Đã xong, còn trong bộ nhớ: tiếp tục ở chế độ nền với toàn bộ cuộc hội thoại.
   childGate = undefined
   expect(await send.execute({ to: run.id, message: "VIỆC-BA" }, ctxOf())).toContain("is continuing in the background")
   await waitFor(() => finished.length === 2)
   expect(JSON.stringify(childBodies[2]!.messages)).toContain("VIỆC-THÊM")
   expect(JSON.stringify(childBodies[2]!.messages)).toContain("VIỆC-BA")
 
-  // A fresh manager (resumed session): rebuilt from the sidechain file.
+  // Một manager mới (session được resume): dựng lại từ file sidechain.
   await manager.flush()
   const { manager: other } = setup()
   other.attachSession({ id: "s-2", dir })
@@ -624,7 +624,7 @@ test("send_message: queued for a running agent, resumes a finished one with its 
   expect(rebuilt).toContain("VIỆC-BỐN")
 
   await expect(sendMessageTool(other).execute({ to: "ag-zzzzzz", message: "x" }, ctxOf())).rejects.toThrow('No subagent "ag-zzzzzz"')
-  // Another session's agent cannot be continued from here.
+  // Agent của session khác không thể được tiếp tục từ đây.
   other.attachSession({ id: "s-3", dir: path.join(dir, "khac") })
   await expect(sendMessageTool(other).execute({ to: run.id, message: "x" }, ctxOf())).rejects.toThrow("No subagent")
   await rm(dir, { recursive: true, force: true })
@@ -634,7 +634,7 @@ test("stop_agent stops a running background agent; its partial result still noti
   const { manager } = setup()
   const finished: string[] = []
   manager.onFinished((v) => finished.push(v.status))
-  childGate = new Promise(() => {}) // never answers
+  childGate = new Promise(() => {}) // không bao giờ trả lời
   const run = manager.start({ description: "FPT", prompt: "x", background: true })
   await waitFor(() => childBodies.length === 1)
   const stop = stopAgentTool(manager)
@@ -700,7 +700,7 @@ test("the watchdog reads idleMs: a silent run stops after idleMs, not 5 minutes"
 test("a request that hangs before its first part is cut with the stall error", async () => {
   process.env.OPENTRADING_STALL_MS = "300"
   try {
-    childGate = new Promise(() => {}) // hangs for good, never answers
+    childGate = new Promise(() => {}) // treo vĩnh viễn, không bao giờ trả lời
     const { registry } = setup()
     parentCalls = [spawn("Kỹ thuật HPG")]
     const events = await collect(runAgent({ history: [], input: "phân tích HPG", skills: [], registry }))
@@ -734,10 +734,10 @@ test("a run stopped mid-way keeps its finished tool calls and results in the sid
   parentCalls = [spawn("Kỹ thuật HPG")]
   childCall = { name: "current_time", args: {} }
   let release1!: () => void
-  childGate = new Promise<void>((r) => (release1 = r)) // hold request 1 until the test lets it go
+  childGate = new Promise<void>((r) => (release1 = r)) // giữ request 1 cho tới khi test thả nó ra
   const running = collect(runAgent({ history: [], input: "phân tích HPG", skills: [], registry }))
   await waitFor(() => childBodies.length === 1)
-  childGate = new Promise(() => {}) // the child's request 2 hangs for good (its tool already ran)
+  childGate = new Promise(() => {}) // request 2 của child treo vĩnh viễn (tool của nó đã chạy rồi)
   release1()
   await waitFor(() => childBodies.some((b) => b.messages.some((m) => m.role === "tool")))
   const id = manager.list()[0]!.id
@@ -778,7 +778,7 @@ test("a configured idleMs is also the subagent's stall window, so the stall does
   process.env.OPENTRADING_STALL_MS = "300"
   try {
     await saveConfig({ provider: "groq", model: "tooly", subagents: { idleMs: 1200, maxConcurrent: 5 } })
-    // Silent longer than the stall window, shorter than idleMs.
+    // Im lặng lâu hơn cửa sổ phát hiện treo, ngắn hơn idleMs.
     childGate = new Promise((resolve) => setTimeout(resolve, 600))
     const { registry, manager } = setup()
     parentCalls = [spawn("Kỹ thuật HPG")]
@@ -824,9 +824,9 @@ test("the auto-mode log gets the user's words from the main turn and the task as
   expect(log).not.toContain('{"user":"Phân tích Kỹ thuật HPG"}')
 })
 
-// --- #328: the session's profile and the turn's request budget reach subagents ---
+// --- #328: profile của session và ngân sách request của lượt tới được subagent ---
 
-/** prompts/tools.md lines shown only in the terminal profile, without their marker. */
+/** Các dòng prompts/tools.md chỉ hiện trong profile terminal, không kèm marker của chúng. */
 const terminalOnly = async () =>
   (await readFile(path.join(import.meta.dir, "..", "prompts", "tools.md"), "utf8"))
     .split("\n")
@@ -850,7 +850,7 @@ test("#328: a child started in a machine-profile turn runs with the machine prof
 test("#328: with fewer than 3 requests left for subagents, spawn_subagent refuses at once and the parent still answers", async () => {
   const { registry } = setup()
   parentCalls = [spawn("Định giá FPT")]
-  // 4 requests: the parent's first step leaves 3, of which 2 are its reserve: room for 1 child request.
+  // 4 request: bước đầu của parent để lại 3, trong đó 2 là phần dự trữ của nó: còn chỗ cho 1 request của child.
   const events = await collect(runAgent({ history: [], input: "định giá FPT", skills: [], registry, maxRequests: 4 }))
   const [end] = ends(events)
   expect(end!.ok).toBe(false)
@@ -867,14 +867,14 @@ test("#328: a child never spends the parent's reserve: it closes on its own summ
   const events = await collect(runAgent({ history: [], input: "định giá FPT", skills: [], registry, maxRequests: 7 }))
   const sent = parentBodies.length + childBodies.length
   expect(sent).toBeLessThanOrEqual(7)
-  // 7 = 1 parent step + 4 for the child (3 tool steps, then its summary) + the parent's answer, 1 spare.
+  // 7 = 1 bước parent + 4 cho child (3 bước tool, rồi bản tóm tắt của nó) + câu trả lời của parent, dư 1.
   expect(childBodies.length).toBe(4)
-  // The child's last request is its summary, tools off, sent before the reserve was reached.
+  // Request cuối của child là bản tóm tắt, tools tắt, được gửi trước khi chạm tới phần dự trữ.
   expect(childBodies.at(-1)!.tool_choice).toBe("none")
   const [end] = ends(events)
   expect(end!.ok).toBe(true)
   expect(end!.output).toContain("Báo cáo: FPT ổn.")
-  // The parent's answer still went out after the child.
+  // Câu trả lời của parent vẫn được gửi đi sau child.
   expect(events.some((e) => e.type === "text-delta" && e.text.includes("Đã tổng hợp."))).toBe(true)
   expect(done(events).unanswered).toBeUndefined()
 })
@@ -882,7 +882,7 @@ test("#328: a child never spends the parent's reserve: it closes on its own summ
 test("#328: parallel spawns share the room: each running child keeps 3 requests of it, so the second of two is refused", async () => {
   const { registry } = setup()
   parentCalls = [spawn("Định giá FPT"), spawn("Định giá HPG")]
-  // 8 requests: after the parent's first step 7 are left, 2 of them its reserve: room 5 = one child of 3, not two.
+  // 8 request: sau bước đầu của parent còn lại 7, 2 trong đó là dự trữ: còn chỗ 5 = một child dùng 3, không phải hai.
   const events = await collect(runAgent({ history: [], input: "so sánh FPT và HPG", skills: [], registry, maxRequests: 8 }))
   const results = ends(events)
   expect(results).toHaveLength(2)

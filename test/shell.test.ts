@@ -21,7 +21,7 @@ const ws = () => new Workspace(project, { home: path.join(root, "home"), data })
 const ctx = (callId = "c") => ({ signal: new AbortController().signal, callId })
 const text = (r: string | { output: string }) => (typeof r === "string" ? r : r.output)
 
-// ── command analysis ───────────────────────────────────────────────────────
+// ── phân tích lệnh ─────────────────────────────────────────────────────────
 
 test("simple commands and their prefixes; chains, pipes, redirection and substitution are not simple", () => {
   expect(commandPrefix("git status -s")).toBe("git status")
@@ -29,7 +29,7 @@ test("simple commands and their prefixes; chains, pipes, redirection and substit
   expect(commandPrefix("conda list")).toBe("conda list")
   expect(commandPrefix("Get-ChildItem -Recurse")).toBe("get-childitem")
   expect(commandPrefix("python --version")).toBe("python")
-  // Commands that change something, or put an option in the prefix, are approved exactly only.
+  // Lệnh thay đổi thứ gì đó, hoặc đặt một option vào tiền tố, chỉ được chấp thuận khi khớp chính xác.
   for (const c of ["npm run build", "pip install pandas", "Remove-Item x", "Set-Content a.txt b", "git push", "git -c a=b status", "npm install", "Stop-Process -Name x", "curl https://x"]) {
     expect(commandPrefix(c)).toBeUndefined()
   }
@@ -83,7 +83,7 @@ test("commands naming key files, OpenTrading's config or login autostart are fla
   expect(mentionsSensitive("echo environment")).toBeUndefined()
 })
 
-// ── the tool and the gate ──────────────────────────────────────────────────
+// ── tool và gate ───────────────────────────────────────────────────────────
 
 test("scopes: a simple command by prefix, others exactly; outside the workspace and sensitive ones are user-only", () => {
   const tool = shellTool(ws())
@@ -105,7 +105,7 @@ test("an 'always' rule for git status runs git status -s but never a chained com
   gate.setMode("ask")
   const signal = new AbortController().signal
   expect(await gate.check(tool, { command: "git status -s" }, signal)).toEqual({ allow: true })
-  // Not interactive: anything that has to ask is denied, which proves it was not pre-approved.
+  // Không tương tác: bất cứ thứ gì cần hỏi đều bị từ chối, chứng tỏ nó chưa được chấp thuận trước.
   expect((await gate.check(tool, { command: "git status; Remove-Item -Recurse x" }, signal)).reason).toBe("headless")
   expect((await gate.check(tool, { command: "git status | Out-File x" }, signal)).reason).toBe("headless")
   gate.setMode("read-only")
@@ -135,7 +135,7 @@ test("choices: prefix commands may be allowed always, chained/interpreter ones f
   expect(sensitive.preview?.title).toContain(project)
 })
 
-// ── running ────────────────────────────────────────────────────────────────
+// ── chạy ─────────────────────────────────────────────────────────────────────
 
 test("runs in the workspace, returns UTF-8 output and the exit code", async () => {
   const tool = shellTool(ws())
@@ -178,7 +178,7 @@ test("long output is saved to a file the model can read; the result keeps the he
 
 test("output past the memory cap: the saved file still has every character, the middle sentinel included", async () => {
   const script = path.join(project, "dai.js")
-  // ~4.4M characters: HEAD, 22k lines, MIDDLE-SENTINEL, 22k lines, TAIL.
+  // ~4.4M ký tự: HEAD, 22k dòng, MIDDLE-SENTINEL, 22k dòng, TAIL.
   writeFileSync(
     script,
     'const line = "x".repeat(99) + "\\n"; const half = line.repeat(22000);\nprocess.stdout.write("HEAD\\n" + half + "MIDDLE-SENTINEL\\n" + half + "TAIL\\n")\n',
@@ -187,7 +187,7 @@ test("output past the memory cap: the saved file still has every character, the 
   const command = win ? `& '${process.execPath}' '${script}'` : `'${process.execPath}' '${script}'`
   const result = await runTool(tool, { command }, ctx("call-rat-dai"), new RwLock())
   const file = path.join(data, "tool-output", "call-rat-dai.txt")
-  // The shell may add a line ending or two around the program's output.
+  // Shell có thể thêm một hoặc hai ký tự xuống dòng quanh output của chương trình.
   const reported = Number(/the full output \((\d+) characters\) is in (.*?); read on/.exec(result.output.slice(0, 2000))?.[1])
   expect(result.output.slice(0, 2000).includes(file)).toBe(true)
   const saved = readFileSync(file, "utf8")
@@ -217,7 +217,7 @@ test("Windows PowerShell 5.1 (what most users have; CI's default is pwsh): UTF-8
 
 test("a network workdir is refused before anything resolves or stats it (an SMB lookup can leak the NTLM hash)", () => {
   const workspace = ws()
-  // Resolving the path (realpath) is itself the network access: the checks must not get there.
+  // Việc resolve đường dẫn (realpath) tự nó đã là truy cập mạng: các phép kiểm tra không được đi tới đó.
   workspace.contains = () => {
     throw new Error("contains() resolved a network path")
   }
@@ -228,7 +228,7 @@ test("a network workdir is refused before anything resolves or stats it (an SMB 
     expect(tool.blockFor!(input)).toContain("network path")
   }
   if (process.platform === "win32") expect(tool.blockFor!({ command: "dir", workdir: "//attacker/share/x" })).toContain("network path")
-  // The device prefixes isUncPath leaves out, and a file:// URL that resolves to a share.
+  // Các tiền tố thiết bị mà isUncPath bỏ sót, và một URL file:// resolve tới một share.
   for (const workdir of [String.raw`\\?\UNC\attacker\share`, String.raw`\\.\pipe\x`, "file://attacker/share/x"]) {
     const input = { command: "dir", workdir }
     if (workdir.startsWith("file:") && process.platform !== "win32") continue

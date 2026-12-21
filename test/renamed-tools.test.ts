@@ -20,9 +20,9 @@ test("a deny rule for an old watchlist tool still refuses that action, and only 
     const gate = new PermissionGate({ load: async () => [], save: async () => {}, lists: async () => ({ deny: [{ tool: "watchlist_local_delete" }], ask: [] }) })
     await gate.refreshRules()
     expect((await gate.check(tool!, { action: "delete", name: "core" }, signal())).reason).toBe("rule")
-    // list runs unasked: the old rule did not cover it.
+    // list chạy mà không hỏi: quy tắc cũ không bao gồm nó.
     expect((await gate.check(tool!, { action: "list" }, signal())).allow).toBe(true)
-    // A wildcard over the old names covers every action.
+    // Một wildcard trên các tên cũ bao gồm mọi hành động.
     expect(renamedCallMatches((old) => old.startsWith("watchlist_local_"), "watchlist_local", { action: "get" })).toBe(true)
   } finally {
     await removeTempDir(home)
@@ -36,14 +36,14 @@ test("an agent written with old names keeps its meaning, never gaining an action
   const [full] = localWatchlistTools("/nowhere")
   const variant = full!.readOnlyVariant!
   const gets = (def: Parameters<typeof toolFilter>[0]) => childTools([full!], toolFilter(def)).map((t) => (t.readOnly ? "read" : "full"))
-  // Read names only: the list/get variant, never create/add/delete.
+  // Chỉ các tên đọc: biến thể list/get, không bao giờ create/add/delete.
   expect(gets({ tools: ["watchlist_local_list", "watchlist_local_get"] })).toEqual(["read"])
-  // A partial set of write names grants no write (narrower than before, never wider).
+  // Một tập con các tên ghi không cấp quyền ghi nào (hẹp hơn trước, không bao giờ rộng hơn).
   expect(gets({ tools: ["watchlist_local_list", "watchlist_local_add"] })).toEqual(["read"])
   expect(gets({ tools: ["watchlist_local_add"] })).toEqual([])
-  // Every old name (a wildcard): the full tool.
+  // Mọi tên cũ (một wildcard): toàn bộ tool.
   expect(gets({ tools: ["watchlist_local_*"] })).toEqual(["full"])
-  // disallowedTools: a write name keeps list/get; a read name removes both.
+  // disallowedTools: một tên ghi vẫn giữ list/get; một tên đọc thì bỏ cả hai.
   expect(gets({ disallowedTools: ["watchlist_local_delete"] })).toEqual(["read"])
   expect(gets({ disallowedTools: ["watchlist_local_list"] })).toEqual([])
   expect(toolFilter({ disallowedTools: ["watchlist_local_delete"] })(variant)).toBe(true)

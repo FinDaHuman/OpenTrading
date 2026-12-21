@@ -28,7 +28,7 @@ const CATALOG = {
 
 type Body = { provider?: unknown; messages: { role: string }[] }
 const bodies: Body[] = []
-// OpenRouter puts the upstream provider on every chunk.
+// OpenRouter đặt provider thượng nguồn trên mọi chunk.
 const chunk = chunkFor(MODEL.id, { provider: "DeepSeek" })
 
 const realFetch = globalThis.fetch
@@ -75,10 +75,10 @@ test("the pin reaches OpenRouter's request body, and only OpenRouter's", async (
   const send = (p: CatalogProvider, routing?: typeof PIN) => generateText({ model: languageModel(p, MODEL.id, "k", { routing }), prompt: "x", maxRetries: 0 })
   await send(provider("openrouter", "@openrouter/ai-sdk-provider", "https://openrouter.ai/api/v1"), PIN)
   expect(bodies.at(-1)!.provider).toEqual(PIN)
-  // No pin: no `provider` key at all, OpenRouter's defaults apply.
+  // Không ghim: hoàn toàn không có key `provider`, các mặc định của OpenRouter được áp dụng.
   await send(provider("openrouter", "@openrouter/ai-sdk-provider", "https://openrouter.ai/api/v1"))
   expect(bodies.at(-1)!.provider).toBeUndefined()
-  // A gateway that reuses the OpenRouter SDK does not get OpenRouter's routing.
+  // Một gateway dùng lại SDK OpenRouter thì không nhận được routing của OpenRouter.
   await send(provider("standardcompute", "@openrouter/ai-sdk-provider", "https://api.standardcompute.example/v1"), PIN)
   expect(bodies.at(-1)!.provider).toBeUndefined()
 })
@@ -86,13 +86,13 @@ test("the pin reaches OpenRouter's request body, and only OpenRouter's", async (
 test("resolveTarget pins the model finally chosen, for OpenRouter only", async () => {
   await writeFile(path.join(home, "config.json"), JSON.stringify({ provider: "openrouter", model: MODEL.id, openrouter: { routing: { [MODEL.id]: PIN } } }))
   expect((await resolveTarget()).routing).toEqual(PIN)
-  // A subagent override to another OpenRouter model gets that model's routing (none here).
+  // Một override subagent sang model OpenRouter khác sẽ nhận routing của model đó (ở đây là không có).
   expect((await resolveTarget({ model: "google/gemini-x" })).routing).toBeUndefined()
   expect((await resolveTarget({ provider: "groq", model: "tooly" })).routing).toBeUndefined()
 })
 
 test("every model call site passes the target's routing", async () => {
-  // A call site that forgets it would send that request unpinned: main agent, auto-mode reviewer, title, web side calls.
+  // Một chỗ gọi quên nó sẽ gửi request đó mà không ghim: agent chính, reviewer của auto mode, tiêu đề, các lời gọi phụ của web.
   const root = path.join(import.meta.dir, "..", "src")
   const files = (await readdir(root, { recursive: true })).filter((f) => /\.tsx?$/.test(f))
   const calls: string[] = []
@@ -131,7 +131,7 @@ test("eval flags map one key each and refuse another provider", async () => {
   expect(none.warnings[0]).toContain("--or-provider")
   expect(routingFromFlags("groq", { noFallback: true }).error).toContain("openrouter")
   expect(routingFromFlags("groq", {})).toEqual({ warnings: [] })
-  // The run's home holds the pin from the flags, keyed by the measured model.
+  // Thư mục home của lần chạy giữ phần ghim từ các flag, theo key là model được đo.
   const from = await mkdtemp(path.join(os.tmpdir(), "ot-orpin-from-"))
   const to = await mkdtemp(path.join(os.tmpdir(), "ot-orpin-to-"))
   await prepareHome(from, to, { provider: "openrouter", model: MODEL.id }, undefined, PIN)
@@ -152,7 +152,7 @@ test("OpenRouter's 'no provider' error reads in Vietnamese and points at the pin
 })
 
 test("OpenRouter's routing funnel keeps why the pinned provider was dropped, with long lists counted", () => {
-  // Shape of a real 404 (08/11, pin order deepseek, no fallback); the fallback list is trimmed here.
+  // Dạng của một lỗi 404 thật (08/11, thứ tự ghim deepseek, không có fallback); danh sách fallback được cắt gọn ở đây.
   const fallback = Array.from({ length: 45 }, (_, i) => `p${i}/fp8`).join(", ")
   const message = `No endpoints found for deepseek/deepseek-v4.1-flash-1017. Every candidate endpoint was removed during routing: Filter by Tier Endpoint Rows removed particle-ai/us/flex, deepinfra/fp8/flex, fireworks/ultrafast (Excluded tier endpoint rows the request did not opt into); Filter by Guardrails removed deepseek (Paid model training violation (account settings)); Filter by Fallback removed ${fallback}.`
   const error = new APICallError({ message, url: "https://openrouter.ai/api/v1/chat/completions", requestBodyValues: {}, statusCode: 404, responseBody: "{}" })
@@ -163,7 +163,7 @@ test("OpenRouter's routing funnel keeps why the pinned provider was dropped, wit
   expect(text).not.toContain("p44/fp8")
   expect(text).toContain("openrouter.ai/settings/privacy")
   expect(text).toContain("openrouter.routing")
-  // Without a funnel the provider's words stay as they were, and no account hint is added.
+  // Không có funnel thì lời của provider giữ nguyên như cũ, và không thêm gợi ý tài khoản nào.
   const plain = describeError(new APICallError({ message: "No allowed providers are available for the selected model.", url: "https://openrouter.ai/api/v1/chat/completions", requestBodyValues: {}, statusCode: 404, responseBody: "{}" }))
   expect(plain).not.toContain("settings/privacy")
 })

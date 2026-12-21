@@ -71,14 +71,14 @@ test("the title uses the side model (webModel) with room for a thinking model", 
   expect(sent.at(-1)!.model).toBe("small")
   expect(sent.at(-1)!.max_tokens ?? sent.at(-1)!.max_completion_tokens).toBe(256)
 
-  // Without a side model: the session's model.
+  // Không có side model: dùng model của session.
   await saveConfig({ webModel: undefined })
   await generateTitle("Giá FPT")
   expect(sent.at(-1)!.model).toBe("big")
 })
 
 test("a reasoning model gets room for its reasoning on top of the title's 256 tokens (30/10)", async () => {
-  // Its own key: it used to rely on the test above having saved one.
+  // Key riêng của nó: trước đây nó dựa vào việc test bên trên đã lưu một key.
   await setKey("groq", "gsk-test")
   await saveConfig({ provider: "groq", model: "thinker", webModel: undefined })
   await generateTitle("Giá FPT")

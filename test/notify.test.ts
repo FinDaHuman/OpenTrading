@@ -6,12 +6,12 @@ import { until } from "./helpers/tui"
 
 const shown = () => state.notification?.text
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-/** Wait for a condition, not a fixed time: under CI load a 20 ms timer can fire much later. */
+/** Chờ một điều kiện, không chờ một khoảng thời gian cố định: khi CI tải nặng, một timer 20 ms có thể kích hoạt muộn hơn nhiều. */
 afterEach(() => resetNotifications())
 
 test("one notice shows at a time; the next waits and shows when the first times out", async () => {
   notify({ key: "a", text: "một", timeoutMs: 20 })
-  // Long enough that polling cannot miss it, however late the first timer fires.
+  // Đủ lâu để việc polling không thể bỏ lỡ nó, dù timer đầu tiên kích hoạt muộn đến đâu.
   notify({ key: "b", text: "hai", timeoutMs: 300 })
   expect(shown()).toBe("một")
   await until(() => shown() !== "một")
@@ -69,7 +69,7 @@ test("warnings and errors at high priority are toasts (newest first, at most thr
   for (let i = 1; i <= MAX_TOASTS + 1; i++) notify({ key: `t${i}`, text: `lỗi ${i}`, level: "error" })
   expect(state.toasts.map((t) => t.key)).toEqual(["t4", "t3", "t2"])
   expect(state.notification).toBeUndefined()
-  // The same key again replaces its card in place.
+  // Cùng key đó lần nữa sẽ thay thế thẻ của nó tại chỗ.
   notify({ key: "t3", text: "lỗi 3 (lại)", level: "error" })
   expect(state.toasts.map((t) => t.text)).toEqual(["lỗi 4", "lỗi 3 (lại)", "lỗi 2"])
 
@@ -96,7 +96,7 @@ test("MCP: a server that fails is an error toast; coming back retires it; no cha
   expect(state.toasts).toEqual([])
   announceMcp([{ name: "demo", state: "connecting" }], [{ name: "demo", state: "failed", error: "spawn ENOENT\nstack…" }])
   expect(state.toasts).toEqual([{ key: "mcp:demo", level: "error", title: "MCP demo không kết nối được", text: "spawn ENOENT · /mcp để xem" }])
-  // Still failed on the next update: no second toast.
+  // Vẫn thất bại ở lần cập nhật tiếp theo: không có toast thứ hai.
   announceMcp([{ name: "demo", state: "failed" }], [{ name: "demo", state: "failed", error: "spawn ENOENT" }])
   expect(state.toasts).toHaveLength(1)
   announceMcp([{ name: "demo", state: "failed" }], [{ name: "demo", state: "connected" }])

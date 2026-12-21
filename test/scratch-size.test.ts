@@ -17,14 +17,14 @@ const fresh = (name: string) => {
   return dir
 }
 
-/** A folder outside the scratchpad with a file that must survive every walk and delete. */
+/** Một thư mục bên ngoài scratchpad với một file phải sống sót qua mọi lần duyệt và xóa. */
 function outsideTarget() {
   const dir = fresh("ngoai")
   writeFileSync(path.join(dir, "quan-trong.txt"), "x".repeat(5000))
   return dir
 }
 
-/** Every file, folder and link under `dir` (and itself) gets mtime `at`; links are not entered. */
+/** Mọi file, thư mục và link dưới `dir` (và chính nó) được đặt mtime `at`; không đi vào bên trong các link. */
 function age(dir: string, at: number) {
   const walk = (p: string) => {
     const info = lstatSync(p)
@@ -134,19 +134,19 @@ test("the size warning: measured when a turn starts (at most every 30 minutes), 
   }
   expect(await turn(0)).toBeUndefined()
   bytes = 1.3 * GB
-  expect(await turn(10)).toBeUndefined() // not measured again yet
+  expect(await turn(10)).toBeUndefined() // chưa được đo lại
   expect(walks).toBe(1)
   const first = await turn(25)
   expect(first).toContain("1,3 GB")
   expect(first).toContain(pad.project)
   expect(first).toContain("/scratch clear")
-  expect(await turn(31)).toBeUndefined() // same step: said once
+  expect(await turn(31)).toBeUndefined() // cùng một bước: chỉ báo một lần
   bytes = 2.1 * GB
   expect(await turn(31)).toContain("2,1 GB")
   bytes = 0.2 * GB
   expect(await turn(31)).toBeUndefined()
   bytes = 1.1 * GB
-  expect(await turn(31)).toContain("1,1 GB") // fell below, crossed again
+  expect(await turn(31)).toContain("1,1 GB") // đã xuống dưới, rồi lại vượt qua
   pad.enabled = false
   const before = walks
   expect(await turn(31)).toBeUndefined()

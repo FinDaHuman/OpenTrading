@@ -4,7 +4,7 @@ import { z } from "zod"
 import { cleanToolErrors, toolErrorText } from "../src/core/tools/errors"
 import { transcriptFromMessages } from "../src/core/session/transcript"
 
-/** The string the SDK puts in the tool-error part and the model's error-text. */
+/** Chuỗi mà SDK đặt vào phần tool-error và error-text của model. */
 const sdkString = (e: Error) => e.toString()
 
 test("invalid input: one Vietnamese line per issue, without the echoed input or zod JSON", () => {
@@ -27,7 +27,7 @@ test("invalid input: one Vietnamese line per issue, without the echoed input or 
     "Fix the arguments and call again.",
   ].join("\n")
   expect(toolErrorText(error)).toBe(expected)
-  // The same from the string the SDK stored (what saved sessions and the model hold).
+  // Tương tự, từ chuỗi mà SDK đã lưu (thứ mà các session đã lưu và model giữ).
   expect(toolErrorText(sdkString(error))).toBe(expected)
 })
 

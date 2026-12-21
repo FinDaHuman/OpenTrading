@@ -5,7 +5,7 @@ import os from "node:os"
 import path from "node:path"
 import type { ModelMessage } from "ai"
 
-// #344: the images a user attached come back on --resume.
+// #344: các ảnh người dùng đính kèm sẽ quay lại khi --resume.
 const home = mkdtempSync(path.join(os.tmpdir(), "ot-session-images-"))
 const previous = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
@@ -45,7 +45,7 @@ test("an attached image is kept beside the session and comes back on resume; the
   await session.appendTurn(withImage(), info)
   const lines = await lineOf(session.file!)
   const user = lines.find((l) => l.type === "message" && l.message.role === "user")
-  // What an older ot reads: the text placeholder it always wrote, no base64 in the file.
+  // Những gì một bản ot cũ hơn đọc: placeholder văn bản mà nó luôn ghi, không có base64 trong file.
   expect(user.message.content[1].type).toBe("text")
   expect(JSON.stringify(lines)).not.toContain(PNG.slice(0, 40))
   expect(user.images).toHaveLength(1)
@@ -107,7 +107,7 @@ test("a compaction that keeps the image keeps it on resume too", async () => {
 test("limits: an image over IMAGE_MAX_BYTES is not kept; past the session's room an image stays a placeholder", async () => {
   const huge = Buffer.alloc(IMAGE_MAX_BYTES + 1, 1).toString("base64")
   expect(userImages(withImage(huge))).toEqual([])
-  // A URL is not ours to keep.
+  // Một URL không phải thứ của chúng ta để giữ.
   expect(userImages(withImage("https://example.com/a.png"))).toEqual([])
   const dir = path.join(home, "room")
   const images = userImages([...withImage(), ...withImage(OTHER)])

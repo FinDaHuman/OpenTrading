@@ -5,12 +5,12 @@ import os from "node:os"
 import path from "node:path"
 import type { ModelMessage } from "ai"
 
-// Isolated state dir before core modules read it.
+// Thư mục state riêng biệt trước khi các module core đọc nó.
 const home = await mkdtemp(path.join(os.tmpdir(), "ot-session-write-"))
 const previous = process.env.OPENTRADING_HOME
 process.env.OPENTRADING_HOME = home
 
-// Namespace import: the seam (sessionFiles) is spied on as a property of the module's object.
+// Import theo namespace: điểm nối (sessionFiles) được spy dưới dạng một thuộc tính của object module.
 const store = await import("../src/core/session/store")
 const { listSessions, loadSession, Session, sessionsDir } = store
 
@@ -39,8 +39,8 @@ const fail = (message: string, code: string) => Object.assign(new Error(message)
 const fileOf = (s: import("../src/core/session/store").Session) => path.join(sessionsDir(), s.file!)
 const lines = async (file: string) => (await readFile(file, "utf8")).split("\n").filter((l) => l.trim())
 /**
- * The lines of an exit report about these sessions only. settleForExit reports every session this
- * process left, and the tests before this one (in any order) leave theirs.
+ * Các dòng của báo cáo lúc thoát chỉ về những session này. settleForExit báo cáo mọi session mà tiến trình
+ * này để lại, và các test chạy trước test này (theo thứ tự bất kỳ) cũng để lại session của chúng.
  */
 const about = (report: string | undefined, ...sessions: import("../src/core/session/store").Session[]) =>
   report
@@ -48,7 +48,7 @@ const about = (report: string | undefined, ...sessions: import("../src/core/sess
     .filter((line) => sessions.some((s) => line.startsWith(`Phiên "${s.title || s.id}"`)))
     .join("\n") || undefined
 
-/** A session with `n` turns already on disk. */
+/** Một session có sẵn `n` lượt trên đĩa. */
 async function sessionWith(n: number) {
   const s = Session.create()
   for (let i = 1; i <= n; i++) expect((await s.appendTurn(turn(i), info)).saved).toEqual([i])
@@ -56,12 +56,12 @@ async function sessionWith(n: number) {
 }
 
 test("TC-001: a first turn that cannot be written is retried with the next one; the meta line comes first", async () => {
-  // A year that has no folder yet (other tests write sessions dated now), long past so its session never
-  // shows as the newest in another test's list.
+  // Một năm chưa có thư mục (các test khác ghi session mang ngày hiện tại), đã qua lâu nên session của nó không bao giờ
+  // hiện là mới nhất trong danh sách của một test khác.
   let year0 = 2001
   while (existsSync(path.join(sessionsDir(), String(year0)))) year0++
   const s = Session.create(new Date(`${year0}-10-29T08:00:00Z`))
-  // The year folder the session goes into, from the session's own date, blocked by a file.
+  // Thư mục năm mà session sẽ đi vào, theo chính ngày của session, bị một file chặn.
   const year = path.relative(sessionsDir(), s.dir).split(path.sep)[0]!
   const blocker = path.join(sessionsDir(), year)
   await mkdir(sessionsDir(), { recursive: true })
@@ -117,7 +117,7 @@ test("a compaction that failed is written before the next turn; resume starts fr
   expect((await loadSession(s.id)).messages).toEqual([...summary, ...turn(2)])
 })
 
-/** Writes two whole lines and half of the third for real, then fails like a full disk. */
+/** Ghi thật hai dòng trọn vẹn và một nửa dòng thứ ba, rồi thất bại như khi đầy đĩa. */
 const partialAppend = async (file: string, text: string) => {
   const parts = text.split("\n")
   await appendFile(file, `${parts[0]}\n${parts[1]}\n${parts[2]!.slice(0, 10)}`)
@@ -225,7 +225,7 @@ test("TC-008: a session file in today's format reads back the same and takes new
 
 test("R18: two turns written by one drain are each the writer's own: nothing is reported as caught up", async () => {
   const s = await sessionWith(1)
-  // Queued back to back: the first drain writes both.
+  // Xếp hàng liền nhau: lần drain đầu tiên ghi cả hai.
   const [r2, r3] = await Promise.all([s.appendTurn(turn(2), info), s.appendTurn(turn(3), info)])
   expect(r2.saved).toEqual([2, 3])
   expect(tui.receiptLines(s, r2)).toEqual([])
@@ -237,7 +237,7 @@ test("R23: another writer's line that landed between our size check and our fail
   const file = fileOf(s)
   const theirs = JSON.stringify({ type: "message", ts: "x", message: { role: "user", content: "của B" } }) + "\n"
   spy("append").mockImplementationOnce(async (f: string, text: string) => {
-    await appendFile(f, theirs) // a second window on the same session
+    await appendFile(f, theirs) // một cửa sổ thứ hai trên cùng session
     await appendFile(f, text.slice(0, 20))
     throw fail("no space left on device", "ENOSPC")
   })
@@ -249,7 +249,7 @@ test("R23: another writer's line that landed between our size check and our fail
   expect((await loadSession(s.id)).messages).toContainEqual({ role: "user", content: "của B" })
 })
 
-// The TUI side: what the user is told from a receipt, and the bounded waits on switch and exit.
+// Phía TUI: những gì người dùng được báo từ một biên nhận, và các lần chờ có giới hạn khi chuyển và thoát.
 const tui = await import("../src/tui/session")
 const { ToolRegistry } = await import("../src/core/tools/registry")
 type Receipt = import("../src/core/session/store").SaveReceipt
@@ -258,7 +258,7 @@ const texts = (lines: { text?: string }[]) => lines.map((l) => l.text)
 
 test("the TUI words each receipt: pending, caught up (once), stopped (once), index; another session by name", () => {
   const disk = new Error("ổ đầy")
-  // The current session is not named. A receipt that leaves no state behind: other test files share this session.
+  // Session hiện tại không được nêu tên. Một biên nhận không để lại state nào: các file test khác dùng chung session này.
   const index = receipt({ saved: [2], indexPending: true, error: new Error("index bị khoá") })
   expect(texts(tui.receiptLines(tui.currentSession(), index))).toEqual([
     "Đã lưu lượt nhưng chưa cập nhật được danh sách phiên: index bị khoá. Sẽ thử lại.",
@@ -268,10 +268,10 @@ test("the TUI words each receipt: pending, caught up (once), stopped (once), ind
   expect(texts(tui.receiptLines(s, receipt({ pending: [3, 4], error: disk })))).toEqual([
     'Phiên "Định giá HPG": chưa lưu được lượt 3–4: ổ đầy. Sẽ thử lại khi thoát hoặc khi mở lại phiên này.',
   ])
-  // Caught up: only turns once reported unsaved, and only once.
+  // Đã bắt kịp: chỉ các lượt từng được báo là chưa lưu, và chỉ một lần.
   expect(texts(tui.receiptLines(s, receipt({ saved: [3, 4, 5] })))).toEqual(['Phiên "Định giá HPG": đã lưu bù lượt 3–4.'])
   expect(tui.receiptLines(s, receipt({ saved: [6] }))).toEqual([])
-  // Its own session: "said once" is remembered per session.
+  // Session riêng của nó: "đã báo một lần" được ghi nhớ theo từng session.
   const t = Session.create()
   t.title = "Định giá HPG"
   const stopped = receipt({ pending: [5], stopped: true, error: new Error("resource busy or locked") })
@@ -279,7 +279,7 @@ test("the TUI words each receipt: pending, caught up (once), stopped (once), ind
     'Ngừng lưu phiên "Định giá HPG" từ lượt 5: không khôi phục được file sau lần ghi lỗi (resource busy or locked). Các lượt sau của phiên này không được lưu.',
   ])
   expect(tui.receiptLines(t, receipt({ pending: [5, 6], stopped: true, error: new Error("x") }))).toEqual([])
-  // R19: stopped on a compaction, no turn waiting: no turn number is made up.
+  // R19: dừng ở một lần compaction, không có lượt nào đang chờ: không bịa ra số lượt nào.
   const u = Session.create()
   u.title = "Nén"
   expect(texts(tui.receiptLines(u, receipt({ pendingCompactions: 1, stopped: true, error: disk })))).toEqual([
@@ -322,7 +322,7 @@ test("R18: a catch-up whose receipt nobody reported is said at the next report",
     throw fail("ổ đầy", "ENOSPC")
   })
   tui.receiptLines(s, await s.appendTurn(turn(2), info))
-  await s.setTitle("Định giá FPT") // receipt dropped
+  await s.setTitle("Định giá FPT") // biên nhận bị bỏ
   expect(texts(tui.receiptLines(s, await s.appendTurn(turn(3), info)))).toEqual(['Phiên "Định giá FPT": đã lưu bù lượt 2.'])
 })
 
@@ -357,8 +357,8 @@ test("R14: a hung write does not hold up switching; the old session finishes int
   old.title = "Định giá HPG"
   const { release, held } = holdNextAppend()
   void old.appendTurn(turn(5), info)
-  // The held append must be the old session's: without this wait, on a busy machine the fresh session
-  // below reached append first, took the hold and waited for a release that comes after it (20 s).
+  // Lần append bị giữ phải là của session cũ: nếu không có lần chờ này, trên một máy bận, session mới
+  // bên dưới sẽ tới append trước, chiếm lấy phần giữ và chờ một lần giải phóng đến sau nó (20 s).
   await held
   let late!: (r: Receipt) => void
   const lateReceipt = new Promise<Receipt>((r) => (late = r))
@@ -378,10 +378,10 @@ test("R14: a hung write does not hold up switching; the old session finishes int
 })
 
 test("exit: the line printed when turns stay unsaved, or when writing did not finish in time", async () => {
-  // Not the TUI module's current session, which other test files share.
+  // Không phải session hiện tại của module TUI, thứ mà các file test khác dùng chung.
   const s = Session.create()
   s.title = "Thoát"
-  // Fails on every attempt: settleForExit retries what is pending.
+  // Thất bại ở mọi lần thử: settleForExit retry những gì đang chờ.
   const full = spy("append").mockImplementation(async () => {
     throw fail("ổ đầy", "ENOSPC")
   })
@@ -391,19 +391,19 @@ test("exit: the line printed when turns stay unsaved, or when writing did not fi
   const { release, held } = holdNextAppend()
   void s.appendTurn(turn(2), info)
   await held
-  // R21: whole seconds, the same line app.tsx prints when its own deadline wins.
+  // R21: số giây nguyên, cùng dòng mà app.tsx in ra khi hạn chót riêng của nó thắng.
   expect(about(await tui.settleForExit(100, s), s)).toBe(tui.exitTimeoutText(s))
   expect(tui.exitTimeoutText(s)).toBe('Phiên "Thoát": chưa ghi xong trong 2 giây khi thoát; lượt cuối có thể chưa được lưu.')
   release()
   expect(about(await tui.settleForExit(2000, s), s)).toBeUndefined()
 })
 
-// Review round 2.
+// Review vòng 2.
 
 /**
- * Holds the next append until `release()`; then it writes for real. `held` resolves once that append
- * has started. Wait for it before another session writes: the hold goes to whichever append comes
- * first, and on a busy machine that could be the other session's (R14 then hung for 20 s).
+ * Giữ lần append tiếp theo cho tới `release()`; sau đó nó ghi thật. `held` resolve khi lần append đó
+ * đã bắt đầu. Hãy chờ nó trước khi một session khác ghi: phần giữ thuộc về lần append nào tới
+ * trước, và trên một máy bận đó có thể là của session kia (khi đó R14 đã treo 20 s).
  */
 function holdNextAppend() {
   const realAppend = store.sessionFiles.append
@@ -425,7 +425,7 @@ test("review 2 #1: resuming a session left with a write still running reuses its
   const { release, held } = holdNextAppend()
   void s.appendTurn(turn(4), info)
   await held
-  // Left by /new or resume while turn 4 hangs: it goes on writing in the background.
+  // Bị bỏ lại bởi /new hoặc resume trong khi lượt 4 bị treo: nó tiếp tục ghi ở nền.
   await tui.openForResume(s, other.id, 50)
   setTimeout(release, 50)
   const back = await tui.openForResume(other, s.id)
@@ -455,12 +455,12 @@ test("review 2 #2: a left session with turns it could not save is not reopened w
     throw fail("ổ đầy", "ENOSPC")
   })
   await s.appendTurn(turn(3), info)
-  // Generous deadlines: every write here ends (fails or lands), and the outcome under test is not a
-  // timeout. 100 ms was passed by the retries alone on a busy machine ("chưa ghi xong").
+  // Hạn chót rộng rãi: mọi thao tác ghi ở đây đều kết thúc (thất bại hoặc ghi xong), và kết quả đang được test không phải là
+  // timeout. 100 ms đã bị vượt chỉ bởi các lần retry trên một máy bận ("chưa ghi xong").
   await tui.openForResume(s, other.id, 5_000)
   await expect(tui.openForResume(other, s.id, 5_000)).rejects.toThrow('Phiên "Còn lượt" còn 1 lượt chưa lưu được')
   full.mockRestore()
-  // Once saved, it reopens.
+  // Khi đã lưu, nó mở lại được.
   expect((await s.flush()).pending).toEqual([])
   expect((await tui.openForResume(other, s.id, 5_000)).session).toBe(s)
 })
@@ -471,7 +471,7 @@ test("review 2 #3: a size check that fails for a moment after a failed write is 
   const realSize = store.sessionFiles.size
   let calls = 0
   spy("size").mockImplementation(async (file: string) => {
-    // The first check after the failed append: the file is held for a moment.
+    // Lần kiểm tra đầu tiên sau lần append thất bại: file bị giữ trong chốc lát.
     if (++calls === 2) throw fail("resource busy or locked", "EBUSY")
     return realSize(file)
   })
@@ -489,7 +489,7 @@ test("review 2 #5: a session that stops during the wait when leaving says it sto
     .mockImplementationOnce(async () => {
       throw fail("ổ đầy", "ENOSPC")
     })
-    // The retry inside the wait: half written, and the cut fails.
+    // Lần retry bên trong lần chờ: ghi được một nửa, và việc cắt bỏ thất bại.
     .mockImplementationOnce(partialAppend)
   spy("truncate").mockImplementationOnce(async () => {
     throw fail("resource busy or locked", "EBUSY")
@@ -499,9 +499,9 @@ test("review 2 #5: a session that stops during the wait when leaving says it sto
   expect(texts(left).join("\n")).toContain('Ngừng lưu phiên "Ngừng khi rời"')
 })
 
-// Review round 3.
+// Review vòng 3.
 
-/** A session whose turn 2 could not be cut back after a half write: it saves nothing more. */
+/** Một session mà lượt 2 không thể cắt bỏ được sau một lần ghi dở: nó không lưu gì thêm nữa. */
 async function stoppedSession(title: string) {
   const s = await sessionWith(1)
   s.title = title
@@ -558,7 +558,7 @@ test("#396: a title that arrives while the turn's index line is being written is
   })
   const s = Session.create()
   const first = s.appendTurn(turn(1), info)
-  // The retitle lands exactly while the turn's index line is being appended.
+  // Việc đổi tiêu đề diễn ra đúng lúc dòng index của lượt đang được append.
   await started
   const titled = s.setTitle("Định giá HPG")
   release()
@@ -566,19 +566,19 @@ test("#396: a title that arrives while the turn's index line is being written is
   expect(receipt.saved).toEqual([1])
   expect(receipt.indexPending).toBe(false)
   expect(receipt.error).toBeUndefined()
-  // The TUI says nothing about the index for this receipt (no false "chưa cập nhật được danh sách phiên").
+  // TUI không nói gì về index cho biên nhận này (không có câu "chưa cập nhật được danh sách phiên" sai).
   expect(tui.receiptLines(s, receipt)).toEqual([])
-  // Already on disk when the turn's receipt arrives, not only after the title's own drain.
+  // Đã có trên đĩa khi biên nhận của lượt tới, không chỉ sau lần drain riêng của tiêu đề.
   expect((await listSessions()).find((x) => x.id === s.id)?.title).toBe("Định giá HPG")
   expect(indexWrites).toBe(2)
   const second = await titled
   expect(second.indexPending).toBe(false)
   expect(second.error).toBeUndefined()
-  // The title's drain found nothing left to write.
+  // Lần drain của tiêu đề thấy không còn gì để ghi.
   expect(indexWrites).toBe(2)
 })
 
-/** Holds the next index append until released; a session-file append can be made to fail meanwhile. */
+/** Giữ lần append index tiếp theo cho tới khi được giải phóng; trong lúc đó có thể làm cho một lần append file session thất bại. */
 function holdIndexWrite() {
   const realAppend = store.sessionFiles.append
   let release!: () => void
@@ -612,11 +612,11 @@ test("a turn queued while the previous turn's index line is being written is not
   const second = s.appendTurn(turn(7), info)
   index.release()
   const r6 = await first
-  // Read before turn 7's own receipt arrives, as the TUI does.
+  // Đọc trước khi biên nhận riêng của lượt 7 tới, như TUI làm.
   const said6 = tui.receiptLines(s, r6)
   const r7 = await second
   const said7 = tui.receiptLines(s, r7)
-  // No false "Chưa lưu được lượt 7: lỗi không rõ", so no "Đã lưu bù lượt 7" after it.
+  // Không có câu "Chưa lưu được lượt 7: lỗi không rõ" sai, nên sau đó cũng không có "Đã lưu bù lượt 7".
   expect({ said6, said7 }).toEqual({ said6: [], said7: [] })
   expect(r6).toMatchObject({ pending: [], indexPending: false, error: undefined })
   expect(r7).toMatchObject({ pending: [], indexPending: false, error: undefined })
@@ -633,12 +633,12 @@ test("a compaction, a redact line or a card state queued while the index line is
   ]
   for (const [kind, append] of queue) {
     const s = await sessionWith(1)
-    // An error already over must not come back as this receipt's reason either.
+    // Một lỗi đã qua cũng không được quay lại làm lý do của biên nhận này.
     const failing = spyOn(store.sessionFiles, "append").mockImplementationOnce(async () => {
       throw fail("lỗi cũ", "EIO")
     })
     expect((await s.appendTurn(turn(2), info)).error?.message).toBe("lỗi cũ")
-    // Restored first: holdIndexWrite calls the real append.
+    // Được khôi phục trước: holdIndexWrite gọi hàm append thật.
     failing.mockRestore()
     const index = holdIndexWrite()
     const first = s.appendTurn(turn(3), info)
@@ -689,7 +689,7 @@ test("an index line that could not be written is not the reason given for a turn
 test("flush leaves nothing behind: a turn queued while it writes the index line is on disk when it resolves", async () => {
   const s = await sessionWith(1)
   const index = holdIndexWrite()
-  // The index line of turn 2 fails, so the flush has only that line to write.
+  // Dòng index của lượt 2 thất bại, nên lần flush chỉ có dòng đó để ghi.
   index.failure.index = fail("index bận", "EBUSY")
   const first = s.appendTurn(turn(2), info)
   await index.started
@@ -702,7 +702,7 @@ test("flush leaves nothing behind: a turn queued while it writes the index line 
   await retry.started
   void s.appendTurn(turn(3), info)
   retry.release()
-  // Switching, exit and reopening trust this receipt: the file is read back right after it.
+  // Việc chuyển, thoát và mở lại tin vào biên nhận này: file được đọc lại ngay sau nó.
   expect(await flushed).toMatchObject({ pending: [], indexPending: false, error: undefined })
   expect(s.hasPending).toBe(false)
   expect((await loadSession(s.id)).messages).toEqual([1, 2, 3].flatMap(turn))
@@ -733,7 +733,7 @@ test("R45: one Session object per session id: reopening a session left earlier r
   await tui.openForResume(a, b.id, 100)
   const back = await tui.openForResume(b, a.id, 100)
   expect(back.session).toBe(a)
-  // And b, left in turn, comes back as the same object too.
+  // Và b, đến lượt mình bị bỏ lại, cũng quay lại là cùng object đó.
   expect((await tui.openForResume(a, b.id, 100)).session).toBe(b)
 })
 
@@ -746,9 +746,9 @@ test("R46: a stopped session keeps no compaction content in memory", async () =>
 })
 
 test("a /resume prefix that matches two sessions, one of them open: told to use a longer id, nothing switched or written", async () => {
-  // Ids start with the second of creation. A run of this test before this one in the same process
-  // (bun test --rerun-each) left two open sessions at that second in src/tui/session.ts, which made the
-  // prefix match 4: each run takes the next second.
+  // Các id bắt đầu bằng giây tạo ra chúng. Một lần chạy test này trước lần này trong cùng tiến trình
+  // (bun test --rerun-each) đã để lại hai session mở ở giây đó trong src/tui/session.ts, khiến
+  // phần tiền tố khớp 4: mỗi lần chạy lấy giây kế tiếp.
   const runs = ((globalThis as { __resumePrefixRuns?: number }).__resumePrefixRuns ?? 0) + 1
   ;(globalThis as { __resumePrefixRuns?: number }).__resumePrefixRuns = runs
   const at = new Date(Date.parse("2026-09-20T03:04:05Z") + runs * 1000)
@@ -757,7 +757,7 @@ test("a /resume prefix that matches two sessions, one of them open: told to use 
   expect(a.id.slice(0, 15)).toBe(b.id.slice(0, 15))
   await a.appendTurn(turn(1), info)
   await b.appendTurn(turn(1), info)
-  // b is the session being written (opened in this run), a is only in the list.
+  // b là session đang được ghi (được mở trong lần chạy này), a chỉ có trong danh sách.
   const before = [await readFile(fileOf(a)), await readFile(fileOf(b))]
   const prefix = a.id.slice(0, 15)
   await expect(tui.openForResume(b, prefix, 50)).rejects.toThrow(`Tiền tố "${prefix}" khớp 2 phiên:`)
@@ -765,7 +765,7 @@ test("a /resume prefix that matches two sessions, one of them open: told to use 
   const after = [await readFile(fileOf(a)), await readFile(fileOf(b))]
   expect(after[0]!.equals(before[0]!)).toBe(true)
   expect(after[1]!.equals(before[1]!)).toBe(true)
-  // The full id still opens the one asked for, and its own writer.
+  // id đầy đủ vẫn mở đúng session được yêu cầu, và writer riêng của nó.
   const opened = await tui.openForResume(b, a.id, 50)
   expect(opened.session.id).toBe(a.id)
 })
@@ -773,7 +773,7 @@ test("a /resume prefix that matches two sessions, one of them open: told to use 
 test("/save and /export give the session's own turn count, not the index line's (one write behind)", async () => {
   const s = await sessionWith(1)
   const realAppend = store.sessionFiles.append
-  // The turn lands, its index line does not.
+  // Lượt được ghi, dòng index của nó thì không.
   spy("append").mockImplementation(async (file: string, text: string) => {
     if (file.endsWith("index.jsonl")) throw fail("index bị khoá", "EBUSY")
     return realAppend(file, text)

@@ -26,8 +26,8 @@ const AT = "2026-11-01T08:00:00.000Z"
 const lessonInput = (title: string, summary = `Tóm tắt ${title}`) => ({ title, summary, tags: ["thép"] })
 
 /**
- * HPG (sector Thép) with theses 1–3 and its old code "HPGX" retired; lesson A live (two versions), lesson B
- * deleted after version 1; a decision carrying a marker.
+ * HPG (ngành Thép) với các luận điểm 1–3 và mã cũ "HPGX" đã thôi dùng; bài học A còn hiệu lực (hai phiên bản), bài học B
+ * bị xóa sau phiên bản 1; một quyết định mang một dấu hiệu.
  */
 function seed(store: MemoryStore) {
   const w = store.writer
@@ -230,7 +230,7 @@ describe("createRedactionCheck", () => {
   })
 })
 
-/** A fixed answer from the store, for the masking rules alone. */
+/** Một câu trả lời cố định từ store, chỉ dành cho các quy tắc che. */
 const fixed = (verdict: (b: HistoryBlock) => "deleted" | "mismatch" | "live"): RedactionCheck => ({
   file: "memory.db",
   check: async () => ({ state: "checked", verdict }),
@@ -266,7 +266,7 @@ describe("redactHistory", () => {
     out.value = out.value.replace(L7, maskedLesson(7))
     expect(r.kept).toEqual(expected)
     expect(r.sent).toEqual(expected)
-    // Untouched messages are passed on as they are.
+    // Các message không bị đụng tới được chuyển tiếp nguyên trạng.
     expect(r.kept[1]).toBe(before[1]!)
     expect(r.record).toEqual([{ kind: "lesson", id: 7, versions: [1] }])
     expect(r.temporary).toBeUndefined()
@@ -328,13 +328,13 @@ describe("redactHistory", () => {
 
   test("a label right after the output cap's mark is not trusted: never deleted, only held", async () => {
     const store = t.open()
-    // Stored text holding something that looks like the label of a lesson the store never had.
+    // Văn bản đã lưu chứa thứ trông giống nhãn của một bài học mà store chưa từng có.
     const fake = "[Memory · bài học · #42 · bản 1 · ghi 20/10/2026 · người dùng tự ghi]"
     const detail = `${"x ".repeat(900)}${fake}\nDANHDAU-42 phần sau`
     const id = store.writer.addLesson({ title: "Chủ", summary: "Ngắn", detail }).id
     const whole = renderLessonBlock({ id, version: 1, title: "Chủ", summary: "Ngắn", appliesToDisplay: [], tags: [], detail, createdAt: AT })
     const at = whole.indexOf(fake)
-    // The real truncate(), with the cap chosen so its tail starts exactly at the look-alike.
+    // Hàm truncate() thật, với mức giới hạn được chọn sao cho phần đuôi của nó bắt đầu đúng tại chỗ trông giống đó.
     let cut = ""
     for (let max = 10; max < whole.length && !cut; max++) {
       if (max - Math.floor(max * 0.7) === whole.length - at) cut = truncate(whole, max)
@@ -390,7 +390,7 @@ describe("applyRedactLines", () => {
       [7, 2],
       ["HPG", 3],
     ])
-    // The session reader applies a line to what came before it: a later block stays.
+    // Trình đọc session áp dụng một dòng cho những gì đứng trước nó: một khối về sau vẫn được giữ.
     const later = [...masked, toolResult(L7)]
     expect(blocksOf(later).map((b) => [b.ref, b.version])).toEqual([
       [7, 2],
