@@ -246,6 +246,8 @@ export interface RunOptions {
   agentPrompt?: string
   /** Reasoning effort; undefined = the provider's default. Stepped down to what the model takes. */
   effort?: Effort
+  /** Someone reads the reasoning (the chat): ask Claude for its summary, which it leaves out by default. */
+  showThoughts?: boolean
   /**
    * A tool that ends the turn (a subagent's structured result): calling it stops the loop,
    * and the last allowed step must call it (with `finalPrompt`) instead of answering in prose.
@@ -845,6 +847,8 @@ interface Prepared {
   conversation?: string
   supportsTools: boolean
   effort?: Effort
+  /** RunOptions.showThoughts. */
+  showThoughts?: boolean
 }
 
 type TargetLike = {
@@ -1132,6 +1136,7 @@ async function prepare(opts: TurnInput, bound: Bound, extras: TurnExtras): Promi
     tools: toolNames.length > 0 ? built!.tools : undefined,
     assembled,
     effort: opts.effort,
+    showThoughts: opts.showThoughts,
     conversation: opts.conversationId,
   }
 }
@@ -1238,7 +1243,11 @@ function requestFor(p: Prepared, messages: ModelMessage[], retry: RetryOptions =
     model: languageModel(p.target.provider, p.target.model, p.target.apiKey, { routing: p.target.routing, conversation: p.conversation }),
     middleware: anthropic ? [retryMiddleware(retry), anthropicCacheMiddleware()] : retryMiddleware(retry),
   })
-  const providerOptions = mergeProviderOptions(thoughtOptions(p.target), effortOptions(p.target, p.effort))
+  const providerOptions = mergeProviderOptions(
+    thoughtOptions(p.target),
+    p.showThoughts ? claudeSummaryOptions(p.target, p.effort) : undefined,
+    effortOptions(p.target, p.effort),
+  )
   return { system, request, model, active: p.built && p.plan ? sendOrder(p.built, p.plan, request) : undefined, providerOptions }
 }
 
@@ -1253,6 +1262,24 @@ export function thoughtOptions(target: TargetLike & { provider: { models: Record
   const npm = info?.provider?.npm ?? target.provider.npm
   if (npm !== "@ai-sdk/google" || !info?.reasoning) return undefined
   return { google: { thinkingConfig: { includeThoughts: true } } }
+}
+
+/** Claude models that think unless told not to: naming adaptive thinking changes nothing for them. */
+const THINKS_BY_DEFAULT = /claude-(fable|mythos|opus|sonnet|haiku)-5(?!\d)/
+
+/**
+ * Claude 5 returns its thinking blocks empty unless asked for the summary (`display`). The request must then
+ * name the thinking type too, and adaptive is what these models already do; `display` changes neither the
+ * cost nor the prompt cache (platform.claude.com, thinking configuration). Not for Claude 4.x, where naming
+ * adaptive would turn thinking on; not with effort off, which cannot be sent with `display`; and only to
+ * Anthropic itself and OpenRouter, since another gateway may reject the field.
+ */
+export function claudeSummaryOptions(target: TargetLike & Parameters<typeof effortOptions>[0], effort: Effort | undefined) {
+  const { npm, baseURL } = sdkOf(target.provider, target.model)
+  if (npm !== "@ai-sdk/anthropic" || effort === "off") return undefined
+  if (baseURL && !isOpenRouterHost(baseURL) && !/^https:\/\/api\.anthropic\.com(\/|$)/.test(baseURL)) return undefined
+  if (!THINKS_BY_DEFAULT.test(target.model.replaceAll(".", "-"))) return undefined
+  return { anthropic: { thinking: { type: "adaptive", display: "summarized" } } }
 }
 
 /** Whether the request's tool set has `name` (a final tool the caller registered). */
