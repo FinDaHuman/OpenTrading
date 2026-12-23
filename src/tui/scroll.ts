@@ -47,6 +47,8 @@ let transcript: TranscriptScroll | undefined
 /** The transcript registers its scrollbox here so the app's keys can move it. */
 export function attachTranscript(box: TranscriptScroll | undefined) {
   transcript = box
+  release = undefined
+  settling = false
 }
 
 export type ScrollMove = "page-up" | "page-down" | "top" | "bottom"
@@ -66,9 +68,12 @@ export function scrollTranscript(move: ScrollMove): boolean {
 
 /** Lets go of the row `keepPlace` holds. */
 let release: (() => void) | undefined
+/** Rows changed and no frame has laid them out yet: where the box stands says nothing. */
+let settling = false
 
 /** The transcript stands at its end: nothing is held there, so it follows new text again. */
 export function followEnd() {
+  if (settling) return
   release?.()
   release = undefined
 }
@@ -98,8 +103,10 @@ export function keepPlace(change: () => void, node?: Renderable | null) {
   const at = headY(row) - box.viewport.y
   const above = box.viewport.y - row.y
   release = box.anchor(row)
+  settling = true
   change()
   box.afterLayout(() => {
+    settling = false
     if (row.isDestroyed) return
     let to: Renderable | undefined
     if (!isDrawn(row)) {

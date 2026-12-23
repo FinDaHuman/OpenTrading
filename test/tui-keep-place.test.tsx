@@ -5,7 +5,7 @@ import { tuiApp, type TuiSetup } from "./helpers/tui-app"
 // ctrl+o and clicks open rows without moving what the user looks at.
 const app = await tuiApp({ connected: true })
 const { state, setState, show } = app
-const { scrollTranscript } = await import("../src/tui/scroll")
+const { followEnd, keepPlace, scrollTranscript } = await import("../src/tui/scroll")
 let setup: TuiSetup
 beforeAll(async () => {
   setup = app.setup
@@ -88,6 +88,15 @@ test("at the bottom: the view holds instead of following the end; ctrl+end follo
   expect(await settled()).toContain("MỚI-1")
   setState("lines", (l) => [...l, ...ids("sau", 30).map(info)])
   expect(await settled()).toContain("sau30")
+})
+
+test("a look at the end between the key and the next frame does not let go", async () => {
+  const mark = top(await put(ids("t", 20).map((id) => tool(id))))
+  keepPlace(() => setState("expandTools", true))
+  followEnd()
+  const open = await settled()
+  expect(top(open).y).toBe(mark.y)
+  expect(open).not.toContain("t20-dòng-40")
 })
 
 test("nothing to open: at the bottom the chat still follows the answer", async () => {
