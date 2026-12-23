@@ -80,6 +80,8 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
 - `/config` → **Hiện tool calls** (`ui.toolCalls`): `full` (mặc định, mỗi tool một dòng kèm kết quả) hoặc `grouped`: các tool liền nhau thành một dòng `● Đã gọi 5 tool · 3 lần suy luận · 3.2s · ctrl+o xem`. Thời gian là tổng của các tool.
 - Vẫn hiện riêng: tool lỗi, bị chặn hoặc nguồn dữ liệu lỗi, tool đang chờ bạn duyệt hoặc trả lời, câu trả lời của bạn, biểu đồ, subagent, card ultradesk.
 - **ctrl+o** hiện lại từng tool như ở `full`.
+- **Bấm chuột** vào một tool chỉ mở tool đó, bấm lần nữa thì thu lại; bấm vào dòng gộp thì chỉ mở nhóm đó, bấm vào một nhóm subagent thì chỉ mở cây của nhóm đó. Kéo chuột vẫn là bôi chọn chữ. Khi ctrl+o đang mở tất cả thì bấm chuột không đổi gì.
+- Mở hay thu, chỗ đang nhìn giữ nguyên: ctrl+o giữ dòng trên cùng của màn hình, bấm chuột giữ dòng vừa bấm. Đang ở cuối cũng vậy; bấm **ctrl+end** hoặc gửi câu hỏi mới để theo tiếp câu trả lời. Thu lại khi đang ở giữa một kết quả dài thì dòng tên của tool đó lên đầu màn hình.
 
 ## Panel subagent
 

@@ -1,4 +1,4 @@
-import { MacOSScrollAccel, type ScrollAcceleration, type ScrollBoxRenderable } from "@opentui/core"
+import { MacOSScrollAccel, type Renderable, type ScrollAcceleration, type ScrollBoxRenderable } from "@opentui/core"
 
 /**
  * Transcript scrolling. OpenTUI's default is one row per wheel notch; opencode defaults to 3
@@ -39,10 +39,13 @@ export function describeScroll(s: ScrollSetting) {
   return s.accelerate ? "Tăng tốc khi lăn nhanh (1–6 dòng/nấc)" : `${s.speed} dòng mỗi nấc lăn`
 }
 
-let transcript: ScrollBoxRenderable | undefined
+/** `onKept`: rows opened or closed in place, so a height that grew is no new content. */
+type TranscriptScroll = ScrollBoxRenderable & { onKept?: () => void }
+
+let transcript: TranscriptScroll | undefined
 
 /** The transcript registers its scrollbox here so the app's keys can move it. */
-export function attachTranscript(box: ScrollBoxRenderable | undefined) {
+export function attachTranscript(box: TranscriptScroll | undefined) {
   transcript = box
 }
 
@@ -59,4 +62,57 @@ export function scrollTranscript(move: ScrollMove): boolean {
   // At the bottom the box sticks to it again: new text keeps it there.
   else box.scrollTo(box.scrollHeight)
   return true
+}
+
+/** Lets go of the row `keepPlace` holds. */
+let release: (() => void) | undefined
+
+/** The transcript stands at its end: nothing is held there, so it follows new text again. */
+export function followEnd() {
+  release?.()
+  release = undefined
+}
+
+/** Screen row of a transcript row's first line of text, below its blank margin. */
+const headY = (row: Renderable) => (row.getChildren()[0] ?? row).y
+/** A hidden line's row is empty. Its height does not say so: OpenTUI reports 1 for it. */
+const isDrawn = (row: Renderable) => row.getChildrenCount() > 0
+
+/**
+ * Runs `change`, which opens or closes rows of the chat, and keeps what the user looks at where it
+ * is: `node`'s row, else the row at the top of the view. It holds at the bottom too, where the box
+ * would otherwise follow the end; ctrl+end follows it again.
+ *
+ * Two cases have no line left to hold. A long result closed while its middle was in view puts its
+ * header at the top. A row folded into a group (or hidden) gives its place to the row above it.
+ */
+export function keepPlace(change: () => void, node?: Renderable | null) {
+  const box = transcript
+  if (!box || box.isDestroyed) return change()
+  const rows = box.content.getChildren()
+  let mark: Renderable | null | undefined = node
+  while (mark && !rows.includes(mark)) mark = mark.parent
+  mark ??= rows.find((row) => isDrawn(row) && row.y + row.height > box.viewport.y)
+  if (!mark) return change()
+  const row = mark
+  const at = headY(row) - box.viewport.y
+  const above = box.viewport.y - row.y
+  release = box.anchor(row)
+  change()
+  box.afterLayout(() => {
+    if (row.isDestroyed) return
+    let to: Renderable | undefined
+    if (!isDrawn(row)) {
+      const now = box.content.getChildren()
+      const index = now.indexOf(row)
+      to = now.slice(0, index).findLast(isDrawn) ?? now.slice(index).find(isDrawn)
+    } else if (above >= row.height) to = row
+    if (to) {
+      release?.()
+      box.scrollBy(headY(to) - box.viewport.y - Math.max(0, at))
+      release = box.anchor(to)
+    }
+    // Held on after this frame, as markdown above may still grow; `followEnd` lets go.
+    box.onKept?.()
+  })
 }

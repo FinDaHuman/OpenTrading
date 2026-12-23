@@ -14,6 +14,7 @@ adopt Semantic Versioning when it exposes a stable public API.
 - `/config` → "Hiện tool calls" (`ui.toolCalls: "grouped"`) folds consecutive tool calls into one line
   (`● Đã gọi 5 tool · 3.2s`), with the folded reasoning between them counted in it. Failures, calls waiting for you,
   charts, subagents and ultradesk cards keep their own rows; ctrl+o shows every call. Off by default.
+- A click on a tool call, a group of calls or a block of subagents opens only that one; a second click closes it.
 - Claude 5 (Anthropic directly or through OpenRouter) is asked for the summary of its reasoning, which it otherwise
   leaves empty, unless `ui.thinking` is `hidden`. Subagents, `ot -p` and evals send the same requests as before.
 
@@ -28,6 +29,11 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ### Fixed
 
+- ctrl+o no longer moves the chat: the line at the top of the screen keeps its row while everything opens or closes,
+  at the bottom too (ctrl+end, or sending a message, follows the answer again). Closing from the middle of a long result puts that tool's
+  line at the top. Changing how reasoning or tool calls show in `/config` keeps the place as well.
+- A click on a reasoning line opens it even while text is selected elsewhere, and opening rows no longer shows
+  "có nội dung mới".
 - A PowerShell calculation whose label holds `$(…)` with arithmetic in it runs at once (`"P/E = $($pe*100) %"`,
   `"r = $([math]::Round($r, 2))"`): it was the label models wrote most often that did not run (3 of 6 refused shell
   commands on 18/12 with DeepSeek, Haiku and GPT-6 Luna). Inside `$(…)` only one expression over numbers, variables
