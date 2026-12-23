@@ -2,6 +2,7 @@ import { createMemo, For, Show } from "solid-js"
 import { fmtSeconds, fmtTokens, parseTrailer, stripTrailer } from "../core/subagents/result"
 import type { AgentStatus, ChildToolView } from "../core/subagents/types"
 import { SPAWN_SUBAGENT } from "../core/tools/subagent/spawn"
+import { clickable, rowOpened, toggleRow } from "./row-open"
 import { state, type Line } from "./state"
 import { color } from "./theme"
 import { truncate } from "./ui/text"
@@ -208,8 +209,12 @@ export function SubagentRow(props: { line: ToolLine; index: number; width: numbe
   const infos = createMemo(() => (first() ? group().map(infoFor) : []))
   const running = () => (single() ? active(info().status) : infos().some((i) => active(i.status)))
   const frame = useSpinner(running)
-  /** ctrl+o: the full tree. Otherwise one line: the live view is the panel under the prompt. */
-  const expanded = () => state.expandTools
+  /** ctrl+o, or a click on the group: the full tree. Otherwise one line: the live view is the panel under the prompt. */
+  const expanded = () => state.expandTools || rowOpened(group()[0])
+  const click = clickable((node) => {
+    const head = group()[0]
+    if (head && !state.expandTools) toggleRow(head, node)
+  })
 
   const headerGlyph = () => (running() ? frame() : "●")
   const headerColor = () => {
@@ -239,7 +244,7 @@ export function SubagentRow(props: { line: ToolLine; index: number; width: numbe
   const failure = () => (info().status === "failed" ? `${single() ? "" : `${info().type} (${info().description}): `}Lỗi: ${info().error ?? "không rõ"}` : undefined)
 
   return (
-    <box flexDirection="column" marginTop={first() ? 1 : 0} flexShrink={0}>
+    <box flexDirection="column" marginTop={first() ? 1 : 0} flexShrink={0} {...click}>
       <Show when={first()}>
         <box flexDirection="row" height={1}>
           <text fg={headerColor()} width={2} flexShrink={0} selectable={false}>

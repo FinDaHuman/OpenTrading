@@ -115,7 +115,7 @@ import { cleanSelection, writeClipboard } from "./clipboard"
 import { ArgumentHint, commandItem, Suggestions } from "./suggestions"
 import { Transcript } from "./transcript"
 import { setLinkRoots } from "./file-links"
-import { scrollSetting, scrollTranscript } from "./scroll"
+import { keepPlace, scrollSetting, scrollTranscript } from "./scroll"
 import { TodoPanel } from "./todo-panel"
 import { PromptInput, undoKeyKind } from "./prompt/input"
 import { addHistory, HistoryCursor, loadHistory, pastesFor, searchHistory } from "./prompt/history"
@@ -1798,6 +1798,8 @@ export function App(props: {
       // Typed while an answer is streaming: sent when it ends (Claude Code), ↑ to edit it.
       const desk = state.deskKeywordOn && hasDeskKeyword(shown) ? ("keyword" as const) : undefined
       if (state.streaming) return void setState("queue", (q) => [...q, { text, display: shown, images, saved, desk }])
+      // What was just sent, and its answer, come into view even if ctrl+o left the chat further up.
+      scrollTranscript("bottom")
       void send(props.runtime, { text, display: shown, images, desk, saved })
       return
     }
@@ -2024,7 +2026,7 @@ export function App(props: {
     idleTimer.poke()
     if (search() && !owner() && !state.dialog) return searchKey(evt)
     if (evt.ctrl && (evt.name === "c" || evt.name === "d")) return onQuitKey(evt.name)
-    if (evt.ctrl && evt.name === "o") return void setState("expandTools", (v) => !v)
+    if (evt.ctrl && evt.name === "o") return keepPlace(() => setState("expandTools", (v) => !v))
     // ctrl+t: the next effort level the model takes (Claude Code's ← → in /model, one key here).
     if (evt.ctrl && evt.name === "t" && !owner() && !state.dialog) {
       evt.preventDefault()

@@ -1,7 +1,8 @@
 import { ScrollBoxRenderable } from "@opentui/core"
 import { extend, useRenderer, useTerminalDimensions } from "@opentui/solid"
 import { createMemo, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
-import { attachTranscript, scrollAcceleration, scrollTranscript } from "./scroll"
+import { attachTranscript, followEnd, scrollAcceleration, scrollTranscript } from "./scroll"
+import { clickable, groupOpened, rowOpened, toggleGroup, toggleRow } from "./row-open"
 import { state, type Line } from "./state"
 import { color, markdownStyle, mutedMarkdownStyle } from "./theme"
 import { layout, thoughtText, type ReasoningLine, type Slot, type ToolGroup } from "./transcript-view"
@@ -26,6 +27,7 @@ import { linkMarkdown, linkSegments, useLinks } from "./file-links"
  *   ✻ the model's reasoning, folded to one line (config `ui.thinking`)
  *   ● an answer, or a tool call whose dot shows its state
  *     ⎿  the tool's result, a few lines, "… +N dòng (ctrl+o để mở rộng)"
+ * ctrl+o opens every row; a click on a tool call, a group or a reasoning line opens only that one.
  */
 
 type ToolLine = Extract<Line, { kind: "tool" }>
@@ -40,7 +42,7 @@ function duration(ms?: number) {
   return ms < 1000 ? ` · ${ms}ms` : ` · ${(ms / 1000).toFixed(1)}s`
 }
 
-/** First lines of a tool's output, or all of it when ctrl+o is on. */
+/** First lines of a tool's output, or all of it when it is open. */
 function preview(output: string, expanded: boolean, max: number) {
   const lines = output.replace(/\r\n/g, "\n").trimEnd().split("\n")
   // Claude Code: if exactly one line would be hidden, show it instead of "+1 line".
@@ -51,22 +53,22 @@ function preview(output: string, expanded: boolean, max: number) {
 const sourceFailed = (line: ToolLine) => line.status === "ok" && (line.output ?? "").startsWith(SOURCE_FAILED_PREFIX)
 
 /** What a tool row says under its header, besides raw output. */
-function summary(line: ToolLine): { tone: "ok" | "denied" | "answers" | "warning"; lines: string[]; wrap?: boolean } | undefined {
+function summary(line: ToolLine, expanded: boolean): { tone: "ok" | "denied" | "answers" | "warning"; lines: string[]; wrap?: boolean } | undefined {
   const out = line.output ?? ""
   // The source failed though the call worked: the notice, not the envelope (ctrl+o shows it).
-  if (sourceFailed(line) && !state.expandTools) return { tone: "warning", lines: [out.split("\n", 1)[0]!], wrap: true }
+  if (sourceFailed(line) && !expanded) return { tone: "warning", lines: [out.split("\n", 1)[0]!], wrap: true }
   // The pinned panel shows the list; the transcript keeps one line (ctrl+o for the list).
-  if (line.status === "ok" && (out.startsWith(TODO_PREFIX) || out.startsWith(LEGACY_TODO_PREFIX)) && !state.expandTools) return { tone: "ok", lines: [] }
+  if (line.status === "ok" && (out.startsWith(TODO_PREFIX) || out.startsWith(LEGACY_TODO_PREFIX)) && !expanded) return { tone: "ok", lines: [] }
   // A deferred tool called before loading: the call loaded it. One sentence; ctrl+o shows the
   // parameters the model got with it.
-  if (line.status === "error" && loadedPrefixOf(out) && !state.expandTools) {
+  if (line.status === "error" && loadedPrefixOf(out) && !expanded) {
     return { tone: "ok", lines: [out.split("\n")[1] ?? out], wrap: true }
   }
   // The live card under the row says the rest.
   if (line.name === DESK_RUN && line.status === "ok" && deskRunIdOf(out)) return { tone: "ok", lines: [out.split("\n")[0] ?? out] }
   // Auto mode's block: its summary line; ctrl+o shows what the model was told.
   // Both languages: sessions saved before 20/11/2026 hold the Vietnamese prefixes.
-  if (line.status === "error" && prefixOf(out, AUTO_BLOCK_PREFIXES) && !state.expandTools) {
+  if (line.status === "error" && prefixOf(out, AUTO_BLOCK_PREFIXES) && !expanded) {
     return { tone: "denied", lines: [`✘ ${out.split("\n")[0]} · /permissions để cho thử lại`], wrap: true }
   }
   const denied = line.status === "error" ? prefixOf(out, USER_DENY_PREFIXES) : undefined
@@ -83,7 +85,13 @@ function summary(line: ToolLine): { tone: "ok" | "denied" | "answers" | "warning
   return undefined
 }
 
+/** Shown whole: ctrl+o for every row, a click for this one. */
+const isOpen = (line: Line) => state.expandTools || rowOpened(line)
+/** While ctrl+o holds everything open, a click changes nothing. */
+const clickRow = (line: Line) => clickable((node) => !state.expandTools && toggleRow(line, node))
+
 function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
+  const expanded = () => isOpen(props.line)
   // Only running rows subscribe to the clock; finished ones cost nothing.
   const frame = useSpinner(() => props.line.status === "running")
 
@@ -97,9 +105,9 @@ function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
       : undefined
   const dot = () => (waiting() ? "△" : props.line.status === "running" ? frame() : "●")
   const dotColor = () => (waiting() ? color.tham : props.line.status === "running" || sourceFailed(props.line) ? color.tham : props.line.status === "ok" ? color.tang : color.giam)
-  const special = () => summary(props.line)
+  const special = () => summary(props.line, expanded())
   const out = () =>
-    preview(props.line.output ?? "", state.expandTools, props.line.status === "error" ? COLLAPSED_ERROR_LINES : COLLAPSED_LINES)
+    preview(props.line.output ?? "", expanded(), props.line.status === "error" ? COLLAPSED_ERROR_LINES : COLLAPSED_LINES)
   const textWidth = () => Math.max(10, props.width - RESULT.length)
   // A deferred tool the call just loaded is not a failure: grey, not red.
   const loaded = () => Boolean(loadedPrefixOf(props.line.output ?? ""))
@@ -109,12 +117,12 @@ function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
   const prefix = (first: boolean) => (first && !props.line.decision ? RESULT : RESULT_CONT)
 
   return (
-    <box flexDirection="column" marginTop={props.first ? 1 : 0} flexShrink={0}>
-      {/* ctrl+o shows the whole call: the label wraps under itself instead of ending in "…". */}
-      <box flexDirection="row" height={state.expandTools ? undefined : 1} flexShrink={0}>
+    <box flexDirection="column" marginTop={props.first ? 1 : 0} flexShrink={0} {...clickRow(props.line)}>
+      {/* Open, it shows the whole call: the label wraps under itself instead of ending in "…". */}
+      <box flexDirection="row" height={expanded() ? undefined : 1} flexShrink={0}>
         <Gutter glyph={dot()} fg={dotColor()} />
-        <text wrapMode={state.expandTools ? "word" : "none"} flexGrow={state.expandTools ? 1 : 0} flexShrink={state.expandTools ? 1 : 0}>
-          <Linked text={state.expandTools ? props.line.label.replace(/\s+/g, " ") : truncate(props.line.label, props.width - 14)} fg={color.tx} bold />
+        <text wrapMode={expanded() ? "word" : "none"} flexGrow={expanded() ? 1 : 0} flexShrink={expanded() ? 1 : 0}>
+          <Linked text={expanded() ? props.line.label.replace(/\s+/g, " ") : truncate(props.line.label, props.width - 14)} fg={color.tx} bold />
           <span style={{ fg: color.tx3 }}>{duration(props.line.durationMs)}</span>
         </text>
       </box>
@@ -139,11 +147,11 @@ function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
           )}
         </Match>
         <Match when={props.line.output}>
-          {/* ctrl+o shows every character: long lines wrap under the ⎿ column instead of ending in "…". */}
+          {/* Open, it shows every character: long lines wrap under the ⎿ column instead of ending in "…". */}
           <For each={out().lines}>
             {(row, i) => (
               <Show
-                when={state.expandTools}
+                when={expanded()}
                 fallback={<ResultLine prefix={prefix(i() === 0)} text={truncate(row, textWidth(), true)} fg={outColor()} />}
               >
                 <ResultLine prefix={prefix(i() === 0)} text={row.replace(/\t/g, "  ").trimEnd()} fg={outColor()} wrap />
@@ -160,17 +168,17 @@ function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
 }
 
 /** "● Đã gọi 5 tool · 3 lần suy luận · 3.2s · ctrl+o xem" (config `ui.toolCalls`: "grouped"). */
-function ToolGroupRow(props: { group: ToolGroup; first: boolean; width: number }) {
+function ToolGroupRow(props: { group: ToolGroup; line: Line; first: boolean; width: number }) {
   const running = () => props.group.running > 0
   const frame = useSpinner(running)
   const what = () => (props.group.tools === 1 ? shortToolName(props.group.name) : `${props.group.tools} tool`)
   return (
-    <box flexDirection="row" height={1} marginTop={props.first ? 1 : 0} flexShrink={0}>
+    <box flexDirection="row" height={1} marginTop={props.first ? 1 : 0} flexShrink={0} {...clickable((node) => toggleGroup(props.line, node))}>
       <Gutter glyph={running() ? frame() : "●"} fg={running() ? color.tham : color.tang} />
       <text wrapMode="none">
         <span style={{ fg: color.tx, bold: true }}>{truncate(`${running() ? "Đang gọi" : "Đã gọi"} ${what()}${running() ? "…" : ""}`, Math.max(10, props.width - 50))}</span>
         <span style={{ fg: color.tx3 }}>
-          {`${props.group.thoughts > 0 ? ` · ${props.group.thoughts} lần suy luận` : ""}${running() ? "" : duration(props.group.ms)} · ctrl+o xem`}
+          {`${props.group.thoughts > 0 ? ` · ${props.group.thoughts} lần suy luận` : ""}${running() ? "" : duration(props.group.ms)} · ${props.group.open ? "bấm để gộp lại" : "ctrl+o xem"}`}
         </span>
       </text>
     </box>
@@ -187,7 +195,7 @@ function DeskRunBlock(props: { line: ToolLine; width: number }) {
     <Show when={run()}>
       {(r) => (
         <Show
-          when={isLiveRun(r()) || state.expandTools}
+          when={isLiveRun(r()) || isOpen(props.line)}
           fallback={<ResultLine prefix={RESULT_CONT} text={truncate(`◆ ${runSummary(r())} · ctrl+o xem · /desk`, Math.max(10, props.width - RESULT.length))} fg={r().status === "done" ? color.tang : color.tham} />}
         >
           <DeskCard run={r()} width={props.width} />
@@ -268,7 +276,6 @@ function Row(props: { line: Line; slot?: Slot; index: number; width: number }) {
   return (
     <Switch>
       <Match when={!slot()}>{null}</Match>
-      <Match when={slot()?.group}>{(group) => <ToolGroupRow group={group()} first={first()} width={props.width} />}</Match>
       <Match when={props.line.kind === "user" && props.line}>
         {(line) => {
           const l = line() as Extract<Line, { kind: "user" }>
@@ -297,7 +304,10 @@ function Row(props: { line: Line; slot?: Slot; index: number; width: number }) {
       <Match when={props.line.kind === "tool" && props.line}>
         {(line) => (
           <>
-            <ToolRow line={line() as ToolLine} first={first()} width={props.width} />
+            <Show when={slot()?.group}>{(group) => <ToolGroupRow group={group()} line={props.line} first={first()} width={props.width} />}</Show>
+            <Show when={!slot()?.group || slot()?.group?.open}>
+              <ToolRow line={line() as ToolLine} first={first() && !slot()?.group} width={props.width} />
+            </Show>
             <Show when={(line() as ToolLine).name === DESK_RUN}>
               <DeskRunBlock line={line() as ToolLine} width={props.width} />
             </Show>
@@ -387,27 +397,21 @@ function AssistantRow(props: { line: Extract<Line, { kind: "assistant" }> }) {
 }
 
 /**
- * "✻ Đã suy luận 12s · ctrl+o xem". ctrl+o opens every block, a click only this one; opened while the
+ * "✻ Đã suy luận 12s · ctrl+o xem". ctrl+o opens every block, a click only this one; open while the
  * model thinks, the words stream in.
  */
 function ReasoningRow(props: { line: ReasoningLine }) {
   const renderer = useRenderer()
-  const [clicked, setClicked] = createSignal(false)
   const t = useNow(1000, () => !props.line.done)
   const text = createMemo(() => thoughtText(props.line))
-  const open = () => text() !== "" && (state.thinking === "full" || state.expandTools || clicked())
+  const open = () => text() !== "" && (state.thinking === "full" || isOpen(props.line))
   const took = () => {
     const ms = props.line.done ? props.line.ms : props.line.startedAt === undefined ? undefined : t() - props.line.startedAt
     return ms !== undefined && ms >= 1000 ? ` ${fmtElapsed(ms)}` : ""
   }
-  const toggle = () => {
-    // The mouse button also ends a text selection dragged across the row.
-    if (state.thinking === "collapsed" && !state.expandTools && !renderer.getSelection()?.getSelectedText()) setClicked((v) => !v)
-  }
   return (
     <box flexDirection="column" marginTop={1} flexShrink={0}>
-      {/* preventDefault: a click must not take the keyboard from the prompt. */}
-      <box flexDirection="row" height={1} flexShrink={0} onMouseDown={(e) => e.preventDefault()} onMouseUp={toggle}>
+      <box flexDirection="row" height={1} flexShrink={0} {...clickable((node) => state.thinking === "collapsed" && !state.expandTools && toggleRow(props.line, node))}>
         <Gutter glyph="✻" fg={color.tx3} />
         <text fg={color.tx3} wrapMode="none" selectable={false}>
           {`${props.line.done ? "Đã suy luận" : "Đang suy luận…"}${took()}${text() && !open() ? " · ctrl+o xem" : ""}`}
@@ -465,6 +469,7 @@ function CompactRow(props: { line: Extract<Line, { kind: "compact" }> }) {
 /** The chat's scrollbox; it pings after each frame so the view can check where it stands. */
 class TranscriptBox extends ScrollBoxRenderable {
   onFrame?: () => void
+  onKept?: () => void
 
   protected override onUpdate(deltaTime: number): void {
     super.onUpdate(deltaTime)
@@ -497,6 +502,7 @@ export function Transcript() {
       thinking: state.thinking,
       grouped: state.toolCalls === "grouped" && !state.expandTools,
       waiting: (callId) => state.approval?.callId === callId || state.question?.callId === callId,
+      opened: groupOpened,
     }),
   )
   let seenHeight = 0
@@ -508,6 +514,7 @@ export function Transcript() {
       pending = undefined
       if (box.isDestroyed) return
       const isAway = box.away
+      if (!isAway) followEnd()
       if (isAway !== away()) {
         seenHeight = box.scrollHeight
         setFresh(false)
@@ -524,6 +531,7 @@ export function Transcript() {
       <ot_transcript
         ref={(box: TranscriptBox) => {
           box.onFrame = () => check(box)
+          box.onKept = () => (seenHeight = box.scrollHeight)
           attachTranscript(box)
         }}
         width={width()}
@@ -535,7 +543,14 @@ export function Transcript() {
         paddingRight={2}
         paddingBottom={1}
       >
-        <For each={state.lines}>{(line, i) => <Row line={line} slot={slots()[i()]} index={i()} width={width() - 4} />}</For>
+        <For each={state.lines}>
+          {(line, i) => (
+            // One box per line, whatever it shows (nothing, for a hidden one): `keepPlace` holds on to it.
+            <box flexDirection="column" flexShrink={0}>
+              <Row line={line} slot={slots()[i()]} index={i()} width={width() - 4} />
+            </box>
+          )}
+        </For>
       </ot_transcript>
       <Show when={away()}>
         <box position="absolute" bottom={0} right={4} zIndex={2}>

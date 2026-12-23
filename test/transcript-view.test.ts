@@ -44,7 +44,7 @@ test("a running call counts in its group; durations add up; prev is the row abov
     grouped: true,
     waiting: () => false,
   })
-  expect(slots[1]).toEqual({ shown: true, prev: 0, group: { name: "price", tools: 2, running: 1, thoughts: 0, ms: 100 } })
+  expect(slots[1]).toEqual({ shown: true, prev: 0, group: { name: "price", tools: 2, running: 1, thoughts: 0, ms: 100, open: false } })
   expect(slots[5]).toMatchObject({ shown: true, prev: 1 })
 })
 

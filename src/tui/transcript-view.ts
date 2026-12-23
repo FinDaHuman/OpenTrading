@@ -55,12 +55,14 @@ export interface ToolGroup {
   /** Folded reasoning between the calls, counted instead of splitting the group. */
   thoughts: number
   ms: number
+  /** Opened by a click: its line stays as a header above the calls. */
+  open: boolean
 }
 
 /** What a line of the transcript takes on screen; `prev` is the line shown above it (-1: none). */
 export type Slot = { shown: false } | { shown: true; prev: number; group?: ToolGroup }
 
-export function layout(lines: readonly Line[], opts: { thinking: ThinkingView; grouped: boolean; waiting: (callId: string) => boolean }): Slot[] {
+export function layout(lines: readonly Line[], opts: { thinking: ThinkingView; grouped: boolean; waiting: (callId: string) => boolean; opened?: (first: Line) => boolean }): Slot[] {
   const shown = lines.map((line) => isShown(line, opts.thinking))
   const groups = new Map<number, ToolGroup>()
   let group: ToolGroup | undefined
@@ -71,10 +73,10 @@ export function layout(lines: readonly Line[], opts: { thinking: ThinkingView; g
       if (!shown[i]) return
       if (foldable(line, opts.waiting)) {
         if (group) {
-          for (const at of between) shown[at] = false
+          if (!group.open) for (const at of between) shown[at] = false
           group.thoughts += between.length
-          shown[i] = false
-        } else groups.set(i, (group = { name: line.name, tools: 0, running: 0, thoughts: 0, ms: 0 }))
+          shown[i] = group.open
+        } else groups.set(i, (group = { name: line.name, tools: 0, running: 0, thoughts: 0, ms: 0, open: opts.opened?.(line) ?? false }))
         between = []
         group.tools++
         if (line.status === "running") group.running++

@@ -17,7 +17,7 @@ import { DialogFrame } from "./frame"
 import { Picker, type PickerItem } from "./picker"
 import { MemorySettings } from "./memory-settings"
 import { modelChoices, type ModelChoice } from "./model-choices"
-import { describeScroll, nextScrollSetting, scrollSetting } from "../scroll"
+import { describeScroll, keepPlace, nextScrollSetting, scrollSetting } from "../scroll"
 import { THINKING_VIEWS, thinkingView, toolCallsView, type ThinkingView } from "../transcript-view"
 import { lastWebModelCall } from "../../core/tools/web/side-model"
 
@@ -259,13 +259,13 @@ export function ConfigDialog(props: { runtime: Runtime }) {
         const at = THINKING_VIEWS.indexOf(thinkingView(current.ui?.thinking))
         return { ui: { ...current.ui, thinking: THINKING_VIEWS[(at + 1) % THINKING_VIEWS.length] } }
       })
-      setState("thinking", thinkingView(saved.ui?.thinking))
+      keepPlace(() => setState("thinking", thinkingView(saved.ui?.thinking)))
       await refetch()
       return
     }
     if (setting === "toolCalls") {
       const saved = await saveConfig((current) => ({ ui: { ...current.ui, toolCalls: toolCallsView(current.ui?.toolCalls) === "full" ? "grouped" : "full" } }))
-      setState("toolCalls", toolCallsView(saved.ui?.toolCalls))
+      keepPlace(() => setState("toolCalls", toolCallsView(saved.ui?.toolCalls)))
       await refetch()
       return
     }
