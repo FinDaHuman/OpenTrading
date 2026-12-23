@@ -5,6 +5,12 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-23
+
+The chat shows the model's reasoning, can fold tool calls into one line, and keeps your place when rows open. More
+PowerShell calculations run at once, and a turn whose connection drops goes on from the last finished step. Update
+with `ot update` (npm: `npm i -g @findahuman/opentrading@latest`).
+
 ### Added
 
 - The chat shows the model's reasoning: one line per block (`✻ Đã suy luận 12s`), opened by ctrl+o or by a click on
@@ -26,6 +32,12 @@ adopt Semantic Versioning when it exposes a stable public API.
   `[math]::Pow`. It also says that one statement out of form stops the whole command. The description is no longer
   than before. On five calculation prompts run twice each, DeepSeek V4.1 Flash got its first shell command right
   10 of 10 times, against 7 of 10 with the old description.
+- The working row says only what is known to be happening: the running tool (`Đang gọi signals_technical`, `+N` for
+  parallel ones), reasoning, or writing the answer. Without a todo in progress it used to show a random phrase such
+  as "Đang đọc BCTC" for the whole turn, whatever the model was doing.
+- Models through OpenRouter get the same reminders after tool results as Anthropic, Google, Groq and OpenAI models,
+  including the one about the input figures of a calculation. Subagents get them too.
+- Dependencies: AI SDK 7.1.7 (and its providers), OpenTUI 0.9.18, unpdf 3.1.0, lru-cache 11.6.0, solid-js 1.9.21.
 
 ### Fixed
 
@@ -60,6 +72,8 @@ adopt Semantic Versioning when it exposes a stable public API.
   had cached it. A session now downloads the catalog again once its copy is an hour old, `/model` refreshes a stale
   copy when it opens, and ctrl+r there reloads it at once. A line under the list says when the catalog was updated
   or why a download failed, and new models of connected providers are announced.
+- ctrl+o shows the whole title of a tool call, wrapped over several lines. Its arguments were cut before they reached
+  the screen, so the title still ended in "…".
 
 ## [0.6.0] — 2026-12-06
 
