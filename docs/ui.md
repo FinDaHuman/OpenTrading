@@ -74,6 +74,12 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
 - Có provider không gửi chữ (Claude mới, OpenAI). Khi đó dòng chỉ có số giây, và chỉ hiện khi lâu từ 1 giây.
 - Mở lại phiên vẫn xem được, nhưng không có số giây. `/save` và `/export` không ghi phần suy luận.
 
+## Gộp tool calls
+
+- `/config` → **Hiện tool calls** (`ui.toolCalls`): `full` (mặc định, mỗi tool một dòng kèm kết quả) hoặc `grouped`: các tool liền nhau thành một dòng `● Đã gọi 5 tool · 3 lần suy luận · 3.2s · ctrl+o xem`. Thời gian là tổng của các tool.
+- Vẫn hiện riêng: tool lỗi, bị chặn hoặc nguồn dữ liệu lỗi, tool đang chờ bạn duyệt hoặc trả lời, câu trả lời của bạn, biểu đồ, subagent, card ultradesk.
+- **ctrl+o** hiện lại từng tool như ở `full`.
+
 ## Panel subagent
 
 - Panel liệt kê subagent của phiên: đang chạy, đang chờ slot, và các subagent vừa xong (ở lại 5 giây rồi biến mất).

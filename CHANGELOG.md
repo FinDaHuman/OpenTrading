@@ -11,6 +11,9 @@ adopt Semantic Versioning when it exposes a stable public API.
   that line, streaming while the model thinks. `/config` → "Hiện suy luận" (`ui.thinking`) keeps it folded
   (default), always open or hidden. Resumed sessions show it too; `/save` and `/export` leave it out. The token
   estimate on the working row now counts reasoning as it streams.
+- `/config` → "Hiện tool calls" (`ui.toolCalls: "grouped"`) folds consecutive tool calls into one line
+  (`● Đã gọi 5 tool · 3.2s`), with the folded reasoning between them counted in it. Failures, calls waiting for you,
+  charts, subagents and ultradesk cards keep their own rows; ctrl+o shows every call. Off by default.
 
 ### Changed
 

@@ -18,7 +18,7 @@ import { Picker, type PickerItem } from "./picker"
 import { MemorySettings } from "./memory-settings"
 import { modelChoices, type ModelChoice } from "./model-choices"
 import { describeScroll, nextScrollSetting, scrollSetting } from "../scroll"
-import { THINKING_VIEWS, thinkingView, type ThinkingView } from "../transcript-view"
+import { THINKING_VIEWS, thinkingView, toolCallsView, type ThinkingView } from "../transcript-view"
 import { lastWebModelCall } from "../../core/tools/web/side-model"
 
 /** Presets of `autoCompactPercent`; "cap" opens the token entry, "uncap" drops the cap. */
@@ -29,7 +29,7 @@ const COMPACT_PERCENTS = [95, 90, 80, 70]
 type DefaultMode = Exclude<PermissionMode, "bypass">
 const DEFAULT_MODE_NEXT: Record<DefaultMode, DefaultMode> = { "read-only": "ask", ask: "auto", auto: "read-only" }
 
-type Setting = "memory" | "toolSearch" | "autoCompact" | "idleCompact" | "compactLevel" | "maxSteps" | "effort" | "subagentMax" | "subagentModel" | "webModel" | "webSearchHostedMcp" | "autoModel" | "defaultMode" | "askEffort" | "thinking" | "tips" | "terminalNotify" | "scroll" | "updateCheck" | "scratchpad"
+type Setting = "memory" | "toolSearch" | "autoCompact" | "idleCompact" | "compactLevel" | "maxSteps" | "effort" | "subagentMax" | "subagentModel" | "webModel" | "webSearchHostedMcp" | "autoModel" | "defaultMode" | "askEffort" | "thinking" | "toolCalls" | "tips" | "terminalNotify" | "scroll" | "updateCheck" | "scratchpad"
 type SubagentModel = { provider: string; model: string } | "inherit" | "auto"
 
 const THINKING_HINT: Record<ThinkingView, string> = {
@@ -260,6 +260,12 @@ export function ConfigDialog(props: { runtime: Runtime }) {
         return { ui: { ...current.ui, thinking: THINKING_VIEWS[(at + 1) % THINKING_VIEWS.length] } }
       })
       setState("thinking", thinkingView(saved.ui?.thinking))
+      await refetch()
+      return
+    }
+    if (setting === "toolCalls") {
+      const saved = await saveConfig((current) => ({ ui: { ...current.ui, toolCalls: toolCallsView(current.ui?.toolCalls) === "full" ? "grouped" : "full" } }))
+      setState("toolCalls", toolCallsView(saved.ui?.toolCalls))
       await refetch()
       return
     }
@@ -501,6 +507,15 @@ export function ConfigDialog(props: { runtime: Runtime }) {
                 hint: THINKING_HINT[thinkingView(config()?.ui?.thinking)],
                 mark: config()?.ui?.thinking === "hidden" ? "○" : "●",
                 value: "thinking" as Setting,
+              },
+              {
+                label: "Hiện tool calls",
+                hint:
+                  toolCallsView(config()?.ui?.toolCalls) === "full"
+                    ? "Từng tool một dòng, kèm kết quả · enter để gộp"
+                    : "Gộp · một dòng mỗi nhóm; tool lỗi hoặc chờ bạn vẫn hiện riêng · enter để hiện đủ",
+                mark: toolCallsView(config()?.ui?.toolCalls) === "full" ? "●" : "○",
+                value: "toolCalls" as Setting,
               },
               {
                 label: "Subagent chạy song song",

@@ -27,7 +27,7 @@ import type { DeskApprovalRequest } from "../core/desk/approval"
 import type { DeskRunView } from "../core/desk/types"
 import type { Effort, SavedEfforts } from "../core/effort"
 import type { DeskOptIn } from "../core/desk/keyword"
-import type { ThinkingView } from "./transcript-view"
+import type { ThinkingView, ToolCallsView } from "./transcript-view"
 
 export type ToolStatus = "running" | "ok" | "error"
 
@@ -202,6 +202,8 @@ export const [state, setState] = createStore({
   tips: true,
   /** Config `ui.thinking`: how the model's reasoning shows in the chat. */
   thinking: "collapsed" as ThinkingView,
+  /** Config `ui.toolCalls`: a row per tool call, or one line per run of them. */
+  toolCalls: "full" as ToolCallsView,
   /** Config `ui.askEffort`: /model asks for the effort after a model that has levels. */
   askEffort: true,
   /** Config `ui.terminalNotify`: notifications and the tab progress ring (attention.ts). */

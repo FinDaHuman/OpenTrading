@@ -14,7 +14,7 @@ let setup: TuiSetup
 beforeAll(() => {
   setup = app.setup
 })
-afterEach(() => setState({ expandTools: false, thinking: "collapsed" }))
+afterEach(() => setState({ expandTools: false, thinking: "collapsed", toolCalls: "full" }))
 
 const thoughts = (from: number) => state.lines.slice(from).filter((l): l is Reasoning => l.kind === "reasoning")
 async function ask(text: string) {
@@ -136,6 +136,41 @@ test("/config cycles how reasoning shows, applied live and saved", async () => {
     setup.mockInput.pressEnter()
     await setup.waitFor(() => state.thinking === next)
     expect((await Bun.file(path.join(home, "config.json")).json()).ui?.thinking).toBe(next)
+  }
+  setup.mockInput.pressEscape()
+  await setup.waitFor(() => state.dialog === undefined)
+})
+
+test("grouped tool calls: one line for the run, ctrl+o shows each call, a failure keeps its row", async () => {
+  const before = state.lines.length
+  const call = (callId: string, over = {}) => ({ kind: "tool" as const, callId, name: "mcp__x__gia", label: `gia(${callId})`, status: "ok" as const, output: "KẾT-QUẢ", durationMs: 1500, ...over })
+  try {
+    setState("toolCalls", "grouped")
+    setState("lines", (l) => [...l, call("a"), { kind: "reasoning", text: "nghĩ", done: true, ms: 3000 }, call("b"), call("c", { status: "error", output: "HỎNG" }), call("d")])
+    let frame = await setup.waitForFrame((f) => f.includes("● Đã gọi 2 tool · 1 lần suy luận · 3.0s · ctrl+o xem"))
+    show(frame)
+    expect(frame).toContain("● gia(c)")
+    expect(frame).toContain("HỎNG")
+    expect(frame).toContain("● Đã gọi gia · 1.5s")
+    expect(frame).not.toContain("KẾT-QUẢ")
+    setState("expandTools", true)
+    frame = await setup.waitForFrame((f) => f.includes("gia(a)") && f.includes("gia(b)") && f.includes("KẾT-QUẢ"))
+    expect(frame).not.toContain("Đã gọi")
+  } finally {
+    setState("lines", (l) => l.slice(0, before))
+  }
+})
+
+test("/config groups tool calls and back, applied live and saved", async () => {
+  await setup.mockInput.typeText("/config")
+  setup.mockInput.pressEnter()
+  await setup.waitForFrame((f) => f.includes("Cài đặt"))
+  await setup.mockInput.typeText("hien tool calls")
+  await setup.waitForFrame((f) => f.includes("Hiện tool calls") && f.includes("Từng tool một dòng"))
+  for (const next of ["grouped", "full"] as const) {
+    setup.mockInput.pressEnter()
+    await setup.waitFor(() => state.toolCalls === next)
+    expect((await Bun.file(path.join(home, "config.json")).json()).ui?.toolCalls).toBe(next)
   }
   setup.mockInput.pressEscape()
   await setup.waitFor(() => state.dialog === undefined)

@@ -92,7 +92,7 @@ import { resolveExportPath, writeExport } from "../core/session/export"
 import { cycleMode } from "../core/permission/mode"
 
 import { armExit, type HoldChoice, type Queued, closeDialog, contextLimits, EXIT_WINDOW_MS, NO_CACHE_USAGE, onExitRequest, providerName, pushLine, setState, state, type Line } from "./state"
-import { thinkingView } from "./transcript-view"
+import { thinkingView, toolCallsView } from "./transcript-view"
 import { addToTurn, requestCache, type TurnCache } from "./cache-usage"
 import { flash, notify, say } from "./notify"
 import { watchAutoBlocks } from "./auto-notice"
@@ -1183,6 +1183,7 @@ export function App(props: {
       tips: config.ui?.tips !== false,
       askEffort: config.ui?.askEffort !== false,
       thinking: thinkingView(config.ui?.thinking),
+      toolCalls: toolCallsView(config.ui?.toolCalls),
       terminalNotify: config.ui?.terminalNotify !== false,
       pasteBurst: config.ui?.pasteBurst === true,
       scroll: scrollSetting(config.ui),
