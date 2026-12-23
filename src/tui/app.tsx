@@ -92,6 +92,7 @@ import { resolveExportPath, writeExport } from "../core/session/export"
 import { cycleMode } from "../core/permission/mode"
 
 import { armExit, type HoldChoice, type Queued, closeDialog, contextLimits, EXIT_WINDOW_MS, NO_CACHE_USAGE, onExitRequest, providerName, pushLine, setState, state, type Line } from "./state"
+import { thinkingView } from "./transcript-view"
 import { addToTurn, requestCache, type TurnCache } from "./cache-usage"
 import { flash, notify, say } from "./notify"
 import { watchAutoBlocks } from "./auto-notice"
@@ -520,7 +521,9 @@ function track(event: AgentEvent) {
           a.phase = "writing"
           break
         case "progress":
-          a.phase = "reasoning"
+          // Reasoning is billed as output; the provider's count replaces this estimate per step.
+          a.streamedOut += (event.text?.length ?? 0) / 4
+          a.phase = event.thought === "end" ? undefined : "reasoning"
           break
         case "tool-start":
           a.tools[event.callId] = event.name
@@ -607,10 +610,21 @@ async function sendTurn(
   // way): one store write per token re-laid-out the answer for every token. Any other event
   // flushes first, so lines keep their order.
   let pending = ""
+  /** Index of the reasoning line being written (-1: none), and its words not on screen yet. */
+  let thought = -1
+  let pendingThought = ""
+  /** The reasoning line this step wrote last: another block right after it goes on in it. */
+  let lastThought = -1
   let flushTimer: ReturnType<typeof setTimeout> | undefined
   const flush = () => {
     if (flushTimer) clearTimeout(flushTimer)
     flushTimer = undefined
+    const thinking = pendingThought
+    pendingThought = ""
+    if (thinking && live()) {
+      track({ type: "progress", text: thinking })
+      edit(thought, (l) => (l.text += thinking))
+    }
     const text = pending
     pending = ""
     if (!text || !live()) return
@@ -620,6 +634,23 @@ async function sendTurn(
       current = state.lines.length - 1
     }
     edit(current, (l) => (l.text += text))
+  }
+  // An open answer stays open: one cut by its length goes on in the same line after more reasoning.
+  const openThought = () => {
+    if (thought >= 0) return
+    flush()
+    if (lastThought >= 0 && lastThought === state.lines.length - 1) {
+      thought = lastThought
+      edit(thought, (l) => Object.assign(l, { done: false, text: l.text && `${l.text}\n\n` }))
+      return
+    }
+    pushLine({ kind: "reasoning", text: "", done: false, startedAt: now() })
+    thought = lastThought = state.lines.length - 1
+  }
+  const closeThought = () => {
+    flush()
+    edit(thought, (l) => Object.assign(l, { done: true, ms: now() - l.startedAt }))
+    thought = -1
   }
   /**
    * Where the screen stood when each of the last model requests began: lines so far, and the
@@ -635,7 +666,8 @@ async function sendTurn(
   }
   let stepMarks: [StepMark, StepMark, StepMark] = [mark(), mark(), mark()]
   const retract = (steps: 0 | 1 | 2) => {
-    pending = ""
+    pending = pendingThought = ""
+    thought = lastThought = -1
     if (flushTimer) clearTimeout(flushTimer)
     flushTimer = undefined
     cards = cardStreamFilter()
@@ -646,8 +678,8 @@ async function sendTurn(
         produce((s) => {
           const open = s.lines[from.current]
           if (from.current >= 0 && open?.kind === "assistant") open.text = open.text.slice(0, from.length)
-          // Only the dropped request's text goes: its tool lines (a todo_write beside a draft) stay.
-          s.lines = s.lines.filter((l, i) => i < from.lines || l.kind !== "assistant")
+          // Only the dropped request's text and reasoning go: its tool lines (a todo_write beside a draft) stay.
+          s.lines = s.lines.filter((l, i) => i < from.lines || (l.kind !== "assistant" && l.kind !== "reasoning"))
         }),
       )
     }
@@ -714,6 +746,20 @@ async function sendTurn(
     })
     for await (const event of turn) {
       if (!live()) continue
+      if (event.type === "progress") {
+        if (event.thought === "end") {
+          closeThought()
+          track(event)
+          continue
+        }
+        openThought()
+        if (event.text) {
+          pendingThought += event.text
+          flushTimer ??= setTimeout(flush, FLUSH_MS)
+        } else track(event)
+        continue
+      }
+      if (thought >= 0) closeThought()
       if (event.type === "text-delta") {
         pending += cards.push(event.text)
         flushTimer ??= setTimeout(flush, FLUSH_MS)
@@ -750,6 +796,7 @@ async function sendTurn(
           break
         case "step":
           // Pending text was flushed above: the screen as the next request begins.
+          lastThought = -1
           stepMarks = [stepMarks[1], stepMarks[2], mark()]
           break
         case "retract":
@@ -831,9 +878,10 @@ async function sendTurn(
     runtime.turnWaiver = undefined
     // After /clear the buffer belongs to nothing; never let its timer fire into a later turn.
     clearTimeout(flushTimer)
-    if (!live()) pending = ""
+    if (!live()) pending = pendingThought = ""
     const worked = state.activity ? activeMs(state.activity, now()) : 0
     if (live()) {
+      if (thought >= 0) closeThought()
       closeText()
       // The user asked for ultradesk in this message but the model ran no playbook: say so,
       // or nothing on screen tells the run never started (/desk on has its mode-line pill).
@@ -1134,6 +1182,7 @@ export function App(props: {
       compactPercent: clampPercent(config.autoCompactPercent),
       tips: config.ui?.tips !== false,
       askEffort: config.ui?.askEffort !== false,
+      thinking: thinkingView(config.ui?.thinking),
       terminalNotify: config.ui?.terminalNotify !== false,
       pasteBurst: config.ui?.pasteBurst === true,
       scroll: scrollSetting(config.ui),

@@ -74,8 +74,10 @@ export interface Config {
    * inside keys typed faster than anyone types (a paste typed out by the terminal) adds a line
    * instead of sending, when more keys follow within 30 ms. Off by default until it is checked on
    * real terminals and with Telex/VNI input methods.
+   * `thinking`: the model's reasoning in the chat, "collapsed" (default: one line, ctrl+o opens it),
+   * "full" or "hidden". Only the screen; whether the model thinks is `efforts`.
    */
-  ui?: { tips?: boolean; terminalNotify?: boolean; scrollSpeed?: number; scrollAcceleration?: boolean; askEffort?: boolean; pasteBurst?: boolean }
+  ui?: { tips?: boolean; terminalNotify?: boolean; scrollSpeed?: number; scrollAcceleration?: boolean; askEffort?: boolean; pasteBurst?: boolean; thinking?: "collapsed" | "full" | "hidden" }
   /**
    * New versions (binary installs only): `check` (default on) looks up the latest release at most
    * once a day when the TUI opens and shows a toast to run `opentrading update`.

@@ -297,7 +297,7 @@ Lệnh còn nhận tên mà harness khác (Claude Code, Gemini CLI, Codex, openc
 | `ctrl+s` · `ctrl+g` | Cất / lấy lại bản nháp · soạn trong trình soạn thảo |
 | `esc` | Dừng câu trả lời, đóng bảng; hai lần: xoá ô nhập |
 | `enter` khi đang trả lời | Xếp hàng tin tiếp theo |
-| `ctrl+o` | Mở rộng / thu gọn kết quả tool, card ultradesk đã xong, tóm tắt nén |
+| `ctrl+o` | Mở rộng / thu gọn suy luận của model, kết quả tool, card ultradesk đã xong, tóm tắt nén |
 | `ctrl+t` | Đổi effort phiên chính |
 | `shift+tab` · `alt+m` | Đổi chế độ quyền |
 | `↓` ở cuối ô nhập | Chọn subagent / run ultradesk trên panel (enter xem, `x` hai lần dừng) |

@@ -411,6 +411,7 @@ export async function resumeSession(runtime: Runtime, id: string) {
 
   const toLines = (item: ReturnType<typeof transcriptFromMessages>[number]): Line[] => {
     if (item.kind === "compact") return [{ kind: "compact", summary: item.text }]
+    if (item.kind === "reasoning") return [{ kind: "reasoning", text: item.text, done: true }]
     if (item.kind === "note") return [{ kind: "info", text: item.text }]
     if (item.kind === "agent-notice") {
       return [{ kind: "agent-notice", agentId: item.agentId, status: item.status, text: `Subagent nền ${item.type} (${item.description}) · ${item.status} · ${item.stats}` }]

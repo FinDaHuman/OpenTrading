@@ -5,6 +5,13 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ## [Unreleased]
 
+### Added
+
+- The chat shows the model's reasoning: one line per block (`✻ Đã suy luận 12s`), opened by ctrl+o or by a click on
+  that line, streaming while the model thinks. `/config` → "Hiện suy luận" (`ui.thinking`) keeps it folded
+  (default), always open or hidden. Resumed sessions show it too; `/save` and `/export` leave it out. The token
+  estimate on the working row now counts reasoning as it streams.
+
 ### Changed
 
 - The shell tool's description gives the arithmetic form as one pattern per task models got wrong on their first shell

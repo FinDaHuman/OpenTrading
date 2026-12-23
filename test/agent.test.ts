@@ -1220,7 +1220,11 @@ test("an empty answer made of thoughts only is dropped, so two model turns never
   emptyAfterTool = "once"
   emptyWithThoughts = true
   const events = await collect(runAgent({ history: [], input: "x", skills: [], registry: registry() }))
-  expect(events.some((e) => e.type === "progress")).toBe(true)
+  expect(events.filter((e) => e.type === "progress")).toEqual([
+    { type: "progress", thought: "start" },
+    { type: "progress", text: "đang nghĩ" },
+    { type: "progress", thought: "end" },
+  ])
   expect(done(events).messages.map((m) => m.role)).toEqual(["user", "assistant", "tool", "assistant"])
 })
 

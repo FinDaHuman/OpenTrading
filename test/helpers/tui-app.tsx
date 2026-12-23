@@ -123,6 +123,11 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
     childGate: undefined as Promise<void> | undefined,
     /** A "CON-DOC" subagent waits for this after its first tool (between two model steps). */
     childAfterTool: undefined as Promise<void> | undefined,
+    /** Holds a "NGHĨ-CHẬM" turn between its two pieces of reasoning. */
+    thoughtGate: undefined as Promise<void> | undefined,
+    /** Requests of the "NGHĨ-RỒI-IM" turn (the first one only reasons) and of the "NGHĨ-CẮT" turn (the first answer is cut). */
+    thoughtOnly: 0,
+    thoughtCut: 0,
     /** Times the app asked to exit (the real exit is replaced in tests). */
     exits: 0,
   }
@@ -333,6 +338,32 @@ export async function tuiApp(opts: { connected?: boolean } = {}) {
         return new Response(chunk({ role: "assistant", tool_calls: [call] }) + chunk({}, "tool_calls") + "data: [DONE]\n\n", {
           headers: { "content-type": "text/event-stream" },
         })
+      }
+      // Reasoning ("reasoning_content", as OpenAI-compatible providers send it) before the answer.
+      const asked = JSON.stringify(request.messages.slice(request.messages.findLastIndex((m) => m.role === "user" && JSON.stringify(m.content ?? "").includes("NGHĨ-"))))
+      const think = (reasoning_content: string) => chunk({ role: "assistant", reasoning_content })
+      const newest = request.messages.findLast((m) => m.role === "user" && !JSON.stringify(m.content ?? "").trimStart().startsWith('"<nhac_nho>'))
+      const thinks = JSON.stringify(newest?.content ?? "").includes("NGHĨ-") || last.includes("NGHĨ-")
+      if (thinks && asked.includes("NGHĨ-CHẬM")) {
+        const enc = new TextEncoder()
+        const body = new ReadableStream({
+          async start(c) {
+            c.enqueue(enc.encode(think("Xem **thanh khoản** trước.\n\nSUY-LUẬN-MỘT\n\n")))
+            await Promise.race([mock.thoughtGate, new Promise((r) => init?.signal?.addEventListener("abort", r))])
+            if (init?.signal?.aborted) return c.error(new DOMException("aborted", "AbortError"))
+            c.enqueue(enc.encode(think("SUY-LUẬN-HAI") + chunk({ content: "Đáp án. HẾT-CÂU-TRẢ-LỜI" }) + chunk({}, "stop") + "data: [DONE]\n\n"))
+            c.close()
+          },
+        })
+        return new Response(body, { headers: { "content-type": "text/event-stream" } })
+      }
+      if (thinks && asked.includes("NGHĨ-RỒI-IM")) {
+        if (mock.thoughtOnly++ === 0) return sseOf(think("NGHĨ-BỊ-BỎ") + chunk({}, "stop") + "data: [DONE]\n\n")
+        return sseOf(think("NGHĨ-ĐƯỢC-GIỮ") + chunk({ content: "Đáp án. HẾT-CÂU-TRẢ-LỜI" }) + chunk({}, "stop") + "data: [DONE]\n\n")
+      }
+      if (thinks && asked.includes("NGHĨ-CẮT")) {
+        if (mock.thoughtCut++ === 0) return sseOf(think("nghĩ phần đầu") + chunk({ content: "Câu trả lời dài bị c" }) + chunk({}, "length") + "data: [DONE]\n\n")
+        return sseOf(think("nghĩ phần sau") + chunk({ content: "ắt giữa từ. HẾT-CÂU-TRẢ-LỜI" }) + chunk({}, "stop") + "data: [DONE]\n\n")
       }
       // "NHIỀU-MẨU": an answer in 60 tiny deltas. "MARKUP-GIẢ": harness markup around the answer, 3 characters per delta.
       const parts = last.includes("NHIỀU-MẨU")

@@ -14,6 +14,8 @@ export type TranscriptItem =
   /** `files`: what the user @-attached, rebuilt from the attachment tags. */
   | { kind: "user"; text: string; files?: AttachedFile[] }
   | { kind: "assistant"; text: string }
+  /** The model's reasoning before what it wrote or called; blocks side by side are one item. */
+  | { kind: "reasoning"; text: string }
   | { kind: "tool"; callId: string; name: string; input: unknown; ok: boolean; output: string }
   /** The history was compacted here; `text` is the summary that replaced what came before. */
   | { kind: "compact"; text: string }
@@ -80,7 +82,15 @@ export function transcriptFromMessages(messages: ModelMessage[]): TranscriptItem
       let text = ""
       for (const p of m.content) {
         if (p.type === "text") text += p.text
-        else if (p.type === "tool-call") {
+        else if (p.type === "reasoning") {
+          // Without words (left out or encrypted by the provider) there is nothing to show.
+          if (!p.text.trim()) continue
+          if (text.trim()) items.push({ kind: "assistant", text })
+          text = ""
+          const prev = items.at(-1)
+          if (prev?.kind === "reasoning") prev.text += `\n\n${p.text}`
+          else items.push({ kind: "reasoning", text: p.text })
+        } else if (p.type === "tool-call") {
           if (text.trim()) items.push({ kind: "assistant", text })
           text = ""
           const result = results.get(p.toolCallId) ?? { ok: false, text: "(không có kết quả)" }

@@ -27,6 +27,7 @@ import type { DeskApprovalRequest } from "../core/desk/approval"
 import type { DeskRunView } from "../core/desk/types"
 import type { Effort, SavedEfforts } from "../core/effort"
 import type { DeskOptIn } from "../core/desk/keyword"
+import type { ThinkingView } from "./transcript-view"
 
 export type ToolStatus = "running" | "ok" | "error"
 
@@ -34,6 +35,8 @@ export type Line =
   /** `files`: what the user @-attached, one "⎿ Đã đọc …" line each. */
   | { kind: "user"; text: string; files?: AttachedFile[] }
   | { kind: "assistant"; text: string; done: boolean }
+  /** The model's reasoning. `startedAt`/`ms` are missing on a resumed session: the file keeps no times. */
+  | { kind: "reasoning"; text: string; done: boolean; startedAt?: number; ms?: number }
   | {
       kind: "tool"
       callId: string
@@ -197,6 +200,8 @@ export const [state, setState] = createStore({
   activity: undefined as Activity | undefined,
   /** Config `ui.tips`: a tip under the working row once a turn runs long. */
   tips: true,
+  /** Config `ui.thinking`: how the model's reasoning shows in the chat. */
+  thinking: "collapsed" as ThinkingView,
   /** Config `ui.askEffort`: /model asks for the effort after a model that has levels. */
   askEffort: true,
   /** Config `ui.terminalNotify`: notifications and the tab progress ring (attention.ts). */

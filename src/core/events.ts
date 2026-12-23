@@ -61,8 +61,11 @@ export type AgentEvent =
       /** The tools the request declared, in the order sent: a change from the previous request is a full cache write (agent.ts sendOrder). */
       tools?: string[]
     }
-  /** The model is streaming reasoning: never shown, but it is progress (stall timer, subagent watchdog). */
-  | { type: "progress" }
+  /**
+   * The model is reasoning: progress for the stall timer and the subagent watchdog, and the words, when the
+   * provider sends them, for a UI that shows them. `thought`: a reasoning block opened or closed.
+   */
+  | { type: "progress"; thought?: "start" | "end"; text?: string }
   /** Messages to append to history. Never contains a tool call without its result. */
   | {
       type: "done"

@@ -59,6 +59,38 @@ export function markdownStyle(owner: NativeResourceOwner): SyntaxStyle {
   return style
 }
 
+const muted = new WeakMap<NativeResourceOwner, SyntaxStyle>()
+
+/** Markdown of the model's reasoning: grey throughout, so it never reads as the answer. */
+export function mutedMarkdownStyle(owner: NativeResourceOwner): SyntaxStyle {
+  const cached = muted.get(owner)
+  if (cached) return cached
+  const strong = { fg: color.tx2, bold: true }
+  const plain = { fg: color.tx3 }
+  const style = SyntaxStyle.fromStyles(
+    {
+      default: plain,
+      "markup.heading": strong,
+      "markup.heading.1": strong,
+      "markup.bold": strong,
+      "markup.strong": strong,
+      "markup.italic": { ...plain, italic: true },
+      "markup.list": plain,
+      "markup.quote": { ...plain, italic: true },
+      "markup.raw": { fg: color.tx2 },
+      "markup.raw.block": { fg: color.tx2 },
+      "markup.raw.inline": { fg: color.tx2 },
+      "markup.link": { ...plain, underline: true },
+      "markup.link.label": { ...plain, underline: true },
+      "markup.link.url": { ...plain, underline: true },
+      conceal: plain,
+    },
+    owner,
+  )
+  muted.set(owner, style)
+  return style
+}
+
 const prompt = new WeakMap<NativeResourceOwner, SyntaxStyle>()
 
 /** The prompt's pills (`[Pasted text #1 +49 lines]`, `[Image #2]`): yellow chips, like opencode; `@file` in cyan. */
