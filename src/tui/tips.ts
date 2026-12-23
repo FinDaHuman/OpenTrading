@@ -5,7 +5,7 @@
 export const TIPS = [
   "Gõ tiếp khi agent đang làm: tin được xếp hàng và gửi khi xong (↑ để sửa)",
   "ctrl+s cất bản nháp, hỏi câu khác, rồi ctrl+s lấy lại",
-  "ctrl+o mở rộng kết quả tool và báo cáo của subagent",
+  "ctrl+o mở rộng suy luận của model, kết quả tool và báo cáo của subagent",
   "ctrl+r tìm lại một câu hỏi cũ",
   "/skill <tên> bật một skill cho cả phiên",
   "/compact nén hội thoại khi context gần đầy",

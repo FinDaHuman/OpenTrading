@@ -725,9 +725,15 @@ async function* relay(
           outcome.stepText = ""
           outcome.stepTools = []
           break
+        case "reasoning-start":
+          yield { type: "progress", thought: "start" }
+          break
         case "reasoning-delta":
           outcome.reasoned = true
-          yield { type: "progress" }
+          yield part.text ? { type: "progress", text: part.text } : { type: "progress" }
+          break
+        case "reasoning-end":
+          yield { type: "progress", thought: "end" }
           break
         case "finish-step": {
           {
@@ -1240,7 +1246,7 @@ function requestFor(p: Prepared, messages: ModelMessage[], retry: RetryOptions =
  * Gemini streams its thoughts only when asked (`includeThoughts`); otherwise a thinking model
  * sends nothing until it answers, which the stall timer and the subagent watchdog cannot tell
  * from a hung request. opencode asks for them on every Google reasoning model too
- * (provider/transform.ts). Thoughts are never shown; they only count as progress.
+ * (provider/transform.ts). The chat shows them (config `ui.thinking`); elsewhere they only count as progress.
  */
 export function thoughtOptions(target: TargetLike & { provider: { models: Record<string, { reasoning?: boolean }> } }) {
   const info = target.provider.models[target.model]

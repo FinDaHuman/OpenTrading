@@ -18,6 +18,7 @@ import { Picker, type PickerItem } from "./picker"
 import { MemorySettings } from "./memory-settings"
 import { modelChoices, type ModelChoice } from "./model-choices"
 import { describeScroll, nextScrollSetting, scrollSetting } from "../scroll"
+import { THINKING_VIEWS, thinkingView, type ThinkingView } from "../transcript-view"
 import { lastWebModelCall } from "../../core/tools/web/side-model"
 
 /** Presets of `autoCompactPercent`; "cap" opens the token entry, "uncap" drops the cap. */
@@ -28,8 +29,14 @@ const COMPACT_PERCENTS = [95, 90, 80, 70]
 type DefaultMode = Exclude<PermissionMode, "bypass">
 const DEFAULT_MODE_NEXT: Record<DefaultMode, DefaultMode> = { "read-only": "ask", ask: "auto", auto: "read-only" }
 
-type Setting = "memory" | "toolSearch" | "autoCompact" | "idleCompact" | "compactLevel" | "maxSteps" | "effort" | "subagentMax" | "subagentModel" | "webModel" | "webSearchHostedMcp" | "autoModel" | "defaultMode" | "askEffort" | "tips" | "terminalNotify" | "scroll" | "updateCheck" | "scratchpad"
+type Setting = "memory" | "toolSearch" | "autoCompact" | "idleCompact" | "compactLevel" | "maxSteps" | "effort" | "subagentMax" | "subagentModel" | "webModel" | "webSearchHostedMcp" | "autoModel" | "defaultMode" | "askEffort" | "thinking" | "tips" | "terminalNotify" | "scroll" | "updateCheck" | "scratchpad"
 type SubagentModel = { provider: string; model: string } | "inherit" | "auto"
+
+const THINKING_HINT: Record<ThinkingView, string> = {
+  collapsed: "Thu gọn · một dòng mỗi lần, ctrl+o hoặc bấm chuột để xem · enter để đổi",
+  full: "Đầy đủ · luôn in toàn bộ phần suy luận · enter để đổi",
+  hidden: "Ẩn · model vẫn suy luận theo effort · enter để đổi",
+}
 
 const TOOL_SEARCH_NEXT = { auto: "on", on: "off", off: "auto" } as const
 
@@ -244,6 +251,15 @@ export function ConfigDialog(props: { runtime: Runtime }) {
     if (setting === "askEffort") {
       const saved = await saveConfig((current) => ({ ui: { ...current.ui, askEffort: current.ui?.askEffort === false } }))
       setState("askEffort", saved.ui?.askEffort === true)
+      await refetch()
+      return
+    }
+    if (setting === "thinking") {
+      const saved = await saveConfig((current) => {
+        const at = THINKING_VIEWS.indexOf(thinkingView(current.ui?.thinking))
+        return { ui: { ...current.ui, thinking: THINKING_VIEWS[(at + 1) % THINKING_VIEWS.length] } }
+      })
+      setState("thinking", thinkingView(saved.ui?.thinking))
       await refetch()
       return
     }
@@ -479,6 +495,12 @@ export function ConfigDialog(props: { runtime: Runtime }) {
                     : "Bật · /model hỏi effort sau khi chọn model có nhiều mức",
                 mark: config()?.ui?.askEffort === false ? "○" : "●",
                 value: "askEffort" as Setting,
+              },
+              {
+                label: "Hiện suy luận",
+                hint: THINKING_HINT[thinkingView(config()?.ui?.thinking)],
+                mark: config()?.ui?.thinking === "hidden" ? "○" : "●",
+                value: "thinking" as Setting,
               },
               {
                 label: "Subagent chạy song song",

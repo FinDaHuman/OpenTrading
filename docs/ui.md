@@ -67,6 +67,13 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
   - Trong lúc hộp mở, chế độ quyền chưa đổi.
   - Đoạn giải thích này cũng có trong `/permissions` khi đang ở ▸▸.
 
+## Suy luận của model
+
+- Mỗi lần model suy luận là một dòng `✻ Đã suy luận 12s · ctrl+o xem`. **ctrl+o** mở mọi khối; **bấm chuột** vào một dòng chỉ mở khối đó. Mở lúc model đang nghĩ thì chữ chạy trực tiếp.
+- `/config` → **Hiện suy luận** (`ui.thinking`): `collapsed` (mặc định), `full` (luôn in đủ), `hidden` (không hiện, kể cả khi bấm ctrl+o). Mục này chỉ đổi màn hình; model có suy luận hay không là do [effort](effort.md).
+- Có provider không gửi chữ (Claude mới, OpenAI). Khi đó dòng chỉ có số giây, và chỉ hiện khi lâu từ 1 giây.
+- Mở lại phiên vẫn xem được, nhưng không có số giây. `/save` và `/export` không ghi phần suy luận.
+
 ## Panel subagent
 
 - Panel liệt kê subagent của phiên: đang chạy, đang chờ slot, và các subagent vừa xong (ở lại 5 giây rồi biến mất).

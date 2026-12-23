@@ -3,12 +3,13 @@ import { extend, useRenderer, useTerminalDimensions } from "@opentui/solid"
 import { createMemo, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
 import { attachTranscript, scrollAcceleration, scrollTranscript } from "./scroll"
 import { state, type Line } from "./state"
-import { color, markdownStyle } from "./theme"
+import { color, markdownStyle, mutedMarkdownStyle } from "./theme"
+import { isShown, shownBefore, thoughtText, type ReasoningLine } from "./transcript-view"
 import { ChartBox } from "./ui/chart-box"
 import { truncate } from "./ui/text"
 import { STREAM_CURSOR, streamView } from "./ui/stream-view"
 import { CardRow } from "./card-row"
-import { useSpinner } from "./ui/clock"
+import { useNow, useSpinner } from "./ui/clock"
 import { fmtElapsed } from "./activity"
 import { LEGACY_TODO_PREFIX, TODO_PREFIX } from "../core/tools/todos"
 import { loadedPrefixOf } from "../core/tools/search"
@@ -22,6 +23,7 @@ import { linkMarkdown, linkSegments, useLinks } from "./file-links"
 /**
  * The conversation, in Claude Code's style:
  *   ❯ what you typed
+ *   ✻ the model's reasoning, folded to one line (config `ui.thinking`)
  *   ● an answer, or a tool call whose dot shows its state
  *     ⎿  the tool's result, a few lines, "… +N dòng (ctrl+o để mở rộng)"
  */
@@ -262,6 +264,9 @@ function Row(props: { line: Line; prev?: Line; index: number; width: number }) {
       <Match when={props.line.kind === "assistant" && ((props.line as { text: string }).text.trim() || !(props.line as { done: boolean }).done) && props.line}>
         {(line) => <AssistantRow line={line() as Extract<Line, { kind: "assistant" }>} />}
       </Match>
+      <Match when={props.line.kind === "reasoning" && isShown(props.line, state.thinking) && props.line}>
+        {(line) => <ReasoningRow line={line() as ReasoningLine} />}
+      </Match>
       <Match when={isSpawn(props.line) && props.line}>
         {(line) => <SubagentRow line={line() as ToolLine} index={props.index} width={props.width} />}
       </Match>
@@ -354,6 +359,51 @@ function AssistantRow(props: { line: Extract<Line, { kind: "assistant" }> }) {
           <text fg={color.tx3}>{STREAM_CURSOR.trim()}</text>
         </Show>
       </box>
+    </box>
+  )
+}
+
+/**
+ * "✻ Đã suy luận 12s · ctrl+o xem". ctrl+o opens every block, a click only this one; opened while the
+ * model thinks, the words stream in.
+ */
+function ReasoningRow(props: { line: ReasoningLine }) {
+  const renderer = useRenderer()
+  const [clicked, setClicked] = createSignal(false)
+  const t = useNow(1000, () => !props.line.done)
+  const text = createMemo(() => thoughtText(props.line))
+  const open = () => text() !== "" && (state.thinking === "full" || state.expandTools || clicked())
+  const took = () => {
+    const ms = props.line.done ? props.line.ms : props.line.startedAt === undefined ? undefined : t() - props.line.startedAt
+    return ms !== undefined && ms >= 1000 ? ` ${fmtElapsed(ms)}` : ""
+  }
+  const toggle = () => {
+    // The mouse button also ends a text selection dragged across the row.
+    if (state.thinking === "collapsed" && !state.expandTools && !renderer.getSelection()?.getSelectedText()) setClicked((v) => !v)
+  }
+  return (
+    <box flexDirection="column" marginTop={1} flexShrink={0}>
+      {/* preventDefault: a click must not take the keyboard from the prompt. */}
+      <box flexDirection="row" height={1} flexShrink={0} onMouseDown={(e) => e.preventDefault()} onMouseUp={toggle}>
+        <Gutter glyph="✻" fg={color.tx3} />
+        <text fg={color.tx3} wrapMode="none" selectable={false}>
+          {`${props.line.done ? "Đã suy luận" : "Đang suy luận…"}${took()}${text() && !open() ? " · ctrl+o xem" : ""}`}
+        </text>
+      </box>
+      <Show when={open()}>
+        <box paddingLeft={2} flexShrink={0}>
+          <markdown
+            flexGrow={1}
+            flexShrink={1}
+            syntaxStyle={mutedMarkdownStyle(renderer.nativeScene)}
+            conceal
+            fg={color.tx3}
+            bg={color.bg}
+            streaming={!props.line.done}
+            content={streamView(text(), props.line.done).markdown}
+          />
+        </box>
+      </Show>
     </box>
   )
 }
@@ -455,7 +505,7 @@ export function Transcript() {
         paddingRight={2}
         paddingBottom={1}
       >
-        <For each={state.lines}>{(line, i) => <Row line={line} prev={state.lines[i() - 1]} index={i()} width={width() - 4} />}</For>
+        <For each={state.lines}>{(line, i) => <Row line={line} prev={shownBefore(state.lines, i(), state.thinking)} index={i()} width={width() - 4} />}</For>
       </ot_transcript>
       <Show when={away()}>
         <box position="absolute" bottom={0} right={4} zIndex={2}>
