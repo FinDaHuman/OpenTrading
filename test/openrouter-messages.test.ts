@@ -54,7 +54,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 
 const { languageModel, setOpenRouterMessages, sdkOf } = await import("../src/core/providers")
 const { setConversation } = await import("../src/core/conversation")
-const { runAgent, marksCache, nativeDeferral } = await import("../src/core/agent")
+const { runAgent, claudeSummaryOptions, marksCache, nativeDeferral } = await import("../src/core/agent")
 const { resolveTarget } = await import("../src/core/chat")
 const { ToolRegistry } = await import("../src/core/tools/registry")
 const { toolSearchTool } = await import("../src/core/tools/builtin/tool-search")
@@ -154,6 +154,27 @@ test("a turn through OpenRouter's Messages API: native deferral, the tool list n
   expect(messages[0]!.body.output_config).toEqual({ effort: "medium" })
   const steps = events.filter((e) => e.type === "step") as Extract<AgentEvent, { type: "step" }>[]
   expect(steps.map((s) => s.servedBy)).toEqual(["Claude Platform on AWS", "Claude Platform on AWS", "Claude Platform on AWS"])
+})
+
+test("the chat asks Claude 5 for its reasoning summary; other runs, effort off, Claude 4.x and other gateways do not", async () => {
+  const thinkingOf = async (opts: object) => {
+    sent.length = 0
+    script = [{ text: "Xong." }]
+    for await (const _ of runAgent({ history: [], input: "x", skills: [], registry: registry(), ...opts }));
+    const { body } = sent.find((s) => s.url.endsWith("/messages"))!
+    return { thinking: body.thinking, output_config: body.output_config }
+  }
+  const summary = { type: "adaptive", display: "summarized" }
+  expect(await thinkingOf({ effort: "medium", showThoughts: true })).toEqual({ thinking: summary, output_config: { effort: "medium" } })
+  expect(await thinkingOf({ effort: "medium" })).toEqual({ thinking: undefined, output_config: { effort: "medium" } })
+  expect(JSON.stringify(await thinkingOf({ effort: "off", showThoughts: true }))).not.toContain("display")
+
+  const target = (model: string, api?: string) => ({ model, provider: { npm: "@ai-sdk/anthropic", ...(api ? { api } : {}), models: { [model]: { id: model } } } as never })
+  const asked = (model: string, api?: string) => claudeSummaryOptions(target(model, api), undefined) !== undefined
+  for (const id of ["claude-opus-5-6", "claude-sonnet-5", "claude-haiku-5-5", "claude-fable-5-2"]) expect([id, asked(id)]).toEqual([id, true])
+  for (const id of ["claude-opus-4-8", "claude-sonnet-4-5-20250929", "claude-haiku-4-5"]) expect([id, asked(id)]).toEqual([id, false])
+  expect(asked("claude-opus-5-6", "https://api.anthropic.com/v1")).toBe(true)
+  expect(asked("claude-opus-5-6", "https://gateway.example/v1")).toBe(false)
 })
 
 test("a session saved on Chat Completions keeps its Claude thinking on the Messages API (signature carried over)", async () => {

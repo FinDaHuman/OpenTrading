@@ -14,6 +14,8 @@ adopt Semantic Versioning when it exposes a stable public API.
 - `/config` → "Hiện tool calls" (`ui.toolCalls: "grouped"`) folds consecutive tool calls into one line
   (`● Đã gọi 5 tool · 3.2s`), with the folded reasoning between them counted in it. Failures, calls waiting for you,
   charts, subagents and ultradesk cards keep their own rows; ctrl+o shows every call. Off by default.
+- Claude 5 (Anthropic directly or through OpenRouter) is asked for the summary of its reasoning, which it otherwise
+  leaves empty, unless `ui.thinking` is `hidden`. Subagents, `ot -p` and evals send the same requests as before.
 
 ### Changed
 

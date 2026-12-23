@@ -742,6 +742,7 @@ async function sendTurn(
       waive: mode.waive,
       redaction: runtime.redaction,
       serverInstructions: () => runtime.mcp.instructions(),
+      showThoughts: state.thinking !== "hidden",
       compactAt: state.autoCompactOff ? undefined : contextLimits()?.threshold,
     })
     for await (const event of turn) {
