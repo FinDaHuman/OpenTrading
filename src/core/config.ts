@@ -76,8 +76,10 @@ export interface Config {
    * real terminals and with Telex/VNI input methods.
    * `thinking`: the model's reasoning in the chat, "collapsed" (default: one line, ctrl+o opens it),
    * "full" or "hidden". Only the screen; whether the model thinks is `efforts`.
+   * `toolCalls`: "full" (default: a row per call) or "grouped" (one line per run of calls; failures
+   * and calls that wait for you keep their row).
    */
-  ui?: { tips?: boolean; terminalNotify?: boolean; scrollSpeed?: number; scrollAcceleration?: boolean; askEffort?: boolean; pasteBurst?: boolean; thinking?: "collapsed" | "full" | "hidden" }
+  ui?: { tips?: boolean; terminalNotify?: boolean; scrollSpeed?: number; scrollAcceleration?: boolean; askEffort?: boolean; pasteBurst?: boolean; thinking?: "collapsed" | "full" | "hidden"; toolCalls?: "full" | "grouped" }
   /**
    * New versions (binary installs only): `check` (default on) looks up the latest release at most
    * once a day when the TUI opens and shows a toast to run `opentrading update`.

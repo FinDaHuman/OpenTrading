@@ -4,13 +4,13 @@ import { createMemo, createSignal, For, Match, onCleanup, Show, Switch } from "s
 import { attachTranscript, scrollAcceleration, scrollTranscript } from "./scroll"
 import { state, type Line } from "./state"
 import { color, markdownStyle, mutedMarkdownStyle } from "./theme"
-import { isShown, shownBefore, thoughtText, type ReasoningLine } from "./transcript-view"
+import { layout, thoughtText, type ReasoningLine, type Slot, type ToolGroup } from "./transcript-view"
 import { ChartBox } from "./ui/chart-box"
 import { truncate } from "./ui/text"
 import { STREAM_CURSOR, streamView } from "./ui/stream-view"
 import { CardRow } from "./card-row"
 import { useNow, useSpinner } from "./ui/clock"
-import { fmtElapsed } from "./activity"
+import { fmtElapsed, shortToolName } from "./activity"
 import { LEGACY_TODO_PREFIX, TODO_PREFIX } from "../core/tools/todos"
 import { loadedPrefixOf } from "../core/tools/search"
 import { SOURCE_FAILED_PREFIX } from "../core/tools/outcome"
@@ -159,6 +159,24 @@ function ToolRow(props: { line: ToolLine; first: boolean; width: number }) {
   )
 }
 
+/** "● Đã gọi 5 tool · 3 lần suy luận · 3.2s · ctrl+o xem" (config `ui.toolCalls`: "grouped"). */
+function ToolGroupRow(props: { group: ToolGroup; first: boolean; width: number }) {
+  const running = () => props.group.running > 0
+  const frame = useSpinner(running)
+  const what = () => (props.group.tools === 1 ? shortToolName(props.group.name) : `${props.group.tools} tool`)
+  return (
+    <box flexDirection="row" height={1} marginTop={props.first ? 1 : 0} flexShrink={0}>
+      <Gutter glyph={running() ? frame() : "●"} fg={running() ? color.tham : color.tang} />
+      <text wrapMode="none">
+        <span style={{ fg: color.tx, bold: true }}>{truncate(`${running() ? "Đang gọi" : "Đã gọi"} ${what()}${running() ? "…" : ""}`, Math.max(10, props.width - 50))}</span>
+        <span style={{ fg: color.tx3 }}>
+          {`${props.group.thoughts > 0 ? ` · ${props.group.thoughts} lần suy luận` : ""}${running() ? "" : duration(props.group.ms)} · ctrl+o xem`}
+        </span>
+      </text>
+    </box>
+  )
+}
+
 /** Under a desk_run row: the live card while the run goes, one line once it ended (ctrl+o: the card). */
 function DeskRunBlock(props: { line: ToolLine; width: number }) {
   const run = () => {
@@ -242,9 +260,15 @@ function Hanging(props: { glyph: string; glyphColor: string; text: string; fg: s
   )
 }
 
-function Row(props: { line: Line; prev?: Line; index: number; width: number }) {
+function Row(props: { line: Line; slot?: Slot; index: number; width: number }) {
+  const slot = () => (props.slot?.shown ? props.slot : undefined)
+  const prev = () => state.lines[slot()?.prev ?? -1]
+  /** Consecutive tool calls sit together; a new group gets a blank line above. */
+  const first = () => prev()?.kind !== "tool" || isSpawn(prev())
   return (
     <Switch>
+      <Match when={!slot()}>{null}</Match>
+      <Match when={slot()?.group}>{(group) => <ToolGroupRow group={group()} first={first()} width={props.width} />}</Match>
       <Match when={props.line.kind === "user" && props.line}>
         {(line) => {
           const l = line() as Extract<Line, { kind: "user" }>
@@ -264,17 +288,16 @@ function Row(props: { line: Line; prev?: Line; index: number; width: number }) {
       <Match when={props.line.kind === "assistant" && ((props.line as { text: string }).text.trim() || !(props.line as { done: boolean }).done) && props.line}>
         {(line) => <AssistantRow line={line() as Extract<Line, { kind: "assistant" }>} />}
       </Match>
-      <Match when={props.line.kind === "reasoning" && isShown(props.line, state.thinking) && props.line}>
+      <Match when={props.line.kind === "reasoning" && props.line}>
         {(line) => <ReasoningRow line={line() as ReasoningLine} />}
       </Match>
       <Match when={isSpawn(props.line) && props.line}>
         {(line) => <SubagentRow line={line() as ToolLine} index={props.index} width={props.width} />}
       </Match>
       <Match when={props.line.kind === "tool" && props.line}>
-        {/* Consecutive tool calls sit together; a new group gets a blank line above. */}
         {(line) => (
           <>
-            <ToolRow line={line() as ToolLine} first={props.prev?.kind !== "tool" || isSpawn(props.prev)} width={props.width} />
+            <ToolRow line={line() as ToolLine} first={first()} width={props.width} />
             <Show when={(line() as ToolLine).name === DESK_RUN}>
               <DeskRunBlock line={line() as ToolLine} width={props.width} />
             </Show>
@@ -469,6 +492,13 @@ export function Transcript() {
   // Scrolled up: a chip at the bottom says how to get back, and whether more came meanwhile.
   const [away, setAway] = createSignal(false)
   const [fresh, setFresh] = createSignal(false)
+  const slots = createMemo(() =>
+    layout(state.lines, {
+      thinking: state.thinking,
+      grouped: state.toolCalls === "grouped" && !state.expandTools,
+      waiting: (callId) => state.approval?.callId === callId || state.question?.callId === callId,
+    }),
+  )
   let seenHeight = 0
   let pending: ReturnType<typeof setTimeout> | undefined
   // Pinged during a frame, before its layout: look once the frame is done, so a height that
@@ -505,7 +535,7 @@ export function Transcript() {
         paddingRight={2}
         paddingBottom={1}
       >
-        <For each={state.lines}>{(line, i) => <Row line={line} prev={shownBefore(state.lines, i(), state.thinking)} index={i()} width={width() - 4} />}</For>
+        <For each={state.lines}>{(line, i) => <Row line={line} slot={slots()[i()]} index={i()} width={width() - 4} />}</For>
       </ot_transcript>
       <Show when={away()}>
         <box position="absolute" bottom={0} right={4} zIndex={2}>
