@@ -95,8 +95,8 @@ jobs:
 
   npm:
     # Platform packages first, then (once npm serves them) the main one; versions already on npm
-    # are skipped, so a failed run can be retried. npm tries trusted publishing (id-token) first
-    # and falls back to NPM_TOKEN; scripts/npm.ts warns when the token was used.
+    # are skipped, so a failed run can be retried. Publishing uses npm trusted publishing (id-token)
+    # only, with no token: if npm refuses it, the job fails (docs/release.md).
     # 60: the publishes (~4 min) and two waits of at most 20 min (scripts/npm-registry.ts).
     needs: release
     timeout-minutes: 60
@@ -119,8 +119,6 @@ jobs:
           path: release
           merge-multiple: true
       - run: bun scripts/npm.ts --archives release --publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   publish:
     needs: [release, npm]
