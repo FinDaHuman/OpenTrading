@@ -224,7 +224,7 @@ mod tests {
             "dir -Path",
             "dir \"-Recurse\"",
         ] {
-            assert_eq!(ps(command), false, "{command}");
+            assert!(!ps(command), "{command}");
         }
         assert!(!check(ShellKind::Bash, Platform::Windows, "ls"));
     }

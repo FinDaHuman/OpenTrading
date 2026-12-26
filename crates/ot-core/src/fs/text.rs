@@ -24,7 +24,7 @@ const LE_BOM: [u8; 2] = [0xff, 0xfe];
 const BE_BOM: [u8; 2] = [0xfe, 0xff];
 
 fn utf16(bytes: &[u8], unit: fn([u8; 2]) -> u16) -> String {
-    let units: Vec<u16> = bytes.chunks_exact(2).map(|b| unit([b[0], b[1]])).collect();
+    let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|b| unit(*b)).collect();
     String::from_utf16_lossy(&units)
 }
 

@@ -492,7 +492,7 @@ impl Web {
                     return Ok(done(&Found {
                         backend: native.backend,
                         hits,
-                        summary: Some(native.text.as_str()).filter(|_| !dropped),
+                        summary: (!dropped).then_some(native.text.as_str()),
                         note,
                     }));
                 }
