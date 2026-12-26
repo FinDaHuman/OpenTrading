@@ -6,12 +6,21 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 7 | `505b856c` (the release candidate) | **Not clean yet:** 2 medium, both small to fix. No high finding is open. Everything of rounds 1 to 6 and W-17 to W-21 is fixed |
 | 6 | `ffd15359` (the redesign, the docs, fixes for round 5) | **Not clean, do not release:** 2 high, 2 medium, 1 low, and CI is red. R3-5, R5-1, R5-2 and R2-7 are fixed. W-17 to W-20 of the laptop's notes are open too |
 | 5 | `f042ccb8` (fixes for rounds 3 and 4) | **Not clean, but close:** R3-5 (medium) is still open, and there are 2 new low ones. All high findings are fixed |
 | 4 | `b02785b6` (adds the evals, the demos and the CI fixes) | **Not clean:** 1 new high, 5 new low. R3-1 to R3-7 are still open, so 4 high are open in all |
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 7, on Linux: 620 tests, clippy and formatting pass. The sentences of R6-1 no longer allow anything, and a quick Enter after them is refused with a reason. The price column is right for a stock under 1,000 dong, an old date and weekly bars. A tool that sends is called "Chạy … · server". The size test passes without a terminal. The released 0.7.0 updates itself to this build, and `--self-check` passes. Sessions open both ways with the same next request. 40 one-shot scenarios give the same output, exit code and requests as 0.7.0. 600 random runs of keys, mouse and window sizes found one crash, R7-2; random charts found none.
+
+CI for `505b856c` is green on all three systems. The macOS jobs `npm` (Package) and `build` (Release) were still waiting for a machine when this was written.
+
+After R7-1 and R7-2 are fixed, the next round only has to look at that change, as long as nothing else comes with it.
+
+## Notes from round 6
 
 What was checked in round 6, on Linux: 618 tests, clippy and formatting pass here. 680 random runs on `4119cf5c` of keys (the new letters among them), mouse and window sizes, 300 random answers and 15,000 random charts found no crash. The approval card now shows a long command whole and says "còn N dòng" in 80 x 12. `install.sh` from a local release: installs, installs again without a second PATH line, refuses a wrong checksum, removes and keeps the data. The released 0.7.0 updates itself to this build. Sessions written by either version still open in the other with the same next request. The test map names no file or function that is missing, and no document tells people to run Bun any more.
 
@@ -39,13 +48,35 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
+# Round 7
+
+## R7-1. After a short rest, Enter can allow more than 0.7.0 would, even for good
+
+- **Round:** 7, commit `505b856c`
+- **Severity:** medium (safety)
+- **Status:** open
+- **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `key()`: `self.at = at` happens for every letter, also in the middle of a word. Only the reset of `app.typed.1` below it asks whether the key was pressed on purpose.
+- **Reproduce:** The card for a shell command comes up while "xem them bang gia bat dong san nua" is typed. Rest for 1.1 seconds, then press Enter. The last "a" has moved the choice, so the command is allowed **for the whole session**. When the last such letter is an "l", it is **allowed for good** and saved in the settings. In 0.7.0 the same keys allow it once.
+- **Expected:** A sentence never moves the choice.
+- **Suggested fix:** Move the choice only for a key pressed on purpose, with the test that is already there (`age >= TYPING` and `app.typed.0` at least `TYPING` ago). Better still, after a refused or typed-over key let the first Enter only say so, whatever the rest was. Test: the sentence, a rest of 1.1 seconds, Enter: nothing for the session, nothing saved.
+
+## R7-2. Dragging with the mouse crashes the app when a panel has taken the conversation's place
+
+- **Round:** 7, commit `505b856c`. The line itself is older
+- **Severity:** medium (a crash, but it needs the button held while the panel opens)
+- **Status:** open
+- **Where:** `crates/ot-tui/src/chat/mod.rs:734`, `mark_to()`: `y.clamp(area.y, area.bottom() - 1)` when the area is 0 rows high.
+- **Reproduce:** Get an answer. Press the left button on its text and keep it down, open `/help` (in 100 x 30 too), `/mcp` (up to 20 rows), `/config` (up to 16 rows), or let an approval card come up in 100 x 8, then move the mouse. "min > max. min = 2, max = 1", exit 1, in the release build.
+- **Expected:** Nothing happens.
+- **Suggested fix:** Return early when the area has no rows. Look at `under()` in `input.rs`, which clamps the same way.
+
 # Round 6
 
 ## R6-1. Typing the next question can allow a command, even for good (W-18)
 
 - **Round:** 6, commit `ffd15359`. The laptop's notes found it too, as W-18
 - **Severity:** high (safety)
-- **Status:** open
+- **Status:** fixed in `bd895c6e` and `505b856c`, checked in round 7. What is left of it is R7-1
 - **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `key()`: once the card is 0.8 seconds old, `y`, `a`, `l` and `m` act at once. `341faf9e` guards Enter and digits, but not letters.
 - **Reproduce:** Send a question whose answer is a shell command, and go on typing "cho toi xem bang gia hom nay" at an ordinary speed. The card comes up, the "a" of "bang" allows the command **for the whole session**, it runs, and the prompt keeps "ng gia hom nay". A word with "l" saves a permanent permission. 0.7.0 ignores letters here. An empty prompt does not help: the first letters go to the card.
 - **Expected:** Typing never answers a card. `CHANGELOG.md` and D-16 promise it.
@@ -55,7 +86,7 @@ W-10 (free web search) was still open in this commit; the laptop's notes say tha
 
 - **Round:** 6, commit `ffd15359`
 - **Severity:** high (a wrong figure, shown as fact)
-- **Status:** open
+- **Status:** fixed in `bd895c6e` and `505b856c`, checked in round 7
 - **Where:** `crates/ot-tui/src/rail.rs`, `thousands()`, `put()`, `quote_of()`, `day_of()`.
 - **Reproduce:** 168 columns, with a made-up server named `opentrading`.
   - `vn_equity_quote_batch` gives prices in dong (`close_price: 56700` in your own fixture). A stock at 900 dong shows as **900,00** under "nghìn đồng": a thousand times too high. Stocks do trade below 1,000 dong.
@@ -68,7 +99,7 @@ W-10 (free web search) was still open in this commit; the laptop's notes say tha
 
 - **Round:** 6, commit `ffd15359`
 - **Severity:** medium
-- **Status:** open
+- **Status:** fixed in `bd895c6e` and `505b856c`, checked in round 7
 - **Where:** `crates/ot-tui/src/chat/steps.rs`, `phrase()`.
 - **Reproduce:** An MCP tool `send_note` without `readOnlyHint`. The card says "có thể thay đổi dữ liệu", but the step above it says "Đang lấy dữ liệu send note", and the folded line afterwards counts it as data fetched. The server's name is gone from the row as well.
 - **Expected:** What changed something outside stays visible as that, as the CHANGELOG says of approved steps.
@@ -78,7 +109,7 @@ W-10 (free web search) was still open in this commit; the laptop's notes say tha
 
 - **Round:** 6, commit `ffd15359`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `bd895c6e` and `505b856c`, checked in round 7
 - **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `draw()`, the `(added, 0)` case.
 - **What:** The preview of a shell command has no added lines, so the title row reads "0 dòng mới · chạy trên máy của bạn". Leave the count out when both numbers are 0.
 
@@ -86,7 +117,7 @@ W-10 (free web search) was still open in this commit; the laptop's notes say tha
 
 - **Round:** 6, commit `ffd15359`
 - **Severity:** medium (it blocks the release)
-- **Status:** open
+- **Status:** fixed in `bd895c6e` and `505b856c`, checked in round 7
 - **Where:** `crates/ot-tui/src/tests/screens.rs:151`, `other_characters_do_not_empty_the_screen`; `crates/ot-tui/src/ui/term.rs`, `size()`.
 - **Reproduce:** `env -i PATH=/nonexist setsid -w <the test binary> other_characters < /dev/null`. `size()` asks the real terminal, and on the Ubuntu runner that gives "Resource temporarily unavailable". It passes on a machine with a terminal.
 - **Suggested fix:** Let the test's screen carry a fixed size, or fall back to 80 x 24 when the size cannot be read, which the app itself could do as well.

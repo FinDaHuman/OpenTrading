@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 6, `ffd15359`: not clean, do not release.** Open: R6-1 (your W-18) and R6-2, both high; R6-3 and R6-5, medium; your W-17, W-19 and W-20. CI on Ubuntu is red (R6-5). L1-1 to L2-1 have passed, by the laptop's notes. On the last commit, please also look at the right column with a stock under 1,000 dong and with an old date (R6-2), and check that `install (macos-latest)` really ran.
+**Round 7, `505b856c`: not clean yet, so please keep holding the release.** Two medium findings are open, R7-1 (safety) and R7-2 (a crash with the mouse), both small. Everything else is fixed. After the fix: one short review round on that change, the suites, and a green CI, Package and Release on the last commit.
 
 ## L1-1. Settings lock on Windows
 
