@@ -49,6 +49,14 @@ fn answers_in_every_format() {
     }
 }
 
+fn setup(home: &std::path::Path, url: &str) {
+    let cache = ot_base::paths::Home::new(home).catalog_cache_file();
+    std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    let catalog = json!({ "groq": { "id": "groq", "name": "Groq", "env": ["OT_TEST_KEY"], "npm": "@ai-sdk/groq",
+        "api": url, "models": { "m": { "id": "m", "name": "m", "tool_call": true } } } });
+    std::fs::write(cache, catalog.to_string()).unwrap();
+}
+
 fn ask(home: &std::path::Path, args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_opentrading"))
         .args(args)
@@ -71,11 +79,7 @@ async fn a_turn_as_json_is_saved_as_a_session() {
     })
     .await;
     let home = tempfile::tempdir().unwrap();
-    let cache = ot_base::paths::Home::new(home.path()).catalog_cache_file();
-    std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
-    let catalog = json!({ "groq": { "id": "groq", "name": "Groq", "env": ["OT_TEST_KEY"], "npm": "@ai-sdk/groq",
-        "api": mock.url, "models": { "m": { "id": "m", "name": "m", "tool_call": true } } } });
-    std::fs::write(cache, catalog.to_string()).unwrap();
+    setup(home.path(), &mock.url);
     let args = [
         "-p",
         "Mấy giờ rồi?",
@@ -108,6 +112,52 @@ async fn a_turn_as_json_is_saved_as_a_session() {
     let empty = ask(home.path(), &["-p"]);
     assert!(!empty.status.success() && String::from_utf8_lossy(&empty.stderr).contains("Thiếu câu hỏi"));
     assert_eq!(mock.bodies().len(), 3);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn writes_need_yolo() {
+    use ot_golden::mock::{Mock, Reply};
+    let mock = Mock::start(|_, n| match n % 2 {
+        0 => Reply::call(
+            "c",
+            "write_file",
+            json!({ "path": "ghi-chu.md", "content": "FPT" }),
+        ),
+        _ => Reply::text("Xong."),
+    })
+    .await;
+    let home = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    setup(home.path(), &mock.url);
+    let run = |extra: &[&str]| {
+        let mut args = vec!["-p", "Ghi chú giúp tôi", "--model", "groq/m"];
+        args.extend(extra);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_opentrading"));
+        command
+            .args(args)
+            .current_dir(work.path())
+            .env("OPENTRADING_HOME", home.path())
+            .env("OT_TEST_KEY", "secret");
+        command
+            .env("NO_PROXY", "127.0.0.1")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let file = work.path().join("ghi-chu.md");
+    let denied = String::from_utf8(run(&[]).stderr).unwrap();
+    assert!(!file.exists() && denied.contains("✕ "), "{denied}");
+    let done = String::from_utf8(run(&["--yolo"]).stderr).unwrap();
+    assert!(done.contains("(--yolo)") && !done.contains("✕"), "{done}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "FPT");
+    // What the model is told about writing follows the mode.
+    let bodies = mock.bodies();
+    let said = |n: usize| bodies[n]["messages"].to_string();
+    assert!(said(0).contains("‖ read-only") && said(2).contains("▸▸▸ bypass"));
+    assert!(said(1).contains("Do not do this same thing with another tool"));
+    run(&["--profile", "machine"]);
+    let tools = mock.bodies()[4]["tools"].to_string();
+    assert!(tools.contains("Calculator: runs one command"), "{tools}");
 }
 
 #[test]

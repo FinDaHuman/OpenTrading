@@ -59,7 +59,7 @@ impl Evidence {
     }
 }
 
-type ExportDir = Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>;
+pub type ExportDir = Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>;
 
 #[derive(Default)]
 struct State {

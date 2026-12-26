@@ -50,7 +50,22 @@ jobs:
             target
           key: test-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: test-${{ runner.os }}-
+      - name: Bubblewrap, for the shell sandbox
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap mawk locales
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: cargo test --workspace --locked
+        env:
+          OT_REQUIRE_SANDBOX: 1
+      - name: The shell with mawk and a comma-decimal locale
+        if: runner.os == 'Linux'
+        # awk prints 1,5 there unless the harness pins the C locale. macOS covers BSD awk above.
+        run: |
+          sudo update-alternatives --set awk /usr/bin/mawk
+          sudo locale-gen de_DE.UTF-8
+          LC_ALL=de_DE.UTF-8 cargo test -p ot-core --locked --lib shell
+          LC_ALL=de_DE.UTF-8 cargo test -p ot-core --locked --test runtime
 
   secrets:
     # Scan every commit, not just the checked-out tree: a key removed later is still public

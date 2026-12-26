@@ -1,9 +1,16 @@
 //! What a running OpenTrading holds: the shared parts of every turn, the tools, the skills.
 
 use crate::agent::{Harness, Turn};
-use crate::ask::AskBroker;
+use crate::ask::{AskBroker, AskQuestion};
 use crate::bundle::Bundle;
 use crate::folder_trust::{FolderTrust, project_extras};
+use crate::fs::history::{FileHistory, prune};
+use crate::fs::scratch::Scratchpad;
+use crate::fs::state::FileState;
+use crate::fs::workspace::Workspace;
+use crate::permission::PermissionGate;
+use crate::permission::auto::AutoReviewer;
+use crate::permission::mode::Mode;
 use crate::prompt::assemble::Prompts;
 use crate::prompt::clock::Calendar;
 use crate::skills::loader::{Problem, load_skills, roots};
@@ -12,51 +19,176 @@ use crate::tools::ToolRegistry;
 use crate::tools::builtin::{
     SkillSource, ask_user, current_time, load_skill, read_result, todo_write, tool_search,
 };
+use crate::tools::chart::chart_render;
+use crate::tools::doctor::doctor_local;
+use crate::tools::fs::{WriteDeps, edit_file, glob_files, grep_files, read_file, write_file};
+use crate::tools::results::ExportDir;
+use crate::tools::run::Gate;
+use crate::tools::sessions::session_tools;
+use crate::tools::shell::shell;
+use crate::tools::watchlist::watchlist_local;
+use crate::tools::web::{Web, web_fetch, web_search};
+use ot_base::config::Config;
 use ot_base::paths::Home;
 use ot_llm::catalog::CatalogStore;
+use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::{Arc, PoisonError};
+
+/// How a session is started.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Options {
+    /// The session's temp folder: the TUI turns it on.
+    pub scratch: bool,
+    /// `--sandbox`; also config `shell.sandbox`. Read once: a command can never turn it off.
+    pub sandbox: bool,
+}
 
 pub struct Runtime {
     pub harness: Arc<Harness>,
     pub registry: Arc<ToolRegistry>,
     pub questions: Arc<AskBroker>,
+    pub permissions: Arc<PermissionGate>,
+    pub workspace: Arc<Workspace>,
+    /// Files read this session: the edit tools require a read first.
+    pub files: Arc<FileState>,
+    /// Copies taken before a file was changed, for /undo.
+    pub history: Arc<FileHistory>,
+    pub web: Arc<Web>,
+    /// The shell runs in the sandbox.
+    pub sandbox: bool,
     pub trust: FolderTrust,
     pub cwd: PathBuf,
     skills: SkillSource,
     bundle: Bundle,
 }
 
+/// Where data results are also written as files a script can read. A configured folder must be in the workspace
+/// and is always used. Without one, the session's temp folder is used only in ▸▸▸: elsewhere a script that
+/// opens a file always asks the user, while a typed arithmetic command runs unasked, so pointing the model at
+/// the files would turn every sum over a series into a prompt.
+fn export_dir(
+    wanted: Option<&str>,
+    workspace: &Arc<Workspace>,
+    permissions: &Arc<PermissionGate>,
+) -> Option<ExportDir> {
+    let wanted = wanted
+        .map(|dir| workspace.resolve(dir))
+        .filter(|dir| workspace.contains(dir))
+        .map(PathBuf::from);
+    if wanted.is_some() {
+        return Some(Arc::new(move || wanted.clone()));
+    }
+    let scratch = workspace.scratch.clone()?;
+    let permissions = permissions.clone();
+    Some(Arc::new(move || {
+        Some(
+            scratch
+                .dir()
+                .filter(|_| permissions.mode() == Mode::Bypass)?
+                .join("ket-qua"),
+        )
+    }))
+}
+
 impl Runtime {
     /// Loads nothing of the folder's own until [`Runtime::reload_skills`].
-    pub fn open(home: Home, cwd: PathBuf) -> Result<Self, String> {
+    pub fn open(home: Home, cwd: PathBuf, options: Options) -> Result<Self, String> {
         let bundle = Bundle::open(&home).map_err(|e| format!("Không mở được dữ liệu kèm theo: {e}"))?;
-        let harness = Harness {
+        let harness = Arc::new(Harness {
             catalog: CatalogStore::new(&home),
             prompts: Prompts::shipped(bundle.prompts()),
             calendar: Calendar::load(&bundle.calendar())?,
             retry_scale: None,
-            home,
-        };
-        let registry = Arc::new(ToolRegistry::default());
-        let (skills, questions) = (SkillSource::default(), Arc::new(AskBroker::default()));
+            home: home.clone(),
+        });
+        let config = Config::load(&home);
+        let dirs = config.get("workspace.dirs").and_then(Value::as_array);
+        let dirs: Vec<String> = dirs
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect();
+        let scratch = options.scratch.then(|| Arc::new(Scratchpad::new(&cwd)));
+        let workspace = Arc::new(Workspace::new(&home, &cwd, &dirs, scratch));
+        let sandbox = options.sandbox || config.flag("shell.sandbox") == Some(true);
+
+        let servers = Arc::new(Vec::new);
+        let auto = Arc::new(AutoReviewer::new(harness.clone(), workspace.clone(), servers));
+        let permissions = Arc::new(PermissionGate::new(home.clone(), Some(auto.clone())));
+        let questions = Arc::new(AskBroker::default());
+        questions.on_answered(move |questions, answers| {
+            let line = |q: &AskQuestion| {
+                let answer = answers.get(&q.question).map_or("(skipped)", String::as_str);
+                format!("{} → {answer}", q.question)
+            };
+            auto.log()
+                .answer(&questions.iter().map(line).collect::<Vec<_>>().join("\n"));
+        });
+
+        let mut registry = ToolRegistry::default();
+        registry.workspace = Some(workspace.clone());
+        registry.set_gate(permissions.clone());
+        let wanted = config.str("results.exportDir").filter(|d| !d.is_empty());
+        registry
+            .results
+            .export_to(export_dir(wanted, &workspace, &permissions));
+        let registry = Arc::new(registry);
+
+        let files = Arc::new(FileState::default());
+        let copies = home.dir().join("file-history");
+        let history = Arc::new(FileHistory::new(&copies));
+        let output = home.dir().join("tool-output");
+        std::thread::spawn(move || {
+            prune(&copies, 30);
+            // Saved shell output can hold whatever an approved command printed: kept a week.
+            prune(&output, 7);
+        });
+
+        let skills = SkillSource::default();
+        let web = Web::new(harness.clone());
         let weak = || Arc::downgrade(&registry);
+        let write = WriteDeps {
+            workspace: workspace.clone(),
+            state: files.clone(),
+            history: history.clone(),
+        };
+        let [session_list, session_get] = session_tools(&home, None);
         for def in [
             current_time(),
             read_result(registry.results.clone()),
-            todo_write(),
             ask_user(questions.clone()),
+            todo_write(),
+            read_file(workspace.clone(), files.clone()),
+            glob_files(workspace.clone()),
+            grep_files(workspace.clone()),
+            write_file(write.clone()),
+            edit_file(write),
+            shell(workspace.clone(), sandbox),
             load_skill(skills.clone(), weak()),
+            chart_render(registry.results.clone()),
+            session_list,
+            session_get,
+            watchlist_local(&home),
+            web_fetch(web.clone()),
+            web_search(web.clone()),
+            doctor_local(harness.clone(), weak(), skills.clone(), Arc::new(Vec::new)),
             tool_search(weak(), Arc::new(Vec::new), skills.clone()),
         ] {
             registry.register(def);
         }
-        let trust = FolderTrust::new(&harness.home);
         Ok(Self {
-            harness: Arc::new(harness),
+            trust: FolderTrust::new(&home),
+            harness,
             registry,
             questions,
-            trust,
+            permissions,
+            workspace,
+            files,
+            history,
+            web,
+            sandbox,
             cwd,
             skills,
             bundle,

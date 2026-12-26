@@ -6,14 +6,18 @@
 //! - Exit code: 0 answered, 1 otherwise.
 
 use crate::args::Print;
+use ot_base::config::Config;
 use ot_base::js;
 use ot_base::paths::Home;
 use ot_core::agent::{Done, Event, Outcome, run as run_turn};
 use ot_core::chat::{Override, Resolved, resolve_target};
 use ot_core::folder_trust::project_extras;
-use ot_core::runtime::Runtime;
+use ot_core::permission::mode::Mode;
+use ot_core::runtime::{Options, Runtime};
 use ot_core::session::{Session, SessionInfo, TurnInfo};
 use ot_core::tools::label::short_label;
+use ot_core::tools::shell::sandbox::{Sandbox, recommendation};
+use ot_core::tools::shell::use_calculator;
 use ot_llm::requests::on_request;
 use ot_llm::retry::retry_text;
 use serde_json::json;
@@ -46,7 +50,11 @@ pub async fn run(options: Print) -> ExitCode {
         return crate::fail("Thiếu câu hỏi: ot -p \"câu hỏi\", hoặc đưa câu hỏi qua stdin.");
     }
     let cwd = std::env::current_dir().unwrap_or_default();
-    match Runtime::open(Home::from_env(), cwd) {
+    let setup = Options {
+        scratch: false,
+        sandbox: options.sandbox,
+    };
+    match Runtime::open(Home::from_env(), cwd, setup) {
         Ok(runtime) => answer(&runtime, &options, prompt.trim()).await,
         Err(error) => crate::fail(&error),
     }
@@ -102,6 +110,24 @@ async fn answer(runtime: &Runtime, options: &Print, prompt: &str) -> ExitCode {
             "Bỏ qua skill/agent riêng của {}: thư mục chưa được tin (mở bằng TUI một lần để chọn).",
             extras.dir.display()
         );
+    }
+    let gate = &runtime.permissions;
+    gate.set_mode(Mode::at_start(&Config::load(home)));
+    if options.yolo {
+        gate.allow_bypass();
+        gate.set_mode(Mode::Bypass);
+        eprintln!(
+            "{} (--yolo): ghi file, chạy lệnh và tool ghi chạy luôn, không ai duyệt. Vẫn chặn: luật deny/ask, file khoá, .git/.opentrading/.ssh, ngoài workspace.",
+            Mode::Bypass.label()
+        );
+    } else if options.machine {
+        // Nobody can approve a command: the calculator is all of the shell that runs.
+        use_calculator(&runtime.registry);
+    }
+    if runtime.sandbox {
+        eprintln!("{}", Sandbox::here().notice().1);
+    } else if let Some(line) = recommendation().filter(|_| options.yolo) {
+        eprintln!("{line}");
     }
     runtime.reload_skills();
     let session = Session::create(home);

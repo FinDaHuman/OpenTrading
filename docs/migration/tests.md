@@ -8,23 +8,23 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `activity.test.tsx` | 8 | pending | |
 | `agent-panel.test.tsx` | 4 | pending | |
 | `agent-tools.test.ts` | 2 | pending | |
-| `agent.test.ts` | 128 | partly | `ot-core/tests/agent`, `agent::*`. Left: `<quyen_tep>` and operand notes with the shell (phase 4), eval thresholds (phase 8). Dropped: hooks (nothing registered one), the finance-policy cases (no product code used it) |
+| `agent.test.ts` | 128 | partly | `ot-core/tests/agent`, `agent::*`, `ot-core/tests/runtime.rs`. Left: eval thresholds (phase 8). Dropped: hooks (nothing registered one), the finance-policy cases (no product code used it) |
 | `agents.test.ts` | 5 | pending | |
 | `anthropic-cache.test.ts` | 9 | done | `agent::shape` (recorded calls), `ot-llm/tests/providers.rs` |
 | `approval-web.test.tsx` | 2 | pending | |
-| `ask.test.ts` | 6 | partly | `ask`, `tools::builtin`; the auto-mode case with phase 4 |
+| `ask.test.ts` | 6 | done | `ask`, `tools::builtin`; answers reach the reviewer's log in `runtime` |
 | `attention.test.ts` | 6 | pending | |
-| `auto-mode.test.ts` | 34 | pending | |
+| `auto-mode.test.ts` | 34 | partly | `permission::auto::*` (recorded calls), `ot-core/tests/auto`, `permission::gate`. Left: MCP trust marks and `read_mcp_resource` (phase 5), the labelled eval set (phase 8) |
 | `bundle.test.ts` | 6 | done | `bundle` |
-| `bypass.test.ts` | 5 | pending | |
+| `bypass.test.ts` | 5 | partly | `permission::gate`, `ot-core/tests/runtime.rs`; the prompt on screen with phase 7 |
 | `cache-expiry.test.tsx` | 4 | pending | |
 | `card-autosave.test.ts` | 4 | pending | |
 | `catalog-cache.test.ts` | 2 | done | `ot-llm` `catalog` |
 | `catalog-refresh.test.ts` | 7 | done | `ot-llm` `catalog` |
-| `chart-refs.test.ts` | 16 | pending | |
+| `chart-refs.test.ts` | 16 | done | `tools::chart::{extract,render}`, `tools::results` |
 | `chart-ui.test.tsx` | 17 | pending | |
-| `chart-units.test.ts` | 14 | pending | |
-| `chart.test.ts` | 16 | pending | |
+| `chart-units.test.ts` | 14 | done | `tools::units`, `tools::chart::render` |
+| `chart.test.ts` | 16 | done | `tools::chart::{render,summary}`. Dropped: the plain-text drawings, which only tests used |
 | `chat-cli.test.ts` | 2 | pending | |
 | `cli-args.test.ts` | 11 | partly | `opentrading` `args`, `tests/print.rs`; self-check with phase 8. Bun shim, bunfig and Solid cases dropped: no Bun |
 | `clipboard.test.ts` | 5 | pending | |
@@ -34,7 +34,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `config-save.test.ts` | 3 | done | `ot-base/tests/files.rs` |
 | `context-dialog.test.tsx` | 11 | pending | |
 | `context-report.test.ts` | 15 | done | `context_report` (recorded calls), `tests/agent/tools.rs` |
-| `denial.test.ts` | 15 | partly | `permission::denial` (recorded calls); the gate's own cases with phase 4 |
+| `denial.test.ts` | 15 | done | `permission::denial` (recorded calls), `permission::gate`, `ot-core/tests/auto` |
 | `describe-error.test.ts` | 4 | done | `ot-core` `chat` |
 | `desk-engine.test.ts` | 39 | pending | |
 | `desk-eval.test.ts` | 9 | pending | |
@@ -55,17 +55,17 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `eval-runner.test.ts` | 27 | pending | |
 | `eval-score.test.ts` | 26 | pending | |
 | `eval-shell-metrics.test.ts` | 13 | pending | |
-| `evidence.test.ts` | 16 | partly | `tools::results`; the chart and desk cases with phases 4 and 6 |
+| `evidence.test.ts` | 16 | partly | `tools::results`, `tools::chart`; the desk case with phase 6 |
 | `figures-decimals.test.ts` | 2 | done | `turn::figures` (recorded calls) |
-| `file-index.test.ts` | 6 | pending | |
+| `file-index.test.ts` | 6 | done | `fs::index` |
 | `file-links.test.tsx` | 9 | pending | |
 | `file-lock.test.ts` | 17 | partly | `ot-base/tests/lock.rs`. Missing: a lock unreadable for a moment (R25), a failed lock write (R26), a refresh between check and removal (review 2 #6), and the Windows cases; they need a way to make one disk call fail |
-| `file-tool-hints.test.ts` | 8 | pending | |
+| `file-tool-hints.test.ts` | 8 | done | `tools::shell`, `permission::mode`, `opentrading/tests/print.rs` |
 | `finance-v46-update.test.ts` | 5 | dropped | as above |
 | `financial-source.test.ts` | 9 | dropped | `finance-policy` and `financial-source` were reached only from tests |
 | `folder-trust.test.ts` | 3 | done | `folder_trust`, `skills::loader` |
-| `fs-tools.test.ts` | 21 | pending | |
-| `fs-write.test.ts` | 15 | pending | |
+| `fs-tools.test.ts` | 21 | done | `fs::{safety,text,workspace,walk}` (recorded calls), `tools::fs::{read,search}` |
+| `fs-write.test.ts` | 15 | done | `fs::{safety,history,state}`, `diff`, `tools::fs::write`, `permission::gate` |
 | `handbook-links.test.ts` | 1 | pending | |
 | `harness-marks.test.ts` | 3 | done | `turn::shape`, `tools::todos` (recorded calls), `ot-llm/tests/providers.rs` |
 | `history-shape.test.ts` | 6 | done | `turn::shape` (recorded calls), `tests/agent/answers.rs` |
@@ -75,7 +75,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `install-scripts.test.ts` | 4 | pending | |
 | `loop-failures.test.ts` | 21 | done | `turn::failures` (recorded calls) |
 | `loop-guard.test.ts` | 3 | done | `tools::loop_guard` (recorded calls), `tools::run` |
-| `machine-profile.test.ts` | 6 | partly | whole prompts in `prompt::assemble`, `opentrading/tests/print.rs`; the calculator shell with phase 4 |
+| `machine-profile.test.ts` | 6 | done | whole prompts in `prompt::assemble`, `opentrading/tests/print.rs`, `args` |
 | `markdown.test.tsx` | 2 | pending | |
 | `markup.test.ts` | 13 | done | `turn::markup` (recorded calls) |
 | `mcp-breaker.test.ts` | 12 | pending | |
@@ -117,7 +117,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `memory-store-text.test.ts` | 10 | done | `ot-memory` `text` (recorded calls) |
 | `memory-store-theses.test.ts` | 13 | pending | |
 | `memory.test.ts` | 7 | pending | |
-| `mentions.test.ts` | 14 | pending | |
+| `mentions.test.ts` | 14 | done | `mentions` (recorded calls), `mentions::attach` |
 | `model-filter.test.ts` | 4 | done | `ot-llm` `providers` |
 | `model-pick.test.ts` | 6 | pending | |
 | `model-picker.test.tsx` | 18 | pending | |
@@ -126,16 +126,16 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `notify.test.ts` | 8 | pending | |
 | `npm-registry.test.ts` | 5 | pending | |
 | `npm.test.ts` | 2 | pending | |
-| `office.test.ts` | 10 | pending | |
+| `office.test.ts` | 10 | done | `fs::office`, `tools::fs::read` |
 | `opencode-headers.test.ts` | 6 | partly | `ot-llm` `tests/providers.rs`; every entry point setting the id with phase 3 |
 | `openrouter-attribution.test.ts` | 2 | done | `ot-llm` `tests/providers.rs` |
 | `openrouter-messages.test.ts` | 6 | partly | `ot-llm` `providers`, `tests/providers.rs`; whole turns with phase 3 |
 | `openrouter-routing.test.ts` | 8 | partly | `ot-llm` `routing`, `tests/providers.rs`; `ot-core` `chat`; eval with phase 8 |
 | `openrouter-session.test.ts` | 4 | done | `ot-llm` `tests/providers.rs` |
-| `operand-note.test.ts` | 9 | partly | `turn::operands` (recorded calls); with the shell's arithmetic in phase 4 |
+| `operand-note.test.ts` | 9 | done | `turn::operands` (recorded calls) |
 | `paths.test.ts` | 2 | partly | `Home` is passed explicitly, so a changed variable cannot be missed. Missing: one catalog per data folder (`ot-llm`) |
-| `permission.test.ts` | 12 | pending | |
-| `print.test.ts` | 9 | partly | `opentrading/tests/print.rs`; the write and `--yolo` cases with phase 4, MCP with phase 5 |
+| `permission.test.ts` | 12 | done | `permission::gate`, `permission::mode`, `tools::run` |
+| `print.test.ts` | 9 | partly | `opentrading/tests/print.rs`; MCP with phase 5 |
 | `profile-read.test.ts` | 17 | done | `profile`, `timed` |
 | `prompt-gate.test.ts` | 14 | done | `prompt::gate` (recorded calls) |
 | `prompt-history.test.ts` | 4 | pending | |
@@ -149,28 +149,28 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `release.test.ts` | 5 | pending | |
 | `renamed-tools.test.ts` | 5 | partly | `tools::renamed`, `agent::call`; agent definitions with phase 6 |
 | `request-cap.test.ts` | 2 | done | `agent::budget`, `tests/agent/limits.rs` |
-| `result-files.test.ts` | 6 | partly | `tools::results`; the workspace folder with phase 4 |
+| `result-files.test.ts` | 6 | done | `tools::results`, `ot-core/tests/runtime.rs` |
 | `resume-gaps.test.tsx` | 3 | partly | `session::load`; the screen with phase 7 |
 | `retry-google.test.ts` | 3 | partly | `ot-llm` `retry`; through a whole turn with phase 3 |
 | `retry.test.ts` | 12 | done | `ot-llm` `retry` |
 | `routing-eval.test.ts` | 3 | pending | |
 | `safe-write.test.ts` | 5 | partly | `ot-base/tests/files.rs`. Missing: MCP secrets and trust, folder trust, model prefs, permission rules (their modules come later) |
-| `scratch-size.test.ts` | 6 | pending | |
-| `scratch.test.ts` | 11 | pending | |
+| `scratch-size.test.ts` | 6 | partly | `fs::scratch`; when the warning is said, with phase 7 |
+| `scratch.test.ts` | 11 | done | `fs::{scratch,safety}`, `ot-core/tests/runtime.rs` |
 | `scroll.test.tsx` | 8 | pending | |
 | `session-export.test.ts` | 7 | done | `session::export` |
 | `session-images.test.ts` | 6 | done | `session::images`, `session::load`. New: pictures sent as `file` parts are kept too |
 | `session-redact.test.ts` | 18 | done | `session::load`, `session::write`, `memory::redaction` |
-| `session-tools.test.ts` | 2 | pending | |
+| `session-tools.test.ts` | 2 | done | `tools::sessions`, `tools::doctor` |
 | `session-write.test.ts` | 39 | partly | `session::write`; what the screen says of a receipt with phase 7. Races between async writes do not apply: writes hold a lock |
 | `session.test.ts` | 18 | done | `session::*`; a 0.7.0 session reads the same |
-| `shell-compute-intent.test.ts` | 8 | pending | |
-| `shell-listing.test.ts` | 15 | pending | |
-| `shell-math-agents.test.ts` | 2 | pending | |
-| `shell-math-labels.test.ts` | 9 | pending | |
-| `shell-math.test.ts` | 14 | pending | |
-| `shell-sandbox.test.ts` | 18 | pending | |
-| `shell.test.ts` | 12 | pending | |
+| `shell-compute-intent.test.ts` | 8 | done | `tools::shell::math` (recorded calls) |
+| `shell-listing.test.ts` | 15 | done | `tools::shell::listing`, `ot-core/tests/runtime.rs` |
+| `shell-math-agents.test.ts` | 2 | partly | `tools::shell`; the subagent with phase 6 |
+| `shell-math-labels.test.ts` | 9 | done | `tools::shell::math` (recorded calls) |
+| `shell-math.test.ts` | 14 | done | `tools::shell::{math,run}` (recorded calls), `ot-core/tests/runtime.rs` |
+| `shell-sandbox.test.ts` | 18 | done | `tools::shell::sandbox`, `args`, `ot-core/tests/runtime.rs` |
+| `shell.test.ts` | 12 | done | `tools::shell::{command,run}`, `ot-core/tests/runtime.rs` (Windows runs PowerShell in CI) |
 | `skill-lint.test.ts` | 10 | done | `skills::loader` |
 | `skills.test.ts` | 23 | done | `skills::*`, `tools::builtin` |
 | `spawn-console.test.ts` | 1 | pending | |
@@ -214,9 +214,9 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `turn-hold-tui.test.tsx` | 15 | pending | |
 | `ui-text.test.ts` | 3 | pending | |
 | `update.test.ts` | 12 | pending | |
-| `watchlist-create.test.ts` | 1 | pending | |
-| `watchlist-local.test.ts` | 8 | pending | |
-| `web-hosted-search.test.ts` | 1 | pending | |
-| `web-native.test.ts` | 4 | pending | |
-| `web-quota.test.ts` | 5 | pending | |
-| `web-tools.test.ts` | 30 | pending | |
+| `watchlist-create.test.ts` | 1 | done | `tools::watchlist` |
+| `watchlist-local.test.ts` | 8 | done | `tools::watchlist::store`; locks between processes in `ot-base/tests/lock.rs` |
+| `web-hosted-search.test.ts` | 1 | done | `tools::web::hosted` |
+| `web-native.test.ts` | 4 | done | `tools::web::side`, `ot-llm` `effort` |
+| `web-quota.test.ts` | 5 | done | `tools::web::side` |
+| `web-tools.test.ts` | 30 | done | `tools::web::*` |

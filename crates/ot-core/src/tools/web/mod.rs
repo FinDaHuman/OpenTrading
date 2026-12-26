@@ -102,7 +102,7 @@ impl<T: Clone> Recent<T> {
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
-mod testing {
+pub(crate) mod testing {
     use super::net::{Answer, Call};
     use super::*;
     use crate::prompt::assemble::Prompts;
@@ -152,6 +152,7 @@ mod testing {
         pub web: Arc<Web>,
         pub sent: Arc<Mutex<Vec<Call>>>,
         pub home: Home,
+        pub harness: Arc<Harness>,
         _dir: tempfile::TempDir,
     }
 
@@ -170,7 +171,7 @@ mod testing {
             std::fs::write(home.catalog_cache_file(), catalog.to_string()).unwrap();
             std::fs::write(
                 home.auth_file(),
-                json!({ "google": { "type": "api", "key": "k" } }).to_string(),
+                json!({ "google": { "type": "api", "key": "bi-mat" } }).to_string(),
             )
             .unwrap();
             std::fs::write(
@@ -180,13 +181,13 @@ mod testing {
             .unwrap();
         }
         let bundle = crate::bundle::Bundle::open(&home).unwrap();
-        let harness = Harness {
+        let harness = Arc::new(Harness {
             catalog: CatalogStore::new(&home),
             prompts: Prompts::shipped(bundle.prompts()),
             calendar: Calendar::load(&bundle.calendar()).unwrap(),
             retry_scale: Some(0.0),
             home: home.clone(),
-        };
+        });
         let sent = Arc::new(Mutex::new(Vec::new()));
         let http = Fake {
             serve: Box::new(serve),
@@ -194,9 +195,10 @@ mod testing {
         };
         let env = move |name: &str| keys.contains(&name).then(|| "key".to_owned());
         Bench {
-            web: Web::with(Arc::new(harness), Box::new(http), Box::new(env)),
+            web: Web::with(harness.clone(), Box::new(http), Box::new(env)),
             sent,
             home,
+            harness,
             _dir: dir,
         }
     }

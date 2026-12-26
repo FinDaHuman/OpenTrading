@@ -78,6 +78,19 @@ pub async fn resolve_target(
     })
 }
 
+/// The providers with a key: saved ones first, then those whose key is in the environment.
+pub async fn connected_providers(home: &Home, catalog: &CatalogStore) -> Vec<String> {
+    let catalog = catalog.load().await;
+    let mut out = auth::stored_providers(home);
+    out.retain(|id| catalog.contains_key(id));
+    for provider in catalog.values() {
+        if !out.contains(&provider.id) && auth::key(home, &provider.id, &provider.env).is_some() {
+            out.push(provider.id.clone());
+        }
+    }
+    out
+}
+
 /// A model or network error as one readable line.
 pub fn describe_error(e: &ModelError) -> String {
     if e.is(SETUP) {

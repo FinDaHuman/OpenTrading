@@ -348,31 +348,4 @@ mod tests {
                 .contains("bwrap is not installed")
         );
     }
-
-    #[test]
-    #[cfg(target_os = "linux")]
-    fn a_sandboxed_command_cannot_write_outside() {
-        // Only where bubblewrap works: CI installs it.
-        let sandbox = Sandbox::here();
-        if !matches!(sandbox, Sandbox::Ready { .. }) {
-            assert!(std::env::var_os("OT_REQUIRE_BWRAP").is_none(), "{sandbox:?}");
-            return;
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let (own, other) = (dir.path().join("own"), dir.path().join("other"));
-        std::fs::create_dir_all(&own).unwrap();
-        std::fs::create_dir_all(&other).unwrap();
-        let plan = Plan::new([own.clone()], []);
-        let script = format!(
-            "echo 1 > {}/a; echo 1 > {}/a; cat /proc/net/dev | wc -l",
-            own.display(),
-            other.display()
-        );
-        let argv = sandbox
-            .wrap(&plan, vec!["/bin/sh".into(), "-c".into(), script], "/")
-            .unwrap();
-        let out = Command::new(&argv[0]).args(&argv[1..]).output().unwrap();
-        assert!(own.join("a").exists() && !other.join("a").exists(), "{out:?}");
-        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "3");
-    }
 }
