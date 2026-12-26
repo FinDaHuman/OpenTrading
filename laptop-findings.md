@@ -38,7 +38,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
-### W-15. The Package workflow fails on Windows (medium: blocks a green release)
+### W-15. The Package workflow failed on Windows. Already fixed in `125a498b`; its run 51987725072 is still going
 
 - **Commit:** `7d802441`, run 51985783396, job `install (windows-latest)`, step "ot update to a newer build": `failed to remove file target\debug\xtask.exe: Access is denied`.
 - **Cause:** `cargo xtask serve` from the earlier step still runs in the background. `OPENTRADING_BUILD_VERSION=9.9.9 cargo xtask build` changes `ot-base`, so cargo rebuilds `xtask` itself, and Windows cannot replace a running program. The updater is not at fault: it passed here with the real archive.
