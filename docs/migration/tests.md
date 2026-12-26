@@ -86,37 +86,37 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `mcp-remote.test.ts` | 44 | done | `ot-mcp`, `ot-core/tests/mcp.rs`, `opentrading` `mcp`, `opentrading/tests/print.rs` |
 | `mcp-schema.test.ts` | 8 | done | `tools::sanitize` (recorded calls) |
 | `mcp.test.ts` | 15 | done | `ot-mcp`, `ot-core/tests/mcp.rs` |
-| `memory-binding-agent.test.ts` | 25 | pending | |
-| `memory-binding.test.ts` | 39 | partly | `memory::binding` (recorded calls); reading `memory.db` with phase 5 |
-| `memory-cards-agent.test.ts` | 4 | pending | |
+| `memory-binding-agent.test.ts` | 25 | partly | `memory::binding`, `ot-core/tests/agent`, `ot-core/tests/memory.rs`, `opentrading/tests/print.rs`. Left: the subagent cases (phase 6) |
+| `memory-binding.test.ts` | 39 | done | `memory::binding` (recorded calls), `ot-core/tests/memory.rs` |
+| `memory-cards-agent.test.ts` | 4 | done | `ot-core/tests/agent`, `memory::cards` (recorded calls), `ot-core/tests/memory.rs` |
 | `memory-cards-block.test.ts` | 15 | done | `memory::cards` (recorded calls) |
 | `memory-cards-session.test.ts` | 3 | done | `session::load`, `session::write` |
 | `memory-history-blocks.test.ts` | 15 | done | `memory::history` (recorded calls) |
-| `memory-notebook-admin-write.test.ts` | 43 | pending | |
-| `memory-notebook-agent.test.ts` | 8 | pending | |
-| `memory-notebook-commands.test.ts` | 4 | pending | |
-| `memory-notebook-form-model.test.ts` | 26 | pending | |
+| `memory-notebook-admin-write.test.ts` | 43 | done | `ot-core/tests/memory.rs`, `memory::notebook::export` (recorded calls). Dropped: the partial saves; a save is now one transaction, so a refused one leaves nothing behind |
+| `memory-notebook-agent.test.ts` | 8 | partly | `ot-core/tests/memory.rs`, `ot-memory` `gate`, `opentrading/tests/print.rs`. Left: a subagent has no memory_read (phase 6) |
+| `memory-notebook-commands.test.ts` | 4 | done | `memory::notebook::commands` (recorded calls) |
+| `memory-notebook-form-model.test.ts` | 26 | done | `memory::notebook::drafts`, `memory::notebook::warnings` (recorded calls) |
 | `memory-notebook-forms-tui.test.tsx` | 66 | pending | |
-| `memory-notebook-lifecycle.test.ts` | 13 | pending | |
-| `memory-notebook-pack-tier.test.ts` | 2 | pending | |
-| `memory-notebook-read-tool.test.ts` | 19 | pending | |
-| `memory-notebook-recall.test.ts` | 50 | pending | |
+| `memory-notebook-lifecycle.test.ts` | 13 | done | `ot-core/tests/memory.rs`. Dropped: who imports the admin handle; the model-facing trait and tool have no write |
+| `memory-notebook-pack-tier.test.ts` | 2 | done | `memory::notebook::pack` (recorded calls) |
+| `memory-notebook-read-tool.test.ts` | 19 | done | `ot-core/tests/memory.rs` |
+| `memory-notebook-recall.test.ts` | 50 | done | `ot-core/tests/memory.rs`, `memory::notebook::{ledger, pack}` |
 | `memory-notebook-render.test.ts` | 23 | done | `memory::render` (recorded calls) |
-| `memory-notebook-topics.test.ts` | 10 | pending | |
+| `memory-notebook-topics.test.ts` | 10 | done | `memory::notebook::topics` (recorded calls) |
 | `memory-notebook-tui.test.tsx` | 29 | pending | |
-| `memory-policy.test.ts` | 15 | pending | |
-| `memory-redaction-agent.test.ts` | 23 | pending | |
-| `memory-redaction.test.ts` | 27 | partly | `memory::redaction` (recorded calls); asking the store with phase 5 |
-| `memory-store-concurrency.test.ts` | 7 | pending | |
-| `memory-store-constraints.test.ts` | 11 | pending | |
-| `memory-store-decisions.test.ts` | 9 | pending | |
-| `memory-store-lessons.test.ts` | 6 | pending | |
-| `memory-store-open.test.ts` | 15 | pending | |
-| `memory-store-presence.test.ts` | 4 | pending | |
-| `memory-store-read-only.test.ts` | 9 | pending | |
+| `memory-policy.test.ts` | 15 | done | the policy table became the return types of `ot-memory` `Gate`: no read of a decision exists to be denied; `ot-core/tests/memory.rs` |
+| `memory-redaction-agent.test.ts` | 23 | done | `ot-core/tests/memory.rs`, `ot-core/tests/agent`, `memory::redaction` (recorded calls) |
+| `memory-redaction.test.ts` | 27 | done | `memory::redaction` (recorded calls), `ot-core/tests/memory.rs` |
+| `memory-store-concurrency.test.ts` | 7 | done | `ot-memory` `open` |
+| `memory-store-constraints.test.ts` | 11 | done | `ot-memory` `constraints` |
+| `memory-store-decisions.test.ts` | 9 | done | `ot-memory` `decisions` |
+| `memory-store-lessons.test.ts` | 6 | done | `ot-memory` `lessons` |
+| `memory-store-open.test.ts` | 15 | done | `ot-memory` `open`, `read_only` (the store 0.7.0 wrote) |
+| `memory-store-presence.test.ts` | 4 | done | `ot-core/tests/memory.rs` |
+| `memory-store-read-only.test.ts` | 9 | done | `ot-memory` `read_only`, `ot-core/tests/memory.rs` |
 | `memory-store-text.test.ts` | 10 | done | `ot-memory` `text` (recorded calls) |
-| `memory-store-theses.test.ts` | 13 | pending | |
-| `memory.test.ts` | 7 | pending | |
+| `memory-store-theses.test.ts` | 13 | done | `ot-memory` `theses`, `subjects` |
+| `memory.test.ts` | 7 | done | `memory::settings`, `ot-core/tests/agent`. Dropped: the hook bus (nothing registered a hook) |
 | `mentions.test.ts` | 14 | done | `mentions` (recorded calls), `mentions::attach` |
 | `model-filter.test.ts` | 4 | done | `ot-llm` `providers` |
 | `model-pick.test.ts` | 6 | pending | |

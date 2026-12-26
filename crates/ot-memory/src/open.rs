@@ -362,4 +362,45 @@ mod tests {
             assert!(!bytes.windows(mark.len()).any(|w| w == mark.as_bytes()));
         }
     }
+
+    /// Two windows saving over the same version: one is stored, the other told.
+    #[test]
+    fn one_of_two_saves_wins() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("memory.db");
+        let first = Store::open(&file, Options::default()).unwrap();
+        first
+            .write(|w| w.add_constraint(ConstraintKind::Constraint, "a", Source::Manual))
+            .unwrap();
+        let save = |text: &'static str| {
+            let store = Store::open(&file, Options::default()).unwrap();
+            std::thread::spawn(move || store.write(|w| w.revise_constraint(1, 1, text)))
+        };
+        let results = [save("b"), save("c")].map(|t| t.join().unwrap());
+        let lost = results
+            .iter()
+            .filter_map(|r| r.as_ref().err())
+            .map(|e| e.kind)
+            .collect::<Vec<_>>();
+        assert_eq!(lost, [ErrorKind::Conflict]);
+        // A list damaged outside the app is an error, never "no conditions"; an unknown column is fine.
+        let raw = Connection::open(&file).unwrap();
+        raw.execute_batch("ALTER TABLE lessons ADD COLUMN moi TEXT")
+            .unwrap();
+        first
+            .write(|w| {
+                w.add_lesson(
+                    &LessonInput {
+                        title: "t".into(),
+                        summary: "s".into(),
+                        ..LessonInput::default()
+                    },
+                    Source::Manual,
+                )
+            })
+            .unwrap();
+        raw.execute_batch("UPDATE lesson_versions SET tags = '{'")
+            .unwrap();
+        assert_eq!(first.read(|r| r.lessons()).unwrap_err().kind, ErrorKind::Corrupt);
+    }
 }

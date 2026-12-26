@@ -5,13 +5,20 @@ pub mod binding;
 pub mod cards;
 pub mod escape;
 pub mod history;
+pub mod notebook;
 pub mod redaction;
 pub mod render;
+pub mod settings;
+pub mod stored;
 
 use crate::prompt::budget::Tier;
 use async_trait::async_trait;
 use cards::{CardKind, CardState};
 use ot_llm::Message;
+
+/// What the harness lets memory put into a request: the index, and the items recalled for a turn.
+pub const MAX_CHARS: usize = 4_000;
+pub const MAX_RECALLED: usize = 5;
 
 /// Where a card stands, for the notebook's notes to the model.
 #[derive(Clone, Debug, PartialEq, Eq)]

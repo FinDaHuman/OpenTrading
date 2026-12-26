@@ -168,6 +168,7 @@ async fn answer(runtime: &Runtime, options: &Print, prompt: &str) -> ExitCode {
             let done = run_turn(turn, Arc::new(move |event| show(event, &seen))).await;
             stop.abort();
             runtime.mcp.stop().await;
+            runtime.set_memory(false);
             done.map_err(|e| e.to_string())
         }
     };

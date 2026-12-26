@@ -9,6 +9,10 @@ use crate::fs::scratch::Scratchpad;
 use crate::fs::state::FileState;
 use crate::fs::workspace::Workspace;
 use crate::mcp::{McpManager, Timing};
+use crate::memory::MemoryProvider;
+use crate::memory::notebook::Notebook;
+use crate::memory::settings::notebook_on;
+use crate::memory::stored::StoredMemory;
 use crate::permission::PermissionGate;
 use crate::permission::auto::AutoReviewer;
 use crate::permission::mode::Mode;
@@ -34,7 +38,7 @@ use ot_base::paths::Home;
 use ot_llm::catalog::CatalogStore;
 use serde_json::Value;
 use std::path::PathBuf;
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// How a session is started.
 #[derive(Clone, Copy, Debug, Default)]
@@ -57,6 +61,10 @@ pub struct Runtime {
     pub history: Arc<FileHistory>,
     pub web: Arc<Web>,
     pub mcp: Arc<McpManager>,
+    /// The notebook, when the user chose it.
+    memory: Mutex<Option<Arc<Notebook>>>,
+    /// The constraints and the check of saved memory blocks, whatever memory is chosen.
+    stored: Arc<StoredMemory>,
     /// The shell runs in the sandbox.
     pub sandbox: bool,
     pub trust: FolderTrust,
@@ -155,12 +163,13 @@ impl Runtime {
         let web = Web::new(harness.clone());
         let weak = || Arc::downgrade(&registry);
         let (status, busy) = (Arc::downgrade(&mcp), Arc::downgrade(&mcp));
+        let stored = Arc::new(StoredMemory::new(&home));
         let write = WriteDeps {
             workspace: workspace.clone(),
             state: files.clone(),
             history: history.clone(),
         };
-        let [session_list, session_get] = session_tools(&home, None);
+        let [session_list, session_get] = session_tools(&home, Some(stored.clone()));
         for def in [
             current_time(),
             read_result(registry.results.clone()),
@@ -193,7 +202,9 @@ impl Runtime {
         ] {
             registry.register(def);
         }
-        Ok(Self {
+        let runtime = Self {
+            memory: Mutex::default(),
+            stored,
             trust: FolderTrust::new(&home),
             harness,
             registry,
@@ -208,7 +219,32 @@ impl Runtime {
             cwd,
             skills,
             bundle,
-        })
+        };
+        runtime.set_memory(notebook_on(&config));
+        Ok(runtime)
+    }
+
+    pub fn memory(&self) -> Option<Arc<Notebook>> {
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Opens the notebook, again if it was on, or closes it: its tool goes with it and Windows no longer keeps
+    /// the file locked. Nothing else restarts.
+    pub fn set_memory(&self, on: bool) {
+        let mut memory = self.memory.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(old) = memory.take() {
+            old.close();
+        }
+        let file = self.harness.home.dir().join("memory.db");
+        *memory = on.then(|| {
+            Notebook::open(
+                &file,
+                self.harness.prompts.file("memory"),
+                ot_memory::Options::default(),
+            )
+        });
+        let tools = memory.iter().map(Notebook::tool).collect();
+        self.registry.replace_source("memory:notebook", tools);
     }
 
     /// Whether the folder's own skills and agents may load: it has none, or the user trusted it.
@@ -231,6 +267,9 @@ impl Runtime {
         let mut turn = Turn::new(self.harness.clone(), self.registry.clone(), input);
         turn.skills = self.skills();
         turn.server_instructions = self.mcp.instructions();
+        turn.memory = self.memory().map(|m| m as Arc<dyn MemoryProvider>);
+        turn.constraints = Some(self.stored.clone());
+        turn.redaction = Some(self.stored.clone());
         turn
     }
 }

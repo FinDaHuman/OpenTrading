@@ -6,6 +6,7 @@
 //!
 //! The patterns mirror `render`; a test renders every text and reads it back.
 
+use super::render::Note;
 use crate::messages::parts;
 use crate::prompt::budget::{BUDGET_MARK, LEGACY_BUDGET_MARK};
 use crate::reminder::{LEGACY_REMINDER_CAP_MARK, REMINDER_CAP_MARK, REMINDER_TAG};
@@ -183,6 +184,16 @@ fn parse_single(line: &str) -> Option<HistoryLine> {
         .find_map(key)
         .map(HistoryLine::Note)
         .or_else(|| pointers.into_iter().find_map(key).map(HistoryLine::Pointer))
+}
+
+impl Note {
+    /// What the note is about, as the reader finds it in the history: a note already sent has the same key.
+    pub fn key(&self) -> String {
+        match parse_single(&self.text()) {
+            Some(HistoryLine::Note(key) | HistoryLine::Pointer(key)) => key,
+            _ => self.text(),
+        }
+    }
 }
 
 #[derive(PartialEq, Eq)]

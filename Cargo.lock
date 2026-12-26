@@ -1424,6 +1424,7 @@ dependencies = [
  "pdf-extract",
  "reqwest",
  "roxmltree",
+ "rusqlite",
  "rustix",
  "serde",
  "serde_json",

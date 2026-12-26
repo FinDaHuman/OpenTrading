@@ -8,7 +8,7 @@ use crate::chat::{self, Override, describe_error, resolve_target};
 use crate::compact::tokens_of;
 use crate::memory::binding::{Bound, ConstraintReader, Hold, Sources, bind_lenient};
 use crate::memory::redaction::{RedactionCheck, labels_only};
-use crate::memory::{CardOutcome, MemoryContext, MemoryItem, MemoryProvider};
+use crate::memory::{CardOutcome, MAX_CHARS, MAX_RECALLED, MemoryContext, MemoryItem, MemoryProvider};
 use crate::prompt::assemble::{Assembled, Channel, Input, LayerReport, Prompts, Role, assemble};
 use crate::prompt::budget::Tier;
 use crate::prompt::clock::{Calendar, ClockSnapshot};
@@ -35,9 +35,6 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
-
-const MEMORY_MAX_CHARS: usize = 4_000;
-const RECALL_MAX_ITEMS: usize = 5;
 
 /// What every turn of this process shares.
 pub struct Harness {
@@ -202,7 +199,7 @@ impl Turn {
             return Vec::new();
         };
         let mut items = memory.recall(&self.input, &self.memory_context(tier)).await;
-        items.truncate(RECALL_MAX_ITEMS);
+        items.truncate(MAX_RECALLED);
         items
     }
 
@@ -243,8 +240,8 @@ impl From<ModelError> for TurnError {
 }
 
 pub(super) fn cap(text: String) -> String {
-    if js::len(&text) > MEMORY_MAX_CHARS {
-        format!("{}\n{REMINDER_CAP_MARK}", js::head(&text, MEMORY_MAX_CHARS))
+    if js::len(&text) > MAX_CHARS {
+        format!("{}\n{REMINDER_CAP_MARK}", js::head(&text, MAX_CHARS))
     } else {
         text
     }

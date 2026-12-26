@@ -244,3 +244,66 @@ fn version_and_mistakes() {
     );
     assert!(!run(&["--nope"]).status.success());
 }
+
+/// Constraints reach the model whatever memory is chosen, and a store that cannot be read holds the turn.
+#[tokio::test(flavor = "multi_thread")]
+async fn memory_from_the_store_to_the_request() {
+    use ot_golden::mock::{Mock, Reply};
+    let mock = Mock::start(|_, n| match n {
+        1 => Reply::call("c", "memory_read", json!({ "subject": "fpt" })),
+        _ => Reply::text("Vâng."),
+    })
+    .await;
+    let home = tempfile::tempdir().unwrap();
+    setup(home.path(), &mock.url);
+    let db = home.path().join("memory.db");
+    std::fs::copy(ot_golden::path("home-0.7.0/memory.db"), &db).unwrap();
+    let run = || ask(home.path(), &["-p", "FPT dạo này sao?", "--model", "groq/m"]);
+    let (rule, style) = ("Không mua mã có nợ/vốn trên 1,5", "Trả lời ngắn");
+    assert!(run().status.success());
+    let sent = mock.bodies()[0].to_string();
+    assert!(
+        sent.matches(rule).count() == 1
+            && !sent.contains("<memory_policy>")
+            && !sent.contains("memory_read\""),
+        "{sent}"
+    );
+
+    std::fs::write(
+        home.path().join("config.json"),
+        r#"{ "memory": { "provider": "notebook" } }"#,
+    )
+    .unwrap();
+    let said = String::from_utf8(run().stderr).unwrap();
+    assert!(said.contains("Dùng 1 memory: FPT bản 2"), "{said}");
+    let bodies = mock.bodies();
+    let sent = bodies[1].to_string();
+    assert!(
+        sent.matches(rule).count() == 1 && sent.contains(&format!("[#2 · bản 1] {style}")),
+        "{sent}"
+    );
+    for part in [
+        "[Sổ ghi nhớ · mục lục",
+        "[Memory · luận điểm · FPT · bản 2",
+        "\"memory_read\"",
+    ] {
+        assert!(sent.contains(part), "{part}");
+    }
+    assert!(bodies[2]["messages"].to_string().contains("Chi tiết: Chi tiết"));
+    assert!(
+        !mock
+            .bodies()
+            .iter()
+            .any(|b| b.to_string().contains("Định giá hợp lý")),
+        "a decision left the machine"
+    );
+
+    std::fs::write(&db, "hỏng ".repeat(400)).unwrap();
+    let held = run();
+    let errors = String::from_utf8(held.stderr).unwrap();
+    assert!(
+        !held.status.success() && errors.contains("Chưa gửi câu hỏi") && errors.contains("chuyển file trên"),
+        "{errors}"
+    );
+    assert_eq!(mock.bodies().len(), 3);
+}
