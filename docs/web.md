@@ -22,7 +22,7 @@ Backend nào lỗi thì thử backend tiếp theo. Kết quả ghi rõ backend �
 | Tham số | Ý nghĩa |
 |---|---|
 | `allowed_domains` | Chỉ lấy kết quả từ các domain này. |
-| `preset` | `vn_finance`, `vn_news`, `vn_official`: nhóm nguồn Việt Nam, xem `src/core/tools/web/domains.ts`. |
+| `preset` | `vn_finance`, `vn_news`, `vn_official`: nhóm nguồn Việt Nam, xem `crates/ot-core/src/tools/web/domains.rs`. |
 | `recency_days` | Chỉ lấy kết quả trong N ngày gần đây. |
 
 Backend nào không tự lọc được domain hoặc ngày thì câu truy vấn được thêm toán tử `site:`/`after:`, rồi kết quả được lọc lại một lần nữa.

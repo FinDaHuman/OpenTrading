@@ -1,6 +1,6 @@
 # samples.md — Bộ câu hỏi test toàn diện OpenTrading (02/10/2026)
 
-> Chạy: `bun run dev` (TUI) hoặc `bun src/core/chat.ts "<câu>"` (headless).
+> Chạy: `ot` (TUI) hoặc `ot -p "<câu>"` (headless).
 > Kỳ vọng chung: mọi số liệu phải kèm `[nguồn · as_of giờ VN]`; skill trigger đúng;
 > không vượt budget; `empty/unavailable` được nói trung thực.
 
@@ -97,7 +97,7 @@
 
 | # | Hành động | Kỳ vọng |
 |---|---|---|
-| G1 | Hỏi xong thoát, `bun run dev --continue` | mở lại phiên mới nhất, history + tool lines đúng |
+| G1 | Hỏi xong thoát, `ot --continue` | mở lại phiên mới nhất, history + tool lines đúng |
 | G2 | `/memory` → duyệt propose | memory bật đúng; recall hiện "Dùng N memory" |
 | G3 | Phiên dài (10+ lượt) | chưa có compaction → theo dõi token /context (việc số 2 trong Long.md) |
 | G4 | `/sessions` → resume phiên cũ | transcript + lịch sử đúng, không tool-call mồ côi |

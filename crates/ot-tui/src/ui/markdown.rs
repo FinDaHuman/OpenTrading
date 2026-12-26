@@ -75,8 +75,16 @@ pub fn render(source: &str, width: usize, look: Look, highlighter: &mut Highligh
 /// The numbers of sources, "[1]", in the colour of links.
 fn sources(spans: Vec<Span<'static>>) -> Vec<Span<'static>> {
     let mark = ot_base::re!(r"\[[0-9]{1,2}\]");
-    let mut out = Vec::with_capacity(spans.len());
+    // The parser hands "[", "1" and "]" over one by one.
+    let mut joined: Vec<Span<'static>> = Vec::with_capacity(spans.len());
     for span in spans {
+        match joined.last_mut().filter(|l| l.style == span.style) {
+            Some(last) => last.content.to_mut().push_str(&span.content),
+            None => joined.push(span),
+        }
+    }
+    let mut out = Vec::with_capacity(joined.len());
+    for span in joined {
         let mut from = 0;
         // Code keeps its own colours, and so do links.
         let found = mark
@@ -207,7 +215,7 @@ impl Renderer<'_> {
         }
         let mut spans = std::mem::take(&mut self.inline);
         if !self.look.muted {
-            spans = sources(board(spans));
+            spans = board(sources(spans));
         }
         self.wrapped(spans);
     }
@@ -504,7 +512,7 @@ impl Renderer<'_> {
                     if head {
                         spans.iter_mut().for_each(|s| s.style = s.style.fg(theme::TX2));
                     } else if !self.look.muted {
-                        spans = sources(board(spans));
+                        spans = board(sources(spans));
                     }
                     wrap(&spans, widths[c])
                 })
@@ -604,6 +612,16 @@ mod tests {
             .flat_map(|r| r.line.spans.iter())
             .find(|s| s.content.contains(text))
             .and_then(|s| s.style.fg)
+    }
+
+    #[test]
+    fn marks_of_sources_look_like_links() {
+        let drawn = sources(["Giá tăng ", "[", "1", "]", ". `[2]`"].map(Span::raw).to_vec());
+        let blue: Vec<_> = drawn.iter().filter(|s| s.style.fg == Some(theme::XANH)).collect();
+        assert_eq!(
+            blue.iter().map(|s| s.content.as_ref()).collect::<Vec<_>>(),
+            ["[1]", "[2]"]
+        );
     }
 
     #[test]

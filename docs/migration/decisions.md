@@ -2,11 +2,69 @@
 
 Finn asked for every decision made without them to be listed: what was chosen, why, what else was possible, and how to undo it. Newest first.
 
+## Phase 8: shipping
+
+### D-16. The first redesign, as approved
+
+- **Chosen:** The design Finn picked on 27/12/2026 ("just use that old design"), built whole for 0.8.0: flat fills instead of frames, steps folded into one line, colour kept for the market, a start screen with the last sessions, grouped settings, a right column from 150 columns. It replaces D-8 to D-10. The second, richer design was not built: Finn found it bloated.
+- **Details I decided while building:**
+  - A letter in the approval card works only after 0.8 seconds, so that typing does not answer it. Nothing can be approved while a window is too low to show the content.
+  - Every character is mapped one cell for one cell at the terminal, so ASCII shows `v` and `x` for done and failed instead of `ok` and `loi`. Every test that draws a screen also checks that the old Windows console has each character.
+  - `ui.toolCalls` keeps its key. `grouped`, and no setting, fold; `list` is one row per step; `full` adds results. Someone who had chosen `full` in 0.7.0 keeps seeing everything.
+  - An example question is put into the prompt, not sent: sending costs a request.
+  - The right column shows only prices already fetched, and nothing when there is none.
+- **To undo:** `crates/ot-tui/src`, commit `4119cf5`.
+
+### D-15. Dropped, because nothing used them
+
+- `finance-policy` and `financial-source` (reached only from tests), `HookBus` (nothing registered a hook), plain-text drawings of charts, notification priorities "low" and "medium".
+- The `opentrading` command that ran the source (`bun run install:global`): `cargo install --path crates/opentrading` does it.
+- One-off scripts: failure-sweep, stop-gate-replay, tool-failure-replay, fetch-smoke, web-live, demo-chart, demo-colored-chart, skills-visualization, desk-demo-frames, skill-scan, session-files. They stay in the history of `main`.
+
+### D-14. The two x64 builds are the same code
+
+- **Chosen:** All nine archives keep their names, as 0.7.0 looks for them, but `x64` and `x64-baseline` both run on any x64 processor.
+- **Why:** The split was Bun's. Nothing here gains from AVX2 enough to risk a build that does not start.
+
+### D-13. Web tools speak HTTP/1.1
+
+- **Why:** DuckDuckGo answers the free search with a challenge over HTTP/2 from this client. Found by the Windows laptop (W-10).
+- **To undo:** `http1_only` in `crates/ot-core/src/tools/web`.
+
+### D-12. The evals
+
+- Their figures equal those of 0.7.0 on the same traces. New: each question set runs with one runtime, unknown flags are refused, and events of the MCP circuit breaker are no longer written into a trace.
+
+### D-11. A model that calls tools after tools were switched off
+
+- **Chosen:** The call never runs. Text written beside it is kept as the answer; without any, the turn fails and says why.
+
+## Review rounds 3 and 4, and the Windows checks W-10 to W-16
+
+| Finding | Result |
+| --- | --- |
+| R3-1 crash after /new, R3-2 crash at a cut "(" | Fixed, with tests |
+| R3-3 a link could send codes to the terminal | Fixed twice: such a link is not made, and no control character is ever drawn |
+| R3-4 SIGINT | Fixed: ends as Ctrl+C does |
+| R3-5 a low window hid part of a command | Fixed by the new approval card |
+| R3-6 the field "Ngành", R3-7 unclosed scripts | Fixed |
+| R3-8, W-15 Package on Windows | Fixed |
+| R4-1 a call after tools were switched off | See D-11 |
+| R4-2 the daily cap, R4-3 keys left behind on Ctrl+C, R4-4 the shell in a trace, R4-5 smaller ones, R4-6 made-up keys | Fixed |
+| W-10 web search | See D-13 |
+| W-11 `--self-check` | Done |
+| W-12, W-13, W-16 | Fixed |
+| W-14 boxes in the old console | Fixed: safe characters, `ui.glyphs` |
+
+### Smaller differences from 0.7.0, for the record
+
+Groq's plain usage field counts. TLS trusts the system's roots and Mozilla's. Pasted pictures survive `--resume`. Results of tools are stored in the order they were called. PDF text comes from another library, so spacing can differ. `web_fetch` connects only to the address it checked. MCP sign-ins carry the issuer they came from, refresh is shared between windows, and `mcp login` starts only that server. A second resume of a running ultradesk run says that it still runs.
+
 ## Phase 7: the terminal interface
 
 What the user can do is the same as in 0.7.0; how it looks is new. Pictures: `OT_SHOTS=<folder> cargo test -p ot-tui shots`.
 
-### D-10. The look
+### D-10. The look (replaced by D-16)
 
 - **Chosen:** Our own design: a header with the session's name and what the exchange is doing, a rounded prompt whose frame carries the permission mode's colour and runs with light while the model works, gradient bars, a context gauge, candles in half blocks, cards at the top right. Text is centred when the window is wider than 148 columns.
 - **Why:** Finn wants it to look much better than Codex, and allowed the layout to change.

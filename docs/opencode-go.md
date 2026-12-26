@@ -16,9 +16,9 @@ Mọi request tới host `opencode.ai` đều được gắn header, bất kể 
 |---|---|---|
 | Agent chính, nén context | `opentrading/<phiên bản> (<hđh> <kiến trúc>)` | id phiên OT, ví dụ `20261108-101500-ab12` |
 | Subagent | như trên | `<id phiên>/<id subagent>`, giữ nguyên qua các lần tiếp tục |
-| Tiêu đề, model phụ web, model duyệt ▸▸ | như trên | id phiên chính |
+| Tiêu đề, model phụ web, model duyệt Tự động | như trên | id phiên chính |
 | `ot -p` | như trên | id phiên của lệnh đó |
-| Eval (`scripts/eval/run.ts`) | như trên | mỗi câu một id: `eval-<lần chạy>-<câu>#<lần lặp>` |
+| Eval (`crates/ot-eval/src/runner.rs`) | như trên | mỗi câu một id: `eval-<lần chạy>-<câu>#<lần lặp>` |
 
 Id đổi khi bạn `/new`, `/clear` hoặc mở lại một phiên khác. Provider khác không nhận hai header này.
 

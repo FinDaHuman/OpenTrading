@@ -3,9 +3,9 @@
 Deterministic workflow definitions. Each definition declares typed inputs, permitted tools, budgets,
 terminal states, and version. Arbitrary generated code is not a workflow format.
 
-The first workflows are the ultradesk playbooks in `src/core/desk/playbooks/` (docs/desk.md):
+The first workflows are the ultradesk playbooks in `crates/ot-core/src/desk/playbooks/` (docs/desk.md):
 
-- typed inputs: a zod `args` schema per playbook;
+- typed inputs: a JSON schema per playbook;
 - permitted tools: the agent types a playbook may start, always narrowed to read-only tools;
 - budgets: a per-size estimate of agents and requests, plus per-run caps (`desk.maxAgents`,
   `desk.maxConcurrent`, `desk.maxRequests`) enforced by the engine;

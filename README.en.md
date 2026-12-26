@@ -6,15 +6,15 @@ A terminal AI harness for researching Vietnamese equities. It connects to 200+ L
 
 > **Demo release.** Working today: the TUI, LLM connections, a tool-calling agent loop, an MCP client (market data through the `opentrading-mcp` server), skills, subagents, ultradesk, reasoning effort, conversation compaction and saved sessions. When asked, OpenTrading gives buy/hold/sell recommendations, target prices, entries and stop-losses derived from tool data; it places no orders and the decision is yours (see [Disclaimer](#disclaimer)). Progress: [docs/STATUS.md](docs/STATUS.md) (Vietnamese).
 
-![OpenTrading's home screen in Windows Terminal](docs/images/tui-home.png)
+![OpenTrading's start screen](docs/images/tui-home.png)
 
-![A real answer: P/E versus P/B](docs/images/tui-answer.png)
+![An answer with a candlestick chart](docs/images/tui-answer.png)
 
-*A real, unedited answer from Google Gemini 3.5 Flash Lite in the prebuilt binary (asked in Vietnamese: how do P/E and P/B differ, and when to use which).*
+*The figures in the picture are examples, only to show the interface.*
 
 ## Install
 
-OpenTrading ships as a single executable with Bun built in; you do not need Bun or Node first. Pick one:
+OpenTrading ships as a single executable; you need nothing else first. Pick one:
 
 **Windows** (PowerShell):
 
@@ -100,7 +100,7 @@ ot --help                # every option
 
   A folder's `.mcp.json` still asks about each server separately.
 - Data (keys, settings, sessions) lives in `~/.opentrading/`; set `OPENTRADING_HOME` to move it.
-- No key but want to see ultradesk run? From source: `bun scripts/dev/desk-demo.tsx` (see [Demo without a key](#demo-without-a-key)).
+- No key but want to see ultradesk run? From source: `cargo run --example desk-demo` (see [Demo without a key](#demo-without-a-key)).
 
 ## Contents
 
@@ -130,12 +130,12 @@ ot --help                # every option
 | **Tool-calling agent** | Built-in tools (market clock, charts, watchlist, web, files, shell, todos, asking you back) plus every MCP server's tools. Rarely used tools are loaded on demand (`tool_search`) |
 | **Recommendations** | Ask "should I buy FPT?" or "pick one for me" and you get a buy/hold/sell call or a pick. The model is instructed to derive a target price, buy zone or stop-loss from tool figures in the conversation, state the method and what would invalidate it, and say when the data is too thin instead of guessing (small models do not always manage all of it: check). A profile or constraint that rules recommendations out is respected |
 | **Ultradesk** | Runs a multi-agent research *playbook* (screening, fact-checking, bull/bear debate, sector overview) with a live progress card in the chat and a `/desk` view |
-| **Effort** | `/effort` and `ctrl+t` set the reasoning effort for the main agent, subagents and ultradesk; the status bar shows what the model actually receives |
+| **Effort** | `/effort` and `ctrl+t` set the reasoning effort for the main agent, subagents and ultradesk; the line under the prompt shows what the model actually receives |
 | **Subagents** | Hand work to child agents that run in parallel or in the background, with a panel under the prompt |
 | **Skills** | Analysis methods per sector and topic (`skills/`), suggested from your question |
 | **Files and shell** | Reads text/CSV/PDF/images/Excel/Word, writes files and runs commands, with three permission modes and `/undo` |
 | **Sessions** | Saved automatically, reopened, compacted near the context limit, exported to Markdown |
-| **Claude Code–style UI** | `❯ ● ⎿` transcript, flicker-free streamed markdown, `@file`, pasted images, a message queue, a desktop notification when a turn ends |
+| **Interface** | Steps folded into one line, candlestick charts in colour, flicker-free streamed markdown, `@file`, pasted images, a message queue, a desktop notification when a turn ends |
 
 ## Ultradesk: multi-agent research
 
@@ -157,7 +157,7 @@ Every playbook has four sizes: `small` (default), `medium`, `large` and `unrestr
 | How | What it does |
 | --- | --- |
 | Type `ultradesk` in your question | Only that request may run a playbook; the word is highlighted in the prompt |
-| `/desk on` · `/desk off` | On or off for the whole session; the mode line shows `desk ●` |
+| `/desk on` · `/desk off` | On or off for the whole session; the line under the prompt shows `Ultradesk bật` |
 | `/sang-loc …` `/kiem-chung …` `/tranh-bien …` `/nganh …` | Run that playbook directly |
 
 The model decides whether to call a playbook. A request that matches none (for example "write a .md file about notable tickers") gets an ordinary answer. The transcript then adds one line, `ultradesk: model không chạy playbook nào…` ("the model ran no playbook"), with the direct commands. Small models sometimes ignore the hint; use `/<playbook>` then.
@@ -168,37 +168,30 @@ Each run starts with a card: description, phases, `◂ size ▸` and `◂ effort
 
 ### Progress card in the chat
 
-While a run is going, a card under the `desk_run` line updates live. This frame is from `desk-demo-frames.tsx --medium`, so the UI text is Vietnamese:
+While a run is going, a card in the conversation updates live (UI text in Vietnamese):
 
 ```
-● desk_run(sang-loc) · 852ms
-  ⎿  Đã bắt đầu run ultradesk dk-fmvc3o: playbook sang-loc, quy mô medium (~10 agent, ~60 request).
-  ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-  │ ◆ ultradesk · sang-loc · dk-fmvc3o                                             ⠙ đang chạy · 11s │
-  │ medium · 6 mã: FPT, MWG, VNM, … (+3) · ROE cao, nợ thấp                                          │
-  │ ━━━━━━━━━━━━━━━━━━━━━╺──────────────  6/10 agent · 60%                                           │
-  │ ✓ Thu thập    ━━━━━━━━━━  6/6 · 12s                                                              │
-  │ ⠙ Kiểm chứng  ──────────  0/3                                                                    │
-  │ ○ Tổng hợp    ──────────  0/0                                                                    │
-  │ ⠙ phan-bien  phản biện MWG #1                                                                 0s │
-  │ ◌ phan-bien  phản biện HPG #1                                             chờ lượt · 1 đang chạy │
-  │ ◌ phan-bien  phản biện VCB #1                                             chờ lượt · 1 đang chạy │
-  │ ✓ co-ban     thẻ điểm ACB                                                     2 req · 4s · ↓2,3k │
-  │ ✓ co-ban     thẻ điểm VCB                                                     2 req · 3s · ↓1,9k │
-  │ » Xếp hạng 6 mã theo điểm thẻ có trọng số.                                                       │
-  │ 12 request · ↑85,6k ↓12,1k token · /desk chi tiết (ctrl+p tạm dừng · ctrl+x dừng)                │
-  ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Sàng lọc  6 mã: FPT, MWG, VNM, … (+3) · cỡ nhỏ · 6 agent             6 giây · 2 request · 16,9k token
+
+ Thu thập  2/5                    Kiểm chứng  chờ                  Tổng hợp  chờ
+ ━━━━━━━━━━━━───────────────────  ───────────────────────────────  ───────────────────────────────
+
+ ✓ Thẻ điểm FPT                                                                 2 request · 8 giây
+ ⠴ Thẻ điểm MWG  Đang xem giờ                                                   1 request · 6 giây
+ ○ Thẻ điểm HPG  chờ lượt
+
+ /desk để xem từng agent, tạm dừng, hoặc dừng và giữ phần đã xong
 ```
 
-- The top bar compares finished agents with the playbook's estimate; each phase has its own bar and running time.
-- Running agents show the tool they are calling, their time and output tokens. Agents waiting for a slot in the run (`desk.maxConcurrent`) show `◌`. The two latest finished agents show `✓` (`✘` failed, `↺` taken from the journal).
-- The `»` line is the playbook's latest log message (tickers cut, interim ranking…).
-- When the run ends the card folds into one line (`◆ ultradesk sang-loc · xong · 14 agent · 61 request · …`); `ctrl+o` reopens the last card. The main agent receives the result and presents the ranking and scenarios.
-- The panel under the prompt has **one row per run**: `↓` selects it, enter opens `/desk`, `x` twice stops the run.
+- Each phase has its own bar: finished agents out of the estimate.
+- Running agents show what they are doing, their requests and time. Agents waiting for a slot in the run (`desk.maxConcurrent`) show `○`.
+- The last line is the playbook's latest log message (tickers cut, interim ranking…).
+- When the run ends the card folds into one line; `ctrl+o` reopens the last card. The main agent receives the result and presents the ranking and scenarios.
+- `Ultradesk 2/6` shows at the right under the prompt; `↓` opens the list, enter opens `/desk`, `x` twice stops the run.
 
 ### `/desk`
 
-The session's runs → one run: the same card (progress, phases) plus **every agent by phase**, each row with its current task, requests, time and tokens → enter on an agent: the request it got, the tools it called, its result.
+The session's runs → one run: **every agent by phase**, each row with its current task, requests, time and tokens → enter on an agent: the request it got, the tools it called, its result.
 
 | Key | Action |
 | --- | --- |
@@ -209,31 +202,27 @@ The session's runs → one run: the same card (progress, phases) plus **every ag
 ### Demo without a key
 
 ```shell
-bun scripts/dev/desk-demo.tsx
+cargo run --example desk-demo
 ```
 
 This opens the real TUI with a fake model. Type `ultradesk so sánh FPT, MWG, VNM, HPG, VCB, ACB theo ROE`, press enter on the approval card (←→ to `medium` shows the rebuttal phase too), then watch the card and `/desk`.
 
 - The engine, the subagents and the UI are real; the numbers are random.
-- The script uses a temporary `OPENTRADING_HOME`, removes key variables from its environment and blocks every network request except to the fake provider, so it never spends a real key.
-- `bun scripts/dev/desk-demo-frames.tsx <folder> [--medium]` runs the same script without a terminal and writes the frames to text files.
+- The demo uses a temporary `OPENTRADING_HOME`, drops key variables from its environment and talks only to the fake provider, so it never spends a real key.
 
 ## Reasoning effort
 
-Effort tells the model how much to think before answering: `low` ○, `medium` ◐, `high` ●, `xhigh` ◉, `max` ◉ (the same names as Claude Code). Higher levels give more careful answers, but they are slower and use more tokens and quota. `auto` sends no effort, so the provider's default applies. `off` ⊘ turns reasoning off on models that allow it; a model that must reason runs it as its lowest level.
+Effort tells the model how much to think before answering: `low`, `medium`, `high`, `xhigh`, `max` (the same names as Claude Code). Higher levels give more careful answers, but they are slower and use more tokens and quota. `auto` sends no effort, so the provider's default applies. `off` turns reasoning off on models that allow it; a model that must reason runs it as its lowest level.
 
 **`/effort`** opens a panel (UI text in Vietnamese):
 
 ```
 Effort · Groq · openai/gpt-oss-120b
-❯ Phiên chính      ◂ ◐ medium ▸        model nhận: low · medium · high · lưu riêng cho model này
+› Phiên chính      ◂ medium ▸          model nhận: low · medium · high · lưu riêng cho model này
   Subagent         ◂ theo model ▸      mức của openai/gpt-oss-120b: low · medium · high
-  Ultradesk        ◂ ● high ▸          mức của openai/gpt-oss-120b: low · medium · high
-  Quy mô ultradesk ◂ small ▸           mặc định trên thẻ duyệt (small → unrestricted)
-↑↓ chọn · ←→ đổi (lưu ngay) · enter/esc đóng · ctrl+t đổi nhanh effort phiên chính
+  Ultradesk        ◂ high ▸            mức của openai/gpt-oss-120b: low · medium · high
+  Quy mô ultradesk ◂ small ▸           mặc định trên thẻ duyệt
 ```
-
-Rows: main session, subagents (the level saved for their model unless the agent type sets its own), ultradesk agents (each run can override it on its approval card), and the default ultradesk size. Each row offers only the levels of the model it runs on.
 
 - `←→` changes a value and saves it at once; your next question uses it.
 - **Each model remembers its own level** and only its levels are offered (read from the local catalog, no request). Switching models runs the level saved for the new one; a model with nothing saved runs `auto`.
@@ -243,7 +232,7 @@ Rows: main session, subagents (the level saved for their model unless the agent 
   - Esc goes back to the model list.
   - `/config` → **Hỏi effort khi chọn model** ("ask for effort when picking a model") turns this step off.
 - **`ctrl+t`** in the prompt cycles `auto` → the levels the current model takes → `auto`.
-- The status bar shows the level the current model runs at, e.g. `Groq · openai/gpt-oss-120b ● high`.
+- The line under the prompt shows the level the current model runs at, e.g. `GPT OSS 120B high`.
   - A level written into an agent type or an ultradesk playbook that the model lacks runs as the nearest lower one; the run's row shows △.
   - Models without effort levels (most non-reasoning models): `ctrl+t` says it cannot change.
 
@@ -303,7 +292,7 @@ Commands also answer to the names other harnesses (Claude Code, Gemini CLI, Code
 | `pgup` `pgdn` · `ctrl+end` | Scroll the chat · jump to the end |
 | `ctrl+c` twice · `ctrl+d` twice | Quit |
 
-Drag with the mouse to select and copy (text only, without the `●`/`⎿` marks). UI details: [docs/ui.md](docs/ui.md).
+Drag with the mouse to select and copy (text only, without the marks at the start of a row). UI details: [docs/ui.md](docs/ui.md).
 
 ## Files, shell commands and permissions
 
@@ -321,9 +310,9 @@ Three permission modes, switched with `shift+tab`:
 
 | Mode | Behavior |
 | --- | --- |
-| `‖ chỉ đọc` (read-only, default) | Every file write or command asks you (except arithmetic-only commands) |
-| `▸ sửa có hỏi` (edit with approval) | Asks, and can allow a whole folder for the session |
-| `▸▸ tự động` (auto) | A side model approves each action for you (turned on once, explicitly) |
+| **Chỉ đọc** (read-only, default) | Every file write or command asks you (except arithmetic-only commands) |
+| **Sửa có hỏi** (edit with approval) | Asks, and can allow a whole folder for the session |
+| **Tự động** (auto) | A side model approves each action for you (turned on once, explicitly) |
 
 Files holding keys or passwords, OpenTrading's own settings, and writes outside the workspace always ask you. `/undo` reverts the agent's file changes. See [docs/permissions.md](docs/permissions.md).
 
@@ -353,9 +342,9 @@ From the command line: `ot mcp add <name> <url>` or `ot mcp add <name> -- <comma
 ## Providers, models and keys
 
 - Providers and models come from [models.dev](https://models.dev), the same source opencode uses, cached for an hour in `~/.opentrading/cache/models.json`; an open session downloads it again once its copy is an hour old, and ctrl+r in `/model` reloads it at once. Models that cannot chat (embeddings, image, audio) are hidden from `/model`.
-- Providers that need their own SDK or extra setup (Azure, Bedrock, Vertex…) are hidden (`isSupported()` in `src/core/providers.ts`).
+- Providers that need their own SDK or extra setup (Azure, Bedrock, Vertex…) are hidden (`is_supported()` in `crates/ot-llm/src/providers.rs`).
 - Keys live in `~/.opentrading/auth.json`, outside the repo. A provider without a key there reads its environment variable, e.g. `GROQ_API_KEY`, `GEMINI_API_KEY`, `NVIDIA_API_KEY`. The agent's shell commands never see key variables.
-- The context uses the model's whole window; the status bar shows e.g. `ctx 42% · 54k/128k`.
+- The context uses the model's whole window; the line under the prompt shows e.g. `bộ nhớ 42%`, and `/context` has the details.
 
 ## Sessions, compaction, memory
 
@@ -384,84 +373,62 @@ Most settings are changed in the TUI (`/config`, `/effort`, `/model`, `/permissi
 
 ## Run from source
 
-Needs [Bun](https://bun.sh) 1.3 or later; runs on Windows, macOS and Linux.
+Needs [Rust](https://rustup.rs) (`rust-toolchain.toml` picks the version) and a C compiler (Visual Studio Build Tools on Windows, `cc` on macOS and Linux).
 
 ```shell
 git clone https://github.com/FinDaHuman/OpenTrading.git
 cd OpenTrading
-bun install
-bun run dev                  # reopen the latest session: bun run dev -- --continue
+cargo run                    # opens the TUI; reopen the latest session: cargo run -- --continue
+cargo run -- -p "mấy giờ rồi?"   # one question ("what time is it?"), no TUI
 ```
 
-### An `opentrading` command that runs the source (for developers)
-
-```shell
-bun run install:global
-```
-
-- Writes `opentrading` and `ot` to `~/.local/bin`. On Windows there is also a `.cmd` for PowerShell/cmd and an extensionless one for Git Bash.
-  - `bun run install:global -- --dir <folder>` puts them elsewhere.
-  - If that folder is not on PATH, the script prints the command to add it; it never edits PATH itself.
-  - Files of the same name that OpenTrading did not write are never overwritten.
-- These commands run this checkout's source:
-  - Update with `git pull && bun install`.
-  - After moving the repo, run `bun run install:global` again.
-  - Remove them with `bun run uninstall:global`.
-  - Don't install them next to the prebuilt binary: whichever `ot` comes first on PATH wins (the installer warns about it).
-  - To start fast (about 0.4 s instead of about 3 s), the first run after each committed code change builds a bundle in `node_modules/.opentrading-dev/` (about 2 s). While `src/`, `package.json` or `bun.lock` has uncommitted changes, the source runs as before. Set `OPENTRADING_FROM_SOURCE=1` to always run the source.
-- They ignore the current folder's `bunfig.toml` and `.env`, which could run code or change `OPENTRADING_HOME`. Keys in a `.env` file are therefore not loaded: use `/connect` or real environment variables.
-- They run whatever is checked out in that folder. If you also edit code or switch branches there, install from a separate worktree so `ot` does not follow your work in progress: `git worktree add ../OpenTrading-ot main`, then `bun install` and `bun run install:global` inside it.
-- Try a provider without the TUI (built-in tools only): `bun src/core/chat.ts "mấy giờ rồi?"` ("what time is it?").
+For an `ot` command built from source, `cargo install --locked --path crates/opentrading` puts `opentrading` and `ot` into `~/.cargo/bin`. Update with `git pull` and the same command again. Don't install it next to the prebuilt binary: whichever `ot` comes first on PATH wins.
 
 ## Development and tests
 
 ```shell
-bun run typecheck
-bun run test                 # bun test --parallel=6, as CI does; includes a headless TUI smoke test
-bun test                     # one file at a time, about 3x slower; SHOW_FRAME=1 prints frames
-bun test test/tui.test.tsx   # UI only
-bun run build --single       # binary for this machine: dist/opentrading-<os>-<cpu>/bin/
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace       # as CI does; the UI is tested on a screen in memory
+cargo xtask build            # release binary for this machine: dist/opentrading-<os>-<cpu>/bin/
 ```
 
 Releasing a version (binaries, GitHub Releases, npm): [docs/release.md](docs/release.md).
 
-Scripts in `scripts/dev/`:
+Demo and evaluation:
 
-| Script | What it does | Calls a real model? |
+| Command | What it does | Calls a real model? |
 | --- | --- | --- |
-| `desk-demo.tsx` | The real TUI with a fake model, to watch ultradesk | No |
-| `desk-demo-frames.tsx <folder> [--medium]` | Same, without a terminal; writes frames to files | No |
-| `routing-eval.ts` | Measures skill/tool suggestions on a labeled question set | No |
-| `desk-eval.ts` | Compares ultradesk with an ordinary answer | Yes, only with `--yes` |
-| `auto-mode-eval.ts --yes --model <model>` | Measures the approval model of ▸▸ auto mode | Yes, only with `--yes` |
+| `cargo run --example desk-demo` | The real TUI with a fake model, to watch ultradesk | No |
+| `cargo run -p ot-eval -- routing` | Measures skill/tool suggestions on a labeled question set | No |
+| `cargo run -p ot-eval -- score <trace>` | Scores a recorded run | No |
+| `cargo run -p ot-eval -- run …` | Sends a question set through the real agent ([docs/eval/runner.md](docs/eval/runner.md)) | Yes, only with `--yes` |
+| `cargo run -p ot-eval -- desk` | Compares ultradesk with an ordinary answer | Yes, only with `--yes` |
+| `cargo run -p ot-eval -- auto --model <model>` | Measures the approval model of auto mode | Yes, only with `--yes` |
 
 ## Layout
 
 ```
-src/core/     providers, auth, config, agent loop, investor profile (no UI imports)
-  prompt/     layered prompt assembly, token budgets, market clock
-  skills/     SKILL.md schema, 3-source loader, catalog, preroute
-  memory/     MemoryProvider contract, the notebook (memory.db), suggestion cards
-  session/    JSONL sessions, resume, transcript rebuild
-  tools/      tool registry, limits/timeouts, built-in tools (files, shell, chart, watchlist, web…)
-  subagents/  subagents: manager, slot limiter, own transcripts, background notices
-  desk/       ultradesk: engine, journal, approval card, playbooks (playbooks/)
-  agents/     subagent types (agents/*.md files)
-  mcp/        MCP client: config, approval, tool naming, connection manager
-  permission/ permission modes, rules, the ▸▸ auto approval model
-src/tui/      UI: theme, transcript, ultradesk card, panels, dialogs
-src/cli/      command line: arguments, mcp, update, install:global
-scripts/      build, package, release notes, npm packages; scripts/dev/ demos and evals
-examples/     sample MCP server (examples/mcp-demo)
-prompts/      layered system prompt text (identity, tools, citations, style)
-skills/       skills as skills/<name>/SKILL.md (see docs/contracts.md)
-agents/       built-in subagent types (see docs/subagents.md)
-market/       trading calendar (data, not yet verified)
-handbook/     design documents
-docs/         topic guides; docs/decisions/ architecture decisions
+crates/ot-base       data folder, config, keys, file locks, bundled files
+crates/ot-llm        providers, API formats, effort, retries, model catalog
+crates/ot-mcp        MCP client: stdio, HTTP, SSE, OAuth, approval
+crates/ot-memory     the notebook (memory.db)
+crates/ot-core       agent loop, prompts, skills, sessions, tools, permissions, subagents, ultradesk (no UI imports)
+crates/ot-tui        terminal interface (ratatui)
+crates/opentrading   the program: command line, mcp, update; examples/desk-demo.rs
+crates/ot-eval       evaluation: question sets, scoring, comparisons
+crates/xtask         build, package, release notes, npm packages (cargo xtask)
+examples/            sample MCP server (examples/mcp-demo)
+prompts/             layered system prompt text (identity, tools, citations, style)
+skills/              skills as skills/<name>/SKILL.md (see docs/contracts.md)
+agents/              built-in subagent types (see docs/subagents.md)
+market/              trading calendar (data, not yet verified)
+tests/               test data; tests/golden holds results recorded from 0.7.0
+handbook/            design documents
+docs/                topic guides; docs/decisions/ architecture decisions
 ```
 
-[docs/decisions/0001-typescript.md](docs/decisions/0001-typescript.md) explains why TypeScript, and where Python will be used.
+Why it moved to Rust: [docs/decisions/0007-rust.md](docs/decisions/0007-rust.md) (Vietnamese).
 
 ## Disclaimer
 

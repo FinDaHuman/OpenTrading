@@ -1,4 +1,5 @@
 [package]
+default-run = "opentrading"
 name = "opentrading"
 description = "OpenTrading: AI phân tích chứng khoán Việt Nam trong terminal"
 version.workspace = true

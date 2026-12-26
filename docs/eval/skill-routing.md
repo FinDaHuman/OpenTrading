@@ -3,8 +3,8 @@
 Offline routing measures deterministic keyword/soft suggestions and tool search. It does **not** measure whether a model understands shortened skill descriptions.
 
 ```sh
-bun test test/skills.test.ts test/routing-eval.test.ts
-bun scripts/dev/routing-eval.ts
+cargo test -p ot-core --lib skills && cargo test -p ot-eval --test routing
+cargo run -p ot-eval -- routing
 ```
 
 PR116 adds exact-set regressions (Q278–Q291), including all nine reported misroutes. Existing aggregate floors are retained. The catalog test reads the real bundled skills: A has at least 20% estimated token headroom, B keeps every name and shortened descriptions, and C keeps every name without descriptions. Token estimates use the application's chars/4 estimator, not a provider tokenizer.
@@ -15,13 +15,13 @@ The evaluator issues one bounded model request per question and tier (default 10
 
 ```sh
 # Inspect exact submitted prompts without resolving credentials or network calls.
-bun scripts/dev/skill-routing-live-eval.ts --dry-run --out /tmp/routing-plan.json
+cargo run --release -p ot-eval -- skills --out /tmp/routing-plan.json
 # Harness behavior: real tiered catalog plus deterministic skill reminders.
-bun scripts/dev/skill-routing-live-eval.ts --yes --out /tmp/routing-live.json
+cargo run --release -p ot-eval -- skills --yes --out /tmp/routing-live.json
 # Catalog comprehension alone: remove skill reminders; retain other assembled context.
-bun scripts/dev/skill-routing-live-eval.ts --yes --catalog-only --out /tmp/routing-catalog-live.json
+cargo run --release -p ot-eval -- skills --yes --catalog-only --out /tmp/routing-catalog-live.json
 # Small reproducible subset, one tier and explicit model.
-bun scripts/dev/skill-routing-live-eval.ts --yes --model provider/model --only 278,288,284 --tiers B --catalog-only --out /tmp/routing-subset.json
+cargo run --release -p ot-eval -- skills --yes --model provider/model --only 278,288,284 --tiers B --catalog-only --out /tmp/routing-subset.json
 ```
 
 Evidence contains the questions, exact prompts, selected model, generation settings, provider thinking options, commit, tracked diff/evaluator/payload SHA256, prompt version, expected sets, tool-call trace, token usage, timing and errors. It omits credentials and provider configuration. Keep output outside the repository unless deliberately publishing a reviewed artifact.

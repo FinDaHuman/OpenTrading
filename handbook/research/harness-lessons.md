@@ -37,7 +37,7 @@ latency, cost, recovery, security boundaries, and maintenance effort.
 
 > **Historical.** The table was written for the first Python design (ADR 0001, now superseded). The
 > `.py` files it names are no longer in the repository and its status column describes that design; the
-> product is TypeScript on Bun, see `docs/contracts.md` and the code under `src/`.
+> product is written in Rust, see `docs/contracts.md` and the code under `crates/`.
 
 The mechanisms below are adaptations of the inspected snapshots, not bundled dependencies or claims
 that OpenTrading reproduces the complete upstream runtime. `Implemented contract` means executable

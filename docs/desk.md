@@ -28,31 +28,31 @@ Cột là số agent / số request tối đa (tổng `maxSteps`; thực tế th
 
 | Cách | Ý nghĩa |
 | --- | --- |
-| Gõ `ultradesk` trong câu hỏi | Yêu cầu đó được chạy playbook (giống `ultracode` của Claude Code). Chữ được tô màu trong ô nhập và dòng chế độ ghi "ultradesk: yêu cầu này được chạy playbook". Chỉ tính chữ bạn gõ, không tính text dán, nội dung @file, prompt MCP hay thông báo của harness. Tắt bằng `"desk": { "keyword": false }` |
+| Gõ `ultradesk` trong câu hỏi | Yêu cầu đó được chạy playbook (giống `ultracode` của Claude Code). Chữ được tô màu trong ô nhập và góc phải bên dưới ghi "Được chạy ultradesk". Chỉ tính chữ bạn gõ, không tính text dán, nội dung @file, prompt MCP hay thông báo của harness. Tắt bằng `"desk": { "keyword": false }` |
 | `/desk on` / `/desk off` | Bật/tắt cho cả phiên: yêu cầu nghiên cứu lớn có thể chạy playbook. Dòng chế độ hiện `desk ●`. `"desk": { "alwaysOn": true }` để phiên mới tự bật |
 | `/<playbook> <yêu cầu>` | Nhờ model chạy đúng playbook đó cho yêu cầu (vd. `/sang-loc FPT MWG HPG`) |
 | `/desk` | Danh sách run → một run: card tiến độ (thanh tổng, thanh từng phase) và mọi agent xếp theo phase (việc đang làm, request, thời gian, token) → chi tiết một agent (yêu cầu, tool đã gọi, kết quả). `ctrl+p` tạm dừng/chạy tiếp, `ctrl+x` dừng (một lần nhấn), `ctrl+r` chạy tiếp run bị cắt hoặc bị dừng. Có `ctrl` vì danh sách lọc theo chữ khi gõ |
 | `/desk resume <run>` | Chạy tiếp run bị cắt (hết quota, chạm trần, bị dừng), kể cả sau khi mở lại phiên |
 
 **Thẻ duyệt** hiện trước khi chạy: mô tả, các phase, `◂ quy mô ▸` và `◂ effort ▸` (←→ để đổi, số agent/request cập nhật theo), cảnh báo △ khi vượt `warnRequests`/`maxRequests`. Lựa chọn: Chạy / Chạy, không hỏi lại `<playbook>` / Xem tham số / Không.
-- **Không có opt-in** (chỉ xảy ra khi lịch sử hội thoại đã từng gọi `desk_run`, nên tool còn được khai báo): thẻ **luôn** hiện, kể cả ở ▸▸ tự động và với playbook đã "không hỏi lại".
-- **Có opt-in** (keyword, `/desk on`, `/<playbook>`): playbook đã "không hỏi lại" thì chạy luôn; lần đầu thì hiện thẻ. Ở ▸▸ tự động, "Chạy" lần đầu tự ghi nhớ playbook (`desk.approved`).
+- **Không có opt-in** (chỉ xảy ra khi lịch sử hội thoại đã từng gọi `desk_run`, nên tool còn được khai báo): thẻ **luôn** hiện, kể cả ở Tự động và với playbook đã "không hỏi lại".
+- **Có opt-in** (keyword, `/desk on`, `/<playbook>`): playbook đã "không hỏi lại" thì chạy luôn; lần đầu thì hiện thẻ. Ở Tự động, "Chạy" lần đầu tự ghi nhớ playbook (`desk.approved`).
 
-**Khi đang chạy**: ngay dưới dòng `desk_run` trong chat là một **card cập nhật liên tục** (`src/tui/desk-card.tsx`): trạng thái và thời gian, quy mô/effort/tham số, thanh tổng (agent xong / ước tính của playbook), một thanh cho mỗi phase kèm thời gian, các agent đang chạy (tool đang gọi, thời gian, token ra), agent chờ lượt của run, hai agent vừa xong, dòng log mới nhất và tổng request/token. Agent panel có **một dòng cho cả run** (`ultradesk  sang-loc · Thu thập 3/5 · 21 req`), không liệt kê từng agent; enter mở `/desk`, `x` hai lần dừng run. `/tasks` không hiện agent của desk. Khi xong, card thu về một dòng (`ctrl+o` mở lại card cuối) và agent chính nhận **một** `<thong_bao_desk>`.
+**Khi đang chạy**: ngay dưới dòng `desk_run` trong chat là một **card cập nhật liên tục** (`crates/ot-tui/src/chat/desk.rs`): trạng thái và thời gian, quy mô/effort/tham số, thanh tổng (agent xong / ước tính của playbook), một thanh cho mỗi phase kèm thời gian, các agent đang chạy (tool đang gọi, thời gian, token ra), agent chờ lượt của run, hai agent vừa xong, dòng log mới nhất và tổng request/token. Agent panel có **một dòng cho cả run** (`ultradesk  sang-loc · Thu thập 3/5 · 21 req`), không liệt kê từng agent; enter mở `/desk`, `x` hai lần dừng run. `/tasks` không hiện agent của desk. Khi xong, card thu về một dòng (`ctrl+o` mở lại card cuối) và agent chính nhận **một** `<thong_bao_desk>`.
 
 **Không có run nào**: yêu cầu có `ultradesk` (hoặc `/<playbook>`) mà lượt trả lời kết thúc không gọi `desk_run` thì transcript có một dòng `ultradesk: model không chạy playbook nào…` kèm các lệnh chạy thẳng, để biết là chưa có run.
 
-**Xem thử không cần key**: `bun scripts/dev/desk-demo.tsx` mở TUI thật với model giả (số liệu ngẫu nhiên; `OPENTRADING_HOME` tạm, chặn mọi request mạng khác). `bun scripts/dev/desk-demo-frames.tsx <thư mục> [--medium]` chạy cùng kịch bản headless và ghi khung hình.
+**Xem thử không cần key**: `cargo run --example desk-demo` mở TUI thật với model giả (số liệu ngẫu nhiên, `OPENTRADING_HOME` tạm, không gọi mạng).
 
 ## Playbook
 
-Một playbook gồm `meta` và một hàm `run(ctx)` (`src/core/desk/types.ts`):
+Một playbook gồm `meta` và một hàm `run(ctx)` (`crates/ot-core/src/desk/engine.rs`):
 
 | `meta` | Ý nghĩa |
 | --- | --- |
 | `name`, `version` | Đổi prompt hay luồng chạy thì tăng `version`: resume không bao giờ dùng lại kết quả của phiên bản khác |
 | `description`, `whenToUse` | Cho agent chính chọn playbook |
-| `args` | zod schema của tham số; sai thì từ chối trước khi chạy |
+| `args` | JSON schema của tham số; sai thì từ chối trước khi chạy |
 | `agentTypes` | Các loại agent playbook được dùng; gọi loại khác là lỗi |
 | `phases` | Tên các phase theo thứ tự, cho màn hình tiến độ |
 | `estimate(args, size)` | Số agent và số request dự kiến (tổng `maxSteps`), cho thẻ duyệt |
@@ -109,12 +109,12 @@ Agent của desk:
 
 ## Đo đạc: desk có đáng không
 
-`scripts/dev/desk-eval.ts` trả lời 20 câu hỏi thật (`test/fixtures/desk-eval/cases.json`, 5 câu mỗi playbook) bằng hai cách. **Mặc định**: agent chính trả lời câu hỏi như người dùng gõ, với mọi tool, kể cả subagent do skill gọi (request của chúng được tính). **Desk**: playbook tương ứng chạy cùng yêu cầu. Trước khi chấm, câu trả lời của cả hai nhánh đều được xoá những chi tiết làm lộ desk (tiêu đề bảng "tính bằng code", ghi chú `/desk resume`…). Câu nào có nhánh lỗi hoặc bị cắt thì không chấm. Một model chấm (LLM-judge) chấm cả hai câu trả lời **mù**: không biết câu nào của desk, vị trí A/B đổi theo từng câu. Có 4 tiêu chí, mỗi tiêu chí 0–1: chính xác, trích dẫn, đầy đủ, có cơ sở dữ liệu. Cách làm theo bài "How we built our multi-agent research system" của Anthropic.
+`crates/ot-eval/src/desk.rs` trả lời 20 câu hỏi thật (`tests/fixtures/desk-eval/cases.json`, 5 câu mỗi playbook) bằng hai cách. **Mặc định**: agent chính trả lời câu hỏi như người dùng gõ, với mọi tool, kể cả subagent do skill gọi (request của chúng được tính). **Desk**: playbook tương ứng chạy cùng yêu cầu. Trước khi chấm, câu trả lời của cả hai nhánh đều được xoá những chi tiết làm lộ desk (tiêu đề bảng "tính bằng code", ghi chú `/desk resume`…). Câu nào có nhánh lỗi hoặc bị cắt thì không chấm. Một model chấm (LLM-judge) chấm cả hai câu trả lời **mù**: không biết câu nào của desk, vị trí A/B đổi theo từng câu. Có 4 tiêu chí, mỗi tiêu chí 0–1: chính xác, trích dẫn, đầy đủ, có cơ sở dữ liệu. Cách làm theo bài "How we built our multi-agent research system" của Anthropic.
 
 ```
-bun scripts/dev/desk-eval.ts --playbook sang-loc            # chỉ in ước tính
-bun scripts/dev/desk-eval.ts --playbook sang-loc --yes      # chạy thật, tốn quota của bạn
-bun scripts/dev/desk-eval.ts --only 1,6,11,16 --judge google/gemini-3.1-pro --yes
+cargo run --release -p ot-eval -- desk --playbook sang-loc            # chỉ in ước tính
+cargo run --release -p ot-eval -- desk --playbook sang-loc --yes      # chạy thật, tốn quota của bạn
+cargo run --release -p ot-eval -- desk --only 1,6,11,16 --judge google/gemini-3.1-pro --yes
 ```
 
 - **Không có `--yes` thì không gọi model nào**: script chỉ in số ca và số request dự kiến.
@@ -126,5 +126,5 @@ bun scripts/dev/desk-eval.ts --only 1,6,11,16 --judge google/gemini-3.1-pro --ye
 
 ## Viết playbook an toàn
 
-- Text từ web, MCP hoặc agent khác đưa sang prompt của agent sau phải đi qua `evidence(text, nguồn)` (`src/core/desk/sanitize.ts`). Hàm này bỏ ký tự điều khiển/ẩn, đóng khung `<bang_chung>` và kèm `EVIDENCE_NOTE`.
+- Text từ web, MCP hoặc agent khác đưa sang prompt của agent sau phải đi qua `evidence(text, nguồn)` (`crates/ot-core/src/desk/sanitize.rs`). Hàm này bỏ ký tự điều khiển/ẩn, đóng khung `<bang_chung>` và kèm `EVIDENCE_NOTE`.
 - Không dùng thời gian hay số ngẫu nhiên để rẽ nhánh: resume cần cùng một chuỗi lời gọi `agent()`. Có test chạy mỗi playbook 2 lần để so.

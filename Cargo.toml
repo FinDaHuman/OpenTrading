@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "examples/mcp-demo"]
+# `cargo run` is the program.
+default-members = ["crates/opentrading"]
 
 [workspace.package]
 version = "0.8.0"

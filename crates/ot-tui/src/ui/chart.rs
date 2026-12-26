@@ -349,7 +349,8 @@ fn resample(bars: &[Bar], slots: usize) -> Vec<Bar> {
             c: part[part.len() - 1].c,
             h: part.iter().map(|b| b.h).fold(f64::MIN, f64::max),
             l: part.iter().map(|b| b.l).fold(f64::MAX, f64::min),
-            v: (!volumes.is_empty()).then(|| volumes.iter().sum()),
+            // Per day: groups differ in size by one, and a sum would show that as trading.
+            v: (!volumes.is_empty()).then(|| volumes.iter().sum::<f64>() / volumes.len() as f64),
         }
     };
     (0..slots).map(group).collect()
@@ -1508,7 +1509,7 @@ mod tests {
         let merged = resample(&[bar(2.0, 9.0), bar(3.0, 4.0), bar(4.0, 5.0), bar(5.0, 6.0)], 2);
         assert_eq!(
             merged.iter().map(|b| (b.h, b.c, b.v)).collect::<Vec<_>>(),
-            [(9.0, 3.0, Some(4.0)), (6.0, 5.0, Some(4.0))]
+            [(9.0, 3.0, Some(2.0)), (6.0, 5.0, Some(2.0))]
         );
     }
 

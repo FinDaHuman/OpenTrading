@@ -216,3 +216,71 @@ async fn design() {
         }
     }
 }
+
+/// The two pictures of the README. The figures are made up.
+#[tokio::test(flavor = "multi_thread")]
+async fn readme() {
+    if std::env::var_os("OT_SHOTS").is_none() {
+        return;
+    }
+    const SAID: &str =
+        "**FPT đóng cửa 142,5 nghìn đồng, tăng 3,98%, cao nhất 56 phiên** [1]. Định giá đã cao hơn ngành.
+
+- **P/E** 24,8 lần, trung vị ngành 19,6 lần
+- **Lợi nhuận** tăng 20,4%, gấp đôi mức 9,8% của ngành
+- **Rủi ro:** giá đã phản ánh phần lớn tăng trưởng
+
+Nguồn: [1] số liệu ví dụ, nến ngày tới 25/12";
+    let mut bench = Bench::new(|_, n| match n {
+        0 => Reply::calls(
+            "",
+            &[
+                (
+                    "a",
+                    "mcp__opentrading__vn_quote_history",
+                    json!({ "symbol": "FPT", "days": 84 }),
+                ),
+                (
+                    "b",
+                    "mcp__opentrading__financial_ratios",
+                    json!({ "symbol": "FPT" }),
+                ),
+            ],
+        )
+        .usage(31_200, 420),
+        _ => Reply::text(SAID).usage(42_800, 910),
+    })
+    .await;
+    bench.size = (120, 34);
+    for name in [
+        "mcp__opentrading__vn_quote_history",
+        "mcp__opentrading__financial_ratios",
+    ] {
+        bench.app.rt.registry.register(tool(
+            name,
+            "{\"symbol\":\"FPT\",\"close\":142.5,\"change_pct\":2.15}",
+        ));
+    }
+    save(&mut bench, "readme-home");
+    bench.type_in("Vẽ biểu đồ giá FPT và so định giá với ngành");
+    bench.press("enter");
+    bench.when(|app| !app.chat.is_empty()).await;
+    let price =
+        |i: i64| 118.0 + (i as f64 * 0.25) + (i as f64 / 7.0).sin() * 5.0 + ((i * 13) % 7) as f64 * 0.3;
+    let bar = |i: i64| {
+        let (open, close) = (price(i), if i == 55 { 142.5 } else { price(i + 1) });
+        json!({ "o": open, "c": close, "h": open.max(close) + 1.0, "l": open.min(close) - 0.9, "v": 2_000_000 + (i * 791_900) % 3_000_000 })
+    };
+    let bars: Vec<Value> = (0..56).map(bar).collect();
+    let day = |i: i64| {
+        jiff::civil::date(2026, 10, 9)
+            .checked_add(jiff::Span::new().days(i * 7 / 5))
+            .unwrap()
+            .to_string()
+    };
+    bench.app.push_chart(&json!({ "kind": "candlestick", "symbol": "FPT", "bars": bars, "times": (0..56).map(day).collect::<Vec<_>>(), "unit": "nghìn đồng" }));
+    bench.rest().await;
+    save(&mut bench, "readme-answer");
+    // The question, its steps, the chart and the whole answer, on one screen.
+    bench.sees(&["Vẽ biểu đồ giá FPT", "ctrl+o xem 2 bước", "đỉnh", "Nguồn"]);
+}

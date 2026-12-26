@@ -14,13 +14,13 @@ fn css(color: Color, unset: &str) -> String {
 
 pub fn html(buffer: &Buffer, cursor: Option<(u16, u16)>) -> String {
     let mut out = String::from(
-        "<!doctype html><meta charset=utf-8><style>body{margin:0;background:#070c12}#s{position:relative;font:16px/22px 'DejaVu Sans Mono',monospace;color:#dce5ef}i{position:absolute;height:22px;font-style:normal;white-space:pre;overflow:hidden;text-align:center}</style><div id=s style=\"",
+        "<!doctype html><meta charset=utf-8><style>body{margin:0;background:#070c12}#s{position:relative;font:16px/19px 'DejaVu Sans Mono',monospace;color:#dce5ef}i{position:absolute;height:19px;font-style:normal;white-space:pre;overflow:hidden;text-align:center}</style><div id=s style=\"",
     );
     let _ = write!(
         out,
         "width:{}px;height:{}px\">",
         f64::from(buffer.area.width) * 9.6,
-        buffer.area.height * 22
+        buffer.area.height * 19
     );
     for y in 0..buffer.area.height {
         let mut skip = 0;
@@ -35,7 +35,7 @@ pub fn html(buffer: &Buffer, cursor: Option<(u16, u16)>) -> String {
             let mut style = format!(
                 "left:{:.1}px;top:{}px;width:{:.1}px;color:{};background:{}",
                 f64::from(x) * 9.6,
-                y * 22,
+                y * 19,
                 wide as f64 * 9.6 + 0.2,
                 css(cell.fg, "#dce5ef"),
                 css(cell.bg, "#070c12")
