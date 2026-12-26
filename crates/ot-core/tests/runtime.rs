@@ -22,9 +22,9 @@ fn bench(config: Value, options: Options) -> Bench {
     let root = dir.path().canonicalize().unwrap();
     // Two levels down: a folder right under the root of a drive is no workspace.
     let (work, data) = (root.join("a").join("w"), root.join("data"));
-    fs::create_dir_all(work.join("con")).unwrap();
+    fs::create_dir_all(work.join("tin")).unwrap();
     fs::create_dir_all(&data).unwrap();
-    fs::write(work.join("con").join("tệp.txt"), "x").unwrap();
+    fs::write(work.join("tin").join("tệp.txt"), "x").unwrap();
     fs::write(data.join("config.json"), config.to_string()).unwrap();
     let work = PathBuf::from(work.to_string_lossy().trim_start_matches(r"\\?\"));
     let runtime = Runtime::open(Home::new(&data), work.clone(), options).unwrap();
@@ -62,9 +62,9 @@ async fn numbers_and_listings_run_with_nobody_to_ask() {
     // A point, whatever the machine's language.
     assert!(got.contains("exit code 0") && got.contains("833.3333"), "{got}");
     let commands: &[&str] = if cfg!(windows) {
-        &["dir con", "ls -Name con", "Get-ChildItem -Force -Path .\\con"]
+        &["dir tin", "ls -Name tin", "Get-ChildItem -Force -Path .\\tin"]
     } else {
-        &["ls con", "ls -la con", "ls \"con\""]
+        &["ls tin", "ls -la tin", "ls \"tin\""]
     };
     for command in commands {
         let got = b.shell(command).await.unwrap();

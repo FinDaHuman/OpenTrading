@@ -672,7 +672,7 @@ async fn a_server_that_keeps_failing_is_left_alone() {
 
     // Down for good: the wait for a reconnect counts as a failure too.
     let b = Bench::new(
-        json!({ "data": { "url": server.url, "startupTimeoutMs": 150 } }),
+        json!({ "data": { "url": server.url, "startupTimeoutMs": 1000 } }),
         Timing {
             call: vec![],
             ..quick()

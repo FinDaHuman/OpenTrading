@@ -400,11 +400,11 @@ mod tests {
     fn finds_files_and_text() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("a").join("w");
-        fs::create_dir_all(root.join("con/.git")).unwrap();
+        fs::create_dir_all(root.join("nhỏ/.git")).unwrap();
         let write = |name: &str, text: &str| fs::write(root.join(name), text).unwrap();
         write("a.md", "HPG 27.5\nhai\nba\nbốn\nHPG lần hai\n");
-        write("con/b.md", "hpg\n");
-        write("con/.git/c.md", "HPG\n");
+        write("nhỏ/b.md", "hpg\n");
+        write("nhỏ/.git/c.md", "HPG\n");
         write(".env", "HPG\n");
         let ws = Workspace::with(
             &dir.path().join("nha"),
@@ -422,7 +422,7 @@ mod tests {
         let found = |pattern: &str| glob(&ws, &ws.primary, pattern, &cancel).unwrap();
         assert!(found("*.md").starts_with("2 files match \"*.md\""));
         assert!(
-            found("con/*.md").ends_with(&at("con/b.md")) && found("*.pdf").starts_with("No file matches")
+            found("nhỏ/*.md").ends_with(&at("nhỏ/b.md")) && found("*.pdf").starts_with("No file matches")
         );
         assert!(
             glob(&ws, &at("a.md"), "*", &cancel)
@@ -444,7 +444,7 @@ mod tests {
                 output_mode: Mode::Count,
                 ..hpg.clone()
             })
-            .contains(&format!("{}:1", at("con/b.md")))
+            .contains(&format!("{}:1", at("nhỏ/b.md")))
         );
         let text = run(Grep {
             output_mode: Mode::Content,
