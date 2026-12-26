@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Skill name from the list, e.g. devil-advocate"
+    },
+    "file": {
+      "description": "Relative path of the extra file inside the skill folder",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

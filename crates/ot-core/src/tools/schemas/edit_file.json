@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Path of the file to edit"
+    },
+    "old_string": {
+      "type": "string",
+      "description": "The passage to replace, copied exactly from the file"
+    },
+    "new_string": {
+      "type": "string",
+      "description": "The new passage"
+    },
+    "replace_all": {
+      "description": "Replace every match (default false)",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "path",
+    "old_string",
+    "new_string"
+  ]
+}

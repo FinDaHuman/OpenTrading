@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "properties": {
+    "pattern": {
+      "type": "string",
+      "minLength": 1
+    },
+    "path": {
+      "description": "Default: the workspace",
+      "type": "string"
+    },
+    "glob": {
+      "description": "File filter, e.g. \"*.md\"",
+      "type": "string"
+    },
+    "ignore_case": {
+      "type": "boolean"
+    },
+    "output_mode": {
+      "type": "string",
+      "enum": [
+        "files_with_matches",
+        "content",
+        "count"
+      ]
+    },
+    "context": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "head_limit": {
+      "description": "Default 250",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2000
+    }
+  },
+  "required": [
+    "pattern"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 4,
+      "description": "Session id from session_list (a prefix of at least 4 characters is fine)"
+    }
+  },
+  "required": [
+    "id"
+  ]
+}

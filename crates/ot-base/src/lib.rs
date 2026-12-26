@@ -5,13 +5,19 @@ pub mod auth;
 pub mod config;
 pub mod js;
 pub mod lock;
+pub mod look;
 pub mod paths;
 pub mod store;
 
 pub use paths::Home;
 
 #[doc(hidden)]
-pub use regex::Regex;
+pub use regex::{Captures, Regex};
+
+/// 32 random hex digits: names of temporary files and ids nobody else can have taken.
+pub fn unique_id() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
+}
 
 /// A regular expression compiled once: `re!(r"^\d+$").is_match(text)`.
 ///

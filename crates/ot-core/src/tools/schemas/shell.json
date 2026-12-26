@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "properties": {
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Command to run"
+    },
+    "description": {
+      "description": "What this command does, 5–10 Vietnamese words shown to the user, e.g.: Vẽ biểu đồ giá FPT ra file PNG",
+      "type": "string",
+      "maxLength": 200
+    },
+    "timeout_ms": {
+      "description": "Maximum time (ms, default 120000)",
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 600000
+    },
+    "workdir": {
+      "description": "Working directory (default: the workspace)",
+      "type": "string"
+    }
+  },
+  "required": [
+    "command"
+  ]
+}

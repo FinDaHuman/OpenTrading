@@ -114,10 +114,7 @@ pub fn check_plain(module: &str, function: &str, f: impl Fn(&[Value]) -> Value) 
         };
         let got = plain(&f(&args));
         if got != want {
-            wrong.push(format!(
-                "args {}\n  want {want}\n  got  {got}",
-                Value::Array(args)
-            ));
+            wrong.push(difference(&Value::Array(args), &want, &got));
         }
     }
     assert!(
@@ -126,4 +123,18 @@ pub fn check_plain(module: &str, function: &str, f: impl Fn(&[Value]) -> Value) 
         wrong.len(),
         wrong.iter().take(5).cloned().collect::<Vec<_>>().join("\n")
     );
+}
+
+/// The values around the first place they differ: whole prompts are too long to read twice.
+fn difference(args: &Value, want: &Value, got: &Value) -> String {
+    let (want, got) = (want.to_string(), got.to_string());
+    let same = want.chars().zip(got.chars()).take_while(|(a, b)| a == b).count();
+    let around = |text: &str| {
+        text.chars()
+            .skip(same.saturating_sub(60))
+            .take(300)
+            .collect::<String>()
+    };
+    let args: String = args.to_string().chars().take(400).collect();
+    format!("args {args}\n  want …{}\n  got  …{}", around(&want), around(&got))
 }

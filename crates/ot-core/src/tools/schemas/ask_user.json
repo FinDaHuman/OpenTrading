@@ -1,0 +1,60 @@
+{
+  "type": "object",
+  "properties": {
+    "questions": {
+      "minItems": 1,
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "header": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "description": "1–2 words, e.g.: Rủi ro"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          },
+          "options": {
+            "minItems": 2,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "1–5 words"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "label"
+              ]
+            }
+          },
+          "multiSelect": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "header",
+          "question",
+          "options"
+        ]
+      }
+    }
+  },
+  "required": [
+    "questions"
+  ]
+}

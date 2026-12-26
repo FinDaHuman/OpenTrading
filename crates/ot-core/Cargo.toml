@@ -8,12 +8,27 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+async-trait.workspace = true
+futures.workspace = true
+include_dir.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
 ot-base.workspace = true
 ot-llm.workspace = true
+ot-memory.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+serde_yaml_ng.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 ot-golden.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,104 @@
+{
+  "type": "object",
+  "properties": {
+    "sang_loc": {
+      "description": "Run sang-loc",
+      "type": "object",
+      "properties": {
+        "tickers": {
+          "minItems": 2,
+          "maxItems": 60,
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The tickers to screen, e.g. [\"FPT\",\"MWG\"]"
+        },
+        "tieu_chi": {
+          "description": "Criteria the user stresses, e.g. \"định giá rẻ, nợ thấp\"",
+          "type": "string",
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "tickers"
+      ]
+    },
+    "kiem_chung": {
+      "description": "Run kiem-chung",
+      "type": "object",
+      "properties": {
+        "noi_dung": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 30000,
+          "description": "The text to fact-check (a previous answer, a report, a view)"
+        },
+        "boi_canh": {
+          "description": "Context: ticker, reporting period, date… to read the figures right",
+          "type": "string",
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "noi_dung"
+      ]
+    },
+    "tranh_bien": {
+      "description": "Run tranh-bien",
+      "type": "object",
+      "properties": {
+        "ticker": {
+          "description": "The ticker to debate, e.g. FPT",
+          "type": "string"
+        },
+        "cau_hoi": {
+          "description": "What the user wants to know, e.g. \"có nên giữ qua BCTC quý 3\"",
+          "type": "string",
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "ticker"
+      ]
+    },
+    "nganh": {
+      "description": "Run nganh",
+      "type": "object",
+      "properties": {
+        "nganh": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Sector name, e.g. \"ngân hàng\", \"thép\""
+        },
+        "tickers": {
+          "description": "Tickers to consider; leave empty for the agent to pick the sector leaders",
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cau_hoi": {
+          "description": "What the user wants to know about the sector",
+          "type": "string",
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "nganh"
+      ]
+    },
+    "size": {
+      "description": "Size; empty = the user's setting",
+      "type": "string",
+      "enum": [
+        "small",
+        "medium",
+        "large",
+        "unrestricted"
+      ]
+    }
+  }
+}

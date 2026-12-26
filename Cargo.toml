@@ -13,12 +13,17 @@ publish = false
 ot-base = { path = "crates/ot-base" }
 ot-core = { path = "crates/ot-core" }
 ot-golden = { path = "crates/ot-golden" }
+ot-memory = { path = "crates/ot-memory" }
 ot-llm = { path = "crates/ot-llm" }
+async-trait = "0.1"
 base64 = "0.22"
+fancy-regex = "0.16"
 futures = "0.3"
 httpdate = "1"
 icu_collator = "2"
+include_dir = "0.7"
 indexmap = { version = "2", features = ["serde"] }
+jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 libc = "0.2"
 rand = "0.9"
 regex = "1"
@@ -27,10 +32,15 @@ ryu-js = "1"
 serde = { version = "1", features = ["derive"] }
 # preserve_order: files the user edits keep their key order; float_roundtrip: figures survive a rewrite.
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+serde_yaml_ng = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"
 tempfile = "3.27"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = "0.7"
+unicode-normalization = "0.1"
+unicode-segmentation = "1"
 url = "2"
 uuid = { version = "1.30", features = ["v4"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }

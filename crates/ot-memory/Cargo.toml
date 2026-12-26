@@ -1,0 +1,21 @@
+[package]
+name = "ot-memory"
+description = "What the user told OpenTrading to remember, in one SQLite file"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ot-base.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+ot-golden.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

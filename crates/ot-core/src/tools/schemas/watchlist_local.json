@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "list",
+        "get",
+        "create",
+        "add",
+        "remove",
+        "rename",
+        "delete"
+      ]
+    },
+    "name": {
+      "description": "Watchlist name (every action except list)",
+      "type": "string",
+      "minLength": 1
+    },
+    "symbols": {
+      "description": "create/add/remove: tickers, e.g. [\"VCB\", \"HPG\"]",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "to": {
+      "description": "rename: the new name",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
