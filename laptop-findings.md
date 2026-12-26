@@ -66,7 +66,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | Linux archive | `505b856c` | Starts in WSL, `--self-check` passes, needs GLIBC 2.17 at most (W-8 done) |
 | GitHub | `505b856c` | CI green on all three systems. Release and Package: Linux and Windows pass; the macOS jobs never got a runner and are running again |
 
-**Release candidate: `505b856c`.** Nothing of mine is open on it. Still needed before a release: a clean review round for this commit, one complete run of CI, Package and Release on all three systems, and my update test with a window open on its archives.
+**Not releasing `505b856c`: review round 7 found R7-1 (safety) and R7-2 (a crash with the mouse).** Nothing of mine is open on it. Still needed before a release: a clean review round for this commit, one complete run of CI, Package and Release on all three systems, and my update test with a window open on its archives.
 
 ### W-21. A price from weekly bars carries the week's first day (low)
 
