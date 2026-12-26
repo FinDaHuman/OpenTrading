@@ -59,6 +59,7 @@ const ABOUT: &[(&str, &str)] = &[
     ("risk", "đo rủi ro"),
     ("season", "tính mùa vụ"),
     ("cycle", "chu kỳ"),
+    ("ind", "chỉ số thị trường"),
     ("gold", "giá vàng"),
     ("fx", "tỷ giá"),
     ("currency", "tỷ giá"),
@@ -75,7 +76,6 @@ const ABOUT: &[(&str, &str)] = &[
     ("overview", "tổng quan"),
     ("market", "diễn biến thị trường"),
     ("breadth", "độ rộng thị trường"),
-    ("ind", "chỉ số thị trường"),
     ("quote", "giá"),
     ("ohlc", "giá"),
     ("candles", "giá"),
@@ -141,8 +141,10 @@ fn phrase(call: &Call) -> (Kind, String) {
         return (Kind::Data, format!("{title}{}", tickers(&call.label)));
     }
     let about = ABOUT.iter().find(|(part, _)| match *part {
-        // Too short to be looked for inside words.
-        "ind" => tool.split(['_', '-']).any(|w| w == "ind"),
+        // Not "industry", not "indicator".
+        "ind" => tool
+            .split(['_', '-'])
+            .any(|w| matches!(w, "ind" | "index" | "indices")),
         part => tool.contains(part),
     });
     let what = about.map_or_else(

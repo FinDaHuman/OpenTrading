@@ -35,10 +35,23 @@ pub struct Rail {
     files: Vec<String>,
 }
 
+/// Three letters of a stock; indexes and what is not counted in dong have codes that look the same.
 fn is_ticker(text: &str) -> bool {
     text.len() == 3
+        && text.starts_with(|c: char| c.is_ascii_uppercase())
         && text.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-        && text.as_bytes()[0].is_ascii_uppercase()
+        && ![
+            "VNI", "HNX", "UPC", "XAU", "XAG", "BTC", "ETH", "USD", "EUR", "JPY", "CNY", "WTI", "DXY", "SPX",
+            "DJI",
+        ]
+        .contains(&text)
+}
+
+/// The data server's tools for prices of Vietnamese stocks: "nghìn đồng" must be true of every row.
+fn is_board(tool: &str) -> bool {
+    let known = ["equity", "vn_quote", "market_price", "dnse_ohlc"];
+    tool.strip_prefix("mcp__opentrading__")
+        .is_some_and(|tool| known.iter().any(|k| tool.contains(k)))
 }
 
 /// Some sources write 47100 for what the board calls 47,1.
@@ -47,6 +60,10 @@ fn thousands(v: f64) -> f64 {
 }
 
 fn day_of(v: &Value) -> Option<String> {
+    // Milliseconds, from the price board.
+    if let Some(at) = v.as_i64().filter(|ms| *ms > 1_000_000_000_000) {
+        return Some(crate::ui::clock::vietnam(at).strftime("%d/%m").to_string());
+    }
     let text = v.as_str()?;
     let m = ot_base::re!(r"^[0-9]{4}-([0-9]{2})-([0-9]{2})").captures(text)?;
     Some(format!("{}/{}", &m[2], &m[1]))
@@ -62,7 +79,15 @@ fn quote_of(object: &serde_json::Map<String, Value>) -> Option<Quote> {
     let number = |o: &serde_json::Map<String, Value>, keys: &[&str]| {
         keys.iter().find_map(|k| o.get(*k)?.as_f64()).filter(|v| *v > 0.0)
     };
-    const CLOSE: [&str; 5] = ["c", "close", "last", "match_price", "price"];
+    const CLOSE: [&str; 7] = [
+        "c",
+        "close",
+        "close_price",
+        "last",
+        "last_price",
+        "match_price",
+        "price",
+    ];
     let days = ["candles", "bars", "data", "rows"]
         .iter()
         .find_map(|k| object.get(*k)?.as_array());
@@ -131,7 +156,7 @@ impl Rail {
             self.files.retain(|f| *f != file);
             self.files.insert(0, file);
             self.files.truncate(6);
-        } else if call.name.starts_with("mcp__") && call.output.len() < 400_000 {
+        } else if is_board(&call.name) && call.output.len() < 400_000 {
             let Some(start) = call.output.find('{') else {
                 return;
             };
@@ -145,7 +170,9 @@ impl Rail {
     }
 
     pub fn drew(&mut self, chart: &ChartData) {
-        let symbol = chart.symbol.clone().filter(|s| is_ticker(s));
+        let unit = chart.unit.as_deref().unwrap_or_default().to_lowercase();
+        let in_dong = unit.contains("đồng") || unit.contains("vnd") || unit.contains("vnđ");
+        let symbol = chart.symbol.clone().filter(|s| in_dong && is_ticker(s));
         let bars = chart.bars.as_deref().unwrap_or_default();
         let (Some(symbol), Some(last)) = (symbol, bars.last()) else {
             return;
@@ -286,7 +313,7 @@ mod tests {
     fn heard(output: &str) -> Vec<Quote> {
         let mut rail = Rail::default();
         rail.heard(&Call {
-            name: "mcp__opentrading__x".into(),
+            name: "mcp__opentrading__vn_quote_history".into(),
             state: CallState::Ok,
             output: output.into(),
             ..Call::default()
@@ -313,6 +340,30 @@ mod tests {
                 .collect::<Vec<_>>(),
             [("VCB", 43.95), ("BID", 23.0)]
         );
+        for (tool, yes) in [
+            ("mcp__opentrading__vn_equity_ohlcv", true),
+            ("mcp__opentrading__vn_forex_ohlcv", false),
+            ("mcp__opentrading__vn_index_ohlcv", false),
+            ("mcp__other__quote", false),
+        ] {
+            assert_eq!(is_board(tool), yes, "{tool}");
+        }
+        assert!(heard(r#"{"symbol":"VNI","close":1700}"#).is_empty());
+        // What the real server answers.
+        for (file, symbol) in [
+            ("vn_equity_ohlcv", "FPT"),
+            ("vn_quote_history", "FPT"),
+            ("vn_equity_quote_batch", ""),
+        ] {
+            let path = ot_golden::path(&format!("../fixtures/mcp-results/{file}.json"));
+            let found = heard(&std::fs::read_to_string(path).unwrap_or_default());
+            assert!(!found.is_empty(), "{file}");
+            assert!(symbol.is_empty() || found[0].symbol == symbol, "{found:?}");
+            assert!(
+                found.iter().all(|q| q.price > 1.0 && q.price < 1000.0),
+                "{file}: {found:?}"
+            );
+        }
         assert!(heard("không có gì").is_empty() && heard(r#"{"symbol":"FPT","pe":12}"#).is_empty());
     }
 }

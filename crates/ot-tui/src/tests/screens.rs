@@ -60,6 +60,11 @@ async fn a_yes_only_to_what_was_shown() {
     bench.sees(&["Tạo file a.md?", "+ dòng 0", "pgdn xem tiếp"]);
     bench.press("pagedown pagedown pagedown pagedown pagedown pagedown pagedown pagedown");
     bench.sees(&["+ dòng 59"]);
+    // An enter for the half typed next question is not a yes to what has just come up.
+    bench.app.prompt.set(&plain("câu tiếp"));
+    bench.press("enter 1");
+    assert!(bench.app.is_asked());
+    bench.app.prompt.set(&plain(""));
     // Too low for any of it: no yes.
     bench.size = (100, 8);
     bench.screen();
@@ -115,4 +120,112 @@ async fn a_wide_window_has_a_column_of_its_own() {
     bench.app.resume(id);
     bench.until("File đã đổi").await;
     bench.sees(&["47,10"]);
+}
+
+#[derive(Clone, Default)]
+struct Written(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Written {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Cleared for another set of characters, the screen is drawn again after it, not left empty.
+#[tokio::test(flavor = "multi_thread")]
+async fn other_characters_do_not_empty_the_screen() {
+    use ratatui::terminal::{Terminal, TerminalOptions, Viewport};
+    let mut bench = Bench::with(json!({ "ui": { "glyphs": "ascii" } }), |_, _| Reply::text("")).await;
+    let written = Written::default();
+    let screen = crate::ui::term::Screen::new(written.clone(), crate::ui::theme::Depth::True, false);
+    let viewport = Viewport::Fixed(Rect::new(0, 0, 100, 30));
+    let mut terminal = Terminal::with_options(screen, TerminalOptions { viewport }).unwrap();
+    for set in ["ascii", "full"] {
+        bench.app.save("ui.glyphs", Some(set.into()));
+        written.0.lock().unwrap().clear();
+        crate::screen::draw(&mut terminal, &mut bench.app).unwrap();
+        let out = String::from_utf8(written.0.lock().unwrap().clone()).unwrap();
+        let after = out.rsplit("\x1b[2J").next().unwrap();
+        assert!(after.contains("OpenTrading"), "{set}: {out:?}");
+        assert_eq!(after.contains('›'), set == "full");
+    }
+}
+
+/// No size of window, in any place, may end the app.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_screen_at_every_size() {
+    let mut bench = Bench::new(|_, n| match n {
+        0 => Reply::text("# A\n\n| Mã | P/E |\n|---|---:|\n| FPT | 24,8 |\n\n- một [1]\n\n```rs\nlet a = 1;\n```\nNguồn: [1] x"),
+        _ => Reply::call("w", "write_file", json!({ "path": "a.md", "content": "một\n\nhai\n".repeat(20) })),
+    })
+    .await;
+    let sizes = [
+        1, 2, 3, 5, 8, 13, 20, 31, 44, 59, 70, 79, 90, 120, 149, 150, 168, 260,
+    ];
+    let heights = [1, 2, 3, 4, 5, 6, 8, 11, 16, 24, 34, 60];
+    let all = |bench: &mut Bench| {
+        for w in sizes {
+            for h in heights {
+                bench.size = (w, h);
+                bench.frame();
+            }
+        }
+        bench.size = (100, 30);
+    };
+    all(&mut bench);
+    bench.ask("Chào").await;
+    let bar = |c: f64| json!({ "o": 10, "h": 21, "l": 9, "c": c, "v": 5 });
+    for chart in [
+        json!({ "kind": "candlestick", "symbol": "FPT", "bars": [bar(20.0)], "times": ["2026-12-25"], "unit": "nghìn đồng" }),
+        json!({ "kind": "candlestick", "symbol": "FPT", "bars": vec![bar(12.0); 200] }),
+        json!({ "kind": "line", "series": [5, 5, 5] }),
+        json!({ "kind": "compare", "series": [{ "label": "FPT", "values": [1, 2] }] }),
+        json!({ "kind": "bar", "series": [5, -3.5], "labels": ["a", "b"] }),
+        json!({ "kind": "pie", "series": [5, 3] }),
+        json!({ "kind": "heatmap", "matrix": [[1, -0.4], [2, 1]] }),
+        json!({ "kind": "boxplot", "matrix": [[3, 1, 2]] }),
+        json!({ "kind": "histogram", "series": [1, 2, 3] }),
+    ] {
+        bench.app.push_chart(&chart);
+    }
+    all(&mut bench);
+    bench.press("ctrl+o");
+    all(&mut bench);
+    bench.press("ctrl+o");
+    for command in [
+        "/config",
+        "/help",
+        "/mcp",
+        "/model",
+        "/tools",
+        "/context",
+        "/effort",
+        "/sessions",
+        "/permissions",
+        "/connect",
+        "/memory",
+        "/agents",
+        "/tasks",
+        "/skills",
+        "/desk",
+        "/watchlist",
+    ] {
+        bench.run(command).await;
+        all(&mut bench);
+    }
+    bench.app.close();
+    bench.type_in("/");
+    all(&mut bench);
+    bench.press("esc esc esc");
+    bench.type_in("Ghi");
+    bench.press("enter");
+    bench.when(App::is_asked).await;
+    all(&mut bench);
+    bench.press("pagedown pagedown end");
+    all(&mut bench);
 }

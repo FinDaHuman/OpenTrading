@@ -48,19 +48,20 @@ fn open() -> io::Result<Out> {
     Ok(terminal)
 }
 
-fn draw(terminal: &mut Out, app: &mut App) -> io::Result<()> {
-    terminal.draw(|frame| {
-        let area = frame.area();
-        if let Some((x, y)) = app.draw(area, frame.buffer_mut()) {
-            frame.set_cursor_position(Position::new(x, y));
-        }
-    })?;
+pub(crate) fn draw<W: io::Write>(terminal: &mut Terminal<Screen<W>>, app: &mut App) -> io::Result<()> {
+    // Before the frame: a cleared screen has to be drawn again, whole.
     let setting = app.config.str("ui.glyphs");
     let glyphs = Glyphs::of(setting, |name| std::env::var(name).ok(), cfg!(windows));
     if terminal.backend().glyphs != glyphs {
         terminal.backend_mut().glyphs = glyphs;
         terminal.clear()?;
     }
+    terminal.draw(|frame| {
+        let area = frame.area();
+        if let Some((x, y)) = app.draw(area, frame.buffer_mut()) {
+            frame.set_cursor_position(Position::new(x, y));
+        }
+    })?;
     if !app.raw.is_empty() {
         terminal.backend_mut().raw(&std::mem::take(&mut app.raw))?;
     }

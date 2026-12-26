@@ -32,6 +32,9 @@ pub struct Approval {
 /// A letter meant for the prompt must not approve what has just come up over it.
 const LETTER_GRACE: i64 = 800;
 
+/// Characters of one argument; far more than anyone reads, but a book does not stall the screen.
+const ARGUMENT: usize = 50_000;
+
 fn label(choice: Choice) -> &'static str {
     match choice {
         Choice::Once => "Cho phép",
@@ -305,11 +308,16 @@ impl Approval {
             } else {
                 js::stringify(value)
             };
-            out.extend(paragraph(
-                &format!("{key}: {}", js::head(text.trim(), 2000)),
-                cells,
-                fg(theme::TX2),
-            ));
+            let text = text.trim();
+            let head = js::head(text, ARGUMENT);
+            out.extend(paragraph(&format!("{key}: {head}"), cells, fg(theme::TX2)));
+            let left = js::len(text) - js::len(head);
+            if left > 0 {
+                out.push(Line::styled(
+                    format!("({key}: còn {left} ký tự không hiện)"),
+                    fg(theme::THAM),
+                ));
+            }
         }
         out
     }
@@ -376,6 +384,7 @@ impl Pane for Approval {
         }
         // A card can come while the user types: keys meant for the prompt must not approve it.
         let sudden = self.request.agent.is_some();
+        let typing = !app.prompt.is_empty();
         let age = app.now() - self.shown;
         if let Some(at) = self.request.choices.iter().position(|c| key.is(letter(*c))) {
             return if age >= LETTER_GRACE {
@@ -390,7 +399,7 @@ impl Pane for Approval {
             "pageup" | "pagedown" => {
                 self.scroll.key(key);
             }
-            "enter" if !sudden || age >= ENTER_GRACE => return self.choose(app, self.at),
+            "enter" if !(sudden || typing) || age >= ENTER_GRACE => return self.choose(app, self.at),
             "esc" => return self.answer(app, deny, None),
             "s" if age < LETTER_GRACE => {}
             "tab" | "s" => {
@@ -398,7 +407,10 @@ impl Pane for Approval {
                 self.note = Some(Editor::line(""));
             }
             _ => {
-                if let Some(d) = key.digit().filter(|d| *d <= count && !sudden) {
+                if let Some(d) = key
+                    .digit()
+                    .filter(|d| *d <= count && !sudden && (!typing || age >= LETTER_GRACE))
+                {
                     return self.choose(app, d - 1);
                 }
             }

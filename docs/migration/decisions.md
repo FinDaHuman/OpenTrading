@@ -10,9 +10,10 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 - **Details I decided while building:**
   - A letter in the approval card works only after 0.8 seconds, so that typing does not answer it. Nothing can be approved while a window is too low to show the content.
   - Every character is mapped one cell for one cell at the terminal, so ASCII shows `v` and `x` for done and failed instead of `ok` and `loi`. Every test that draws a screen also checks that the old Windows console has each character.
+  - An enter or a number does not approve a card that came up less than 0.4 (enter) or 0.8 seconds ago while something stands half typed in the prompt. 0.7.0 guarded only the cards of subagents.
   - `ui.toolCalls` keeps its key. `grouped`, and no setting, fold; `list` is one row per step; `full` adds results. Someone who had chosen `full` in 0.7.0 keeps seeing everything.
   - An example question is put into the prompt, not sent: sending costs a request.
-  - The right column shows only prices already fetched, and nothing when there is none.
+  - The right column shows only prices already fetched from the data server's stock tools, or drawn in a chart whose unit is dong. Indexes, currencies and foreign stocks stay out, as the column says "nghìn đồng".
 - **To undo:** `crates/ot-tui/src`, commit `4119cf5`.
 
 ### D-15. Dropped, because nothing used them
