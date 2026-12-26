@@ -1,6 +1,6 @@
 # Terminal redesign: spec
 
-**Status: part A may be built now. Part B is a proposal: wait until the owner approves it.** Screens: the canvas "OpenTrading terminal redesign", private to the owner; its sources are in `design/` on this branch. Seen on `7d802441` (interface of `83dca2a2` to `9bda1e59`) in real windows of Windows Terminal 1.25 and the old Windows console.
+**Status: part A may be built now. Part B is WITHDRAWN: the owner did not like it. The redesign will be part of 0.8.0; a new part B follows once they approve a direction. Do not build the one below.** Screens: the canvas "OpenTrading terminal redesign", private to the owner; its sources are in `design/` on this branch. Seen on `7d802441` (interface of `83dca2a2` to `9bda1e59`) in real windows of Windows Terminal 1.25 and the old Windows console.
 
 ## A. Defects, for 0.8.0
 

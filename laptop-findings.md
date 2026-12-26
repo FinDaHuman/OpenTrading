@@ -31,7 +31,9 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | Windows test suite | `7d802441` | 1 failure, still W-13 (`con.md`); the rest passes (541) |
 | WSL test suite, sandbox required | `7d802441` | All pass (553) |
 | CI | `7d802441` | Linux, macOS, lint and secrets pass; Windows red from W-13 only |
-| 0.7.0 to 0.8.0 update | `7d802441` | Waits for the Windows archives of run 51985782313 |
+| 0.7.0 to 0.8.0 update on Windows | `7d802441` | Pass, with the archive of run 51985782313: the official 0.7.0 binary updated itself from a local server; `ot` and `opentrading` both say 0.8.0, `--self-check` passes. With a wrong checksum the update is refused and nothing changes. To repeat on the final archives |
+| Windows test suite | `125a498b` | All pass (572) |
+| W-10 web search, W-13 | `125a498b` | Fixed, checked: search returns results on this PC, and the `con.md` test passes |
 
 ## Findings
 
@@ -45,7 +47,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 - **Cause, confirmed:** the subagent writes `con.md`, and `CON` is a DOS device name. The app refuses it ("unusual path form: a DOS device name") without asking, as it should. The app is right, the test is not.
 - **Fix, tested:** another name, such as `phu.md`. With it the test passes here.
 
-### W-10. Free web search fails every time (high, regression). Still open on `9bda1e59`
+### W-10. Free web search fails every time (high, regression). Fixed in `125a498b`
 
 - **Commit:** `83dca2a2` (the code is older). **Where:** `builder()` in `crates/ot-core/src/tools/web/net.rs`.
 - **Steps:** without a search key, ask for one `web_search`. Rust and 0.7.0 were run side by side, twice each. **0.7.0:** 8 results both times. **Rust:** `DuckDuckGo returned no readable results (it may be blocked)` both times.
