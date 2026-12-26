@@ -1,6 +1,6 @@
 # Terminal redesign: spec
 
-**Status: part A may be built now. Part B is WITHDRAWN: the owner did not like it. The redesign will be part of 0.8.0; a new part B follows once they approve a direction. Do not build the one below.** Screens: the canvas "OpenTrading terminal redesign", private to the owner; its sources are in `design/` on this branch. Seen on `7d802441` (interface of `83dca2a2` to `9bda1e59`) in real windows of Windows Terminal 1.25 and the old Windows console.
+**Status: approved by the owner on 27/12/2026 for 0.8.0, parts A and B. Build both.** Screens: the canvas "OpenTrading terminal redesign", private to the owner; its sources are in `design/` on this branch. Seen on `7d802441` (interface of `83dca2a2` to `9bda1e59`) in real windows of Windows Terminal 1.25 and the old Windows console.
 
 ## A. Defects, for 0.8.0
 
@@ -26,7 +26,7 @@
 
 - `TX3 #64758A` has contrast 4.2 on `BG` and 3.8 on `PANEL`, and it carries tool results, hints and labels. Use `#8898AC`: 5.2 or more on every ground the screens use.
 
-## B. The redesign (needs approval)
+## B. The redesign (approved)
 
 **Goal:** the answer is the loudest thing on the screen; the machinery is one quiet line; colour means the market.
 
