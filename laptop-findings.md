@@ -43,6 +43,14 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | `/new`, then PageUp, Ctrl+O, Ctrl+Home (R3-1) | `3d89b91d` | Pass: no crash |
 | Live turns: table answer, file written from the card, ultradesk at 168 columns | `3d89b91d` | Pass, apart from the findings |
 
+| WSL test suite, sandbox required | `341faf9e` | All pass (617) |
+| Windows test suite | `ffd15359` | All pass (606) |
+| Hand list 1 and 2: sizes and characters | `ffd15359` | Pass: 70 × 24 in the old console, 168 × 40 in Windows Terminal; `Biểu tượng` to "Đầy đủ" and back repaints at once. `/desk` and an approval were seen on `3d89b91d` through a pseudo-terminal, not photographed in the old console |
+| Hand list 4, 6, 8, 9, 10 | see above | Done earlier: L1-1, L1-4 (cached tokens shown by cost only), L1-5, L2-1, WSL |
+| Hand list 3, 5, 7 | | To do on the final commit |
+
+W-17 to W-20 are still open on `ffd15359`: it was pushed before they reached you.
+
 ## Findings
 
 ### W-18. A letter typed for the prompt answers an approval, even with "always" (high, safety)
