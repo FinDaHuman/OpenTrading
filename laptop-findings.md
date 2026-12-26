@@ -10,16 +10,16 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | L1-2 Windows commands | `8fb632cd` | Pass (two notes: W-3, W-4) |
 | L1-3 WSL sandbox, `OT_REQUIRE_SANDBOX=1` | `8fb632cd` | Pass: sandbox tests ran, none skipped |
 | L1-4 real models | `8fb632cd`, `9921417d` | Pass: Claude (Haiku 5.5, Sonnet 5.6), GPT 5.4 Nano, Gemini 3.5 Flash Lite and six other vendors call tools and answer correctly |
-| L1-5 financial pages | `9921417d` | Pass (one note: W-5) |
+| L1-5 financial pages | `9921417d` | Pass on the pages I tried (one note: W-5). None had a section title under its header row, so this does not contradict R2-4; I will run it again after the R2-1 to R2-4 fixes |
 | Windows test suite | `9921417d` | All pass (432 lines `ok`, 3 of them my own local tests) |
 | WSL test suite, sandbox required | `9921417d` | All pass (438) |
-| Subagents on a real model (two in parallel) | `9921417d` | Pass |
-| Ultradesk on a real model | | Waits for the terminal UI: `-p` does not start it |
+| L2-1 subagents on a real model (two in parallel) | `9921417d` | Pass |
+| L2-1 ultradesk on a real model | | Waits for the terminal UI: `-p` does not start it |
 | Live MCP server, 176 tools | `9921417d` | Pass: same FPT price and growth as 0.7.0; token never written to disk |
 
 ## Findings
 
-### W-9. CI on Ubuntu is red from a race in a test server (medium: makes CI unreliable)
+### W-9 (same as R2-6). CI on Ubuntu is red from a race in a test server (medium: makes CI unreliable)
 
 - **Commit:** `9921417d`, run 51975845375: macOS, Windows and lint pass; Ubuntu fails in `answers_in_every_format` for `perplexity`, "kết nối bị ngắt giữa chừng", then connection refused.
 - **Where:** `serve()` in `crates/opentrading/tests/print.rs`. **Cause, by reading (not reproduced here):** it calls `read` once, answers and closes. When the request arrives in two parts, closing with unread bytes resets the connection. The listener is gone by then, so the retry is refused.
