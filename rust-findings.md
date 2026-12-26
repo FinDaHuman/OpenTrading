@@ -6,9 +6,18 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 4 | `b02785b6` (adds the evals, the demos and the CI fixes) | **Not clean:** 1 new high, 5 new low. R3-1 to R3-7 are still open, so 4 high are open in all |
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+CI for `b02785b6`: lint, secrets, macOS and Ubuntu pass. Windows fails on one test, `an_unreadable_source_holds_the_turn` (W-16 in the laptop's notes). Package: Windows and Ubuntu pass, the macOS jobs were cancelled, so nothing is known about them.
+
+What matched 0.7.0 in round 4: all 599 tests, clippy and formatting pass here on Linux. `ot-eval run` and `scripts/eval/run.ts` wrote the same trace for the same made-up model, line by line, with the day's cap, the hard cap, the machine profile, `--yolo`, `--ablate`, `--investor` and `--result-files`. `score`, `replay` and `routing` give the same figures. A recording made by 0.7.0 replays in Rust. The two demos work.
+
+**The GitHub alert about a key in a test file is a false alarm.** It points at strings such as `AIza` followed by one repeated letter in `tests/golden/calls/core__memory__store__secrets.json` and `core__memory__store__text.json`: made-up input for the secret detector. No real key is in the branch's history or in `main`. See R4-6.
+
+## Notes from round 3
 
 CI for `7d80244`: lint, secrets, macOS and Ubuntu pass. Windows failed on a test (W-13), and Package failed on Windows (R3-8).
 
@@ -16,7 +25,70 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
-`125a498b` and `b02785b6` came while this round ran and are not covered. By reading, R3-1 to R3-7 are still open there.
+# Round 4
+
+Start with R4-1 and R3-1 to R3-4: these five hold the release.
+
+## R4-1. A model that keeps calling tools after they are switched off runs without end
+
+- **Round:** 4, commit `b02785b6`. By the history of the file, older commits have it too
+- **Severity:** high
+- **Status:** open
+- **Where:** `crates/ot-core/src/agent/turn.rs`, `goes_on()`, and the step itself: a plan with `ToolChoice::None` is only sent, never enforced.
+- **Reproduce:** A made-up provider that answers every request with `read_file` on a file that does not exist, ignoring `tool_choice`. Run `opentrading -p "..."`. After 8 failed steps the app says that tools are off. 0.7.0 then stops at request 9: "Model response contained a tool call even though tool choice was none.", exit 1. Rust runs the call and asks again, 61 requests in my run, and stopped only because my script ran out. `maxSteps` has no limit by default, so nothing else ends it. With `--yolo`, a `write_file` sent in the step with tools off really writes the file; in 0.7.0 it does not.
+- **Expected:** No tool runs in a step where tools are off, and the turn ends, as in 0.7.0. Some models and small providers do ignore `tool_choice`, and each round costs the user a request.
+- **Suggested fix:** When the plan's choice is `None` and the answer holds calls, do not run them. End the turn with the same error and the kind `tool-choice`, or keep the text if there is any. This covers the failure stop, the rescue without tools, the last step of `maxSteps` and `--turn-requests` (there the traces show an empty answer marked "completed", where 0.7.0 says "failed"). Keep it as a test on the number of requests and on the file not being written.
+
+## R4-2. `ot-eval desk --daily-cap` lets requests through after the cap
+
+- **Round:** 4, commit `b02785b6`
+- **Severity:** low (developer tool, but it spends the owner's quota)
+- **Status:** open
+- **Where:** `crates/ot-eval/src/ledger.rs`, `watch()`: the guard knows only the hard cap. `crates/ot-eval/src/desk.rs`, `go()`: no check between cases.
+- **Reproduce:** `ot-eval desk --only 1,3,6 --size small --daily-cap 4 --yes` with a made-up model. The ledger ends at 9 of 4. 0.7.0 ends at 4 of 4 and refuses the rest.
+- **Expected:** No request is sent once the day's cap is reached.
+- **Suggested fix:** Let the guard refuse on the day's cap too for this command, and end the run when `reached()` says so.
+
+## R4-3. Ctrl+C while the MCP servers start leaves a copy of the keys behind
+
+- **Round:** 4, commit `b02785b6`
+- **Severity:** low
+- **Status:** open
+- **Where:** `crates/ot-eval/src/main.rs`, `run()`: Ctrl+C is heard only around `work.go()`. `temp_home()` makes the folder readable by other users of the machine (0755; 0.7.0 makes it 0700).
+- **Reproduce:** An MCP server that never answers, `ot-eval run ... --yes`, then Ctrl+C after 4 seconds. The `ot-eval-*` folder stays in the temp folder with `auth.json` in it. 0.7.0 removes it.
+- **Expected:** The copy goes away however the run is stopped.
+- **Suggested fix:** Put the start of the servers and the model lookup inside the same `select!`, and create the folder with mode 0700.
+
+## R4-4. The trace no longer says which shell ran
+
+- **Round:** 4, commit `b02785b6`
+- **Severity:** low
+- **Status:** open
+- **Where:** `crates/ot-eval/src/main.rs`, `settings`.
+- **Reproduce:** Compare the first line of two traces. 0.7.0 has `shell`, `maxSteps`, and for a recording `mcp_tape` and `mcp_answers`; Rust has none of them. `docs/eval/runner.md` tells the reader to compare runs per shell by `settings.shell`.
+- **Expected:** What must stay equal between two runs is in the header.
+
+## R4-5. Smaller differences in the evals
+
+- **Round:** 4, commit `b02785b6`
+- **Severity:** low
+- **Status:** open
+- **Where:** `crates/ot-eval/src/cassette.rs`, `crates/ot-eval/src/main.rs`.
+- **What:** 0.7.0 cannot replay a recording made by Rust ("Không có tool MCP nào"): the `initialize` line has `"params":null` and `"instructions":null`, and the server's version is lost. `ot-eval skills` without `--only` asks 14 cases where 0.7.0 asks a fixed set of 10, so old and new results do not compare. Fine to leave, if the decision list says so.
+
+## R4-6. Made-up keys in tests set off GitHub's secret scanner
+
+- **Round:** 4, commit `b02785b6`
+- **Severity:** low
+- **Status:** open
+- **Where:** `tests/golden/calls/core__memory__store__secrets.json` and `core__memory__store__text.json`.
+- **What:** The strings look like keys to the scanner, so the owner gets a mail each time.
+- **Suggested fix:** Keep the made-up keys in two parts in the file and join them in the test, as is usual for detector tests. The old commits keep the alert, which the owner can close as "used in tests".
+
+## Still to do in phase 8, not counted as findings
+
+- `README.md`, `README.en.md`, `CONTRIBUTING.md`, `SECURITY.md` if needed, `docs/release.md`, `docs/mcp.md`, `docs/contracts.md` and `docs/eval/*.md` still tell people to run Bun or name `.ts` files that are gone.
+- `docs/migration/tests.md` still lists the eval, routing and provider tests as pending, though tests for several of them were added in `125a498b`.
 
 # Round 3
 

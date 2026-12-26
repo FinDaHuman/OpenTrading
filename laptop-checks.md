@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 3, `7d80244`: not clean, so not ready to release.** L1-1 to L2-1 have passed, by the laptop's notes. L3-1 to L3-3 are new and can run once R3-1 to R3-4 are fixed.
+**Round 4, `b02785b6`: not clean, so not ready to release.** L1-1 to L2-1 have passed, by the laptop's notes. L3-1 to L3-3 can run once R3-1 to R3-4 and R4-1 are fixed.
 
 ## L1-1. Settings lock on Windows
 
