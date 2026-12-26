@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 1, `df50902`: not clean, so not ready to release.**
+**Round 2, `9921417`: not clean, so not ready to release.** L1-1 to L1-4 can run on `9921417`. L1-5 can start too, but R2-3 and R2-4 may still spoil some tables, so note the address of any page that looks wrong.
 
 ## L1-1. Settings lock on Windows
 
@@ -46,7 +46,16 @@ These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real se
 
 - **Round:** 1, commit `df50902`
 - **Severity if it fails:** high
-- **Status:** waits on R1-2, R1-3 and R1-6
+- **Status:** to do
 - **Where:** `crates/ot-core/src/tools/web/convert.rs`
 - **How:** `web_fetch` on CafeF and Vietstock pages with financial tables, in both versions.
 - **Expected:** The same figures under the same labels.
+
+## L2-1. Subagents and ultradesk with a real model
+
+- **Round:** 2, commit `9921417`
+- **Severity if it fails:** high
+- **Status:** to do. Ultradesk waits on the terminal UI (phase 7)
+- **Where:** `crates/ot-core/src/subagents/`, `crates/ot-core/src/desk/`
+- **How:** One question that needs two subagents at once. Later, one ultradesk run of the smallest size, stopped midway and resumed.
+- **Expected:** Both reports reach the answer with their sources. The resumed run reuses the agents that had answered.
