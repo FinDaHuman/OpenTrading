@@ -45,12 +45,16 @@ pub async fn resolve_target(
     let setup = |message: String| ModelError::named(SETUP, message);
     let config = Config::load(home);
     providers::set_openrouter_messages(config.flag("openrouter.messagesApi") != Some(false));
-    let id = wanted
+    let named = wanted
         .provider
         .clone()
-        .or_else(|| config.provider().map(str::to_owned))
-        .or_else(|| auth::stored_providers(home).into_iter().next())
-        .ok_or_else(|| setup("Chưa kết nối provider. Gõ /connect để nhập API key.".into()))?;
+        .or_else(|| config.provider().map(str::to_owned));
+    let id = match named {
+        Some(id) => Some(id),
+        // A key in a variable counts as much as a saved one.
+        None => connected_providers(home, catalog).await.into_iter().next(),
+    };
+    let id = id.ok_or_else(|| setup("Chưa kết nối provider. Gõ /connect để nhập API key.".into()))?;
     let provider = catalog.load().await.get(&id).cloned().ok_or_else(|| {
         setup(format!(
             "Không tìm thấy provider \"{id}\" trong danh mục. Gõ /connect."
@@ -112,6 +116,14 @@ pub fn describe_error(e: &ModelError) -> String {
     if status == Some(403) && re!("(?i)agentic harness").is_match(message) {
         return format!(
             "Model này chỉ dùng được qua các app OpenRouter công nhận, OpenTrading chưa nằm trong danh sách đó (403): {}. Gõ /model để chọn model khác.",
+            provider_text(message)
+        );
+    }
+    // A gateway that refuses the model for where the request came from: the key is fine, and another would be
+    // refused as well.
+    if status == Some(403) && re!(r"(?i)\b(region|country|territory|location)\b").is_match(message) {
+        return format!(
+            "Provider từ chối model này cho khu vực của kết nối mạng hiện tại (403): {}. API key không sai. Đổi mạng (hoặc tắt/bật VPN), hoặc chọn model khác bằng /model.",
             provider_text(message)
         );
     }
@@ -239,5 +251,16 @@ mod tests {
         ot_golden::check_plain("core/chat", "describeError", |a| {
             describe_error(&error_from(&a[0])).into()
         });
+    }
+
+    #[test]
+    fn a_region_refusal_is_not_a_bad_key() {
+        let mut error = ModelError::named("AI_APICallError", "This model is not available in your region.");
+        error.status_code = Some(403);
+        let said = describe_error(&error);
+        assert!(
+            said.contains("API key không sai") && !said.contains("/connect"),
+            "{said}"
+        );
     }
 }

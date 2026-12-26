@@ -173,6 +173,7 @@ pub fn write_file(dir: &Path, text: &str, at: Timestamp) -> io::Result<PathBuf> 
 /// A failure removes what this call wrote, so half an export never passes for a whole one.
 pub fn write_folder(dir: &Path, files: &[(String, String)], at: Timestamp) -> io::Result<PathBuf> {
     let root = free_name(dir, at, "")?;
+    #[cfg_attr(windows, expect(unused_mut))]
     let mut private = fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut private, 0o700);

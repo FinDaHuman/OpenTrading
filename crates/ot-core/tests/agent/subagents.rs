@@ -272,12 +272,17 @@ async fn background_runs_go_on_and_take_more_work() {
                 .map(|r| r.output)
         }
     };
-    let started = tool(
-        "spawn_subagent",
-        brief("quét", json!({ "run_in_background": true })),
-    )
-    .await
-    .unwrap();
+    let ctx = ot_core::tools::ToolContext::new("c");
+    let parent = ctx.cancel.clone();
+    let spawn = bench.registry.get("spawn_subagent").unwrap();
+    let started = spawn
+        .tool
+        .execute(brief("quét", json!({ "run_in_background": true })), ctx)
+        .await
+        .unwrap()
+        .output;
+    // Esc on the main answer does not stop what runs behind it.
+    parent.cancel();
     let id = manager.list()[0].id.clone();
     assert!(started.starts_with(&format!("Subagent {id} started in the background")));
     let queued = tool("send_message", json!({ "to": id, "message": "Thêm quý 3" }))
@@ -510,5 +515,33 @@ async fn children_share_the_turns_budget() {
     let ran = bench.run(turn).await;
     assert!(
         last(&ran.sent[1]).contains("Not started: 2 model requests are left") && ran.answer() == "Tự làm."
+    );
+}
+
+/// Two at once: each running child keeps its three requests, so only one of them fits.
+#[tokio::test]
+async fn a_batch_shares_the_room() {
+    let bench = Bench::new(|body, n| match (is_child(body), n) {
+        (false, 0) => Reply::calls(
+            "",
+            &[
+                ("a", "spawn_subagent", brief("một", json!({}))),
+                ("b", "spawn_subagent", brief("hai", json!({}))),
+            ],
+        ),
+        (false, _) => Reply::text("Trả lời."),
+        _ => Reply::text("Báo cáo.").after(Duration::from_millis(100)),
+    })
+    .await;
+    wire(&bench, vec![]);
+    let mut turn = bench.turn("x");
+    turn.max_requests = Some(8);
+    let ran = bench.run(turn).await;
+    let ends = ran.ends();
+    assert_eq!(ends.iter().filter(|e| e.0).count(), 1, "{ends:?}");
+    let refused = ends.iter().find(|e| !e.0).unwrap().1;
+    assert!(
+        refused.contains("Not started: 2 model requests are left for another subagent"),
+        "{refused}"
     );
 }

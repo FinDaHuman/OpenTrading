@@ -739,6 +739,14 @@ mod tests {
             (Duration::from_secs(wait), Ok(result(call, json!([]))))
         });
         std::fs::write(b.home.config_file(), "{\"webSearchHostedMcp\": true}").unwrap();
+        // Read from here, or the download of a new one counts.
+        let catalog = b.home.catalog_cache_file();
+        std::fs::create_dir_all(catalog.parent().unwrap()).unwrap();
+        std::fs::write(
+            catalog,
+            r#"{"x":{"id":"x","name":"x","env":["OT_NO_SUCH_KEY"],"models":{}}}"#,
+        )
+        .unwrap();
         let started = Instant::now();
         let out = search(&b, json!({ "query": "FPT" })).await.unwrap();
         assert!(

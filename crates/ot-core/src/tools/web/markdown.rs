@@ -3,6 +3,7 @@
 
 use dom_query::{Document, NodeRef};
 use ot_base::re;
+use std::collections::HashMap;
 use url::Url;
 
 /// Elements inside each other. Pages have a few dozen; the parsers and [`render`] call themselves for each
@@ -15,28 +16,53 @@ const MAX_CELLS: usize = 20_000;
 
 const SKIPPED: &str = "script style noscript iframe button select svg img head template";
 const BLOCKS: &str = "address article aside dd details div dl dt fieldset figcaption figure form footer header main nav p section summary body html center";
-/// Elements that end by themselves when the next one starts, or never hold anything.
-const SELF_ENDING: &str = "li p td th tr dd dt option optgroup tbody thead tfoot colgroup rt rp area base br col embed hr img input link meta param source track wbr";
+/// Often left open: a list of thousands of these is not deep.
+const UNCLOSED: &str = "li p td th tr dd dt option tbody thead tfoot colgroup area base br col embed hr img input link meta param source track wbr";
 
 fn listed(list: &str, name: &str) -> bool {
     list.split(' ').any(|n| n == name)
 }
 
-/// Counted over the raw tags, without building anything.
-pub fn is_too_deep(html: &str) -> bool {
-    let mut depth = 0usize;
-    for tag in re!(r"(?s)<!--.*?-->|<(/?)([A-Za-z][A-Za-z0-9]*)[^>]*?(/?)>").captures_iter(html) {
-        let Some(name) = tag.get(2) else { continue };
-        if listed(SELF_ENDING, &name.as_str().to_ascii_lowercase()) || !tag[3].is_empty() {
+/// Measured on what the parser really built, without calling itself: raw tags lie about their nesting.
+pub fn is_too_deep(document: &Document) -> bool {
+    let mut left = vec![(document.root(), 0)];
+    while let Some((node, depth)) = left.pop() {
+        if depth > MAX_DEPTH {
+            return true;
+        }
+        left.extend(
+            node.children()
+                .into_iter()
+                .filter(NodeRef::is_element)
+                .map(|child| (child, depth + 1)),
+        );
+    }
+    false
+}
+
+/// Many times deeper than any page, by its raw tags. The parser's time grows with the square of the depth, so
+/// such a page is not given to it at all. Only for this: what is really built, [`is_too_deep`] measures.
+pub fn is_absurd(html: &str) -> bool {
+    let tags = re!(
+        r"(?is)<!--.*?-->|<(?:script|style|textarea|title)\b.*?</(?:script|style|textarea|title)\s*>|<(/?)([a-z][a-z0-9]*)"
+    );
+    let mut open: HashMap<String, usize> = HashMap::new();
+    let mut depth = 0;
+    for tag in tags.captures_iter(html) {
+        let Some(name) = tag.get(2).map(|n| n.as_str().to_ascii_lowercase()) else {
+            continue;
+        };
+        if listed(UNCLOSED, &name) {
             continue;
         }
+        let own = open.entry(name).or_default();
         if tag[1].is_empty() {
-            depth += 1;
-            if depth > MAX_DEPTH {
-                return true;
-            }
-        } else {
-            depth = depth.saturating_sub(1);
+            (*own, depth) = (*own + 1, depth + 1);
+        } else if *own > 0 {
+            (*own, depth) = (*own - 1, depth - 1);
+        }
+        if depth > 16 * MAX_DEPTH {
+            return true;
         }
     }
     false
@@ -60,16 +86,20 @@ pub fn render(document: &Document, base: &str) -> String {
     let root = body.nodes().first().copied().unwrap_or_else(|| document.root());
     let mut writer = Writer {
         base: Url::parse(base).ok(),
-        out: String::new(),
+        ..Writer::default()
     };
     writer.children(&root);
     let text = re!(r"[^\S\n]+\n").replace_all(&writer.out, "\n");
     re!(r"\n{3,}").replace_all(&text, "\n\n").trim().to_owned()
 }
 
+#[derive(Default)]
 struct Writer {
     base: Option<Url>,
     out: String,
+    /// Inside bold or italic words already: marks do not nest.
+    bold: bool,
+    italic: bool,
 }
 
 fn name_of(node: &NodeRef) -> String {
@@ -100,12 +130,20 @@ struct Cell {
     header: bool,
 }
 
+struct Line {
+    cells: Vec<Cell>,
+    /// One cell over the whole width: the title of the rows under it.
+    title: bool,
+}
+
 impl Writer {
     /// What an element's content gives on its own.
     fn inner(&self, node: &NodeRef) -> String {
         let mut writer = Self {
             base: self.base.clone(),
             out: String::new(),
+            bold: self.bold,
+            italic: self.italic,
         };
         writer.children(node);
         writer.out.trim().to_owned()
@@ -141,20 +179,45 @@ impl Writer {
         });
     }
 
-    /// `**x**`: the spaces around the words stay outside the marks.
-    fn marked(&mut self, node: &NodeRef, mark: &str) {
-        let text = self.inline(node);
-        if text.is_empty() || text.contains(mark) {
-            return self.children(node);
+    /// Words of an element, already rendered; the spaces around them stay outside of `open` and `close`.
+    /// Blocks among them stand on their own.
+    fn put(&mut self, node: &NodeRef, text: &str, open: &str, close: &str) {
+        if text.contains('\n') {
+            return self.block(text);
         }
         let around = node.text();
         if around.starts_with(char::is_whitespace) {
             self.text(" ");
         }
-        self.out.push_str(&format!("{mark}{text}{mark}"));
-        if around.ends_with(char::is_whitespace) {
-            self.text(" ");
+        if !text.is_empty() {
+            self.out.push_str(&format!("{open}{text}{close}"));
+            if around.ends_with(char::is_whitespace) {
+                self.text(" ");
+            }
         }
+    }
+
+    /// `**x**`. Everything is rendered once, however deep the marks stand in each other.
+    fn marked(&mut self, node: &NodeRef, mark: &str) {
+        let before = (self.bold, self.italic);
+        let open = if mark == "**" {
+            &mut self.bold
+        } else {
+            &mut self.italic
+        };
+        if std::mem::replace(open, true) {
+            return self.children(node);
+        }
+        let text = self.inner(node);
+        (self.bold, self.italic) = before;
+        // One line broken by hand stays one.
+        let text = if text.contains("\n\n") || text.contains("\n|") || text.contains("\n- ") {
+            text
+        } else {
+            text.replace('\n', " ")
+        };
+        let mark = if text.contains(mark) { "" } else { mark };
+        self.put(node, &text, mark, mark);
     }
 
     fn link(&mut self, node: &NodeRef) {
@@ -180,12 +243,10 @@ impl Writer {
             !href.is_empty() && !href.starts_with('#') && !re!("(?i)^(javascript|data):").is_match(&href);
         // A whole card inside a link: its content is worth more than the link.
         if !web || text.is_empty() || text.contains('\n') {
-            return self.children(node);
+            return self.put(node, &text, "", "");
         }
-        self.out.push_str(&format!(
-            "[{text}]({})",
-            url.replace(' ', "%20").replace(')', "%29")
-        ));
+        let url = url.replace(' ', "%20").replace('(', "%28").replace(')', "%29");
+        self.out.push_str(&format!("[{text}]({url})"));
     }
 
     fn list(&mut self, node: &NodeRef, ordered: bool) {
@@ -216,8 +277,8 @@ impl Writer {
     }
 
     /// Merged cells are spread over every place they cover, so each figure has its labels.
-    fn grid(&self, rows: &[NodeRef]) -> (Vec<Vec<Cell>>, bool) {
-        let mut grid: Vec<Vec<Cell>> = Vec::new();
+    fn grid(&self, rows: &[NodeRef]) -> (Vec<Line>, bool) {
+        let mut grid: Vec<Line> = Vec::new();
         // Cells still reaching down from above: column → rows left, and what they say.
         let mut above: Vec<Option<(usize, String, bool)>> = Vec::new();
         let mut cells = 0;
@@ -235,11 +296,10 @@ impl Writer {
                     }
                 }
             };
-            for cell in row
-                .children()
-                .iter()
-                .filter(|c| matches!(name_of(c).as_str(), "td" | "th"))
-            {
+            let mut own = row.children();
+            own.retain(|c| matches!(name_of(c).as_str(), "td" | "th"));
+            let title = own.len() == 1 && !above.iter().any(Option::is_some);
+            for cell in &own {
                 from_above(&mut line, &mut above);
                 let span = |name: &str| {
                     cell.attr(name)
@@ -268,7 +328,8 @@ impl Writer {
                 return (grid, true);
             }
             if line.iter().any(|c| !c.text.is_empty()) {
-                grid.push(line);
+                let title = title && line.len() > 1;
+                grid.push(Line { cells: line, title });
             }
         }
         (grid, false)
@@ -292,21 +353,25 @@ impl Writer {
             return;
         }
         let (grid, cut) = self.grid(&rows);
-        let columns = grid.iter().map(Vec::len).max().unwrap_or(0);
+        let columns = grid.iter().map(|l| l.cells.len()).max().unwrap_or(0);
         if columns == 0 {
             return;
         }
-        // Rows of header cells only, from the top. Stacked ones become one: "2026 / Q1".
+        // Rows of header cells only, from the top. Stacked ones become one: "2026 / Q1". A title under them
+        // names the rows that follow, not the columns.
+        let first = grid.iter().position(|row| !row.title).unwrap_or(0);
+        let is_head = |row: &Line| row.cells.len() > 1 && row.cells.iter().all(|c| c.header);
         let heads = grid
             .iter()
-            .take_while(|row| row.len() > 1 && row.iter().all(|c| c.header))
+            .enumerate()
+            .take_while(|(i, row)| is_head(row) && (*i < first || !row.title))
             .count();
         let heads = if heads == grid.len() { 1.min(heads) } else { heads };
         let head = (0..columns).map(|column| {
             let mut parts: Vec<&str> = Vec::new();
             for text in grid[..heads]
                 .iter()
-                .filter_map(|row| row.get(column))
+                .filter_map(|row| row.cells.get(column))
                 .map(|c| c.text.as_str())
             {
                 if !text.is_empty() && !parts.contains(&text) {
@@ -320,7 +385,8 @@ impl Writer {
         lines.extend(grid[heads..].iter().map(|row| {
             line(
                 (0..columns)
-                    .map(|i| row.get(i).map(|c| c.text.clone()).unwrap_or_default())
+                    .map(|i| row.cells.get(i).filter(|_| i == 0 || !row.title))
+                    .map(|c| c.map(|c| c.text.clone()).unwrap_or_default())
                     .collect(),
             )
         }));
@@ -435,9 +501,16 @@ mod tests {
             "<table><tr><td>Trái</td><td><table><tr><th>Mã</th><th>Giá</th></tr><tr><td>FPT</td><td>120</td></tr></table></td></tr></table>",
         );
         assert_eq!(nested, "Trái\n\n| Mã | Giá |\n| --- | --- |\n| FPT | 120 |");
+        // A balance sheet: each part under its own title.
+        assert_eq!(
+            md(
+                "<table><tr><th>Mục</th><th>Q1</th></tr><tr><th colspan=2>Tài sản</th></tr><tr><td>Tiền</td><td>5</td></tr><tr><th colspan=2>Nợ</th></tr><tr><td>Vay</td><td>3</td></tr></table>"
+            ),
+            "| Mục | Q1 |\n| --- | --- |\n| Tài sản |  |\n| Tiền | 5 |\n| Nợ |  |\n| Vay | 3 |"
+        );
         let wide = md(&format!(
             "<table>{}</table>",
-            "<tr><td colspan=9999>x</td></tr>".repeat(300)
+            "<tr><td colspan=9999>x</td><td>y</td></tr>".repeat(300)
         ));
         assert!(wide.contains("too large and was left out") && wide.len() < 200_000);
     }
@@ -450,9 +523,9 @@ mod tests {
         );
         assert_eq!(
             md(
-                "<a href='/x?a=1&amp;b=2'>giá <b>mới</b></a>, <a href='https://b.vn/c?d=1&amp;e=2'>q</a> <a href='javascript:x()'>nút</a> <a href='/y'><img src=a></a>"
+                "<a href='/x?a=1&amp;b=2'>giá <b>mới</b></a>, <a href='/a(b)_c'>n</a>, <a href='https://b.vn/c?d=1&amp;e=2'>q</a> <a href='javascript:x()'>nút</a> <a href='/y'><img src=a></a>"
             ),
-            "[giá **mới**](https://a.vn/x?a=1&b=2), [q](https://b.vn/c?d=1&e=2) nút"
+            "[giá **mới**](https://a.vn/x?a=1&b=2), [n](https://a.vn/a%28b%29_c), [q](https://b.vn/c?d=1&e=2) nút"
         );
         assert_eq!(
             md(
@@ -470,20 +543,45 @@ mod tests {
             ("<div>", "</div>"),
             ("<span>", ""),
             ("<table><tr><td>", ""),
+            ("<table><tr><td></zz></zz>", ""),
+            ("<b/>", ""),
+            ("<div/>", ""),
+            ("<div></zz>", ""),
+            ("<ruby><rt>", ""),
+            ("<select><optgroup>", ""),
         ] {
             let page = format!(
                 "<html><head><title>x</title></head><body>{}giá FPT 120{}</body></html>",
-                open.repeat(20_000),
-                close.repeat(20_000)
+                open.repeat(8_000),
+                close.repeat(8_000)
             );
             let began = std::time::Instant::now();
             let got = super::super::convert::html_to_markdown(&page, "https://a.vn/");
             assert_eq!(got.markdown, "giá FPT 120");
             assert!(began.elapsed().as_secs() < 5, "{open}: {:?}", began.elapsed());
         }
-        // Old pages leave many elements open that end by themselves.
-        assert!(!is_too_deep(
-            &"<ul><li>a<li>b<p>c<br></ul><table><tr><td>x</table>".repeat(500)
-        ));
+        // Old pages leave many elements open that end by themselves, and scripts are full of tags.
+        let old = "<ul><li>a<li>b<p>c<br></ul><table><tr><td>x</table>".repeat(500);
+        assert!(!is_too_deep(&Document::from(old)));
+        let script = format!(
+            "<script>var d=[{}];</script><table><tr><th>Mã</th><th>Giá</th></tr><tr><td>FPT</td><td>120</td></tr></table>",
+            r#""<div class=a><p>x<\/p><\/div>","#.repeat(300)
+        );
+        assert_eq!(
+            super::super::convert::html_to_markdown(&script, "https://a.vn/").markdown,
+            "| Mã | Giá |\n| --- | --- |\n| FPT | 120 |"
+        );
+    }
+
+    #[test]
+    fn marks_inside_marks_cost_nothing() {
+        let began = std::time::Instant::now();
+        let nested = format!("<p>{}giá{}</p>", "<b><i>".repeat(60), "</i></b>".repeat(60));
+        assert_eq!(md(&nested), "**_giá_**");
+        assert_eq!(
+            md("<b>a <b>b</b><br>c</b> <b><p>x</p><p>y</p></b>"),
+            "**a b c**\n\nx\n\ny"
+        );
+        assert!(began.elapsed().as_secs() < 2);
     }
 }

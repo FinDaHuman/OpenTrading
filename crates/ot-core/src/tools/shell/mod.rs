@@ -513,6 +513,7 @@ pub fn use_calculator(registry: &ToolRegistry) {
 mod tests {
     use super::*;
     use crate::tools::registry::golden::check_defs;
+    #[cfg(unix)]
     use serde_json::json;
 
     fn bench(dir: &Path, sandbox: Option<Sandbox>) -> ToolDef {

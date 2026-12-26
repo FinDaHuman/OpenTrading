@@ -80,14 +80,50 @@ fn repair(text: &str, instead: impl Fn(u32) -> char) -> String {
     out
 }
 
+/// `serde_json` gives up at 128 levels, `JSON.parse` never does. Each level takes some stack: this many are
+/// safe on every thread of ours.
+const MAX_DEPTH: usize = 1000;
+
+fn read<T: serde::de::DeserializeOwned>(text: &str) -> serde_json::Result<T> {
+    serde_json::from_str(text).or_else(|error| {
+        if !error.to_string().starts_with("recursion limit exceeded") || depth(text) > MAX_DEPTH {
+            return Err(error);
+        }
+        let mut deep = serde_json::Deserializer::from_str(text);
+        deep.disable_recursion_limit();
+        let value = T::deserialize(&mut deep)?;
+        deep.end()?;
+        Ok(value)
+    })
+}
+
+/// How deep the brackets outside strings go.
+fn depth(text: &str) -> usize {
+    let (mut now, mut most, mut quoted, mut escaped) = (0usize, 0, false, false);
+    for byte in text.bytes() {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' if quoted => escaped = true,
+            b'"' => quoted = !quoted,
+            b'[' | b'{' if !quoted => {
+                now += 1;
+                most = most.max(now);
+            }
+            b']' | b'}' if !quoted => now = now.saturating_sub(1),
+            _ => {}
+        }
+    }
+    most
+}
+
 /// JSON from outside: a file 0.7.0 wrote, a provider, a server. Half an emoji becomes U+FFFD instead of losing
 /// everything around it.
 pub fn parse<T: serde::de::DeserializeOwned>(text: &str) -> serde_json::Result<T> {
-    serde_json::from_str(text).or_else(|error| {
+    read(text).or_else(|error| {
         if !text.contains("\\u") {
             return Err(error);
         }
-        serde_json::from_str(&repair(text, |_| '\u{fffd}'))
+        read(&repair(text, |_| '\u{fffd}'))
     })
 }
 
@@ -97,12 +133,12 @@ pub fn parse_bytes<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> serde_json::
 
 /// For a stream, whose pieces may split an emoji: a half stays marked, for [`Joiner`]. True when there is one.
 pub fn parse_piece(text: &str) -> serde_json::Result<(Value, bool)> {
-    serde_json::from_str(text).map(|v| (v, false)).or_else(|error| {
+    read(text).map(|v| (v, false)).or_else(|error| {
         if !text.contains("\\u") {
             return Err(error);
         }
         let mark = |half: u32| char::from_u32(HALVES + half - 0xD800).unwrap_or('\u{fffd}');
-        serde_json::from_str(&repair(text, mark)).map(|v| (v, true))
+        read(&repair(text, mark)).map(|v| (v, true))
     })
 }
 
@@ -226,6 +262,14 @@ fn write(out: &mut String, value: &Value, indent: Option<usize>, depth: usize) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn values_far_inside_each_other() {
+        let nested = |n: usize| format!("{}\"a]\\\"[\"{}", "[".repeat(n), "]".repeat(n));
+        assert!(parse::<Value>(&nested(900)).is_ok());
+        assert!(parse::<Value>(&nested(100_000)).is_err());
+        assert!(parse::<Value>(&format!("{}x", nested(200))).is_err());
+    }
 
     #[test]
     fn numbers_as_javascript_prints_them() {

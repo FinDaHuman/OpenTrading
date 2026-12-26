@@ -1,6 +1,6 @@
 //! A downloaded page as text the model can read.
 
-use super::markdown::{is_too_deep, plain_text, render};
+use super::markdown::{is_absurd, is_too_deep, plain_text, render};
 use dom_query::Document;
 use dom_smoothie::{Config, Readability};
 use ot_base::{js, re};
@@ -49,19 +49,21 @@ fn some(text: &str) -> Option<String> {
 /// Main content as markdown: pages of cafef or vietstock are mostly menus and ads. Pages without an article
 /// (data tables, listings) fall back to the whole body minus navigation.
 pub fn html_to_markdown(html: &str, base: &str) -> Converted {
+    let page = (!is_absurd(html)).then(|| Document::from(html));
     // What reads the page below calls itself for each level.
-    if is_too_deep(html) {
+    let Some(page) = page.filter(|p| !is_too_deep(p)) else {
         return Converted {
             title: None,
             markdown: plain_text(html),
             article: false,
         };
-    }
+    };
     let config = Config {
         char_threshold: 300,
         ..Config::default()
     };
-    let article = Readability::new(html, Some(base), Some(config)).and_then(|mut r| r.parse());
+    let article =
+        Readability::with_document(page.clone(), Some(base), Some(config)).and_then(|mut r| r.parse());
     if let Ok(article) = article
         && js::len(article.text_content.trim()) > 300
     {
@@ -71,7 +73,6 @@ pub fn html_to_markdown(html: &str, base: &str) -> Converted {
             article: true,
         };
     }
-    let page = Document::from(html);
     let title = some(&page.select("title").text());
     page.select("nav, header, footer, aside, script, style, noscript, svg")
         .remove();

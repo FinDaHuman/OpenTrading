@@ -210,7 +210,13 @@ async fn answer(runtime: &Runtime, options: &Print, prompt: &str) -> ExitCode {
             "session_id": session.id,
         });
         if let (Some(result), Some(path)) = (result.as_object_mut(), session.path()) {
-            result.insert("session_file".into(), path.to_string_lossy().into());
+            result.insert(
+                "session_file".into(),
+                path.components()
+                    .collect::<std::path::PathBuf>()
+                    .to_string_lossy()
+                    .into(),
+            );
         }
         let rest = json!({
             "requests": requests.load(Ordering::Relaxed),

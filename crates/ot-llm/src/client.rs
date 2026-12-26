@@ -14,11 +14,13 @@ use crate::wire::{Endpoint, Parser};
 use futures::stream::BoxStream;
 use futures::{Stream, StreamExt};
 use ot_base::js::Joiner;
+use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
+use std::net::SocketAddr;
 use std::pin::Pin;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
@@ -38,12 +40,33 @@ pub static USER_AGENT: LazyLock<String> = LazyLock::new(|| {
     format!("opentrading/{} ({os} {arch})", env!("CARGO_PKG_VERSION"))
 });
 
+/// Names are looked up as the system does, IPv4 first. Some networks carry IPv6 through another country, where
+/// a gateway then refuses models for the region. IPv6 stays the fallback.
+struct Ipv4First;
+
+fn ipv4_first(mut found: Vec<SocketAddr>) -> Vec<SocketAddr> {
+    // Stable: the system's order stays within each kind.
+    found.sort_by_key(SocketAddr::is_ipv6);
+    found
+}
+
+impl Resolve for Ipv4First {
+    fn resolve(&self, name: Name) -> Resolving {
+        Box::pin(async move {
+            // Port 0: the address's own port is put in later.
+            let found = tokio::net::lookup_host((name.as_str(), 0)).await?.collect();
+            Ok(Box::new(ipv4_first(found).into_iter()) as Addrs)
+        })
+    }
+}
+
 /// The shared HTTP client: one connection pool for the process.
 pub fn http() -> &'static reqwest::Client {
     static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
         reqwest::Client::builder()
             .user_agent(USER_AGENT.as_str())
             .connect_timeout(Duration::from_secs(30))
+            .dns_resolver(Arc::new(Ipv4First))
             .build()
             .unwrap_or_default()
     });
@@ -436,5 +459,20 @@ impl Stream for EventStream {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ipv4_comes_first_and_ipv6_stays() {
+        let of = |list: &[&str]| -> Vec<SocketAddr> { list.iter().map(|a| a.parse().unwrap()).collect() };
+        assert_eq!(
+            ipv4_first(of(&["[2606::1]:0", "[2606::2]:0", "1.1.1.1:0", "1.0.0.1:0"])),
+            of(&["1.1.1.1:0", "1.0.0.1:0", "[2606::1]:0", "[2606::2]:0"])
+        );
     }
 }

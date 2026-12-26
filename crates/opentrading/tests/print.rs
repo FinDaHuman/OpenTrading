@@ -10,11 +10,29 @@ fn serve(sse: String) -> (String, std::thread::JoinHandle<String>) {
     let url = format!("http://{}", listener.local_addr().unwrap());
     let served = std::thread::spawn(move || {
         let (mut socket, _) = listener.accept().unwrap();
-        let mut request = vec![0; 65536];
-        let n = socket.read(&mut request).unwrap();
+        // All of it: closing with unread bytes resets the connection.
+        let mut request = Vec::new();
+        let mut piece = [0; 8192];
+        let complete = |request: &[u8]| {
+            let text = String::from_utf8_lossy(request);
+            let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                return false;
+            };
+            let head = head.to_lowercase();
+            let length = head
+                .split("content-length: ")
+                .nth(1)
+                .and_then(|l| l.lines().next()?.parse().ok());
+            body.len() >= length.unwrap_or(0)
+        };
+        while !complete(&request) {
+            let n = socket.read(&mut piece).unwrap();
+            assert!(n > 0, "the request ended early");
+            request.extend_from_slice(&piece[..n]);
+        }
         let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n";
         socket.write_all(format!("{head}{sse}").as_bytes()).unwrap();
-        String::from_utf8_lossy(&request[..n]).into_owned()
+        String::from_utf8_lossy(&request).into_owned()
     });
     (url, served)
 }
