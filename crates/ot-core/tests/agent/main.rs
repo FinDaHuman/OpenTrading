@@ -3,6 +3,7 @@
 
 mod answers;
 mod bench;
+mod claude;
 mod limits;
 mod loop_basics;
 mod recovery;

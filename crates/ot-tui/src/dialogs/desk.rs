@@ -38,8 +38,8 @@ fn state(status: AgentStatus) -> (&'static str, Color, &'static str) {
 }
 
 /// "6 agent · 21 request · 48k token · 1m 12s".
-fn stats(run: &RunView, now: i64) -> String {
-    let c = &run.counters;
+fn stats(run: &RunView, app: &App) -> String {
+    let (c, now) = (crate::chat::so_far(run, &app.agents), app.now());
     let cached = if c.cached > 0 {
         format!(" (+{} từ journal)", c.cached)
     } else {
@@ -161,7 +161,6 @@ impl DeskPane {
 
 impl Pane for DeskPane {
     fn refresh(&mut self, app: &App) {
-        let now = app.now();
         let mut items: Vec<(bool, i64, Item<String>)> = Vec::new();
         for run in app.runs.values() {
             let live = run.status.is_live();
@@ -176,7 +175,7 @@ impl Pane for DeskPane {
                 _ => ("△", theme::THAM),
             };
             let item = Item::new(format!("{} · {}", run.playbook, run.id), run.id.clone())
-                .hint(format!("{}{cut} · {}", status_text(run.status), stats(run, now)))
+                .hint(format!("{}{cut} · {}", status_text(run.status), stats(run, app)))
                 .marked(mark, color)
                 .group(if live { "Đang chạy" } else { "Đã xong" });
             items.push((live, run.created_at, item));
@@ -347,7 +346,7 @@ impl Pane for DeskPane {
             playbooks: app.rt.desk.playbooks(),
             rows: 0,
             now,
-            footer: Some(format!("{}{logs}", stats(run, now))),
+            footer: Some(format!("{}{logs}", stats(run, app))),
         };
         panel.body = card.draw(cells);
         if run.agents.is_empty() {

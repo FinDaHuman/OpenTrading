@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "demo": {
-      "command": "bun",
-      "args": ["examples/mcp-demo/server.ts"]
+      "command": "cargo",
+      "args": ["run", "-q", "-p", "mcp-demo"]
     }
   }
 }

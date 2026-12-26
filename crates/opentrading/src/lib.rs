@@ -11,6 +11,7 @@ use ot_base::Home;
 use ot_base::build::VERSION;
 use ot_core::update::{Install, compare, known_latest};
 use std::io::IsTerminal;
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -47,7 +48,8 @@ fn fail(message: &str) -> ExitCode {
 /// The stack Windows gives a program's first thread is 1 MB: too little for a whole turn in one future.
 const STACK: usize = 8 * 1024 * 1024;
 
-fn block_on<F: Future<Output = ExitCode>>(work: impl FnOnce() -> F + Send) -> ExitCode {
+/// On a thread with room for deep futures.
+pub fn block_on<F: Future<Output = ExitCode>>(work: impl FnOnce() -> F + Send) -> ExitCode {
     let run = move || {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -73,7 +75,8 @@ fn block_on<F: Future<Output = ExitCode>>(work: impl FnOnce() -> F + Send) -> Ex
     })
 }
 
-async fn interface(resume: Option<String>, yolo: bool, sandbox: bool) -> ExitCode {
+/// The interface, on this data folder and in this folder.
+pub async fn interface(home: Home, cwd: PathBuf, sandbox: bool, options: ot_tui::Options) -> ExitCode {
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         return fail("Giao diện cần một terminal. Hỏi một câu không cần giao diện: ot -p \"câu hỏi\".");
     }
@@ -82,21 +85,11 @@ async fn interface(resume: Option<String>, yolo: bool, sandbox: bool) -> ExitCod
         sandbox,
         ..ot_core::runtime::Options::default()
     };
-    let cwd = std::env::current_dir().unwrap_or_default();
-    let runtime = match ot_core::runtime::Runtime::open(Home::from_env(), cwd, setup) {
+    let runtime = match ot_core::runtime::Runtime::open(home, cwd, setup) {
         Ok(runtime) => runtime,
         Err(error) => return fail(&error),
     };
-    match ot_tui::run(
-        runtime.into(),
-        ot_tui::Options {
-            resume,
-            yolo,
-            install: Some(install()),
-        },
-    )
-    .await
-    {
+    match ot_tui::run(runtime.into(), options).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => fail(&format!("Terminal lỗi: {error}")),
     }
@@ -141,7 +134,15 @@ pub fn main() -> ExitCode {
             yolo,
             sandbox,
             ..
-        } => block_on(move || interface(resume, yolo, sandbox)),
+        } => block_on(move || {
+            let options = ot_tui::Options {
+                resume,
+                yolo,
+                install: Some(install()),
+            };
+            let cwd = std::env::current_dir().unwrap_or_default();
+            interface(Home::from_env(), cwd, sandbox, options)
+        }),
         Cli::SelfCheck => self_check::run(),
         Cli::Update(args) => block_on(|| update::run(&args)),
     }

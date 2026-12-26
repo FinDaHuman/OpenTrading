@@ -259,3 +259,17 @@ async fn paths_become_links_only_where_a_terminal_opens_them() {
         .collect();
     assert_eq!(linked, "bao-cao.md");
 }
+
+/// A turn that could not be saved is said, and said again once it was.
+#[tokio::test]
+async fn a_session_that_cannot_be_saved() {
+    let mut bench = Bench::new(|_, _| Reply::text("Vâng.")).await;
+    let sessions = bench.home.path().join("sessions");
+    // A file where the folder should be.
+    std::fs::write(&sessions, "").unwrap();
+    bench.ask("một").await;
+    bench.until("Chưa lưu được lượt 1").await;
+    std::fs::remove_file(&sessions).unwrap();
+    bench.ask("hai").await;
+    bench.until("Đã lưu bù lượt 1").await;
+}

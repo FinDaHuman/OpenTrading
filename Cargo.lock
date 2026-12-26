@@ -1412,6 +1412,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcp-demo"
+version = "0.8.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "md-5"
 version = "0.10.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"

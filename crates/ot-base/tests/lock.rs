@@ -154,6 +154,32 @@ fn the_lock_is_checked_before_the_rename_and_a_failed_write_leaves_no_copy() {
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
+/// Not proof that another process took it: a virus scanner can hold a file for a moment.
+#[test]
+#[cfg(unix)]
+fn a_lock_that_cannot_be_read_is_not_lost() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_dir, file, lock) = setup();
+    let held = HeldLock::acquire(&file, LockOptions::default()).unwrap();
+    let mode = |mode| fs::set_permissions(&lock, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0);
+    // root reads everything.
+    if fs::read(&lock).is_err() {
+        let error = held.assert_held().unwrap_err();
+        assert!(matches!(error, LockError::Unknown { .. }), "{error}");
+        let back = lock.clone();
+        let opens = std::thread::spawn(move || {
+            sleep(ms(30));
+            fs::set_permissions(&back, fs::Permissions::from_mode(0o600)).unwrap();
+        });
+        held.assert_held().unwrap();
+        opens.join().unwrap();
+    }
+    mode(0o600);
+    drop(held);
+    assert!(!lock.exists());
+}
+
 #[test]
 fn a_short_stale_time_shortens_the_refresh() {
     let (_dir, file, lock) = setup();

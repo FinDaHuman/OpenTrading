@@ -2,6 +2,8 @@
 
 mod npm;
 mod registry;
+#[cfg(test)]
+mod repo;
 mod targets;
 
 use ot_base::build::{VERSION, archive_name};

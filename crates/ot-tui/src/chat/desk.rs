@@ -6,7 +6,7 @@ use crate::ui::clock::{elapsed, spinner};
 use crate::ui::text::{pad, truncate, width};
 use crate::ui::theme::{self, bold, fg};
 use indexmap::IndexMap;
-use ot_core::desk::{AgentStatus, Cut, DeskAgent, Playbook, RunStatus, RunView};
+use ot_core::desk::{AgentStatus, Counters, Cut, DeskAgent, Playbook, RunStatus, RunView};
 use ot_core::subagents::result::short_tokens;
 use ot_core::subagents::{Status, View};
 use ot_llm::retry::group_digits;
@@ -46,6 +46,18 @@ fn cut_text(run: &RunView) -> String {
         .filter(|c| *c != Cut::Stop)
         .map(|c| format!(" ({})", c.as_str()))
         .unwrap_or_default()
+}
+
+/// The run's numbers, with those of the agents still at work: the run itself counts an agent once it ended.
+pub fn so_far(run: &RunView, agents: &IndexMap<String, View>) -> Counters {
+    let mut sum = run.counters;
+    let working = run.agents.iter().filter(|a| a.status == AgentStatus::Running);
+    for view in working.filter_map(|a| agents.get(a.agent_id.as_ref()?)) {
+        sum.requests += view.requests;
+        sum.tokens.input += view.tokens.input;
+        sum.tokens.output += view.tokens.output;
+    }
+    sum
 }
 
 pub fn run_summary(run: &RunView, now: i64) -> String {
@@ -371,7 +383,7 @@ impl Card<'_> {
             &format!(" ◆ ultradesk · {} · {} ", run.playbook, run.id),
             cells.saturating_sub(width(&state) + 8),
         );
-        let gap = cells.saturating_sub(width(&name) + width(&state) + 6);
+        let gap = cells.saturating_sub(width(&name) + width(&state) + 5);
         let mut head = vec![Span::styled("╭─", edge(0)), Span::styled(name, bold(theme::TRAN))];
         head.extend((0..gap).map(|i| Span::styled("─", edge(cells - gap + i))));
         head.extend([
@@ -389,7 +401,7 @@ impl Card<'_> {
             line.push(Span::styled("│", edge(cells)));
             out.push(Line::from(line));
         }
-        let c = &run.counters;
+        let c = so_far(run, self.agents);
         let footer = self.footer.clone().unwrap_or_else(|| {
             let keys = if live {
                 " (ctrl+p tạm dừng · ctrl+x dừng)"
@@ -410,5 +422,54 @@ impl Card<'_> {
         last.push(Span::styled("╯", edge(cells)));
         out.push(Line::from(last));
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_card_is_straight_and_counts_who_is_at_work() {
+        let agent = DeskAgent {
+            label: "thẻ điểm FPT".into(),
+            phase: "Thu thập".into(),
+            kind: "co-ban".into(),
+            status: AgentStatus::Running,
+            agent_id: Some("ag-1".into()),
+            ..DeskAgent::default()
+        };
+        let view = View {
+            requests: 3,
+            ..View::default()
+        };
+        let mut run = RunView {
+            id: "dk-c88ef7".into(),
+            playbook: "sang-loc".into(),
+            agents: vec![agent],
+            ..RunView::default()
+        };
+        let agents = IndexMap::from([("ag-1".to_owned(), view)]);
+        for status in [
+            RunStatus::Running,
+            RunStatus::Paused,
+            RunStatus::Done,
+            RunStatus::Failed,
+        ] {
+            run.status = status;
+            let card = Card {
+                run: &run,
+                agents: &agents,
+                playbooks: &[],
+                rows: 4,
+                now: 8000,
+                footer: None,
+            };
+            let lines = card.draw(80);
+            for line in &lines {
+                assert_eq!(line.width(), 80, "{line}");
+            }
+            assert!(lines.last().is_some_and(|l| l.to_string().contains("3 request")));
+        }
     }
 }

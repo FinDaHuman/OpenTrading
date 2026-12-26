@@ -9,6 +9,7 @@ use ot_llm::{CatalogProvider, Event, Message, Model, Request, Target, ToolChoice
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 
@@ -356,6 +357,101 @@ async fn errors_say_what_the_provider_said() {
         "network",
         "{error:?}"
     );
+}
+
+/// Replies one after the other, a new connection each.
+async fn script(replies: Vec<(&'static str, String)>) -> (String, Arc<AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let (url, count) = (
+        format!("http://{}", listener.local_addr().unwrap()),
+        Arc::new(AtomicUsize::new(0)),
+    );
+    let served = count.clone();
+    tokio::spawn(async move {
+        for (head, body) in replies {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            served.fetch_add(1, Ordering::Relaxed);
+            let _ = socket.read(&mut vec![0; 65536]).await;
+            let reply = format!(
+                "HTTP/1.1 {head}\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(reply.as_bytes()).await.unwrap();
+        }
+    });
+    (url, count)
+}
+
+/// Google's own words for a used up quota: per minute waits as long as it says, per day is not tried again.
+#[tokio::test]
+async fn gemini_quotas_and_waits() {
+    let golden = ot_golden::json("providers/google.json");
+    let quota = |id: &str, wait: &str| {
+        let details = json!([
+            { "@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{ "quotaId": id, "quotaValue": "15" }] },
+            { "@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": wait }
+        ]);
+        let error = json!({ "code": 429, "message": "You exceeded your current quota, please check your plan and billing details.", "status": "RESOURCE_EXHAUSTED", "details": details });
+        ("429 Too Many Requests", json!({ "error": error }).to_string())
+    };
+    let notices = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let run = async |replies, scale, cancel: &CancellationToken| {
+        notices.lock().unwrap().clear();
+        let (url, count) = script(replies).await;
+        let heard = notices.clone();
+        let retry = RetryOptions {
+            scale: Some(scale),
+            on_retry: Some(Arc::new(move |n: ot_llm::retry::RetryNotice| {
+                heard.lock().unwrap().push((n.attempt, n.delay_ms))
+            })),
+            ..RetryOptions::default()
+        };
+        let reply = model("google", &golden, Some(url))
+            .generate(&request("plain"), cancel, &retry, None)
+            .await;
+        (
+            reply,
+            count.load(Ordering::Relaxed),
+            notices.lock().unwrap().clone(),
+        )
+    };
+    let minute = || quota("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "7s");
+    let answer = (
+        "200 OK\r\ncontent-type: text/event-stream",
+        golden["streams"]["text"]["sse"].as_str().unwrap().to_owned(),
+    );
+    let never = CancellationToken::new();
+    let (reply, count, waits) = run(vec![minute(), minute(), answer], 0.0, &never).await;
+    assert_eq!(
+        (reply.unwrap().text.as_str(), count, waits),
+        ("Xin chào", 3, vec![(1, 7000.0), (2, 7000.0)])
+    );
+
+    let day = vec![quota("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "16s")];
+    let (reply, count, waits) = run(day, 0.0, &never).await;
+    assert_eq!(
+        (
+            ot_llm::retry::classify(&reply.unwrap_err()).kind.as_str(),
+            count,
+            waits.len()
+        ),
+        ("daily-quota", 1, 0)
+    );
+
+    // Esc ends a real wait at once.
+    let overloaded = (
+        "503 Service Unavailable",
+        json!({ "error": { "code": 503, "message": "The model is overloaded.", "status": "UNAVAILABLE" } })
+            .to_string(),
+    );
+    let cancel = CancellationToken::new();
+    let (stop, started) = (cancel.clone(), std::time::Instant::now());
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        stop.cancel();
+    });
+    let (reply, count, _) = run(vec![overloaded.clone(), overloaded], 1.0, &cancel).await;
+    assert!(reply.is_err() && count == 1 && started.elapsed().as_millis() < 1500);
 }
 
 #[tokio::test]

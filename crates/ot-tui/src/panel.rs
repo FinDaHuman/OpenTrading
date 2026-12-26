@@ -18,7 +18,8 @@ const TODO_ROWS: usize = 6;
 const LIST_ROWS: usize = 8;
 
 /// A desk run is one row, not one per agent.
-fn run_row(run: &RunView) -> View {
+fn run_row(run: &RunView, agents: &indexmap::IndexMap<String, View>) -> View {
+    let sum = crate::chat::so_far(run, agents);
     let open = run
         .phases
         .iter()
@@ -36,7 +37,7 @@ fn run_row(run: &RunView) -> View {
     View {
         id: run.id.clone(),
         kind: "ultradesk".into(),
-        description: format!("{} · {place}{note} · {} req", run.playbook, run.counters.requests),
+        description: format!("{} · {place}{note} · {} req", run.playbook, sum.requests),
         background: true,
         status: match run.status {
             s if s.is_live() => Status::Running,
@@ -48,8 +49,8 @@ fn run_row(run: &RunView) -> View {
         started_at: Some(run.created_at),
         ended_at: run.ended_at,
         tokens: Tokens {
-            input: run.counters.tokens.input,
-            output: run.counters.tokens.output,
+            input: sum.tokens.input,
+            output: sum.tokens.output,
         },
         ..View::default()
     }
@@ -65,7 +66,10 @@ impl App {
         let now = self.now();
         let own = self.agents.values().filter(|a| a.desk_run.is_none()).cloned();
         let here = |v: &View| v.status.is_active() || v.ended_at.is_some_and(|end| now - end < LINGER);
-        let mut rows: Vec<View> = own.chain(self.runs.values().map(run_row)).filter(here).collect();
+        let mut rows: Vec<View> = own
+            .chain(self.runs.values().map(|run| run_row(run, &self.agents)))
+            .filter(here)
+            .collect();
         rows.sort_by_key(|v| v.created_at);
         rows
     }

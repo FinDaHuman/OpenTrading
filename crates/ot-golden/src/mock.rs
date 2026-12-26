@@ -63,6 +63,40 @@ impl Reply {
         Self::calls("", &[(id, name, input)])
     }
 
+    /// One step in Anthropic's Messages format: a call, or without one a text.
+    pub fn messages(text: &str, call: Option<(&str, &str, Value)>) -> Self {
+        let event = |kind: &str, mut data: Value| {
+            data["type"] = kind.into();
+            format!("event: {kind}\ndata: {data}\n\n")
+        };
+        let (block, delta, stop) = match call {
+            Some((id, name, input)) => (
+                json!({ "type": "tool_use", "id": id, "name": name, "input": {} }),
+                json!({ "type": "input_json_delta", "partial_json": input.to_string() }),
+                "tool_use",
+            ),
+            None => (
+                json!({ "type": "text", "text": "" }),
+                json!({ "type": "text_delta", "text": text }),
+                "end_turn",
+            ),
+        };
+        let usage = json!({ "input_tokens": 1, "output_tokens": 1 });
+        let start = json!({ "message": { "id": "m", "type": "message", "role": "assistant", "model": "m", "content": [], "usage": usage } });
+        let end = json!({ "delta": { "stop_reason": stop }, "usage": { "output_tokens": 1 } });
+        Self::sse(
+            event("message_start", start)
+                + &event(
+                    "content_block_start",
+                    json!({ "index": 0, "content_block": block }),
+                )
+                + &event("content_block_delta", json!({ "index": 0, "delta": delta }))
+                + &event("content_block_stop", json!({ "index": 0 }))
+                + &event("message_delta", end)
+                + &event("message_stop", json!({})),
+        )
+    }
+
     pub fn thoughts(text: &str) -> Self {
         Self::sse(
             chunk(json!({ "role": "assistant", "reasoning": text }), None) + &chunk(json!({}), Some("stop")),

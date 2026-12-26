@@ -15,7 +15,7 @@ bun run dev
   - `ghi_chu`: tool ghi, nên OpenTrading hỏi bạn trước khi chạy.
 - Hỏi model: _"Dùng tool cộng 2 với 3"_. TUI sẽ hiện một dòng `⚙ demo · add({"a":2,"b":3})` kèm kết quả.
 
-Mã nguồn server mẫu: [`examples/mcp-demo/server.ts`](../examples/mcp-demo/server.ts). Dùng file này làm template.
+Mã nguồn server mẫu: [`examples/mcp-demo/src/main.rs`](../examples/mcp-demo/src/main.rs). Dùng file này làm template.
 
 ## 2. Thêm server bằng lệnh
 

@@ -326,6 +326,41 @@ async fn memory_from_the_store_to_the_request() {
     assert_eq!(mock.bodies().len(), 3);
 }
 
+/// A source that fails to read stops the turn before a provider is even looked for: none is set up here.
+#[test]
+fn an_unreadable_source_holds_the_turn() {
+    let home = tempfile::tempdir().unwrap();
+    let run = || {
+        let out = ask(home.path(), &["-p", "HPG thế nào?"]);
+        assert!(!out.status.success());
+        String::from_utf8(out.stderr).unwrap()
+    };
+    // Nothing may ask the network for the list of models.
+    setup(home.path(), "http://127.0.0.1:9");
+    std::fs::write(
+        home.path().join("config.json"),
+        r#"{ "provider": "groq", "model": "m" }"#,
+    )
+    .unwrap();
+    std::fs::create_dir(home.path().join("INVESTOR.md")).unwrap();
+    let said = run();
+    assert!(said.contains("Chưa gửi câu hỏi: không đọc được hồ sơ nhà đầu tư (INVESTOR.md): đường dẫn là thư mục, không phải file."), "{said}");
+    std::fs::remove_dir(home.path().join("INVESTOR.md")).unwrap();
+
+    // From a newer version: told, and left alone. The version is 4 bytes at 60 of an SQLite file.
+    let db = home.path().join("memory.db");
+    let mut bytes = std::fs::read(ot_golden::path("home-0.7.0/memory.db")).unwrap();
+    bytes[60..64].copy_from_slice(&99u32.to_be_bytes());
+    std::fs::write(&db, &bytes).unwrap();
+    let said = run();
+    assert!(
+        said.contains("kho do phiên bản OpenTrading mới hơn tạo")
+            && said.contains("OpenTrading không tự xoá hay sửa file này."),
+        "{said}"
+    );
+    assert_eq!(std::fs::read(&db).unwrap(), bytes);
+}
+
 #[test]
 fn an_emoji_split_over_two_pieces_comes_out_whole() {
     let piece = |text: &str| {

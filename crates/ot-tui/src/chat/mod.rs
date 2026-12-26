@@ -5,7 +5,7 @@ mod agents;
 mod desk;
 mod rows;
 
-pub use desk::{Card as DeskCard, run_id_of, run_summary, status_text};
+pub use desk::{Card as DeskCard, run_id_of, run_summary, so_far, status_text};
 
 use crate::ui::highlight::Highlighter;
 use crate::ui::links::Links;

@@ -26,6 +26,14 @@ fn bench(config: Value, options: Options) -> Bench {
     fs::create_dir_all(&data).unwrap();
     fs::write(work.join("tin").join("tệp.txt"), "x").unwrap();
     fs::write(data.join("config.json"), config.to_string()).unwrap();
+    // Nothing here may ask the network for the list of models.
+    let models = Home::new(&data).catalog_cache_file();
+    fs::create_dir_all(models.parent().unwrap()).unwrap();
+    fs::write(
+        models,
+        r#"{ "groq": { "id": "groq", "name": "Groq", "env": [], "npm": "@ai-sdk/groq", "models": {} } }"#,
+    )
+    .unwrap();
     let work = PathBuf::from(work.to_string_lossy().trim_start_matches(r"\\?\"));
     let runtime = Runtime::open(Home::new(&data), work.clone(), options).unwrap();
     Bench {
