@@ -1,0 +1,16 @@
+{
+"typeLine": [
+{"args":["loại thử"],"result":"loại thử"},
+{"args":["Use for a quick lookup (price, volume). Read-only tools."],"result":"a quick lookup (price, volume)"},
+{"args":["Use to dissect one ticker's statements: cash flow. Read-only tools."],"result":"dissect one ticker's statements: cash flow"},
+{"args":["Use to dissect one ticker's financial statements: earnings quality, cash flow, financial health. Read-only tools."],"result":"dissect one ticker's financial statements: earnings quality, cash flow, financial health"},
+{"args":["Use for an in-depth valuation of one ticker: DCF/peer comparison, assumption checks, margin of safety. Read-only tools."],"result":"an in-depth valuation of one ticker: DCF/peer comparison, assumption checks, margin of safety"},
+{"args":["Use for a multi-timeframe technical read of one ticker: RSI/MACD/BB, with a mandatory check for top/bottom divergence. Read-only tools."],"result":"a multi-timeframe technical read of one ticker: RSI/MACD/BB, with a mandatory check for top/bottom divergence"},
+{"args":["Use to gather and summarise news on a ticker or topic over a period (corporate, market, macro news), with the date and source of each item."],"result":"gather and summarise news on a ticker or topic over a period (corporate, market, macro news), with the date and source of each item"},
+{"args":["Use for a quick lookup of a few specific figures (price, volume, financial ratios, an event date, one news item), returned briefly, without deep analysis. Read-only tools."],"result":"a quick lookup of a few specific figures (price, volume, financial ratios, an event date, one news item), returned briefly, without deep analysis"},
+{"args":["Use for multi-step research on a ticker, a sector or a topic (fetching data, reading news, computing, comparing) that returns a sourced summary. The default type. May use write tools (e.g. watchlist); the user confirms every write."],"result":"multi-step research on a ticker, a sector or a topic (fetching data, reading news, computing, comparing) that returns a sourced summary"}
+],
+"typeSpec": [
+{"args":[[],"nghien-cuu"],"result":{}}
+]
+}

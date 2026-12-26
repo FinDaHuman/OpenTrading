@@ -1,0 +1,11 @@
+{
+"imagePath": [
+{"args":["chart.png","linux"],"result":{"$":"undefined"}},
+{"args":["/a.png\n/b.png","linux"],"result":{"$":"undefined"}},
+{"args":["& 'C:\\a\\b.JPG'","win32"],"result":"C:\\a\\b.JPG"},
+{"args":["/home/u/notes.txt","linux"],"result":{"$":"undefined"}},
+{"args":["/home/u/my\\ chart.png","linux"],"result":"/home/u/my chart.png"},
+{"args":["file:///C:/a/b%20c.webp","win32"],"result":"C:/a/b c.webp"},
+{"args":["\"C:\\Users\\a\\Pictures\\chart 1.png\"","win32"],"result":"C:\\Users\\a\\Pictures\\chart 1.png"}
+]
+}

@@ -1,0 +1,14 @@
+[package]
+name = "ot-golden"
+description = "Reads tests/golden for the other crates' tests"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,58 @@
+{
+"isMagnitude": [
+{"args":["k"],"result":true},
+{"args":["kđ"],"result":false},
+{"args":["pt"],"result":false},
+{"args":["pts"],"result":false},
+{"args":["kVND"],"result":false},
+{"args":["nghìn đ"],"result":false},
+{"args":["nghìn ₫"],"result":false},
+{"args":["nghìn đồng"],"result":false}
+],
+"parseUnit": [
+{"args":["%"],"result":{"factor":0.01,"dims":{}}},
+{"args":["k"],"result":{"factor":1000,"dims":{}}},
+{"args":["đ"],"result":{"factor":1,"dims":{"đồng":1}}},
+{"args":["kđ"],"result":{"factor":1000,"dims":{"đồng":1}}},
+{"args":["pt"],"result":{"factor":1,"dims":{"điểm":1}}},
+{"args":["lần"],"result":{"factor":1,"dims":{}}},
+{"args":["pts"],"result":{"factor":1,"dims":{"điểm":1}}},
+{"args":["kVND"],"result":{"factor":1000,"dims":{"đồng":1}}},
+{"args":["điểm"],"result":{"factor":1,"dims":{"điểm":1}}},
+{"args":["đồng"],"result":{"factor":1,"dims":{"đồng":1}}},
+{"args":["ratio"],"result":{"factor":1,"dims":{}}},
+{"args":["tỷ lệ"],"result":{"factor":1,"dims":{}}},
+{"args":["nghìn đ"],"result":{"factor":1000,"dims":{"đồng":1}}},
+{"args":["nghìn ₫"],"result":{"factor":1000,"dims":{"đồng":1}}},
+{"args":["tỷ đồng"],"result":{"factor":1000000000,"dims":{"đồng":1}}},
+{"args":["fraction"],"result":{"factor":1,"dims":{}}},
+{"args":["unitless"],"result":{"factor":1,"dims":{}}},
+{"args":["nghìn đồng"],"result":{"factor":1000,"dims":{"đồng":1}}},
+{"args":["dimensionless"],"result":{"factor":1,"dims":{}}},
+{"args":["nghìn đồng/cổ phiếu"],"result":{"factor":1000,"dims":{"đồng":1,"cổ phiếu":-1}}},
+{"args":["nghìn đồng/cổ phiếu (64,27 = 64.270 đ)"],"result":{"factor":1000,"dims":{"đồng":1,"cổ phiếu":-1}}}
+],
+"sameDims": [
+{"args":[{},{"đồng":1}],"result":false},
+{"args":[{"điểm":1},{"điểm":1}],"result":true},
+{"args":[{"đồng":1},{"đồng":1}],"result":true},
+{"args":[{"đồng":1},{"đồng":1,"cổ phiếu":-1}],"result":false}
+],
+"samePerShare": [
+{"args":[{"đồng":1},{"đồng":1,"cổ phiếu":-1}],"result":true}
+],
+"shortUnit": [
+{"args":["%"],"result":"%"},
+{"args":["USD"],"result":"USD"},
+{"args":["điểm"],"result":"điểm"},
+{"args":["đồng"],"result":"đ"},
+{"args":["cổ phiếu"],"result":"cp"},
+{"args":["đồng/USD"],"result":"đ/USD"},
+{"args":["Nghìn đồng/Cổ phiếu"],"result":"Nghìn đ"},
+{"args":["nghìn đồng/cổ phiếu"],"result":"nghìn đ"},
+{"args":["nghìn đồng/cổ phiếu (64,27 = 64.270 đ)"],"result":"nghìn đ"},
+{"args":["đồng/cổ phiếu (56700 = 56,7 nghìn đồng)"],"result":"đ"},
+{"args":["đồng cho 1 đơn vị ngoại tệ (USD sell 25780 = 25.780 đ)"],"result":{"$":"undefined"}},
+{"args":["nghìn đồng/cổ phiếu (64,27 = 64.270 đ); chỉ số (VNINDEX): điểm"],"result":{"$":"undefined"}}
+]
+}

@@ -1,0 +1,15 @@
+{
+  "provider": "groq",
+  "model": "m1",
+  "memory": {
+    "provider": "notebook"
+  },
+  "efforts": {
+    "groq": {
+      "m1": "high"
+    }
+  },
+  "khoa_la": {
+    "giu": "nguyên"
+  }
+}

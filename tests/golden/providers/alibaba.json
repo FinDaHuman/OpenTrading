@@ -1,0 +1,536 @@
+{
+ "npm": "@ai-sdk/alibaba",
+ "model": "qwen3-max",
+ "wire": "chat",
+ "requests": {
+  "plain": {
+   "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "qwen3-max",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Xin chào"
+       }
+      ]
+     }
+    ],
+    "stream": true,
+    "stream_options": {
+     "include_usage": true
+    }
+   }
+  },
+  "image": {
+   "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "qwen3-max",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Ảnh gì?"
+       },
+       {
+        "type": "image_url",
+        "image_url": {
+         "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        }
+       }
+      ]
+     }
+    ],
+    "stream": true,
+    "stream_options": {
+     "include_usage": true
+    }
+   }
+  },
+  "tools": {
+   "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "qwen3-max",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Giá FPT?"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_price",
+       "description": "Giá",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "symbol": {
+          "type": "string",
+          "description": "Mã"
+         },
+         "days": {
+          "type": "integer",
+          "minimum": 1
+         }
+        },
+        "required": [
+         "symbol"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    ],
+    "tool_choice": "auto",
+    "stream": true,
+    "stream_options": {
+     "include_usage": true
+    }
+   }
+  },
+  "tool-choice-none": {
+   "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "qwen3-max",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Giá FPT?"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_price",
+       "description": "Giá",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "symbol": {
+          "type": "string",
+          "description": "Mã"
+         },
+         "days": {
+          "type": "integer",
+          "minimum": 1
+         }
+        },
+        "required": [
+         "symbol"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    ],
+    "tool_choice": "none",
+    "stream": true,
+    "stream_options": {
+     "include_usage": true
+    }
+   }
+  },
+  "tool-result": {
+   "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "qwen3-max",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Giá FPT?"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "Để tôi xem.",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "get_price",
+         "arguments": "{\"symbol\":\"FPT\"}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "100.5"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_price",
+       "description": "Giá",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "symbol": {
+          "type": "string",
+          "description": "Mã"
+         },
+         "days": {
+          "type": "integer",
+          "minimum": 1
+         }
+        },
+        "required": [
+         "symbol"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    ],
+    "tool_choice": "auto",
+    "stream": true,
+    "stream_options": {
+     "include_usage": true
+    }
+   }
+  },
+  "tool-error-then-user": {
+   "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "qwen3-max",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Giá FPT?"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "get_price",
+         "arguments": "{\"symbol\":\"FPT\"}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "lỗi"
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Thử lại"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_price",
+       "description": "Giá",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "symbol": {
+          "type": "string",
+          "description": "Mã"
+         },
+         "days": {
+          "type": "integer",
+          "minimum": 1
+         }
+        },
+        "required": [
+         "symbol"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    ],
+    "tool_choice": "auto",
+    "stream": true,
+    "stream_options": {
+     "include_usage": true
+    }
+   }
+  },
+  "max-output": {
+   "url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "qwen3-max",
+    "max_tokens": 500,
+    "temperature": 0,
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Ngắn thôi"
+       }
+      ]
+     }
+    ],
+    "stream": true,
+    "stream_options": {
+     "include_usage": true
+    }
+   }
+  }
+ },
+ "streams": {
+  "text": {
+   "sse": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Xin \"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"chào\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15,\"prompt_tokens_details\":{\"cached_tokens\":4}}}\n\ndata: [DONE]\n\n",
+   "parts": [
+    {
+     "type": "text-start",
+     "id": "0"
+    },
+    {
+     "type": "text-delta",
+     "id": "0",
+     "text": "Xin "
+    },
+    {
+     "type": "text-delta",
+     "id": "0",
+     "text": "chào"
+    },
+    {
+     "type": "text-end",
+     "id": "0"
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "stop",
+     "rawFinishReason": "stop",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "prompt_tokens": 10,
+       "completion_tokens": 5,
+       "total_tokens": 15,
+       "prompt_tokens_details": {
+        "cached_tokens": 4
+       }
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "stop",
+     "rawFinishReason": "stop",
+     "stoppedBy": "model",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "prompt_tokens": 10,
+       "completion_tokens": 5,
+       "total_tokens": 15,
+       "prompt_tokens_details": {
+        "cached_tokens": 4
+       }
+      }
+     }
+    }
+   ]
+  },
+  "tool": {
+   "sse": "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call_9\",\"type\":\"function\",\"function\":{\"name\":\"get_price\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"symbol\\\":\\\"FPT\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15,\"prompt_tokens_details\":{\"cached_tokens\":4}}}\n\ndata: [DONE]\n\n",
+   "parts": [
+    {
+     "type": "tool-input-start",
+     "id": "call_9",
+     "toolName": "get_price",
+     "dynamic": false
+    },
+    {
+     "type": "tool-input-delta",
+     "id": "call_9",
+     "delta": "{\"symbol\":\"FPT\"}"
+    },
+    {
+     "type": "tool-input-end",
+     "id": "call_9"
+    },
+    {
+     "type": "tool-call",
+     "toolCallId": "call_9",
+     "toolName": "get_price",
+     "input": {
+      "symbol": "FPT"
+     }
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "tool_calls",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "prompt_tokens": 10,
+       "completion_tokens": 5,
+       "total_tokens": 15,
+       "prompt_tokens_details": {
+        "cached_tokens": 4
+       }
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "tool_calls",
+     "stoppedBy": "tool-without-execute",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "prompt_tokens": 10,
+       "completion_tokens": 5,
+       "total_tokens": 15,
+       "prompt_tokens_details": {
+        "cached_tokens": 4
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

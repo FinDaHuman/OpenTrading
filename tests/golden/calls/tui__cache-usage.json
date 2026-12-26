@@ -1,0 +1,34 @@
+{
+"addToTurn": [
+{"args":[{"requests":1,"input":1000,"uncached":100},{"at":1,"input":500}],"result":{"requests":2,"input":1500}},
+{"args":[{"$":"undefined"},{"at":1,"input":1000,"cacheRead":900,"noCache":100}],"result":{"requests":1,"input":1000,"uncached":100}},
+{"args":[{"requests":1,"input":1000,"uncached":100},{"at":1,"input":1200,"cacheRead":1000,"cacheWrite":100,"noCache":100}],"result":{"requests":2,"input":2200,"uncached":200}}
+],
+"cacheSeen": [
+{"args":[{"$":"undefined"}],"result":false},
+{"args":[{"at":1,"input":500,"cacheRead":0,"noCache":500}],"result":false},
+{"args":[{"at":1,"input":1000,"cacheRead":900,"noCache":100}],"result":true}
+],
+"requestCache": [
+{"args":[{"type":"step-usage","inputTokens":500,"outputTokens":1},1],"result":{"at":1,"input":500}},
+{"args":[{"type":"step-usage","inputTokens":10,"outputTokens":1,"tools":["a","b"]},1],"result":{"at":1,"input":10,"tools":["a","b"]}},
+{"args":[{"type":"step-usage","inputTokens":500,"outputTokens":1,"cachedInputTokens":0,"noCacheTokens":500},1],"result":{"at":1,"input":500,"cacheRead":0,"noCache":500}},
+{"args":[{"type":"step-usage","inputTokens":1000,"outputTokens":1,"cachedInputTokens":900,"noCacheTokens":100},1],"result":{"at":1,"input":1000,"cacheRead":900,"noCache":100}},
+{"args":[{"type":"step-usage","inputTokens":12,"outputTokens":1,"tools":["a","b"]},3,{"at":1,"input":10,"tools":["a","b"]}],"result":{"at":3,"input":12,"tools":["a","b"]}},
+{"args":[{"type":"step-usage","inputTokens":1200,"outputTokens":1,"cachedInputTokens":1000,"cacheWriteTokens":100,"noCacheTokens":100},1],"result":{"at":1,"input":1200,"cacheRead":1000,"cacheWrite":100,"noCache":100}},
+{"args":[{"type":"step-usage","inputTokens":12,"outputTokens":1,"tools":["a","b","mcp__ot__quote"]},2,{"at":1,"input":10,"tools":["a","b"]}],"result":{"at":2,"input":12,"tools":["a","b","mcp__ot__quote"],"toolChange":{"added":["mcp__ot__quote"],"removed":[],"moved":false}}}
+],
+"toolChange": [
+{"args":[["a","b"],["a","b"]],"result":{"$":"undefined"}},
+{"args":[{"$":"undefined"},["a"]],"result":{"$":"undefined"}},
+{"args":[["a","b","c"],["a","c"]],"result":{"added":[],"removed":["b"],"moved":false}},
+{"args":[["a","b"],["a","b","c"]],"result":{"added":["c"],"removed":[],"moved":false}},
+{"args":[{"$":"undefined"},["a","b"]],"result":{"$":"undefined"}},
+{"args":[{"$":"undefined"},{"$":"undefined"}],"result":{"$":"undefined"}},
+{"args":[["a","b"],["a","b","mcp__ot__quote"]],"result":{"added":["mcp__ot__quote"],"removed":[],"moved":false}},
+{"args":[["a","t007","t031"],["a","t031","t007"]],"result":{"added":[],"removed":[],"moved":true}}
+],
+"toolChangeText": [
+{"args":[{"added":["t1","t2","t3","t4"],"removed":[],"moved":true}],"result":"Request này đổi danh sách tool so với request trước (thêm t1, t2, t3 +1; đổi thứ tự tool): tool đứng đầu prompt nên provider ghi cache lại từ đầu."}
+]
+}

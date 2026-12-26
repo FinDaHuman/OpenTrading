@@ -1,0 +1,7 @@
+{
+"turnsOf": [
+{"args":[[{"role":"user","content":"câu 1"},{"role":"assistant","content":[{"type":"tool-call","toolCallId":"c1","toolName":"memory_read","input":{"lesson":7}}]},{"role":"tool","content":[{"type":"tool-result","toolCallId":"c1","toolName":"memory_read","output":{"type":"text","value":"[Memory · bài học #7 đã bị người dùng xoá]"}}]},{"role":"assistant","content":"đáp 1"}]],"result":[{"question":"câu 1","answer":"đáp 1"}]},
+{"args":[[{"role":"user","content":"câu 1"},{"role":"assistant","content":[{"type":"tool-call","toolCallId":"c1","toolName":"memory_read","input":{"lesson":7}}]},{"role":"tool","content":[{"type":"tool-result","toolCallId":"c1","toolName":"memory_read","output":{"type":"text","value":"[Memory · bài học #7 · bản 1 tạm che: chưa đối chiếu được với kho]"}}]},{"role":"assistant","content":"đáp 1"}]],"result":[{"question":"câu 1","answer":"đáp 1"}]},
+{"args":[[{"role":"user","content":"giá FPT hôm nay?"},{"role":"assistant","content":[{"type":"tool-call","toolCallId":"t1","toolName":"vn_quote_history","input":{}}]},{"role":"tool","content":[{"type":"tool-result","toolCallId":"t1","toolName":"vn_quote_history","output":{"type":"text","value":"…"}}]},{"role":"assistant","content":[{"type":"text","text":"FPT đóng cửa 118,0."}]},{"role":"user","content":"còn VCB?"},{"role":"assistant","content":"VCB 57,3."}]],"result":[{"question":"giá FPT hôm nay?","answer":"FPT đóng cửa 118,0."},{"question":"còn VCB?","answer":"VCB 57,3."}]}
+]
+}

@@ -1,0 +1,28 @@
+{
+"cleanRouting": [
+{"args":[null],"result":{}},
+{"args":[{"$":"undefined"}],"result":{}},
+{"args":[{"order":["deepseek"],"allow_fallbacks":false}],"result":{"order":["deepseek"],"allow_fallbacks":false}},
+{"args":[{"order":["deepseek"],"quantizations":{"$":"undefined"}}],"result":{"order":["deepseek"]}},
+{"args":[{"order":{"$":"undefined"},"quantizations":{"$":"undefined"}}],"result":{}},
+{"args":[{"quantizations":["fp8"],"allow_fallbacks":true,"sort":"price"}],"result":{"quantizations":["fp8"],"allow_fallbacks":true,"sort":"price"}},
+{"args":[{"max_price":{"prompt":1,"completion":"x","image":{"$":"number","v":"NaN"}}}],"result":{"max_price":{"prompt":1,"completion":"x"}}},
+{"args":[{"order":"deepseek","allow_fallbacks":"no","sort":"fast","only":[1," novita "]}],"result":{"only":["novita"]}},
+{"args":[{"order":["deepseek","deepinfra/fp8"],"quantizations":["fp8"],"allow_fallbacks":false}],"result":{"order":["deepseek","deepinfra/fp8"],"quantizations":["fp8"],"allow_fallbacks":false}}
+],
+"describeRouting": [
+{"args":[{"$":"undefined"}],"result":"không ghim"},
+{"args":[{"order":["deepseek"],"allow_fallbacks":false,"quantizations":["fp8"]}],"result":"order deepseek · không fallback · fp8"}
+],
+"routingFor": [
+{"args":[{},"deepseek/deepseek-v4.1-flash-1017"],"result":{"$":"undefined"}},
+{"args":[{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash"},"deepseek/deepseek-v4.1-flash"],"result":{"$":"undefined"}},
+{"args":[{"provider":"openrouter","model":"anthropic/claude-haiku-5.5","toolSearch":"on","openrouter":{"messagesApi":true}},"anthropic/claude-haiku-5.5"],"result":{"$":"undefined"}},
+{"args":[{"provider":"openrouter","model":"anthropic/claude-haiku-5.5","toolSearch":"on","openrouter":{"messagesApi":false}},"anthropic/claude-haiku-5.5"],"result":{"$":"undefined"}},
+{"args":[{"openrouter":{"routing":{"deepseek/deepseek-v4.1-flash-1017":{"order":"deepseek","allow_fallbacks":"no","sort":"fast","only":[1," novita "]}}}},"deepseek/deepseek-v4.1-flash-1017"],"result":{"only":["novita"]}},
+{"args":[{"openrouter":{"routing":{"*":{"quantizations":["fp8"],"allow_fallbacks":true,"sort":"price"},"deepseek/deepseek-v4.1-flash-1017":{"order":["deepseek"],"allow_fallbacks":false}}}},"other/model"],"result":{"quantizations":["fp8"],"allow_fallbacks":true,"sort":"price"}},
+{"args":[{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1017","openrouter":{"routing":{"deepseek/deepseek-v4.1-flash-1017":{"order":["deepseek"],"allow_fallbacks":false}}}},"google/gemini-x"],"result":{"$":"undefined"}},
+{"args":[{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1017","openrouter":{"routing":{"deepseek/deepseek-v4.1-flash-1017":{"order":["deepseek"],"allow_fallbacks":false}}}},"deepseek/deepseek-v4.1-flash-1017"],"result":{"order":["deepseek"],"allow_fallbacks":false}},
+{"args":[{"openrouter":{"routing":{"*":{"quantizations":["fp8"],"allow_fallbacks":true,"sort":"price"},"deepseek/deepseek-v4.1-flash-1017":{"order":["deepseek"],"allow_fallbacks":false}}}},"deepseek/deepseek-v4.1-flash-1017"],"result":{"quantizations":["fp8"],"allow_fallbacks":false,"sort":"price","order":["deepseek"]}}
+]
+}

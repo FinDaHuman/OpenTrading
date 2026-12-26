@@ -1,0 +1,20 @@
+{
+"extractAllFromRef": [
+{"args":["r1",{"field":{"$":"undefined"}}],"result":[{"ref":"r1","tool":"mcp__ot__fpt_history","path":"data.candles","symbol":"FPT","series":[100,110],"field":"close","times":["2026-09-01","2026-09-02"],"dirs":[true,true]}]},
+{"args":["r2",{"field":{"$":"undefined"}}],"result":[{"ref":"r2","tool":"mcp__ot__cmg_history","path":"data.candles","symbol":"CMG","series":[50,45,40],"field":"close","times":["2026-09-01","2026-09-02","2026-09-03"],"dirs":[true,false,false]}]}
+],
+"leadingTicker": [
+{"args":["ROE FPT"],"result":"ROE"},
+{"args":["SHB so với"],"result":"SHB"},
+{"args":["FPT — 90 ngày"],"result":"FPT"},
+{"args":["SHB — 90 ngày"],"result":"SHB"},
+{"args":[{"$":"undefined"}],"result":{"$":"undefined"}},
+{"args":["Giá đóng cửa 2026"],"result":{"$":"undefined"}},
+{"args":["KLGD FPT 20 phiên"],"result":"KLGD"},
+{"args":["LNST FPT theo quý"],"result":"LNST"}
+],
+"refSymbols": [
+{"args":["r1"],"result":["FPT"]},
+{"args":["r2"],"result":["CMG"]}
+]
+}

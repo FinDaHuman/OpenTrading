@@ -1,0 +1,331 @@
+{
+ "sessionId": "20261226-114027-1ro8",
+ "sessions": [
+  {
+   "id": "20261226-114027-1ro8",
+   "file": "2026/12/20261226-114027-1ro8.jsonl",
+   "title": "Giá FPT và MWG",
+   "createdAt": "2026-12-26T11:40:27.355Z",
+   "updatedAt": "2026-12-26T11:40:27.359Z",
+   "provider": "groq",
+   "model": "m1",
+   "cwd": "/w",
+   "turns": 3
+  }
+ ],
+ "loaded": {
+  "summary": {
+   "id": "20261226-114027-1ro8",
+   "file": "2026/12/20261226-114027-1ro8.jsonl",
+   "title": "Giá FPT và MWG",
+   "createdAt": "2026-12-26T11:40:27.355Z",
+   "updatedAt": "2026-12-26T11:40:27.359Z",
+   "provider": "groq",
+   "model": "m1",
+   "cwd": "/w",
+   "turns": 3
+  },
+  "meta": {
+   "type": "meta",
+   "format": 1,
+   "id": "20261226-114027-1ro8",
+   "createdAt": "2026-12-26T11:40:27.355Z",
+   "cwd": "/w",
+   "promptVersion": "abc",
+   "skills": [
+    {
+     "name": "thep-vn",
+     "version": "1"
+    }
+   ]
+  },
+  "messages": [
+   {
+    "role": "user",
+    "content": "Tóm tắt"
+   },
+   {
+    "role": "user",
+    "content": "Tiếp"
+   },
+   {
+    "role": "assistant",
+    "content": "Vâng."
+   }
+  ],
+  "display": [
+   {
+    "role": "user",
+    "content": [
+     {
+      "type": "text",
+      "text": "Giá FPT 📈?"
+     },
+     {
+      "type": "text",
+      "text": "[image image/png — this model cannot view images, or the image is no longer in the history]"
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": [
+     {
+      "type": "reasoning",
+      "text": "nghĩ",
+      "providerOptions": {
+       "anthropic": {
+        "signature": "sig"
+       }
+      }
+     },
+     {
+      "type": "tool-call",
+      "toolCallId": "c1",
+      "toolName": "get_price",
+      "input": {
+       "symbol": "FPT"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "content": [
+     {
+      "type": "tool-result",
+      "toolCallId": "c1",
+      "toolName": "get_price",
+      "output": {
+       "type": "text",
+       "value": "100.5"
+      }
+     }
+    ]
+   },
+   {
+    "role": "assistant",
+    "content": "**100,5**"
+   },
+   {
+    "role": "user",
+    "content": "So với MWG?"
+   },
+   {
+    "role": "assistant",
+    "content": "Thấp hơn."
+   },
+   {
+    "role": "user",
+    "content": "Tiếp"
+   },
+   {
+    "role": "assistant",
+    "content": "Vâng."
+   }
+  ],
+  "contextTokens": 321,
+  "patched": 0,
+  "charts": {},
+  "harness": [],
+  "lastTurn": 3,
+  "cards": [],
+  "gaps": [
+   {
+    "gaps": [
+     "x"
+    ],
+    "at": 6
+   }
+  ],
+  "redaction": {
+   "fromFile": 0,
+   "confirmed": []
+  }
+ },
+ "memory": {
+  "constraints": [
+   {
+    "id": 1,
+    "kind": "constraint",
+    "version": 2,
+    "text": "Không mua mã có nợ/vốn trên 1,5",
+    "scope": "all_accounts",
+    "source": "manual",
+    "createdAt": "2026-11-01T08:00:02.000Z"
+   }
+  ],
+  "styles": [
+   {
+    "id": 2,
+    "kind": "style",
+    "version": 1,
+    "text": "Trả lời ngắn",
+    "scope": "all_accounts",
+    "source": "manual",
+    "createdAt": "2026-11-01T08:00:03.000Z"
+   }
+  ],
+  "subjects": [
+   {
+    "id": 1,
+    "kind": "ticker",
+    "display": "FPT",
+    "aliases": [
+     {
+      "alias": "FPT",
+      "addedAt": "2026-11-01T08:00:06.000Z"
+     }
+    ],
+    "uppercaseOnly": false,
+    "lastVersion": 2,
+    "currentVersion": 2,
+    "thesisState": "watching",
+    "thesisStateAt": "2026-11-01T08:00:09.000Z"
+   },
+   {
+    "id": 2,
+    "kind": "sector",
+    "display": "Thép",
+    "aliases": [
+     {
+      "alias": "Thép",
+      "addedAt": "2026-11-01T08:00:07.000Z"
+     }
+    ],
+    "uppercaseOnly": false,
+    "lastVersion": 0,
+    "thesisState": "none"
+   },
+   {
+    "id": 3,
+    "kind": "ticker",
+    "display": "HPG",
+    "aliases": [
+     {
+      "alias": "HPG",
+      "addedAt": "2026-11-01T08:00:08.000Z"
+     }
+    ],
+    "sectorId": 2,
+    "uppercaseOnly": true,
+    "lastVersion": 0,
+    "thesisState": "none"
+   }
+  ],
+  "thesis": {
+   "subjectId": 1,
+   "version": 2,
+   "text": "Tăng trưởng nhờ AI",
+   "detail": "Chi tiết",
+   "conditions": [
+    "Biên gộp dưới 35%"
+   ],
+   "validFrom": "2026-11-01T08:00:10.000Z",
+   "source": "manual"
+  },
+  "thesisV1": {
+   "subjectId": 1,
+   "version": 1,
+   "text": "Tăng trưởng xuất khẩu phần mềm",
+   "conditions": [
+    "Doanh thu ký mới giảm hai quý"
+   ],
+   "reviewBy": "2027-01-15",
+   "validFrom": "2026-11-01T08:00:09.000Z",
+   "validTo": "2026-11-01T08:00:10.000Z",
+   "source": "manual"
+  },
+  "lessons": [
+   {
+    "id": 1,
+    "version": 1,
+    "title": "Đừng đuổi giá",
+    "summary": "Mua sau ba phiên tăng trần thường lỗ",
+    "appliesTo": [
+     3
+    ],
+    "tags": [
+     "tâm lý"
+    ],
+    "source": "manual",
+    "createdAt": "2026-11-01T08:00:11.000Z"
+   }
+  ],
+  "lesson": {
+   "id": 1,
+   "version": 1,
+   "title": "Đừng đuổi giá",
+   "summary": "Mua sau ba phiên tăng trần thường lỗ",
+   "appliesTo": [
+    3
+   ],
+   "tags": [
+    "tâm lý"
+   ],
+   "source": "manual",
+   "createdAt": "2026-11-01T08:00:11.000Z"
+  },
+  "decisions": [
+   {
+    "id": 1,
+    "subjectId": 1,
+    "basis": {
+     "version": 2
+    },
+    "constraintSet": 2,
+    "action": "Mua",
+    "reason": "Định giá hợp lý",
+    "confidence": "medium",
+    "source": "manual",
+    "createdAt": "2026-11-01T08:00:12.000Z"
+   }
+  ],
+  "deleted": {
+   "id": 3,
+   "deleted": true,
+   "deletedAt": "2026-11-01T08:00:05.000Z"
+  },
+  "set": 2
+ },
+ "fingerprints": {
+  "stdio": {
+   "config": {
+    "command": "npx",
+    "args": [
+     "-y",
+     "x"
+    ],
+    "env": {
+     "B": "2",
+     "A": "1"
+    }
+   },
+   "hash": "9157750d5d499983"
+  },
+  "http": {
+   "config": {
+    "type": "http",
+    "url": "https://x.example/mcp",
+    "headers": {
+     "b": "2",
+     "A": "${TOKEN}",
+     "ă": "3"
+    }
+   },
+   "hash": "c4bda19e6d6d9a04"
+  }
+ },
+ "callHash": {
+  "args": [
+   "1",
+   "Phân tích   \"FPT\"",
+   {
+    "type": "co-ban",
+    "n": 1.5,
+    "e": 1e+21
+   }
+  ],
+  "hash": "098efede71d151c7"
+ }
+}

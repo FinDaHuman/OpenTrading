@@ -1,0 +1,480 @@
+{
+ "npm": "@ai-sdk/perplexity",
+ "model": "sonar",
+ "wire": "perplexity",
+ "requests": {
+  "plain": {
+   "url": "https://api.perplexity.ai/v1/agent",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json",
+    "x-pplx-integration": "vercel-ai-sdk"
+   },
+   "body": {
+    "model": "sonar",
+    "input": [
+     {
+      "type": "message",
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "type": "message",
+      "role": "user",
+      "content": "Xin chào"
+     }
+    ],
+    "stream": true
+   }
+  },
+  "image": {
+   "url": "https://api.perplexity.ai/v1/agent",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json",
+    "x-pplx-integration": "vercel-ai-sdk"
+   },
+   "body": {
+    "model": "sonar",
+    "input": [
+     {
+      "type": "message",
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "type": "message",
+      "role": "user",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "Ảnh gì?"
+       },
+       {
+        "type": "input_image",
+        "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+       }
+      ]
+     }
+    ],
+    "stream": true
+   }
+  },
+  "tools": {
+   "url": "https://api.perplexity.ai/v1/agent",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json",
+    "x-pplx-integration": "vercel-ai-sdk"
+   },
+   "body": {
+    "model": "sonar",
+    "input": [
+     {
+      "type": "message",
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "type": "message",
+      "role": "user",
+      "content": "Giá FPT?"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "name": "get_price",
+      "description": "Giá",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      }
+     }
+    ],
+    "stream": true
+   }
+  },
+  "tool-choice-none": {
+   "url": "https://api.perplexity.ai/v1/agent",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json",
+    "x-pplx-integration": "vercel-ai-sdk"
+   },
+   "body": {
+    "model": "sonar",
+    "max_tool_calls": 0,
+    "input": [
+     {
+      "type": "message",
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "type": "message",
+      "role": "user",
+      "content": "Giá FPT?"
+     }
+    ],
+    "stream": true
+   }
+  },
+  "tool-result": {
+   "url": "https://api.perplexity.ai/v1/agent",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json",
+    "x-pplx-integration": "vercel-ai-sdk"
+   },
+   "body": {
+    "model": "sonar",
+    "input": [
+     {
+      "type": "message",
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "type": "message",
+      "role": "user",
+      "content": "Giá FPT?"
+     },
+     {
+      "type": "message",
+      "role": "assistant",
+      "content": "Để tôi xem."
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "get_price",
+      "arguments": "{\"symbol\":\"FPT\"}"
+     },
+     {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "name": "get_price",
+      "output": "100.5"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "name": "get_price",
+      "description": "Giá",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      }
+     }
+    ],
+    "stream": true
+   }
+  },
+  "tool-error-then-user": {
+   "url": "https://api.perplexity.ai/v1/agent",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json",
+    "x-pplx-integration": "vercel-ai-sdk"
+   },
+   "body": {
+    "model": "sonar",
+    "input": [
+     {
+      "type": "message",
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "type": "message",
+      "role": "user",
+      "content": "Giá FPT?"
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "get_price",
+      "arguments": "{\"symbol\":\"FPT\"}"
+     },
+     {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "name": "get_price",
+      "output": "lỗi"
+     },
+     {
+      "type": "message",
+      "role": "user",
+      "content": "Thử lại"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "name": "get_price",
+      "description": "Giá",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      }
+     }
+    ],
+    "stream": true
+   }
+  },
+  "max-output": {
+   "url": "https://api.perplexity.ai/v1/agent",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json",
+    "x-pplx-integration": "vercel-ai-sdk"
+   },
+   "body": {
+    "model": "sonar",
+    "input": [
+     {
+      "type": "message",
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "type": "message",
+      "role": "user",
+      "content": "Ngắn thôi"
+     }
+    ],
+    "max_output_tokens": 500,
+    "temperature": 0,
+    "stream": true
+   }
+  }
+ },
+ "streams": {
+  "text": {
+   "sse": "event: response.created\ndata: {\"sequence_number\":0,\"type\":\"response.created\",\"response\":{\"id\":\"r\",\"object\":\"response\",\"created_at\":1,\"model\":\"m\",\"status\":\"in_progress\",\"output\":[]}}\n\nevent: response.output_item.added\ndata: {\"sequence_number\":1,\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"i\",\"role\":\"assistant\",\"content\":[],\"status\":\"completed\"}}\n\nevent: response.output_text.delta\ndata: {\"sequence_number\":2,\"type\":\"response.output_text.delta\",\"item_id\":\"i\",\"output_index\":0,\"content_index\":0,\"delta\":\"Xin chào\"}\n\nevent: response.output_item.done\ndata: {\"sequence_number\":3,\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"i\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Xin chào\",\"annotations\":[]}],\"status\":\"completed\"}}\n\nevent: response.completed\ndata: {\"sequence_number\":4,\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"object\":\"response\",\"created_at\":1,\"model\":\"m\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":10,\"output_tokens\":5,\"total_tokens\":15,\"input_tokens_details\":{\"cached_tokens\":4},\"output_tokens_details\":{\"reasoning_tokens\":2}}}}\n\n",
+   "parts": [
+    {
+     "type": "text-start",
+     "id": "i"
+    },
+    {
+     "type": "text-delta",
+     "id": "i",
+     "text": "Xin chào"
+    },
+    {
+     "type": "text-end",
+     "id": "i"
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "stop",
+     "rawFinishReason": "completed",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 3,
+       "reasoningTokens": 2
+      },
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 10,
+       "output_tokens": 5,
+       "total_tokens": 15,
+       "input_tokens_details": {
+        "cached_tokens": 4
+       },
+       "output_tokens_details": {
+        "reasoning_tokens": 2
+       }
+      }
+     },
+     "providerMetadata": {
+      "perplexity": {
+       "usage": {
+        "citationTokens": null,
+        "numSearchQueries": null
+       },
+       "images": null,
+       "searchQueries": null,
+       "cost": null,
+       "toolCalls": null
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "stop",
+     "rawFinishReason": "completed",
+     "stoppedBy": "model",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 3,
+       "reasoningTokens": 2
+      },
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 10,
+       "output_tokens": 5,
+       "total_tokens": 15,
+       "input_tokens_details": {
+        "cached_tokens": 4
+       },
+       "output_tokens_details": {
+        "reasoning_tokens": 2
+       }
+      }
+     }
+    }
+   ]
+  },
+  "tool": {
+   "sse": "event: response.created\ndata: {\"sequence_number\":0,\"type\":\"response.created\",\"response\":{\"id\":\"r\",\"object\":\"response\",\"created_at\":1,\"model\":\"m\",\"status\":\"in_progress\",\"output\":[]}}\n\nevent: response.output_item.added\ndata: {\"sequence_number\":1,\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"i\",\"call_id\":\"call_9\",\"name\":\"get_price\",\"arguments\":\"\",\"status\":\"in_progress\"}}\n\nevent: response.function_call_arguments.delta\ndata: {\"sequence_number\":2,\"type\":\"response.function_call_arguments.delta\",\"item_id\":\"i\",\"output_index\":0,\"delta\":\"{\\\"symbol\\\":\\\"FPT\\\"}\"}\n\nevent: response.function_call_arguments.done\ndata: {\"sequence_number\":3,\"type\":\"response.function_call_arguments.done\",\"item_id\":\"i\",\"output_index\":0,\"arguments\":\"{\\\"symbol\\\":\\\"FPT\\\"}\"}\n\nevent: response.output_item.done\ndata: {\"sequence_number\":4,\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"i\",\"call_id\":\"call_9\",\"name\":\"get_price\",\"arguments\":\"{\\\"symbol\\\":\\\"FPT\\\"}\",\"status\":\"completed\"}}\n\nevent: response.completed\ndata: {\"sequence_number\":5,\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"object\":\"response\",\"created_at\":1,\"model\":\"m\",\"status\":\"completed\",\"output\":[],\"usage\":{\"input_tokens\":10,\"output_tokens\":5,\"total_tokens\":15}}}\n\n",
+   "parts": [
+    {
+     "type": "tool-input-start",
+     "id": "call_9",
+     "toolName": "get_price",
+     "dynamic": false
+    },
+    {
+     "type": "tool-input-delta",
+     "id": "call_9",
+     "delta": "{\"symbol\":\"FPT\"}"
+    },
+    {
+     "type": "tool-input-end",
+     "id": "call_9"
+    },
+    {
+     "type": "tool-call",
+     "toolCallId": "call_9",
+     "toolName": "get_price",
+     "input": {
+      "symbol": "FPT"
+     },
+     "providerMetadata": {
+      "perplexity": {
+       "itemId": "i"
+      }
+     }
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "completed",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10,
+       "cacheReadTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 10,
+       "output_tokens": 5,
+       "total_tokens": 15
+      }
+     },
+     "providerMetadata": {
+      "perplexity": {
+       "usage": {
+        "citationTokens": null,
+        "numSearchQueries": null
+       },
+       "images": null,
+       "searchQueries": null,
+       "cost": null,
+       "toolCalls": null
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "completed",
+     "stoppedBy": "tool-without-execute",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10,
+       "cacheReadTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 10,
+       "output_tokens": 5,
+       "total_tokens": 15
+      }
+     }
+    }
+   ]
+  }
+ }
+}

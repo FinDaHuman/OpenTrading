@@ -1,0 +1,12 @@
+{
+"fence": [
+{"args":["a"],"result":"```\na\n```"},
+{"args":["{}","json"],"result":"```json\n{}\n```"},
+{"args":["MCP hết hạn"],"result":"```\nMCP hết hạn\n```"},
+{"args":["x ```` y","json"],"result":"`````json\nx ```` y\n`````"},
+{"args":["VCB 80→87,5 (+9,4% cả kỳ)"],"result":"```\nVCB 80→87,5 (+9,4% cả kỳ)\n```"},
+{"args":["VCB 87.500 đ\n```bẫy fence```"],"result":"````\nVCB 87.500 đ\n```bẫy fence```\n````"},
+{"args":["{\n  \"symbol\": \"VCB\"\n}","json"],"result":"```json\n{\n  \"symbol\": \"VCB\"\n}\n```"},
+{"args":["{\n  \"from_call\": \"c1\"\n}","json"],"result":"```json\n{\n  \"from_call\": \"c1\"\n}\n```"}
+]
+}

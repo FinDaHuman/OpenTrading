@@ -1,0 +1,8 @@
+{
+"renderPie": [
+{"args":[{"kind":"pie","series":[5]}],"throws":"pie needs a series of at least 2 slices, got 1."},
+{"args":[{"kind":"pie","series":[0,-1]}],"throws":"pie needs at least one slice > 0; all values are ≤ 0."},
+{"args":[{"kind":"pie","series":[10,0,5],"labels":["A","B","C"]}],"result":{"subtitle":"pie (2 slices, 1 slices ≤0 dropped, total 100%)","body":"A            ████████████████ 66.7%\nC            ████████ 33.3%"}},
+{"args":[{"kind":"pie","series":[25,18,15],"labels":["Ngân hàng","Vật liệu","BĐS"]}],"result":{"subtitle":"pie (3 slices, total 100%)","body":"Ngân hàng    ██████████ 43.1%\nVật liệu     ███████ 31.0%\nBĐS          ██████ 25.9%"}}
+]
+}

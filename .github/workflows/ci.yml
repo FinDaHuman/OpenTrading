@@ -3,130 +3,54 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    # The second branch is the Rust rewrite (docs/decisions/0007-rust.md); drop it once merged.
+    branches: [main, claude/eloquent-mayer-vll8mq]
 
 permissions:
   contents: read
 
 concurrency:
   # A newer push to a pull request cancels its older run. On main every merge keeps its own run,
-  # so each merged commit has a result (opencode does the same for its default branch).
+  # so each merged commit has a result.
   group: ci-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  quality:
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          # The version in package.json "packageManager", the same on CI and every machine.
-          bun-version-file: package.json
-      # Bun's download cache, keyed on the lockfile; bun install then only links.
-      - uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-      - run: bun install --frozen-lockfile
-      # #352: the shell sandbox's real tests (test/shell-sandbox.test.ts) need a working bwrap; on
-      # Linux CI they fail instead of skipping when it is missing. Ubuntu 24.04 restricts unprivileged
-      # user namespaces through AppArmor, which bwrap needs: lifted only when the trial run fails.
-      - name: Install bubblewrap (shell sandbox)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap
-          probe() { bwrap --ro-bind / / --dev /dev --proc /proc --unshare-net --unshare-pid --unshare-ipc --die-with-parent -- /bin/sh -c true; }
-          if ! probe; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-            probe
-          fi
-          bwrap --version
-      # Types do not depend on the OS: checked once.
-      - if: runner.os == 'Linux'
-        run: bun run typecheck
-      # Files run in parallel worker processes, each file in a fresh global (implies --isolate),
-      # so one file's leftover state cannot reach the next. With every CPU busy, a test that
-      # spawns processes passed the default 5 s on the Windows runner: 20 s each here; a real
-      # hang still ends at the job's timeout.
-      - run: bun test --parallel --timeout=20000
-
-  shell-platforms:
-    # #330: the shell's arithmetic and listing behaviour on the awks and shells users have, which
-    # the quality matrix does not cover: BSD awk (macOS), mawk with a comma-decimal locale
-    # (Debian/Ubuntu default awk on minimal images). PowerShell 7 is covered already: the Windows runner
-    # has pwsh and detectShell prefers it, so quality (windows-latest) runs it.
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: macos-bsd-awk
-            os: macos-latest
-            # #352: sandbox-exec's real tests (Linux bwrap runs in the quality job).
-            extra: test/shell-sandbox.test.ts
-          - name: ubuntu-mawk-de-locale
-            os: ubuntu-latest
-            mawk: true
-    name: shell (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
-      - uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-      - run: bun install --frozen-lockfile
-      - name: Make mawk the awk, with a comma-decimal locale available
-        if: matrix.mawk
-        run: |
-          sudo apt-get update -q && sudo apt-get install -y -q mawk locales
-          sudo update-alternatives --set awk /usr/bin/mawk
-          sudo locale-gen de_DE.UTF-8
-          awk -W version 2>&1 | head -1
-      - name: Which awk / shell
-        shell: bash
-        run: |
-          command -v awk && (awk --version 2>/dev/null || awk -W version 2>/dev/null || true) | head -1
-          command -v pwsh && pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' || true
-      - name: Shell tests
-        shell: bash
-        env:
-          # mawk/gawk print 1,5 under a comma-decimal LC_NUMERIC unless the harness pins LC_ALL=C.
-          LC_ALL: ${{ matrix.mawk && 'de_DE.UTF-8' || '' }}
-        run: bun test --timeout=20000 test/shell-math.test.ts test/shell.test.ts test/shell-listing.test.ts test/operand-note.test.ts ${{ matrix.extra }}
-
-  build:
-    # The standalone binary (scripts/build.ts) on Linux for every pull request; the script itself
-    # runs --version and --self-check (bundled skills/agents/prompts, OpenTUI native, tree-sitter).
-    # The other platforms, the installers and the npm packages are in package.yml, which runs
-    # when a pull request touches them and on every push to main.
+  lint:
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          # The version in package.json "packageManager", the same on CI and every machine.
-          bun-version-file: package.json
-      # Bun's download cache, keyed on the lockfile; bun install then only links.
       - uses: actions/cache@v6
         with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-      - run: bun install --frozen-lockfile
-      - run: bun run build --single
+          path: |
+            ~/.cargo/registry
+            target
+          key: lint-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: lint-
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: test-${{ runner.os }}-
+      - run: cargo test --workspace --locked
 
   secrets:
     # Scan every commit, not just the checked-out tree: a key removed later is still public

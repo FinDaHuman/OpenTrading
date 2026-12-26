@@ -1,0 +1,45 @@
+{
+"constraintToDraft": [
+{"args":[{"id":1,"kind":"constraint","version":2,"text":"A","scope":"","source":"manual","createdAt":""}],"result":{"id":1,"version":2,"kind":"constraint","text":"A"}},
+{"args":[{"id":1,"kind":"constraint","version":3,"text":"Không margin bao giờ","scope":"all_accounts","source":"manual","createdAt":"2026-10-20T03:00:00.000Z"}],"result":{"id":1,"version":3,"kind":"constraint","text":"Không margin bao giờ"}},
+{"args":[{"id":1,"kind":"constraint","version":2,"text":"Không dùng margin, kể cả T+0","scope":"all_accounts","source":"manual","createdAt":"2026-10-20T03:00:00.000Z"}],"result":{"id":1,"version":2,"kind":"constraint","text":"Không dùng margin, kể cả T+0"}}
+],
+"fromStoreDay": [
+{"args":["2026-12-31"],"result":"31/12/2026"},
+{"args":[{"$":"undefined"}],"result":{"$":"undefined"}}
+],
+"guessKind": [
+{"args":["ab"],"result":"sector"},
+{"args":["Ép"],"result":"sector"},
+{"args":["FPT"],"result":"ticker"},
+{"args":["fpt"],"result":"ticker"},
+{"args":["hpg"],"result":"ticker"},
+{"args":["Thép"],"result":"sector"},
+{"args":["VN30"],"result":"ticker"},
+{"args":["vn30"],"result":"sector"},
+{"args":["FUEVF"],"result":"ticker"},
+{"args":["abcde"],"result":"sector"},
+{"args":["FUEVFVND"],"result":"sector"},
+{"args":["Ngân hàng"],"result":"sector"},
+{"args":["Bất động sản"],"result":"sector"}
+],
+"refName": [
+{"args":[{"id":5,"display":"Ngân hàng"},0,[{"id":5,"display":"Ngân hàng"}]],"result":"Ngân hàng"},
+{"args":[{"id":5,"display":"Ngân hàng"},0,[{"id":5,"display":"Ngân hàng"},{"newName":"Chứng khoán","kind":"sector"}]],"result":"Ngân hàng"},
+{"args":[{"newName":"Chứng khoán","kind":"sector"},1,[{"id":5,"display":"Ngân hàng"},{"newName":"Chứng khoán","kind":"sector"}]],"result":"Chứng khoán"}
+],
+"thesisToDraft": [
+{"args":[{"subjectId":3,"version":3,"text":"T","conditions":["c1"],"reviewBy":"2026-12-31","validFrom":"","source":"manual"}],"result":{"version":3,"text":"T","detail":{"$":"undefined"},"conditions":["c1"],"reviewBy":"31/12/2026"}},
+{"args":[{"subjectId":2,"version":4,"text":"Hưởng lợi từ đầu tư công và giá thép phục hồi","conditions":[],"validFrom":"2026-10-20T03:00:00.000Z","source":"manual"}],"result":{"version":4,"text":"Hưởng lợi từ đầu tư công và giá thép phục hồi","detail":{"$":"undefined"},"conditions":[],"reviewBy":{"$":"undefined"}}},
+{"args":[{"subjectId":2,"version":3,"text":"Hưởng lợi từ đầu tư công","detail":"Đầu tư công giải ngân mạnh năm 2026","conditions":["Sai nếu biên gộp dưới 10% hai quý liền","Sai nếu tồn kho tăng quá 30%"],"reviewBy":"2026-12-31","validFrom":"2026-10-20T03:00:00.000Z","source":"manual"}],"result":{"version":3,"text":"Hưởng lợi từ đầu tư công","detail":"Đầu tư công giải ngân mạnh năm 2026","conditions":["Sai nếu biên gộp dưới 10% hai quý liền","Sai nếu tồn kho tăng quá 30%"],"reviewBy":"31/12/2026"}}
+],
+"toStoreDay": [
+{"args":[""],"result":{"$":"undefined"}},
+{"args":["cuối năm"],"result":"invalid"},
+{"args":[" 1/2/2027 "],"result":"2027-02-01"},
+{"args":["2026-12-31"],"result":"2026-12-31"},
+{"args":["31/02/2026"],"result":"invalid"},
+{"args":["31/12/2026"],"result":"2026-12-31"},
+{"args":[{"$":"undefined"}],"result":{"$":"undefined"}}
+]
+}

@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Recorded outputs of the old test suite: every key in them is a made-up one from those tests"
+paths = ['''^tests/golden/''']

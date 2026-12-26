@@ -1,0 +1,14 @@
+{
+"quantile": [
+{"args":[[19.8,20.1,20.4,20.8,21.2],0.5],"result":20.4},
+{"args":[[56.8,57.2,57.4,58.1,58.9],0.5],"result":57.4},
+{"args":[[19.8,20.1,20.4,20.8,21.2],0.25],"result":20.1},
+{"args":[[19.8,20.1,20.4,20.8,21.2],0.75],"result":20.8},
+{"args":[[56.8,57.2,57.4,58.1,58.9],0.25],"result":57.2},
+{"args":[[56.8,57.2,57.4,58.1,58.9],0.75],"result":58.1}
+],
+"renderBoxplot": [
+{"args":[{"kind":"boxplot","matrix":[[1,2,3]]}],"throws":"boxplot needs at least 4 points per group; group #1 has 3."},
+{"args":[{"kind":"boxplot","matrix":[[56.8,57.2,57.4,58.1,58.9],[19.8,20.1,20.4,20.8,21.2]],"labels":["VCB","HPG"]}],"result":{"subtitle":"boxplot min ─ Q1 ─ median ─ Q3 ─ max (2 groups)","body":"VCB  [                        ◆─] 56.8 ─ 57.2 ─ 57.4 ─ 58.1 ─ 58.9\nHPG  [◆█                        ] 19.8 ─ 20.1 ─ 20.4 ─ 20.8 ─ 21.2"}}
+]
+}

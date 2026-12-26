@@ -1,0 +1,17 @@
+{
+"onPath": [
+{"args":["C:\\Users\\An\\.local\\bin","C:\\Windows","win32"],"result":false},
+{"args":["/home/an/.local/bin","/usr/bin:/home/AN/.local/bin","linux"],"result":false},
+{"args":["/home/an/.local/bin","/usr/bin:/home/an/.local/bin/","linux"],"result":true},
+{"args":["C:\\Users\\An\\.local\\bin","C:\\Windows;c:\\users\\an\\.local\\bin\\","win32"],"result":true}
+],
+"pathHint": [
+{"args":["C:\\Users\\An\\.local\\bin","win32"],"result":"C:\\Users\\An\\.local\\bin chưa có trong PATH. Chạy trong PowerShell rồi mở terminal mới:\n  [Environment]::SetEnvironmentVariable(\"Path\", [Environment]::GetEnvironmentVariable(\"Path\", \"User\") + \";C:\\Users\\An\\.local\\bin\", \"User\")"},
+{"args":["/home/an/.local/bin","linux","/bin/bash"],"result":"/home/an/.local/bin chưa có trong PATH. Chạy rồi mở terminal mới:\n  echo 'export PATH=\"/home/an/.local/bin:$PATH\"' >> ~/.bashrc"},
+{"args":["/home/an/.local/bin","linux","/usr/bin/zsh"],"result":"/home/an/.local/bin chưa có trong PATH. Chạy rồi mở terminal mới:\n  echo 'export PATH=\"/home/an/.local/bin:$PATH\"' >> ~/.zshrc"},
+{"args":["/home/an/.local/bin","darwin","/opt/homebrew/bin/fish"],"result":"/home/an/.local/bin chưa có trong PATH. Chạy: fish_add_path '/home/an/.local/bin'"}
+],
+"shimFiles": [
+{"args":[{"root":"D:\\Code\\OpenTrading","dir":"C:\\bin","bun":"C:\\npm\\node_modules\\bun\\bin\\bun.exe","platform":"win32"}],"result":[{"file":"C:\\bin/opentrading.cmd","content":"@echo off\r\nrem opentrading-shim: written by \"bun run install:global\" in D:\\Code\\OpenTrading; run it again to update.\r\nsetlocal\r\nset \"OT_BUN=C:\\npm\\node_modules\\bun\\bin\\bun.exe\"\r\nif not exist \"%OT_BUN%\" set \"OT_BUN=bun\"\r\nset \"OT_ENTRY=D:\\Code\\OpenTrading\\src\\cli\\dev-launch.ts\"\r\nif not exist \"%OT_ENTRY%\" set \"OT_ENTRY=D:\\Code\\OpenTrading\\src\\index.tsx\"\r\n\"%OT_BUN%\" --config=\"D:\\Code\\OpenTrading\\src\\cli\\launcher.bunfig.toml\" --no-env-file --no-install \"%OT_ENTRY%\" %*\r\n"},{"file":"C:\\bin/opentrading","content":"#!/bin/sh\n# opentrading-shim: written by \"bun run install:global\" in D:/Code/OpenTrading; run it again to update.\nb='C:/npm/node_modules/bun/bin/bun.exe'; [ -x \"$b\" ] || b=bun\ne='D:/Code/OpenTrading/src/cli/dev-launch.ts'; [ -f \"$e\" ] || e='D:/Code/OpenTrading/src/index.tsx'\nexec \"$b\" --config='D:/Code/OpenTrading/src/cli/launcher.bunfig.toml' --no-env-file --no-install \"$e\" \"$@\"\n"},{"file":"C:\\bin/ot.cmd","content":"@echo off\r\nrem opentrading-shim: written by \"bun run install:global\" in D:\\Code\\OpenTrading; run it again to update.\r\nsetlocal\r\nset \"OT_BUN=C:\\npm\\node_modules\\bun\\bin\\bun.exe\"\r\nif not exist \"%OT_BUN%\" set \"OT_BUN=bun\"\r\nset \"OT_ENTRY=D:\\Code\\OpenTrading\\src\\cli\\dev-launch.ts\"\r\nif not exist \"%OT_ENTRY%\" set \"OT_ENTRY=D:\\Code\\OpenTrading\\src\\index.tsx\"\r\n\"%OT_BUN%\" --config=\"D:\\Code\\OpenTrading\\src\\cli\\launcher.bunfig.toml\" --no-env-file --no-install \"%OT_ENTRY%\" %*\r\n"},{"file":"C:\\bin/ot","content":"#!/bin/sh\n# opentrading-shim: written by \"bun run install:global\" in D:/Code/OpenTrading; run it again to update.\nb='C:/npm/node_modules/bun/bin/bun.exe'; [ -x \"$b\" ] || b=bun\ne='D:/Code/OpenTrading/src/cli/dev-launch.ts'; [ -f \"$e\" ] || e='D:/Code/OpenTrading/src/index.tsx'\nexec \"$b\" --config='D:/Code/OpenTrading/src/cli/launcher.bunfig.toml' --no-env-file --no-install \"$e\" \"$@\"\n"}]}
+]
+}

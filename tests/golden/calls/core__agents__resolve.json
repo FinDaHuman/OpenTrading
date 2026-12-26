@@ -1,0 +1,7 @@
+{
+"toolSummary": [
+{"args":[{}],"result":"tất cả"},
+{"args":[{"tools":["@chi-doc"]}],"result":"chỉ đọc"},
+{"args":[{"tools":["*news*","@chi-doc"],"disallowedTools":["x"]}],"result":"*news* (chỉ đọc), trừ x"}
+]
+}

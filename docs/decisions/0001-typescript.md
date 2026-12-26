@@ -1,6 +1,6 @@
 # 0001 · TypeScript là ngôn ngữ chính
 
-- Trạng thái: chấp nhận, 27/09/2026
+- Trạng thái: đã bị thay thế bởi [0007](0007-rust.md); chấp nhận ngày 27/09/2026
 - Ghi đè: khuyến nghị ở `HarnessPlan.html` §12.2 (lõi Rust + ratatui + Tauri)
 
 ## Bối cảnh

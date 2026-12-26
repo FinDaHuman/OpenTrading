@@ -1,0 +1,34 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.8.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/FinDaHuman/OpenTrading"
+publish = false
+
+[workspace.dependencies]
+ot-base = { path = "crates/ot-base" }
+ot-golden = { path = "crates/ot-golden" }
+libc = "0.2"
+rand = "0.9"
+ryu-js = "1"
+# preserve_order: files the user edits keep their key order; float_roundtrip: figures survive a rewrite.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tempfile = "3.27"
+thiserror = "2"
+uuid = { version = "1.30", features = ["v4"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,29 @@
+{
+"configFromArgs": [
+{"args":[{"positional":["add","bad","npx"],"rest":[],"flags":{"$":"map","v":[]}}],"throws":"\"npx\" không phải URL. Server chạy bằng lệnh thì đặt sau dấu --, ví dụ: opentrading mcp add tên -- npx"},
+{"args":[{"positional":["add","gh","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[]}}],"result":{"type":"http","url":"https://x.test/mcp"}},
+{"args":[{"positional":["add","n"],"rest":["uvx","pkg"],"flags":{"$":"map","v":[["env",["K=V"]]]}}],"result":{"command":"uvx","args":["pkg"],"env":{"K":"V"}}},
+{"args":[{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["no-oauth",["true"]]]}}],"result":{"type":"http","url":"https://x.test/mcp","oauth":false}},
+{"args":[{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["header",["Authorization:"]]]}}],"throws":"Header \"Authorization:\" không có giá trị — có thể shell đã thay ${BIẾN} bằng chuỗi rỗng. Dùng nháy đơn: -H 'Authorization: Bearer ${TÊN_BIẾN}'"},
+{"args":[{"positional":["add","api","http://127.0.0.1:36309/mcp"],"rest":[],"flags":{"$":"map","v":[["scope",["project"]]]}}],"result":{"type":"http","url":"http://127.0.0.1:36309/mcp"}},
+{"args":[{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["header",["Authorization: Bearer "]]]}}],"throws":"Header \"Authorization: Bearer \" không có giá trị — có thể shell đã thay ${BIẾN} bằng chuỗi rỗng. Dùng nháy đơn: -H 'Authorization: Bearer ${TÊN_BIẾN}'"},
+{"args":[{"positional":["add","fs"],"rest":["npx","-y","@modelcontextprotocol/server-filesystem","D:/data"],"flags":{"$":"map","v":[["no-connect",["true"]]]}}],"result":{"command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","D:/data"]}},
+{"args":[{"positional":["add","gh","https://api.githubcopilot.com/mcp/"],"rest":[],"flags":{"$":"map","v":[["header",["Authorization: Bearer ${GITHUB_PAT}"]]]}}],"result":{"type":"http","url":"https://api.githubcopilot.com/mcp/","headers":{"Authorization":"Bearer ${GITHUB_PAT}"}}},
+{"args":[{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["transport",["sse"]],["client-id",["abc"]],["oauth-scope",["read write"]]]}}],"result":{"type":"sse","url":"https://x.test/mcp","oauth":{"clientId":"abc","scope":"read write"}}}
+],
+"parseArgs": [
+{"args":[["remove","fs"]],"result":{"positional":["remove","fs"],"rest":[],"flags":{"$":"map","v":[]}}},
+{"args":[["debug","evil"]],"result":{"positional":["debug","evil"],"rest":[],"flags":{"$":"map","v":[]}}},
+{"args":[["add","bad","npx"]],"result":{"positional":["add","bad","npx"],"rest":[],"flags":{"$":"map","v":[]}}},
+{"args":[["add","gh","https://x.test/mcp"]],"result":{"positional":["add","gh","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[]}}},
+{"args":[["add","n","-e","K=V","--","uvx","pkg"]],"result":{"positional":["add","n"],"rest":["uvx","pkg"],"flags":{"$":"map","v":[["env",["K=V"]]]}}},
+{"args":[["add","n","https://x.test/mcp","--no-oauth"]],"result":{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["no-oauth",["true"]]]}}},
+{"args":[["secret","set","GITHUB_PAT","ghp_1234567890abcdef"]],"result":{"positional":["secret","set","GITHUB_PAT","ghp_1234567890abcdef"],"rest":[],"flags":{"$":"map","v":[]}}},
+{"args":[["add","n","https://x.test/mcp","-H","Authorization:"]],"result":{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["header",["Authorization:"]]]}}},
+{"args":[["add","api","http://127.0.0.1:36309/mcp","-s","project"]],"result":{"positional":["add","api","http://127.0.0.1:36309/mcp"],"rest":[],"flags":{"$":"map","v":[["scope",["project"]]]}}},
+{"args":[["add","n","https://x.test/mcp","-H","Authorization: Bearer "]],"result":{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["header",["Authorization: Bearer "]]]}}},
+{"args":[["add","gh","https://api.githubcopilot.com/mcp/","-H","Authorization: Bearer ${GITHUB_PAT}"]],"result":{"positional":["add","gh","https://api.githubcopilot.com/mcp/"],"rest":[],"flags":{"$":"map","v":[["header",["Authorization: Bearer ${GITHUB_PAT}"]]]}}},
+{"args":[["add","n","https://x.test/mcp","-t","sse","--client-id","abc","--oauth-scope=read write"]],"result":{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["transport",["sse"]],["client-id",["abc"]],["oauth-scope",["read write"]]]}}},
+{"args":[["add","fs","--no-connect","--","npx","-y","@modelcontextprotocol/server-filesystem","D:/data"]],"result":{"positional":["add","fs"],"rest":["npx","-y","@modelcontextprotocol/server-filesystem","D:/data"],"flags":{"$":"map","v":[["no-connect",["true"]]]}}}
+]
+}

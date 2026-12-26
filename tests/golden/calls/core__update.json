@@ -1,0 +1,30 @@
+{
+"archiveFor": [
+{"args":["linux-x64"],"result":"opentrading-linux-x64.tar.gz"},
+{"args":["linux-arm64"],"result":"opentrading-linux-arm64.tar.gz"},
+{"args":["darwin-arm64"],"result":"opentrading-darwin-arm64.zip"},
+{"args":["windows-x64-baseline"],"result":"opentrading-windows-x64-baseline.zip"}
+],
+"compareVersions": [
+{"args":["1.2","1.2.1"],"result":-1},
+{"args":["0.3.0","0.2.0"],"result":1},
+{"args":["0.3.0","0.3.0"],"result":0},
+{"args":["0.4.0","0.2.0"],"result":1},
+{"args":["0.10.0","0.9.9"],"result":1},
+{"args":["v1.2.3","1.2.3"],"result":0},
+{"args":["1.2.3-rc.1","1.2.3"],"result":0}
+],
+"detectInstall": [
+{"args":["/x/opentrading",{"$":"undefined"}],"result":{"kind":"source"}},
+{"args":["/home/a/.opentrading/bin/opentrading",{"version":"0.2.0","commit":"abc","target":"linux-x64"}],"result":{"kind":"binary","dir":"/home/a/.opentrading/bin","target":"linux-x64"}},
+{"args":["/usr/lib/node_modules/opentrading/bin/opentrading",{"version":"0.2.0","commit":"abc","target":"linux-x64"}],"result":{"kind":"npm","dir":"/usr/lib/node_modules/opentrading/bin"}},
+{"args":["C:\\Users\\a\\AppData\\Roaming\\npm\\node_modules\\opentrading\\bin\\opentrading.exe",{"version":"0.2.0","commit":"abc","target":"linux-x64"}],"result":{"kind":"npm","dir":"."}}
+],
+"releaseBase": [
+{"args":["0.3.0"],"result":"https://github.com/FinDaHuman/OpenTrading/releases/download/v0.3.0"}
+],
+"updateCheckEnabled": [
+{"args":[{}],"result":true},
+{"args":[{"update":{"check":false}}],"result":false}
+]
+}

@@ -1,0 +1,55 @@
+{
+"dismiss": [
+{"args":["x"],"result":{"$":"undefined"}},
+{"args":["low"],"result":{"$":"undefined"}},
+{"args":["med"],"result":{"$":"undefined"}},
+{"args":["now"],"result":{"$":"undefined"}},
+{"args":["done"],"result":{"$":"undefined"}},
+{"args":["flash"],"result":{"$":"undefined"}},
+{"args":["high1"],"result":{"$":"undefined"}},
+{"args":["high2"],"result":{"$":"undefined"}}
+],
+"flash": [
+{"args":["Esc lần nữa để xoá ô nhập",0],"result":{"$":"undefined"}}
+],
+"noticeText": [
+{"args":[{"text":"Hỏng","level":"error"}],"result":"✘ Hỏng"},
+{"args":[{"text":"Ghi chú","level":"info"}],"result":"Ghi chú"},
+{"args":[{"text":"Gần đầy","level":"warning"}],"result":"△ Gần đầy"},
+{"args":[{"text":"✓ Đã copy","level":"success"}],"result":"✓ Đã copy"},
+{"args":[{"text":"Đã copy 3 ký tự","level":"success"}],"result":"✓ Đã copy 3 ký tự"}
+],
+"notify": [
+{"args":[{"key":"high1","text":"cao 1"}],"result":{"$":"undefined"}},
+{"args":[{"key":"high2","text":"cao 2"}],"result":{"$":"undefined"}},
+{"args":[{"key":"x","text":"chờ","timeoutMs":0}],"result":{"$":"undefined"}},
+{"args":[{"key":"a","text":"một","timeoutMs":20}],"result":{"$":"undefined"}},
+{"args":[{"key":"b","text":"hai","timeoutMs":300}],"result":{"$":"undefined"}},
+{"args":[{"key":"t1","text":"lỗi 1","level":"error"}],"result":{"$":"undefined"}},
+{"args":[{"key":"t2","text":"lỗi 2","level":"error"}],"result":{"$":"undefined"}},
+{"args":[{"key":"t3","text":"lỗi 3","level":"error"}],"result":{"$":"undefined"}},
+{"args":[{"key":"t4","text":"lỗi 4","level":"error"}],"result":{"$":"undefined"}},
+{"args":[{"key":"a","text":"đang hiện","timeoutMs":0}],"result":{"$":"undefined"}},
+{"args":[{"key":"low","text":"thấp","priority":"low"}],"result":{"$":"undefined"}},
+{"args":[{"key":"x","text":"chờ lần 2","timeoutMs":0}],"result":{"$":"undefined"}},
+{"args":[{"key":"med","text":"vừa","priority":"medium"}],"result":{"$":"undefined"}},
+{"args":[{"key":"now","text":"đang hiện","timeoutMs":0}],"result":{"$":"undefined"}},
+{"args":[{"key":"t3","text":"lỗi 3 (lại)","level":"error"}],"result":{"$":"undefined"}},
+{"args":[{"key":"cooldown","text":"đang chờ","timeoutMs":0}],"result":{"$":"undefined"}},
+{"args":[{"key":"mcp:demo","text":"mất kết nối","level":"error"}],"result":{"$":"undefined"}},
+{"args":[{"key":"short","text":"ngắn","level":"warning","timeoutMs":20}],"result":{"$":"undefined"}},
+{"args":[{"key":"warn-low","text":"nhẹ","level":"warning","priority":"low"}],"result":{"$":"undefined"}},
+{"args":[{"key":"ok","text":"đã kết nối lại","level":"success","invalidates":["mcp:demo","cooldown"]}],"result":{"$":"undefined"}},
+{"args":[{"key":"mcp-ok:demo","level":"success","text":"MCP demo đã kết nối lại","invalidates":["mcp:demo"]}],"result":{"$":"undefined"}},
+{"args":[{"key":"mcp:demo","level":"error","title":"MCP demo không kết nối được","text":"spawn ENOENT · /mcp để xem"}],"result":{"$":"undefined"}},
+{"args":[{"key":"flash","text":"Esc lần nữa để xoá ô nhập","level":"info","priority":"immediate","timeoutMs":0,"toast":false}],"result":{"$":"undefined"}},
+{"args":[{"key":"say","text":"Không có lệnh /xyz. Gõ /help để xem các lệnh.","level":"error","priority":"immediate","timeoutMs":8000,"toast":false}],"result":{"$":"undefined"}},
+{"args":[{"key":"update","toast":true,"level":"info","title":"Có OpenTrading 0.3.0","text":"Đang dùng 0.2.0. Cập nhật: ot update (tắt thông báo trong /config)","timeoutMs":15000}],"result":{"$":"undefined"}}
+],
+"resetNotifications": [
+{"args":[],"result":{"$":"undefined"}}
+],
+"say": [
+{"args":["Không có lệnh /xyz. Gõ /help để xem các lệnh.","error"],"result":{"$":"undefined"}}
+]
+}

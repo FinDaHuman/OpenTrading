@@ -1,0 +1,12 @@
+{
+"deskKeywordRange": [
+{"args":["hãy ultradesk nhé"],"result":{"start":4,"end":13}}
+],
+"hasDeskKeyword": [
+{"args":["ultra desk"],"result":false},
+{"args":["xultradesk"],"result":false},
+{"args":["ultradesking"],"result":false},
+{"args":["Chạy ULTRADESK cho ngành thép"],"result":true},
+{"args":["ultradesk: so sánh FPT và MWG"],"result":true}
+]
+}
