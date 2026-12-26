@@ -14,7 +14,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | Windows test suite | `9921417d` | All pass (432 lines `ok`, 3 of them my own local tests) |
 | WSL test suite, sandbox required | `9921417d` | All pass (438) |
 | L2-1 subagents on a real model (two in parallel) | `9921417d` | Pass |
-| L2-1 ultradesk on a real model | | Waits for the terminal UI: `-p` does not start it |
+| L2-1 ultradesk on a real model | `83dca2a2` | Pass: smallest size, stopped with ctrl+x after 1 agent; the app was then killed; resumed after a restart with that agent "từ journal"; killed again while running and resumed with 4 agents reused; the last 2 ran and the report arrived |
 | Live MCP server, 176 tools | `9921417d` | Pass: same FPT price and growth as 0.7.0; token never written to disk |
 
 | Windows test suite | `83dca2a2` | All pass (499 lines `ok`, a few of them my own) |
@@ -22,9 +22,21 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | 0.7.0 data opened in Rust (copy, no keys) | `83dca2a2` | Pass: 114 sessions listed, one reopened |
 | Release build, static runtime | `83dca2a2` | Starts, 30 MB, no `VCRUNTIME140.dll`. First screen in 0.05 to 0.15 s; a key shows after 19 ms (0.7.0: 24 ms) |
 
+| Windows test suite | `9bda1e59` | 1 failure, a file name in the test (W-13) |
+| WSL test suite, sandbox required | `9bda1e59` | All pass (543) |
+| IPv4 first (W-2) | `9bda1e59` | Pass: Claude Haiku 5.5, Gemini 3.5 Flash Lite and GPT 5.4 Nano answer on this PC, whose IPv6 still goes through Hong Kong |
+| No Visual C++ runtime (W-7) | `9bda1e59` | Pass (debug build; to repeat on the release archive) |
+| Page reader, cases of R2-1 to R2-4 and W-5 | `9bda1e59` | Pass: nothing aborts, slowest 2.4 s (4,000 nested lists), labels right. Debug build on a test thread |
+
 ## Findings
 
-### W-10. Free web search fails every time (high, regression)
+### W-13. An interface test cannot pass on Windows (blocks CI)
+
+- **Commit:** `9bda1e59`. **Where:** `a_subagent_asks_through_the_main_window` in `crates/ot-tui/src/tests/turns.rs`. Fails every time here and in CI on Windows.
+- **Cause, confirmed:** the subagent writes `con.md`, and `CON` is a DOS device name. The app refuses it ("unusual path form: a DOS device name") without asking, as it should. The app is right, the test is not.
+- **Fix, tested:** another name, such as `phu.md`. With it the test passes here.
+
+### W-10. Free web search fails every time (high, regression). Still open on `9bda1e59`
 
 - **Commit:** `83dca2a2` (the code is older). **Where:** `builder()` in `crates/ot-core/src/tools/web/net.rs`.
 - **Steps:** without a search key, ask for one `web_search`. Rust and 0.7.0 were run side by side, twice each. **0.7.0:** 8 results both times. **Rust:** `DuckDuckGo returned no readable results (it may be blocked)` both times.
@@ -140,4 +152,4 @@ The user suggests using the Codex CLI source for ideas: `github.com/openai/codex
 
 ## Spending (OpenRouter, limit $15)
 
-about $0.16 so far.
+about $0.23 so far.
