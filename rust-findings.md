@@ -6,12 +6,99 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
 
-CI for `9921417`: lint, secrets, macOS and Windows pass. Ubuntu failed on a test that fails by chance (R2-6).
+CI for `7d80244`: lint, secrets, macOS and Ubuntu pass. Windows failed on a test (W-13), and Package failed on Windows (R3-8).
 
-Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the keys that let a 0.7.0 ultradesk run be resumed, and 3,000 random rankings.
+What matched 0.7.0 in round 3, with the same keys typed into both versions: about 30 slash commands, approvals, questions, subagents, an ultradesk run, the queue, stopping, pasting, the outside editor, folder trust, `--yolo`, the card for an unreadable profile, and the notebook forms. Sessions written by either version open in the other, and the next request is the same letter for letter. The released 0.7.0 updates itself to a build of `7d80244` on Linux and back; a wrong checksum or a wrong version changes nothing.
+
+W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
+
+`125a498b` and `b02785b6` came while this round ran and are not covered. By reading, R3-1 to R3-7 are still open there.
+
+# Round 3
+
+## R3-1. The app crashes after /new when the user scrolls or presses Ctrl+O
+
+- **Round:** 3, commit `7d80244`
+- **Severity:** high
+- **Status:** open
+- **Where:** `crates/ot-tui/src/chat/mod.rs`, `scroll()` and `keep_place()`, called with the old `layout`.
+- **Reproduce:** Get an answer longer than the window, type `/new`, then press PageUp, Ctrl+Home or Ctrl+O, or turn the wheel. Every time, in the release build: "index out of bounds: the len is 0", exit 1. The start screen does not draw the conversation, so the rows of the old one stay in `layout` until the next message.
+- **Expected:** Nothing happens.
+- **Suggested fix:** Reset `layout` in `Chat::clear()`, and let `scroll()` and `keep_place()` accept an entry that is gone (a dropped draft can remove one too). With both changes in my copy, random keys, mouse events and window sizes found no other crash.
+
+## R3-2. A tool line crashes the app when its "(" stands where the line is cut
+
+- **Round:** 3, commit `7d80244`
+- **Severity:** high
+- **Status:** open
+- **Where:** `crates/ot-tui/src/chat/rows.rs`, the row of a closed tool call: `at.min(shown.find('(').unwrap_or(shown.len()))`.
+- **Reproduce:** In a window 100 columns wide, a `glob_files` call whose pattern is 76 letters followed by `(x)`. Any tool label works when its first "(" falls on the cut, such as a long shell command. "end byte index 87 is not a char boundary; it is inside '…'", exit 1. The turn is lost, as it was not saved yet.
+- **Expected:** The line is cut and drawn.
+- **Suggested fix:** Use `shown.find('(').unwrap_or(shown.len())` alone. The old position belongs to the uncut label.
+
+## R3-3. A link in an answer can send its own codes to the terminal
+
+- **Round:** 3, commit `7d80244`
+- **Severity:** high (security)
+- **Status:** open
+- **Where:** `crates/ot-tui/src/ui/markdown.rs`, `Tag::Link`; `crates/ot-tui/src/ui/term.rs`, where the address is written.
+- **Reproduce:** With links on (Windows Terminal, or `OPENTRADING_HYPERLINKS=1`), an answer with `[x](http://a.vn/&#27;\\&#27;]52;c;SEFDS0VE&#7;z)`. The Markdown parser turns `&#27;` into a real escape character, and the address goes to the terminal as it is. The terminal gets a complete OSC 52 code, which sets the clipboard. A web page the model reads could get such a link into an answer. 0.7.0 does not send that link.
+- **Expected:** No control character ever reaches the terminal from an address.
+- **Suggested fix:** In `links::style()`, refuse an address that holds a control character, or percent-encode it. Keep the case as a test on the bytes written.
+
+## R3-4. SIGINT ends the app without saving and leaves the terminal broken
+
+- **Round:** 3, commit `7d80244`
+- **Severity:** medium
+- **Status:** open
+- **Where:** `crates/ot-tui/src/screen.rs`, `stopped()`.
+- **Reproduce:** `kill -INT` while an answer runs, or Ctrl+G with an editor that leaves Ctrl+C to the terminal (`EDITOR` set to a script that sleeps), then Ctrl+C. The process ends with 130, the running turn is not saved, and after `kill -INT` the terminal keeps the mouse mode and the other screen. SIGTERM and SIGHUP are fine.
+- **Expected:** As 0.7.0, which leaves the normal way (`src/tui/main.tsx`): saved, terminal restored, exit 0.
+- **Suggested fix:** Listen for SIGINT too. While an outside editor runs, ignoring it would be even better.
+
+## R3-5. In a low window the approval card hides part of the command without saying so
+
+- **Round:** 3, commit `7d80244`
+- **Severity:** medium
+- **Status:** open
+- **Where:** `crates/ot-tui/src/dialogs/approval.rs` and `crates/ot-tui/src/dialogs/mod.rs`, `draw()`.
+- **Reproduce:** A shell command of five lines. In 80 × 16 only three lines show, and the line "… còn 4 dòng" is cut away with the rest. In 80 × 12 no line of the command shows at all, yet Enter approves it. 0.7.0 keeps the note in 80 × 16.
+- **Expected:** The user always sees that something is hidden, and never approves a command of which nothing shows.
+- **Suggested fix:** Count the note as part of the room, give the command at least a few rows before the choices, and let the arrow keys or PageUp scroll it.
+
+## R3-6. The field "Ngành" stays for a sector or a market
+
+- **Round:** 3, commit `7d80244`
+- **Severity:** low
+- **Status:** open
+- **Where:** `crates/ot-tui/src/dialogs/notebook.rs`, `thesis()`.
+- **Reproduce:** `/luandiem FPT`, then choose "ngành" or "thị trường" as the kind. The field stays, and what is typed there is dropped without a word.
+- **Expected:** As 0.7.0: the field is there only for a ticker.
+- **Suggested fix:** Hide it for the other two kinds.
+
+## R3-7. A page full of unclosed script tags takes too long
+
+- **Round:** 3, commit `7d80244`
+- **Severity:** low
+- **Status:** open
+- **Where:** `crates/ot-core/src/tools/web/markdown.rs`, `is_absurd()`.
+- **Reproduce:** `<script ` × 100,000 (800 KB) takes 5 s and `<title>` × 100,000 takes 4.6 s; the time grows with the square of the size, and the tool's time limit cannot stop it.
+- **Expected:** Well under a second.
+- **Suggested fix:** When no closing tag is found, take the rest of the page as script content, or walk the tags by hand instead of with one expression.
+
+## R3-8. The Package run fails on Windows
+
+- **Round:** 3, commit `7d80244`
+- **Severity:** low, but it blocks the check
+- **Status:** the same as W-15, fixed in `125a498b` by the laptop's notes
+- **Where:** `.github/workflows/package.yml`, the step "ot update to a newer build".
+- **Reproduce:** Run for `7d80244`: "failed to remove file target\\debug\\xtask.exe, Access is denied". The step before still runs `cargo xtask serve`, and the new version number makes cargo build `xtask.exe` again.
+- **Expected:** The step runs.
+- **Suggested fix:** Serve from a copy of `xtask.exe`, or stop the first server before this step. 
 
 # Round 2
 
@@ -19,7 +106,7 @@ Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the key
 
 - **Round:** 2, commit `9921417`
 - **Severity:** high
-- **Status:** open
+- **Status:** fixed in `21e7344`, checked with 60 pages; see R3-7 for one slow case
 - **Where:** `crates/ot-core/src/tools/web/markdown.rs`, `is_too_deep()`.
 - **Reproduce:** Release build, on a tokio blocking thread. The count over raw tags misses what the parser really nests, so these pass it and end with "stack overflow, aborting", exit 134: `<table><tr><td></zz></zz>` × 1,500 (37 KB), `<b/>` × 20,000, `<rt>` × 20,000, `<optgroup>` × 20,000 (80 to 200 KB). `<div/>` and `<div></zz>` × 20,000 run for more than 15 s. A closing tag that matches nothing lowers the count, `/>` does not close an HTML element, and `rt` and `optgroup` do nest outside their parents.
 - **Expected:** At most an error, or plain text, for that page.
@@ -29,7 +116,7 @@ Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the key
 
 - **Round:** 2, commit `9921417`
 - **Severity:** high
-- **Status:** open
+- **Status:** fixed in `21e7344`, checked
 - **Where:** `crates/ot-core/src/tools/web/markdown.rs`, `Writer::marked()`.
 - **Reproduce:** `<p>` + `<b><i>` × 20 + `gia` + `</i></b>` × 20 + `</p>`, 316 bytes: still running when I stopped it. 20 levels take 0.5 s, 24 take 5 s, 26 more than 12 s. When the inner text already holds a mark, the children are rendered a second time, so each level doubles the work. It runs in `spawn_blocking`, which the tool's time limit cannot stop, so one core stays busy. Pages with bold tags that are never closed can reach this by accident.
 - **Expected:** Milliseconds, as before the new renderer.
@@ -39,7 +126,7 @@ Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the key
 
 - **Round:** 2, commit `9921417`
 - **Severity:** medium
-- **Status:** open
+- **Status:** fixed in `21e7344`, checked
 - **Where:** `crates/ot-core/src/tools/web/markdown.rs`, `is_too_deep()`.
 - **Reproduce:** A page with `<script>var d=[` + 300 × `"<div class=a><p>x<\/p><\/div>",` + `];</script>` and a small table. Tags inside the script count as opened, and `<\/div>` does not count as closed, so the page is read as plain text: `Ma Gia` / `FPT 120` with no columns.
 - **Expected:** The script is ignored and the table is a table.
@@ -49,7 +136,7 @@ Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the key
 
 - **Round:** 2, commit `9921417`
 - **Severity:** medium
-- **Status:** open
+- **Status:** fixed in `21e7344`, checked
 - **Where:** `crates/ot-core/src/tools/web/markdown.rs`, `Writer::table()`.
 - **Reproduce:** Header `Ma | Q1`, then a full-width `<th colspan=2>Tai san</th>`, a data row, `<th colspan=2>No</th>`, a data row. Rust gives the header `Ma / Tai san | Q1 / Tai san`, so the rows under "No" (debt) also stand under "Tai san" (assets). Balance sheets are often laid out this way.
 - **Expected:** `Ma | Q1` as the header, and each section title as its own row.
@@ -59,7 +146,7 @@ Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the key
 
 - **Round:** 2, commit `9921417`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `21e7344` up to 1,000 levels, by reading
 - **Where:** `crates/ot-base/src/js.rs`, `parse()`.
 - **Reproduce:** A 0.7.0 session with a tool result nested 200 levels: 0.7.0 loads 3 messages, Rust 1. Found in round 1, left out of that list by mistake.
 - **Expected:** The message is loaded.
@@ -69,7 +156,7 @@ Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the key
 
 - **Round:** 2, commit `9921417`
 - **Severity:** low, but it blocks CI
-- **Status:** open
+- **Status:** fixed in `21e7344`: Ubuntu passes
 - **Where:** `crates/opentrading/tests/print.rs`, `serve()`.
 - **Reproduce:** The CI run for `9921417` failed on Ubuntu in `answers_in_every_format` (perplexity: connection cut, then refused). The test server reads once, answers and closes. When the request comes in two pieces, closing with unread bytes resets the connection. The app is not at fault.
 - **Expected:** Green on every run.
@@ -79,7 +166,7 @@ Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the key
 
 - **Round:** 2, commit `9921417`
 - **Severity:** test gap
-- **Status:** open
+- **Status:** two tests added; the other two gaps are still open
 - **Where:** `crates/ot-core/src/subagents/manager.rs`, `start()`; `crates/ot-core/src/subagents/tools.rs`, `Spawn::execute()`.
 - **Reproduce:** Remove `others * SUBAGENT_MIN_REQUESTS`, or give a background agent the turn's cancel token: every test still passes. 0.7.0 covers them at lines 882 (parallel spawns share the room) and 563 (Esc on the parent does not stop a background agent). Also untested: a desk agent stays read-only when it is continued after a restart, and `desk_run` without an opt-in never remembers a yes.
 - **Expected:** A failing test for each.
@@ -101,7 +188,7 @@ Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the key
 
 - **Round:** 1, commit `df50902`
 - **Severity:** high
-- **Status:** fixed for the reported layouts, checked; see R2-3 and R2-4
+- **Status:** fixed, checked
 - **Where:** `crates/ot-core/src/tools/web/convert.rs`, `markdown()`.
 - **Reproduce:** `<table><tr><th>Doanh thu</th><td>100</td><td>200</td></tr><tr><th>LNST</th><td>10</td><td>20</td></tr></table>` gives `| Doanh thu | |` then `| 10 | 20 |`: 100 and 200 are gone and LNST's figures stand under Doanh thu. With two header rows (2026 over Q1 and Q2) the second is dropped. Without a header row, or with nested tables, every cell becomes its own paragraph.
 - **Expected:** Every figure keeps its row and column label. 0.7.0 keeps the table's HTML or all its rows.
@@ -111,7 +198,7 @@ Phase 6 matches 0.7.0 in what I compared: ten subagent cases end to end, the key
 
 - **Round:** 1, commit `df50902`
 - **Severity:** high
-- **Status:** not fixed, see R2-1
+- **Status:** fixed in `21e7344` with R2-1, checked
 - **Where:** `crates/ot-core/src/tools/web/convert.rs`, `html_to_markdown()`, called at `tools/web/fetch.rs:230`.
 - **Reproduce:** Release build, on a tokio blocking thread: 1,000 nested `<b><i>` or `<ul><li>` pass; 2,000 end with "stack overflow, aborting", exit 134. `spawn_blocking` cannot catch it. Nested `<div>` takes four times longer per doubling: 3.7 s at 8,000, over 10 s at 16,000.
 - **Expected:** At most an error for that page.

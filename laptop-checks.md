@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 2, `9921417`: not clean, so not ready to release.** L1-1 to L1-4 can run on `9921417`. L1-5 can start too, but R2-3 and R2-4 may still spoil some tables, so note the address of any page that looks wrong.
+**Round 3, `7d80244`: not clean, so not ready to release.** L1-1 to L2-1 have passed, by the laptop's notes. L3-1 to L3-3 are new and can run once R3-1 to R3-4 are fixed.
 
 ## L1-1. Settings lock on Windows
 
@@ -59,3 +59,27 @@ These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real se
 - **Where:** `crates/ot-core/src/subagents/`, `crates/ot-core/src/desk/`
 - **How:** One question that needs two subagents at once. Later, one ultradesk run of the smallest size, stopped midway and resumed.
 - **Expected:** Both reports reach the answer with their sources. The resumed run reuses the agents that had answered.
+
+## L3-1. Links in Windows Terminal
+
+- **Round:** 3, commit `7d80244`
+- **Severity if it fails:** high
+- **Status:** waits on R3-3
+- **How:** Have a model answer with the link of R3-3, then paste into Notepad.
+- **Expected:** The clipboard holds what it held before.
+
+## L3-2. Update from 0.7.0 on Windows
+
+- **Round:** 3
+- **Severity if it fails:** high
+- **Status:** passed for `7d802441`, by the laptop's notes. Repeat with an open window and on the final archives. On Linux it passes both ways
+- **How:** A copy of 0.7.0 in a folder of its own, with `ot.exe` beside it. Serve a build of the branch locally and set `OPENTRADING_RELEASE_BASE`. Update with one window of 0.7.0 open, then start both names.
+- **Expected:** Both names give 0.8.0, the open window keeps working, and the `.old` files go at the next start.
+
+## L3-3. A long session by hand
+
+- **Round:** 3
+- **Severity if it fails:** high
+- **Status:** waits on R3-1 and R3-2
+- **How:** Half an hour of ordinary use in Windows Terminal with a Vietnamese input method: long answers, `/new`, scrolling, Ctrl+O, resizing, Ctrl+G with Notepad.
+- **Expected:** No crash, no lost letters.
