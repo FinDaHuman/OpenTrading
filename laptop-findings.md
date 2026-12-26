@@ -36,7 +36,15 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | WSL test suite, sandbox required | `125a498b` | All pass (583) |
 | W-10 web search, W-13 | `125a498b` | Fixed, checked: search returns results on this PC, and the `con.md` test passes |
 
+| Windows test suite | `b02785b6` | 1 failure (W-16), 586 pass |
+
 ## Findings
+
+### W-16. A new test cannot pass on Windows (blocks CI)
+
+- **Commit:** `b02785b6`. **Where:** `an_unreadable_source_holds_the_turn` in `crates/opentrading/tests/print.rs:347`. Fails every time.
+- **Actual:** when `INVESTOR.md` is a folder, the app says `không có quyền đọc file`; the test wants `đường dẫn là thư mục, không phải file`. Windows answers "access denied" when a folder is opened as a file. The turn is held, as it should be; only the reason is wrong.
+- **Suggestion:** when reading fails, check whether the path is a folder before naming the reason, so Windows users get the right one too.
 
 ### W-15. The Package workflow failed on Windows. Already fixed in `125a498b`; its run 51987725072 is still going
 
