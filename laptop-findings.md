@@ -13,9 +13,17 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | L1-5 financial pages | `9921417d` | Pass (one note: W-5) |
 | Windows test suite | `9921417d` | All pass (432 lines `ok`, 3 of them my own local tests) |
 | WSL test suite, sandbox required | `9921417d` | All pass (438) |
+| Subagents on a real model (two in parallel) | `9921417d` | Pass |
+| Ultradesk on a real model | | Waits for the terminal UI: `-p` does not start it |
 | Live MCP server, 176 tools | `9921417d` | Pass: same FPT price and growth as 0.7.0; token never written to disk |
 
 ## Findings
+
+### W-6. Subagents without a saved default model name the wrong cause (low)
+
+- **Commit:** `9921417d`. **Steps:** a data folder with no `config.json`, the key in `OPENROUTER_API_KEY`, then `-p "Dùng 1 subagent …" --model openrouter/…`.
+- **Actual:** the main turn works and the subagent fails with `Chưa kết nối provider. Gõ /connect để nhập API key.` **0.7.0:** also fails, but says `Chưa chọn model. Gõ /model.`, which is the real reason.
+- That subagents ignore `--model` is 0.7.0's behaviour too, so it is not a regression.
 
 ### W-5. A link with brackets is only half escaped (low)
 
@@ -75,4 +83,4 @@ The user suggests using the Codex CLI source for ideas: `github.com/openai/codex
 
 ## Spending (OpenRouter, limit $15)
 
-About $0.02 so far.
+$0.05 so far.
