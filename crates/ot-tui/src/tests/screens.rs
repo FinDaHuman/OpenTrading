@@ -66,11 +66,6 @@ async fn a_yes_only_to_what_was_shown() {
     bench.sees(&["Tạo file a.md?", "+ dòng 0", "pgdn xem tiếp"]);
     bench.press("pagedown pagedown pagedown pagedown pagedown pagedown pagedown pagedown");
     bench.sees(&["+ dòng 59"]);
-    // An enter for the half typed next question is not a yes to what has just come up.
-    bench.app.prompt.set(&plain("câu tiếp"));
-    bench.press("enter 1");
-    assert!(bench.app.is_asked());
-    bench.app.prompt.set(&plain(""));
     // Too low for any of it: no yes.
     bench.size = (100, 8);
     bench.screen();
@@ -83,10 +78,70 @@ async fn a_yes_only_to_what_was_shown() {
     assert!(bench.work.path().join("a.md").exists());
 }
 
+/// The next question, typed while a card comes up: nothing in it is an answer.
+#[tokio::test(flavor = "multi_thread")]
+async fn typing_never_answers_a_card() {
+    let mut bench = Bench::new(|_, _| {
+        Reply::call(
+            "w",
+            "shell",
+            json!({ "command": "echo a > b.txt", "description": "x" }),
+        )
+    })
+    .await;
+    bench
+        .app
+        .rt
+        .permissions
+        .set_mode(ot_core::permission::mode::Mode::Ask);
+    bench.type_in("Chạy");
+    bench.press("enter");
+    bench.when(App::is_asked).await;
+    let before = bench.app.typed;
+    for text in [
+        "cho toi xem bang gia hom nay",
+        "là gì?",
+        "lấy 10 mã",
+        "nên mua y",
+        "so sánh 1",
+    ] {
+        // As on a card that has stood there for long, too.
+        bench.app.typed = before;
+        for wait in [0, 900] {
+            tokio::time::sleep(Duration::from_millis(wait)).await;
+            bench.type_in(text);
+            bench.app.key(&Key::named("enter"));
+            assert!(bench.app.is_asked(), "{text}");
+        }
+        bench.sees(&["Chạy lệnh này?", "Vừa gõ chữ"]);
+    }
+    assert!(!bench.work.path().join("b.txt").exists());
+    assert!(
+        !std::fs::read_to_string(bench.home.path().join("config.json"))
+            .unwrap()
+            .contains("allow")
+    );
+    bench.lacks(&["0 dòng mới"]);
+    // On purpose: a letter by itself, then enter at once.
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    for key in ["y", "enter"] {
+        assert!(bench.app.is_asked());
+        bench.app.key(&Key::named(key));
+    }
+    let file = bench.work.path().join("b.txt");
+    bench.when(|_| file.exists()).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_wide_window_has_a_column_of_its_own() {
+    let today = crate::ui::clock::vietnam(jiff::Timestamp::now().as_millisecond()).date();
+    let yesterday = today.yesterday().unwrap();
     let mut bench = Bench::new(|_, n| match n {
-        0 => Reply::call("p", "mcp__opentrading__vn_quote", json!({ "symbol": "FPT" })),
+        0 => Reply::call(
+            "p",
+            "mcp__opentrading__vn_quote_history",
+            json!({ "symbol": "FPT" }),
+        ),
         1 => Reply::text("FPT đóng cửa 47,1 [1].\n\nNguồn: opentrading · nến ngày tới 25/12"),
         2 => Reply::call(
             "w",
@@ -97,8 +152,10 @@ async fn a_wide_window_has_a_column_of_its_own() {
     })
     .await;
     bench.app.rt.registry.register(tool(
-        "mcp__opentrading__vn_quote",
-        r#"{"symbol":"FPT","close":47100,"change_pct":3.52,"date":"2026-12-25"}"#,
+        "mcp__opentrading__vn_quote_history",
+        &format!(
+            r#"{{"symbol":"FPT","candles":[{{"t":"{yesterday}","c":45.5}},{{"t":"{today}","c":47.1}}]}}"#
+        ),
     ));
     bench.size = (168, 40);
     bench.ask("Giá FPT?").await;
@@ -113,7 +170,7 @@ async fn a_wide_window_has_a_column_of_its_own() {
     bench.press("enter");
     bench.when(App::is_asked).await;
     bench.screen();
-    bench.press("1");
+    bench.press("1 enter");
     bench.rest().await;
     bench.sees(&["File đã đổi", "ghi-chu/fpt.md"]);
     bench.size = (149, 40);

@@ -40,7 +40,7 @@ Khi agent làm, dưới câu hỏi là việc đang làm bằng lời thường,
 Trả lời xong, mọi bước gập thành một dòng: `▸ Đã lấy 2 dữ liệu, tính toán 1 lần · 11 giây`.
 
 - **ctrl+o** mở mọi bước: tên tool, tham số, kết quả, thời gian, suy luận. Bấm chuột vào một dòng chỉ mở dòng đó. Chỗ đang nhìn giữ nguyên.
-- Không bao giờ gập: lỗi, việc bị chặn, nguồn dữ liệu lỗi, việc chờ bạn duyệt hay trả lời, biểu đồ, card ultradesk.
+- Không bao giờ gập: tool có thay đổi gì đó bên ngoài, lỗi, việc bị chặn, nguồn dữ liệu lỗi, việc chờ bạn duyệt hay trả lời, biểu đồ, card ultradesk.
 - `/config` → **Các bước làm việc** (`ui.toolCalls`): `grouped` (mặc định, gập), `list` (mỗi bước một dòng) hoặc `full` (mỗi bước kèm kết quả).
 - Khi thư mục tạm của dự án vượt ngưỡng (mặc định 1 GB), ngay dưới câu trả lời có dòng `▲ Thư mục tạm của dự án đã 1,3 GB (phiên này 820 MB, 9 phiên): <đường dẫn> · /scratch để xem, /scratch clear để xoá các phiên khác`. Chi tiết ở [permissions.md](permissions.md#thư-mục-tạm-của-phiên-scratchpad).
 
@@ -57,7 +57,7 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
 
 - **Bên trái:** chế độ quyền (Chỉ đọc, Sửa có hỏi, Tự động, Bỏ qua quyền) · model và effort đang gửi · `bộ nhớ N%`, phần cửa sổ của model đã dùng. Bấm shift+tab đổi chế độ, `ctrl+t` đổi effort (xem [effort.md](effort.md)).
   - Cửa sổ là `limit.input` của model (không có thì `limit.context`), hoặc trần `compactWindow` nếu thấp hơn. Số đã dùng là token của request gần nhất theo provider. Con số đổi màu khi gần tới ngưỡng tự nén; `/context` có mọi chi tiết.
-- **Bên phải:** thứ đang chạy (`2 subagent`, `Ultradesk 3/6`) với `↓ mở`, `esc dừng` khi agent làm, hoặc `? phím tắt`. Thông báo ngắn cũng hiện ở đây.
+- **Bên phải:** thứ đang chạy (`2 subagent`, `Ultradesk 3/6`) với `↓ mở`, `esc dừng` khi agent làm, `Đang nối nguồn dữ liệu` khi nguồn chưa sẵn sàng, hoặc `? phím tắt`. Thông báo ngắn cũng hiện ở đây.
 - **Lần đầu Shift+Tab tới Tự động**, một hộp xác nhận giải thích chế độ Tự động, với 3 lựa chọn: Bật / Bật và đặt làm mặc định / Không, quay lại.
   - Trong lúc hộp mở, chế độ quyền chưa đổi.
   - Đoạn giải thích này cũng có trong `/permissions` khi đang ở Tự động.
@@ -76,14 +76,14 @@ Biểu đồ dùng hết chiều rộng nội dung. Nến: dòng đầu là mã,
 
 ## Cột bên phải
 
-Cửa sổ rộng từ 150 cột có thêm một cột: các mã trong phiên với giá **đã lấy** (không gọi thêm request nào), việc đang chạy, nguồn của câu trả lời, file đã đổi. Mục nào trống thì không hiện.
+Cửa sổ rộng từ 150 cột có thêm một cột: các mã trong phiên với giá **đã lấy** từ nguồn dữ liệu trong 14 ngày gần nhất (không gọi thêm request nào; không chắc đơn vị hay ngày thì không hiện), việc đang chạy, nguồn của câu trả lời, file đã đổi. Mục nào trống thì không hiện.
 
 ## Duyệt một việc
 
-Thẻ duyệt là một câu hỏi ("Tạo file fpt.md?") kèm nội dung. `enter` chọn mục đang sáng, `←→` đổi mục, hoặc bấm chữ: **Y** lần này, **A** cả phiên, **L** luôn cho phép, **M** đổi chế độ, **N** không, **S** không và nói lý do.
+Thẻ duyệt là một câu hỏi ("Tạo file fpt.md?") kèm nội dung. `←→` hoặc một chữ cái chuyển tới một mục (**Y** lần này, **A** cả phiên, **L** luôn cho phép, **M** đổi chế độ, **N** không, **S** không và nói lý do), rồi `enter` xác nhận. `esc` là không.
 
 - Nội dung dài có dòng `còn N dòng`; `pgdn` / `pgup` để xem hết.
-- Chữ cái chưa có tác dụng trong 0,8 giây đầu, để chữ bạn đang gõ không thành câu trả lời.
+- Gõ dở câu hỏi tiếp theo thì không bao giờ thành câu trả lời: chữ và số chỉ chuyển mục, và `enter` chưa tính trong 0,8 giây sau khi gõ chữ. Các thẻ hỏi khác cũng vậy.
 - Cửa sổ quá thấp để thấy nội dung thì không duyệt được.
 
 ## Panel subagent

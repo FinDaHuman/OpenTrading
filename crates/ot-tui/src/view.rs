@@ -232,7 +232,8 @@ impl App {
             if area.width > wide && area.height > 2 {
                 let place = Rect {
                     x: area.x + (area.width - wide) / 2,
-                    y: area.bottom() - 1,
+                    // On the empty row under the conversation: over it, it would hide words.
+                    y: area.bottom(),
                     width: wide,
                     height: 1,
                 };
@@ -414,6 +415,11 @@ impl App {
         }
     }
 
+    /// A data source is on its way: asked now, the model would not find its tools.
+    pub fn is_connecting(&self) -> bool {
+        self.mcp.iter().any(|s| s.state == ServerState::Connecting)
+    }
+
     /// What runs behind the conversation, or the key that helps now.
     fn beside(&self) -> Vec<Span<'static>> {
         let quiet = |text: &str| Span::styled(text.to_owned(), fg(theme::TX3));
@@ -448,6 +454,9 @@ impl App {
                 let took = crate::ui::clock::spoken(work.worked(self.now()));
                 out.push(Span::styled(format!("Đang làm {took} · "), fg(theme::XANH)));
             }
+            if self.is_connecting() {
+                out.push(quiet("Đang nối nguồn dữ liệu · "));
+            }
             out.push(quiet("esc dừng"));
         } else {
             if self.desk_on {
@@ -465,6 +474,9 @@ impl App {
                     format!("{count} nguồn dữ liệu lỗi · /mcp · "),
                     fg(theme::THAM),
                 ));
+            }
+            if self.is_connecting() {
+                out.push(quiet("Đang nối nguồn dữ liệu · "));
             }
             out.push(quiet("? phím tắt"));
         }

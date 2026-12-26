@@ -62,6 +62,11 @@ pub trait Pane: Any {
 
     fn paste(&mut self, _app: &mut App, _text: &str) {}
 
+    /// The keys go into a field of its own now.
+    fn writes(&self) -> bool {
+        false
+    }
+
     /// Ctrl+C on what the user typed here asks before it is lost. False: it may close.
     fn keeps(&mut self) -> bool {
         false

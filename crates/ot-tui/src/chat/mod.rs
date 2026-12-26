@@ -47,6 +47,8 @@ pub struct Call {
     pub label: String,
     /// What the tool's server calls it, for people.
     pub title: Option<String>,
+    /// Whether its server says that it only reads. Unknown while the server is away.
+    pub reads: Option<bool>,
     pub state: CallState,
     pub output: String,
     pub millis: Option<u64>,
@@ -350,7 +352,11 @@ impl Chat {
         match call.state {
             CallState::Running => !look.waiting.contains_key(&call.id) && !look.agents.values().any(asks),
             CallState::Failed => loaded_prefix_of(&call.output).is_some(),
-            CallState::Ok => call.decision.is_none() && !call.output.starts_with(SOURCE_FAILED_PREFIX),
+            CallState::Ok => {
+                !steps::changes(call)
+                    && call.decision.is_none()
+                    && !call.output.starts_with(SOURCE_FAILED_PREFIX)
+            }
         }
     }
 

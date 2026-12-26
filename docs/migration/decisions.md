@@ -8,12 +8,13 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 
 - **Chosen:** The design Finn picked on 27/12/2026 ("just use that old design"), built whole for 0.8.0: flat fills instead of frames, steps folded into one line, colour kept for the market, a start screen with the last sessions, grouped settings, a right column from 150 columns. It replaces D-8 to D-10. The second, richer design was not built: Finn found it bloated.
 - **Details I decided while building:**
-  - A letter in the approval card works only after 0.8 seconds, so that typing does not answer it. Nothing can be approved while a window is too low to show the content.
+  - No letter or number answers an approval: they move the choice, enter confirms, and enter does not count within 0.8 seconds of typing. In 0.7.0 the numbers answered at once. My first version let the letters act, and a reviewer allowed a command for a whole session by typing the next question. Nothing can be approved while a window is too low to show the content.
   - Every character is mapped one cell for one cell at the terminal, so ASCII shows `v` and `x` for done and failed instead of `ok` and `loi`. Every test that draws a screen also checks that the old Windows console has each character.
-  - An enter or a number does not approve a card that came up less than 0.4 (enter) or 0.8 seconds ago while something stands half typed in the prompt. 0.7.0 guarded only the cards of subagents.
   - `ui.toolCalls` keeps its key. `grouped`, and no setting, fold; `list` is one row per step; `full` adds results. Someone who had chosen `full` in 0.7.0 keeps seeing everything.
   - An example question is put into the prompt, not sent: sending costs a request.
-  - The right column shows only prices already fetched from the data server's stock tools, or drawn in a chart whose unit is dong. Indexes, currencies and foreign stocks stay out, as the column says "nghìn đồng".
+  - The right column shows a price only when its unit and day are known and it is at most 14 days old, and a change only between daily bars. The newest day wins over the one fetched last. Better no price than a wrong one.
+  - A tool counts as "Lấy dữ liệu" only when its server says that it reads. Others are called "Chạy … · server" and stay in view.
+  - While a data source connects, the start screen and the row under the prompt say so. The first question does not wait for it, as in 0.7.0.
 - **To undo:** `crates/ot-tui/src`, commit `4119cf5`.
 
 ### D-15. Dropped, because nothing used them
@@ -66,6 +67,19 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 | R5-2 the full path in a trace | Fixed: the file's name |
 | R2-7 two untested rules | Tested: a desk agent stays read-only after a restart; a yes without an opt-in is never remembered |
 | macOS jobs that never started | They ran and passed for `3d89b91` |
+
+### Review round 6 (`ffd1535`) and W-17 to W-20
+
+| Finding | Result |
+| --- | --- |
+| R6-1, W-18 typing answers an approval | Fixed for every card, see D-16. The sentences of both notes are tests |
+| R6-2 wrong or old prices in the right column | Fixed, see D-16 |
+| R6-3 a tool that writes called "Lấy dữ liệu" | Fixed |
+| R6-4 "0 dòng mới" on a command | Fixed |
+| R6-5 a test without a terminal | Fixed: the size falls back to 80 × 24, in the app too |
+| W-17 candles without wicks | Fixed with the patch of the laptop's notes |
+| W-19 nothing about a source that connects | Fixed |
+| W-20 "↓ Về cuối" over the text | Fixed: it stands on the empty row below |
 
 ### My own release checks
 

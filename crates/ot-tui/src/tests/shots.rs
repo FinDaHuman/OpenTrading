@@ -117,7 +117,7 @@ async fn design() {
     bench.until("ghi-chu").await;
     bench.when(|app| app.is_asked()).await;
     save(&mut bench, "4-approval");
-    bench.press("1");
+    bench.press("1 enter");
     bench.when(|app| !app.is_asked()).await;
     let now = bench.app.now();
     let agent = |id: &str, kind: &str, about: &str, call: &str, status, ago: i64| View {

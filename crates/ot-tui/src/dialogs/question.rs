@@ -226,6 +226,10 @@ impl Pane for Question {
         Flow::Stay
     }
 
+    fn writes(&self) -> bool {
+        self.typing.is_some()
+    }
+
     fn paste(&mut self, _app: &mut App, text: &str) {
         if let Some(typing) = &mut self.typing {
             typing.insert(text);

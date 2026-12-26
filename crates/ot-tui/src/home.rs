@@ -226,8 +226,10 @@ pub fn draw(app: &App, area: Rect, buffer: &mut Buffer) {
     }
     // Only what is missing.
     let live = app.mcp.iter().any(|s| s.state == ServerState::Connected);
-    let connecting = app.mcp.iter().any(|s| s.state == ServerState::Connecting);
-    if app.is_ready() && !live && !connecting {
+    if app.is_ready() && app.is_connecting() {
+        lines.push(Line::default());
+        lines.push(Line::styled("Đang nối nguồn dữ liệu…", quiet));
+    } else if app.is_ready() && !live {
         lines.push(Line::default());
         let mut spans = vec![Span::styled("Chưa có nguồn dữ liệu.", fg(theme::THAM))];
         if cells >= 74 {

@@ -765,7 +765,9 @@ impl App {
                     self.stream.todos.insert(call_id.clone(), input);
                 }
                 let title = self.title_of(&name);
+                let reads = self.reads(&name);
                 self.push(Item::Tool(Call {
+                    reads,
                     id: call_id,
                     name,
                     label,
@@ -927,6 +929,11 @@ impl App {
     }
 
     /// What a server calls its tool, when that is more than the tool's name.
+    /// Whether a tool only reads, by its own word.
+    pub fn reads(&self, name: &str) -> Option<bool> {
+        Some(self.rt.registry.get(name)?.read_only)
+    }
+
     pub fn title_of(&self, name: &str) -> Option<String> {
         let shown = self.rt.registry.get(name)?.display_name.clone()?;
         let title = shown.split_once(" · ").map(|(_, title)| title.to_owned())?;

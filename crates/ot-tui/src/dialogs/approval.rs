@@ -3,7 +3,7 @@
 use super::{Flow, Pane, Panel, Scroll};
 use crate::app::App;
 use crate::chat::Item;
-use crate::ui::clock::ENTER_GRACE;
+use crate::ui::clock::{ENTER_GRACE, TYPING};
 use crate::ui::editor::Editor;
 use crate::ui::key::Key;
 use crate::ui::text::{cut_lines, keep_end, paragraph, truncate, truncate_columns, width};
@@ -28,9 +28,6 @@ pub struct Approval {
     /// Some of the content was on the screen in the last frame: nothing is approved unseen.
     seen: Cell<bool>,
 }
-
-/// A letter meant for the prompt must not approve what has just come up over it.
-const LETTER_GRACE: i64 = 800;
 
 /// Characters of one argument; far more than anyone reads, but a book does not stall the screen.
 const ARGUMENT: usize = 50_000;
@@ -208,14 +205,18 @@ impl Approval {
         }
     }
 
-    /// A yes only to what was on the screen.
-    fn choose(&self, app: &mut App, at: usize) -> Flow {
-        let yes = self.request.choices.get(at).is_some_and(|c| *c != Choice::Deny);
-        if yes && !self.seen.get() {
+    /// Past the choices stands "no, and why".
+    fn choose(&mut self, app: &mut App) -> Flow {
+        let Some(choice) = self.request.choices.get(self.at) else {
+            self.note = Some(Editor::line(""));
+            return Flow::Stay;
+        };
+        // A yes only to what was on the screen.
+        if *choice != Choice::Deny && !self.seen.get() {
             app.warn("Cửa sổ quá thấp để xem nội dung cần duyệt: kéo cao hơn rồi chọn lại.");
             return Flow::Stay;
         }
-        self.answer(app, at, None)
+        self.answer(app, self.at, None)
     }
 
     /// The answer belongs under its call; a refusal shows there already as the tool's error.
@@ -337,7 +338,12 @@ impl Approval {
             Span::styled(text, style)
         };
         let mut all: Vec<Span<'static>> = r.choices.iter().enumerate().map(|(i, c)| one(i, *c)).collect();
-        all.push(Span::styled(" S  Không, và nói lý do ", fg(theme::TX2)));
+        let own = if self.at == r.choices.len() {
+            bold(theme::TX).bg(theme::RAISED)
+        } else {
+            fg(theme::TX2)
+        };
+        all.push(Span::styled(" S  Không, và nói lý do ", own));
         let mut lines = vec![Vec::new()];
         let mut used = 0;
         for span in all {
@@ -352,12 +358,14 @@ impl Approval {
             used += wide;
         }
         let mut lines: Vec<Line<'static>> = lines.into_iter().map(Line::from).collect();
-        if let Some(choice) = r.choices.get(self.at) {
-            lines.push(Line::styled(
-                truncate(&format!(" {}", crate::app::capitalized(&hint(*choice, r))), cells),
-                fg(theme::TX3),
-            ));
-        }
+        let about = r
+            .choices
+            .get(self.at)
+            .map_or("model nhận được lý do của bạn".into(), |c| hint(*c, r));
+        lines.push(Line::styled(
+            truncate(&format!(" {}", crate::app::capitalized(&about)), cells),
+            fg(theme::TX3),
+        ));
         lines
     }
 }
@@ -382,40 +390,38 @@ impl Pane for Approval {
             }
             return Flow::Stay;
         }
-        // A card can come while the user types: keys meant for the prompt must not approve it.
-        let sudden = self.request.agent.is_some();
-        let typing = !app.prompt.is_empty();
+        let sudden = self.request.agent.is_some() || !app.prompt.is_empty();
         let age = app.now() - self.shown;
-        if let Some(at) = self.request.choices.iter().position(|c| key.is(letter(*c))) {
-            return if age >= LETTER_GRACE {
-                self.choose(app, at)
-            } else {
-                Flow::Stay
-            };
+        // Letters and digits only move the choice: a sentence for the prompt may start with any of them.
+        let letters = self.request.choices.iter().map(|c| letter(*c)).chain(["s"]);
+        let named = letters.into_iter().position(|l| key.is(l));
+        if let Some(at) = named.or(key.digit().map(|d| d - 1).filter(|at| *at < count)) {
+            self.at = at;
+            // Pressed on purpose, not as part of a word: enter may follow at once.
+            if age >= TYPING && app.now() - app.typed.0 >= TYPING {
+                app.typed.1 = 0;
+            }
+            return Flow::Stay;
         }
         match key.name.as_str() {
-            "up" | "left" => self.at = (self.at + count - 1) % count,
-            "down" | "right" => self.at = (self.at + 1) % count,
+            "up" | "left" => self.at = (self.at + count) % (count + 1),
+            "down" | "right" => self.at = (self.at + 1) % (count + 1),
             "pageup" | "pagedown" => {
                 self.scroll.key(key);
             }
-            "enter" if !(sudden || typing) || age >= ENTER_GRACE => return self.choose(app, self.at),
+            "enter" if !sudden || age >= ENTER_GRACE => return self.choose(app),
             "esc" => return self.answer(app, deny, None),
-            "s" if age < LETTER_GRACE => {}
-            "tab" | "s" => {
-                self.at = deny;
+            "tab" => {
+                self.at = count;
                 self.note = Some(Editor::line(""));
             }
-            _ => {
-                if let Some(d) = key
-                    .digit()
-                    .filter(|d| *d <= count && !sudden && (!typing || age >= LETTER_GRACE))
-                {
-                    return self.choose(app, d - 1);
-                }
-            }
+            _ => {}
         }
         Flow::Stay
+    }
+
+    fn writes(&self) -> bool {
+        self.note.is_some()
     }
 
     fn paste(&mut self, _app: &mut App, text: &str) {
@@ -433,12 +439,13 @@ impl Pane for Approval {
         let keys = if self.note.is_some() {
             "enter từ chối kèm lời nhắn · esc quay lại"
         } else {
-            "←→ chọn · enter xác nhận · esc = không"
+            "←→ hoặc chữ cái để chọn · enter xác nhận · esc = không"
         };
         let mut panel = Panel::new(asks(r).0, keys).accent(if danger { theme::GIAM } else { theme::THAM });
-        let size = r.preview.as_ref().map(|p| match (p.added, p.removed) {
-            (added, 0) => format!("{added} dòng mới · "),
-            (added, removed) => format!("+{added} −{removed} dòng · "),
+        let size = r.preview.as_ref().and_then(|p| match (p.added, p.removed) {
+            (0, 0) => None,
+            (added, 0) => Some(format!("{added} dòng mới · ")),
+            (added, removed) => Some(format!("+{added} −{removed} dòng · ")),
         });
         panel.right = format!("{}{}", size.unwrap_or_default(), kind(r));
         panel.foot = if let Some(note) = &self.note {

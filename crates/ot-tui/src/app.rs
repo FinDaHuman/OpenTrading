@@ -162,6 +162,8 @@ pub struct App {
     pub esc_armed: i64,
     pub leaving: bool,
     pub started: i64,
+    /// When the last two letters were typed, wherever they went.
+    pub typed: (i64, i64),
     pub home: crate::home::Home,
     pub rail: crate::rail::Rail,
     pub time: fn() -> i64,
@@ -248,6 +250,7 @@ impl App {
             esc_armed: 0,
             leaving: false,
             started: now,
+            typed: (0, 0),
             home: Default::default(),
             rail: Default::default(),
             time: clock::now,

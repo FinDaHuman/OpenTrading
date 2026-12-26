@@ -8,6 +8,7 @@ use crate::dialogs::{Ask, Flow, choice, help};
 use crate::notify::Level;
 use crate::panel::{self, is_run};
 use crate::prompt::{self, Part};
+use crate::ui::clock::TYPING;
 use crate::ui::key::Key;
 use crate::ui::text::truncate;
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
@@ -47,6 +48,10 @@ impl App {
     pub fn key(&mut self, key: &Key) {
         // Typing is not being away.
         self.idle_since = self.now();
+        let letter = key.name.chars().count() == 1 || key.is("space") || key.is("backspace");
+        if letter {
+            self.typed = (self.typed.1, self.now());
+        }
         if key.is("ctrl+c") || key.is("ctrl+d") {
             self.quit_key(key);
         } else if key.is("ctrl+o") {
@@ -70,6 +75,21 @@ impl App {
             return;
         };
         card.refresh(self);
+        // Typing the next question must never answer what comes up over it. Enter counts once the hands have
+        // rested, a digit when no letter came just before it.
+        let last = if key.is("enter") {
+            self.typed.1
+        } else {
+            self.typed.0
+        };
+        let answers = key.is("enter") || key.digit().is_some();
+        if answers && !card.writes() && self.now() - last < TYPING {
+            if key.is("enter") {
+                self.warn("Vừa gõ chữ nên enter chưa tính. Bấm lại để xác nhận.");
+            }
+            self.asks.entry(ask).or_insert(card);
+            return;
+        }
         if card.key(self, key) == Flow::Stay {
             self.asks.entry(ask).or_insert(card);
         } else {

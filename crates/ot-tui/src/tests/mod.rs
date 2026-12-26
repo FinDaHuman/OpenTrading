@@ -212,9 +212,10 @@ impl Bench {
         }
     }
 
-    /// Keys by name, a space between them.
+    /// Keys by name, a space between them, each on its own: not a word being typed.
     pub fn press(&mut self, keys: &str) {
         for key in keys.split(' ') {
+            self.app.typed = (0, 0);
             self.app.key(&Key::named(key));
         }
     }

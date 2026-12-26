@@ -738,7 +738,9 @@ impl App {
                     let label = label(&self.rt.registry, &name, &input);
                     let chart = loaded.charts.get(&call_id).cloned();
                     let title = self.title_of(&name);
+                    let reads = self.reads(&name);
                     let call = Call {
+                        reads,
                         id: call_id,
                         name,
                         label,

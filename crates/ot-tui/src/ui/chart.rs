@@ -225,10 +225,10 @@ impl Plot {
     }
 
     /// The rows with their scale, and the axis under them. `tag`: a value marked at the right.
-    fn finish(self, times: &Times, tag: Option<(f64, Color)>) -> Vec<Line<'static>> {
+    fn finish(self, times: &Times, tag: Option<(f64, String, Color)>) -> Vec<Line<'static>> {
         let ticks = self.ticks();
         let last = self.height() - 1;
-        let tagged = tag.map(|(v, c)| ((self.at(v) * last as f64).round() as usize, v, c));
+        let tagged = tag.map(|(v, text, c)| ((self.at(v) * last as f64).round() as usize, text, c));
         let mut out = Vec::new();
         for (y, row) in self.rows.iter().enumerate() {
             let value = self.hi - (self.hi - self.lo) * y as f64 / last as f64;
@@ -251,12 +251,9 @@ impl Plot {
                     None => spans.push(Span::styled(cell.ch.to_string(), style)),
                 }
             }
-            if let Some((_, v, color)) = tagged.filter(|t| t.0 == y) {
+            if let Some((_, text, color)) = tagged.as_ref().filter(|t| t.0 == y) {
                 spans.push(Span::raw(" "));
-                spans.push(Span::styled(
-                    format!(" {} ", compact(v)),
-                    bold(theme::BG).bg(color),
-                ));
+                spans.push(Span::styled(format!(" {text} "), bold(theme::BG).bg(*color)));
             }
             out.push(Line::from(spans));
         }
@@ -390,7 +387,8 @@ fn candles(data: &ChartData, cells: usize) -> Option<Built> {
     let count = shown.len();
     // Over the whole width, whatever their number; a body is never so wide that it reads as a block.
     let from = |i: usize| i * cells / count;
-    let size = (cells / count - 1).clamp(1, 3);
+    // Odd, so that a wick stands in the middle and can end half way through a cell.
+    let size = if cells / count > 3 { 3 } else { 1 };
     let mut plot = Plot::new(
         cells,
         10,
@@ -407,8 +405,7 @@ fn candles(data: &ChartData, cells: usize) -> Option<Built> {
         let [top, bottom, high, low] = [b.o.max(b.c), b.o.min(b.c), b.h, b.l].map(|v| half(&plot, v));
         let body = |y: usize| (top..=bottom).contains(&y);
         let wick = |y: usize| (high..=low).contains(&y);
-        // Between the two cells of an even body: at the edge of the left one.
-        let (middle, full) = ((size - 1) / 2, if size.is_multiple_of(2) { '▕' } else { '│' });
+        let middle = size / 2;
         for y in 0..plot.height() {
             let (a, c) = (y * 2, y * 2 + 1);
             let block = match (body(a), body(c)) {
@@ -418,9 +415,9 @@ fn candles(data: &ChartData, cells: usize) -> Option<Built> {
                 _ => None,
             };
             let line = match (wick(a), wick(c)) {
-                (true, true) => Some(full),
-                (true, false) if size % 2 == 1 => Some('╵'),
-                (false, true) if size % 2 == 1 => Some('╷'),
+                (true, true) => Some('│'),
+                (true, false) => Some('╵'),
+                (false, true) => Some('╷'),
                 _ => None,
             };
             for x in 0..size {
@@ -461,7 +458,7 @@ fn candles(data: &ChartData, cells: usize) -> Option<Built> {
     let before = bars.len().checked_sub(2).map(|i| bars[i].c);
     let up = direction(before.is_none_or(|b| last.c >= b));
     let times = Times::of(data, bars.len());
-    let mut rows = plot.finish(&times, Some((last.c, up)));
+    let mut rows = plot.finish(&times, Some((last.c, fixed(last.c, 2), up)));
     let volumes: Vec<f64> = shown.iter().map(|b| b.v.unwrap_or(0.0)).collect();
     let (_, most) = range(volumes.iter().copied());
     if volumes.iter().sum::<f64>() > 0.0 {
@@ -496,6 +493,10 @@ fn candles(data: &ChartData, cells: usize) -> Option<Built> {
             head.push(Span::styled(format!("  {}%", signed(pct, 2)), fg(up)));
         }
     }
+    let longer = data
+        .times
+        .as_ref()
+        .is_some_and(|t| crate::rail::is_longer_than_a_day(t));
     let merged = if count < bars.len() {
         format!("{} phiên, gộp {count} cột", bars.len())
     } else {
@@ -503,7 +504,14 @@ fn candles(data: &ChartData, cells: usize) -> Option<Built> {
     };
     Some(Built {
         title: head,
-        about: [Some(merged), times.span()].into_iter().flatten().collect(),
+        about: [
+            longer.then(|| "đổi so với nến trước".to_owned()),
+            Some(merged),
+            times.span(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
         rows,
     })
 }
@@ -530,7 +538,7 @@ fn lines_chart(data: &ChartData, cells: usize) -> Option<Built> {
     head.extend(change(first, last));
     Some(built(
         head,
-        plot.finish(&Times::of(data, values.len()), Some((last, color))),
+        plot.finish(&Times::of(data, values.len()), Some((last, compact(last), color))),
     ))
 }
 

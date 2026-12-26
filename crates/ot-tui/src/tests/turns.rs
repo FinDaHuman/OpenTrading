@@ -152,7 +152,10 @@ async fn approving_a_write() {
         "Y  Tạo file",
         "N  Không",
     ]);
+    // The number only moves there.
     bench.press("1");
+    assert!(bench.app.is_asked());
+    bench.press("enter");
     bench.rest().await;
     assert_eq!(
         std::fs::read_to_string(bench.work.path().join("f0.md")).unwrap(),

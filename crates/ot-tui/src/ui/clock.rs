@@ -9,6 +9,8 @@ pub fn now() -> i64 {
 }
 
 /// Enter this soon after a card took the keys was meant for the prompt under it.
+/// Letters this close together are a sentence, not answers to a card.
+pub const TYPING: i64 = 800;
 pub const ENTER_GRACE: i64 = 400;
 
 /// "12s", "1m 05s", "1h 02m".

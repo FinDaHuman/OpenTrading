@@ -22,6 +22,8 @@ enum Kind {
     Chart,
     Agent,
     /// Finding tools, planning: worth a row while it runs, not a word in the end.
+    /// Changes something, or may.
+    Other,
     Quiet,
 }
 
@@ -137,6 +139,26 @@ fn phrase(call: &Call) -> (Kind, String) {
         .strip_prefix("mcp__")
         .and_then(|n| n.split_once("__"))
         .map_or(call.name.as_str(), |(_, t)| t);
+    // "Lấy" is said only of what is known to read: by its own word, or as one of the data server's names.
+    let server = call
+        .name
+        .strip_prefix("mcp__")
+        .and_then(|n| n.split_once("__"))
+        .map(|(s, _)| s);
+    let writes = tool.split(['_', '-']).any(|w| {
+        matches!(
+            w,
+            "add" | "create" | "delete" | "remove" | "update" | "set" | "send" | "write" | "place" | "cancel"
+        )
+    });
+    if !call.reads.unwrap_or(server == Some("opentrading") && !writes) {
+        let what = call
+            .title
+            .clone()
+            .unwrap_or_else(|| tool.replace(['_', '-'], " "));
+        let at = server.map(|s| format!(" · {s}")).unwrap_or_default();
+        return (Kind::Other, format!("Chạy {what}{at}"));
+    }
     if let Some(title) = &call.title {
         return (Kind::Data, format!("{title}{}", tickers(&call.label)));
     }
@@ -152,6 +174,11 @@ fn phrase(call: &Call) -> (Kind, String) {
         |(_, what)| (*what).to_owned(),
     );
     (Kind::Data, format!("Lấy {what}{}", tickers(&call.label)))
+}
+
+/// It changed something outside: that stays in view.
+pub fn changes(call: &Call) -> bool {
+    call.name.starts_with("mcp__") && call.reads == Some(false)
 }
 
 /// "Lấy giá FPT" and "đang lấy giá FPT" for one that runs.
@@ -218,6 +245,7 @@ fn sum(calls: &[&Call]) -> String {
                 Kind::Write => format!("ghi {n} file"),
                 Kind::Chart => format!("vẽ {n} biểu đồ"),
                 Kind::Agent => format!("dùng {n} subagent"),
+                Kind::Other => format!("chạy {n} công cụ khác"),
                 Kind::Quiet => return None,
             })
         })
@@ -461,7 +489,20 @@ mod tests {
             say("mcp__opentrading__financial_ratios", "x(symbols=VCB,BID)"),
             "Lấy chỉ số tài chính VCB, BID"
         );
-        assert_eq!(say("mcp__other__find-things", "x()"), "Lấy dữ liệu find things");
+        let other = |reads| {
+            phrase(&Call {
+                reads,
+                ..call("mcp__other__find-things", "x()")
+            })
+        };
+        assert_eq!(other(Some(true)).1, "Lấy dữ liệu find things");
+        for reads in [None, Some(false)] {
+            assert_eq!(other(reads), (Kind::Other, "Chạy find things · other".into()));
+        }
+        assert_eq!(
+            say("mcp__opentrading__watchlist_add", "x(FPT)"),
+            "Chạy watchlist add · opentrading"
+        );
         assert_eq!(doing(&call("web_search", "")), "Đang tìm trên web");
         // No tool of our own is ever named to the user.
         for name in [
@@ -500,6 +541,7 @@ mod tests {
         }
         let titled = Call {
             title: Some("Bảng giá".into()),
+            reads: Some(true),
             ..call("mcp__a__b", "b(HPG)")
         };
         assert_eq!(phrase(&titled).1, "Bảng giá HPG");
@@ -511,8 +553,8 @@ mod tests {
     fn a_turn_in_one_line() {
         let calls = [
             call("shell", ""),
-            call("mcp__o__vn_quote", ""),
-            call("mcp__o__news_market", ""),
+            call("mcp__opentrading__vn_quote", ""),
+            call("mcp__opentrading__news_market", ""),
             call("tool_search", ""),
             call("spawn_subagent", ""),
         ];

@@ -244,7 +244,8 @@ impl<W: Write> Backend for Screen<W> {
     }
 
     fn size(&self) -> io::Result<Size> {
-        let (width, height) = terminal::size()?;
+        // Not always to be had: the common one rather than an app that ends.
+        let (width, height) = terminal::size().unwrap_or((80, 24));
         Ok(Size { width, height })
     }
 
