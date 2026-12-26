@@ -28,7 +28,16 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | No Visual C++ runtime (W-7) | `9bda1e59` | Pass (debug build; to repeat on the release archive) |
 | Page reader, cases of R2-1 to R2-4 and W-5 | `9bda1e59` | Pass: nothing aborts, slowest 2.4 s (4,000 nested lists), labels right. Debug build on a test thread |
 
+| Windows test suite | `7d802441` | 1 failure, still W-13 (`con.md`); the rest passes (541) |
+| WSL test suite, sandbox required | `7d802441` | All pass (553) |
+| CI | `7d802441` | Linux, macOS, lint and secrets pass; Windows red from W-13 only |
+| 0.7.0 to 0.8.0 update | `7d802441` | Waits for the Windows archives of run 51985782313 |
+
 ## Findings
+
+### W-14. Boxes with a question mark in the old Windows console (medium)
+
+- See part A of `terminal-design.md` on this branch, which also has the fix. Windows Terminal is not affected.
 
 ### W-13. An interface test cannot pass on Windows (blocks CI)
 
