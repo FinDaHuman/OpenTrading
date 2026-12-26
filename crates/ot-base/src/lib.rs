@@ -7,6 +7,7 @@ pub mod js;
 pub mod lock;
 pub mod look;
 pub mod paths;
+pub mod process;
 pub mod store;
 
 pub use paths::Home;

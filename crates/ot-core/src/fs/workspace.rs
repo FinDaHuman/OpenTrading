@@ -275,15 +275,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (home, work, more) = (
             dir.path().join("nha"),
-            dir.path().join("a/du-an"),
-            dir.path().join("a/them"),
+            dir.path().join("a").join("du-an"),
+            dir.path().join("a").join("them"),
         );
         [&home, &work, &more]
             .iter()
             .for_each(|d| fs::create_dir_all(d).unwrap());
         let data = home.join(".opentrading");
         let ws = Workspace::with(&home, &data, &work, &[], None);
-        let inside = work.join("x/y.md").to_string_lossy().into_owned();
+        let inside = work.join("x").join("y.md").to_string_lossy().into_owned();
         assert_eq!(
             (ws.resolve("x/y.md"), ws.resolve("\"~/z\"")),
             (inside.clone(), home.join("z").to_string_lossy().into_owned())

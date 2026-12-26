@@ -23,6 +23,7 @@ indexmap.workspace = true
 jiff.workspace = true
 ot-base.workspace = true
 ot-llm.workspace = true
+ot-mcp.workspace = true
 ot-memory.workspace = true
 pdf-extract.workspace = true
 reqwest.workspace = true

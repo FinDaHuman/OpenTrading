@@ -11,6 +11,7 @@ pub mod context_report;
 pub mod diff;
 pub mod folder_trust;
 pub mod fs;
+pub mod mcp;
 pub mod memory;
 pub mod mentions;
 pub mod messages;

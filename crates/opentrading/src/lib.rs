@@ -1,6 +1,7 @@
 //! The `opentrading` command.
 
 pub mod args;
+mod mcp;
 mod print;
 
 use args::Cli;
@@ -25,6 +26,13 @@ fn version() -> String {
 fn fail(message: &str) -> ExitCode {
     eprintln!("{message}");
     ExitCode::FAILURE
+}
+
+fn block_on(work: impl Future<Output = ExitCode>) -> ExitCode {
+    match tokio::runtime::Runtime::new() {
+        Ok(runtime) => runtime.block_on(work),
+        Err(error) => fail(&error.to_string()),
+    }
 }
 
 pub fn main() -> ExitCode {
@@ -59,11 +67,9 @@ pub fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Cli::Error(message) => fail(&message),
-        Cli::Print(options) => match tokio::runtime::Runtime::new() {
-            Ok(runtime) => runtime.block_on(print::run(options)),
-            Err(error) => fail(&error.to_string()),
-        },
-        Cli::SelfCheck | Cli::Mcp(_) | Cli::Update(_) | Cli::Tui { .. } => {
+        Cli::Print(options) => block_on(print::run(options)),
+        Cli::Mcp(args) => block_on(mcp::run(&args)),
+        Cli::SelfCheck | Cli::Update(_) | Cli::Tui { .. } => {
             fail("Bản Rust chưa có phần này (docs/decisions/0007-rust.md).")
         }
     }

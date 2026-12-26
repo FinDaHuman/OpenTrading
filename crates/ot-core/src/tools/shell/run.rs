@@ -6,6 +6,7 @@
 use super::math::{awk_with_precision, is_math};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+use ot_base::process::kill_tree;
 use ot_base::{js, re};
 use std::fs::{self, File};
 use std::io::Write;
@@ -364,31 +365,6 @@ async fn pump(mut pipe: impl AsyncRead + Unpin, send: mpsc::Sender<String>) {
         if (!text.is_empty() && send.send(text).await.is_err()) || n == 0 {
             return;
         }
-    }
-}
-
-/// Stops a process and everything it started.
-fn kill_tree(pid: u32) {
-    #[cfg(unix)]
-    {
-        use rustix::process::{Pid, Signal, kill_process_group};
-        let Some(group) = Pid::from_raw(pid as i32) else {
-            return;
-        };
-        let _ = kill_process_group(group, Signal::TERM);
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(1500));
-            let _ = kill_process_group(group, Signal::KILL);
-        });
-    }
-    #[cfg(not(unix))]
-    {
-        let mut kill = std::process::Command::new("taskkill");
-        let _ = kill
-            .args(["/pid", &pid.to_string(), "/T", "/F"])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
     }
 }
 

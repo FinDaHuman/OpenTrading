@@ -399,7 +399,7 @@ mod tests {
     #[test]
     fn finds_files_and_text() {
         let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().join("a/w");
+        let root = dir.path().join("a").join("w");
         fs::create_dir_all(root.join("con/.git")).unwrap();
         let write = |name: &str, text: &str| fs::write(root.join(name), text).unwrap();
         write("a.md", "HPG 27.5\nhai\nba\nbốn\nHPG lần hai\n");
@@ -414,7 +414,11 @@ mod tests {
             None,
         );
         let cancel = CancellationToken::new();
-        let at = |name: &str| root.join(name).display().to_string();
+        let at = |name: &str| {
+            root.join(name.replace('/', std::path::MAIN_SEPARATOR_STR))
+                .display()
+                .to_string()
+        };
         let found = |pattern: &str| glob(&ws, &ws.primary, pattern, &cancel).unwrap();
         assert!(found("*.md").starts_with("2 files match \"*.md\""));
         assert!(

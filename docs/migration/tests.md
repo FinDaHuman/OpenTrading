@@ -14,7 +14,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `approval-web.test.tsx` | 2 | pending | |
 | `ask.test.ts` | 6 | done | `ask`, `tools::builtin`; answers reach the reviewer's log in `runtime` |
 | `attention.test.ts` | 6 | pending | |
-| `auto-mode.test.ts` | 34 | partly | `permission::auto::*` (recorded calls), `ot-core/tests/auto`, `permission::gate`. Left: MCP trust marks and `read_mcp_resource` (phase 5), the labelled eval set (phase 8) |
+| `auto-mode.test.ts` | 34 | partly | `permission::auto::*` (recorded calls), `ot-core/tests/auto`, `permission::gate`, `ot-core/tests/mcp.rs`. Left: the labelled eval set (phase 8) |
 | `bundle.test.ts` | 6 | done | `bundle` |
 | `bypass.test.ts` | 5 | partly | `permission::gate`, `ot-core/tests/runtime.rs`; the prompt on screen with phase 7 |
 | `cache-expiry.test.tsx` | 4 | pending | |
@@ -78,14 +78,14 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `machine-profile.test.ts` | 6 | done | whole prompts in `prompt::assemble`, `opentrading/tests/print.rs`, `args` |
 | `markdown.test.tsx` | 2 | pending | |
 | `markup.test.ts` | 13 | done | `turn::markup` (recorded calls) |
-| `mcp-breaker.test.ts` | 12 | pending | |
-| `mcp-client-version.test.ts` | 1 | pending | |
-| `mcp-errors.test.ts` | 7 | pending | |
-| `mcp-prompts.test.ts` | 1 | pending | |
-| `mcp-real-results.test.ts` | 2 | pending | |
-| `mcp-remote.test.ts` | 44 | pending | |
+| `mcp-breaker.test.ts` | 12 | done | `ot-mcp` `breaker`, `tools::watchlist::quotes`. The event list for evals comes with phase 8 |
+| `mcp-client-version.test.ts` | 1 | done | the version is `CARGO_PKG_VERSION` everywhere |
+| `mcp-errors.test.ts` | 7 | done | `ot-mcp` `errors`, `ot-core/tests/mcp.rs` |
+| `mcp-prompts.test.ts` | 1 | done | `ot-core/tests/mcp.rs` |
+| `mcp-real-results.test.ts` | 2 | done | `tools::chart::extract`, `tools::watchlist::quotes` (recorded calls) |
+| `mcp-remote.test.ts` | 44 | done | `ot-mcp`, `ot-core/tests/mcp.rs`, `opentrading` `mcp`, `opentrading/tests/print.rs` |
 | `mcp-schema.test.ts` | 8 | done | `tools::sanitize` (recorded calls) |
-| `mcp.test.ts` | 15 | pending | |
+| `mcp.test.ts` | 15 | done | `ot-mcp`, `ot-core/tests/mcp.rs` |
 | `memory-binding-agent.test.ts` | 25 | pending | |
 | `memory-binding.test.ts` | 39 | partly | `memory::binding` (recorded calls); reading `memory.db` with phase 5 |
 | `memory-cards-agent.test.ts` | 4 | pending | |
@@ -135,7 +135,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `operand-note.test.ts` | 9 | done | `turn::operands` (recorded calls) |
 | `paths.test.ts` | 2 | partly | `Home` is passed explicitly, so a changed variable cannot be missed. Missing: one catalog per data folder (`ot-llm`) |
 | `permission.test.ts` | 12 | done | `permission::gate`, `permission::mode`, `tools::run` |
-| `print.test.ts` | 9 | partly | `opentrading/tests/print.rs`; MCP with phase 5 |
+| `print.test.ts` | 9 | done | `opentrading/tests/print.rs` |
 | `profile-read.test.ts` | 17 | done | `profile`, `timed` |
 | `prompt-gate.test.ts` | 14 | done | `prompt::gate` (recorded calls) |
 | `prompt-history.test.ts` | 4 | pending | |

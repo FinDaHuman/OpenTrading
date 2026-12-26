@@ -8,6 +8,7 @@ use crate::fs::history::{FileHistory, prune};
 use crate::fs::scratch::Scratchpad;
 use crate::fs::state::FileState;
 use crate::fs::workspace::Workspace;
+use crate::mcp::{McpManager, Timing};
 use crate::permission::PermissionGate;
 use crate::permission::auto::AutoReviewer;
 use crate::permission::mode::Mode;
@@ -55,6 +56,7 @@ pub struct Runtime {
     /// Copies taken before a file was changed, for /undo.
     pub history: Arc<FileHistory>,
     pub web: Arc<Web>,
+    pub mcp: Arc<McpManager>,
     /// The shell runs in the sandbox.
     pub sandbox: bool,
     pub trust: FolderTrust,
@@ -114,7 +116,13 @@ impl Runtime {
         let workspace = Arc::new(Workspace::new(&home, &cwd, &dirs, scratch));
         let sandbox = options.sandbox || config.flag("shell.sandbox") == Some(true);
 
-        let servers = Arc::new(Vec::new);
+        let mut registry = ToolRegistry::default();
+        registry.workspace = Some(workspace.clone());
+        let registry = Arc::new(registry);
+        let mcp = McpManager::new(&home, cwd.clone(), &registry, Timing::default());
+
+        let weak = Arc::downgrade(&mcp);
+        let servers = Arc::new(move || weak.upgrade().map(|m| m.connected()).unwrap_or_default());
         let auto = Arc::new(AutoReviewer::new(harness.clone(), workspace.clone(), servers));
         let permissions = Arc::new(PermissionGate::new(home.clone(), Some(auto.clone())));
         let questions = Arc::new(AskBroker::default());
@@ -127,14 +135,11 @@ impl Runtime {
                 .answer(&questions.iter().map(line).collect::<Vec<_>>().join("\n"));
         });
 
-        let mut registry = ToolRegistry::default();
-        registry.workspace = Some(workspace.clone());
         registry.set_gate(permissions.clone());
         let wanted = config.str("results.exportDir").filter(|d| !d.is_empty());
         registry
             .results
             .export_to(export_dir(wanted, &workspace, &permissions));
-        let registry = Arc::new(registry);
 
         let files = Arc::new(FileState::default());
         let copies = home.dir().join("file-history");
@@ -149,6 +154,7 @@ impl Runtime {
         let skills = SkillSource::default();
         let web = Web::new(harness.clone());
         let weak = || Arc::downgrade(&registry);
+        let (status, busy) = (Arc::downgrade(&mcp), Arc::downgrade(&mcp));
         let write = WriteDeps {
             workspace: workspace.clone(),
             state: files.clone(),
@@ -173,8 +179,17 @@ impl Runtime {
             watchlist_local(&home),
             web_fetch(web.clone()),
             web_search(web.clone()),
-            doctor_local(harness.clone(), weak(), skills.clone(), Arc::new(Vec::new)),
-            tool_search(weak(), Arc::new(Vec::new), skills.clone()),
+            doctor_local(
+                harness.clone(),
+                weak(),
+                skills.clone(),
+                Arc::new(move || status.upgrade().map(|m| m.summary()).unwrap_or_default()),
+            ),
+            tool_search(
+                weak(),
+                Arc::new(move || busy.upgrade().map(|m| m.connecting()).unwrap_or_default()),
+                skills.clone(),
+            ),
         ] {
             registry.register(def);
         }
@@ -188,6 +203,7 @@ impl Runtime {
             files,
             history,
             web,
+            mcp,
             sandbox,
             cwd,
             skills,
@@ -214,6 +230,7 @@ impl Runtime {
     pub fn turn(&self, input: impl Into<String>) -> Turn {
         let mut turn = Turn::new(self.harness.clone(), self.registry.clone(), input);
         turn.skills = self.skills();
+        turn.server_instructions = self.mcp.instructions();
         turn
     }
 }

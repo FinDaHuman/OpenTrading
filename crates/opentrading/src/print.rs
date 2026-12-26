@@ -151,6 +151,7 @@ async fn answer(runtime: &Runtime, options: &Print, prompt: &str) -> ExitCode {
     let done = match resolved {
         Err(error) => Err(ot_core::chat::describe_error(&error)),
         Ok(resolved) => {
+            runtime.mcp.start(None).await;
             let mut turn = runtime.turn(prompt);
             turn.target = Some(resolved);
             turn.machine = options.machine;
@@ -166,6 +167,7 @@ async fn answer(runtime: &Runtime, options: &Print, prompt: &str) -> ExitCode {
             let seen = counts.clone();
             let done = run_turn(turn, Arc::new(move |event| show(event, &seen))).await;
             stop.abort();
+            runtime.mcp.stop().await;
             done.map_err(|e| e.to_string())
         }
     };

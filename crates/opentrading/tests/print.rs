@@ -160,6 +160,75 @@ async fn writes_need_yolo() {
     assert!(tools.contains("Calculator: runs one command"), "{tools}");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn data_servers_and_their_command_line() {
+    use ot_golden::mcp::{Options, Server};
+    use ot_golden::mock::{Mock, Reply};
+    let server = Server::start(Options::default()).await;
+    let mock = Mock::start(|_, n| match n {
+        0 => Reply::call("c", "mcp__data__echo", json!({ "text": "FPT 120" })),
+        _ => Reply::text("FPT 120."),
+    })
+    .await;
+    let home = tempfile::tempdir().unwrap();
+    setup(home.path(), &mock.url);
+    let mcp = |args: &[&str]| {
+        let mut all = vec!["mcp"];
+        all.extend(args);
+        let out = ask(home.path(), &all);
+        let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+        (out.status.code().unwrap(), text)
+    };
+    let (code, said) = mcp(&["add", "data", &server.url, "-s", "project"]);
+    assert!(code == 0 && said.contains("● data: http · 6 tool"), "{said}");
+    let (code, said) = mcp(&["add", "data", &server.url, "-s", "project"]);
+    assert!(code == 2 && said.contains("--force"), "{said}");
+    let (_, said) = mcp(&["list"]);
+    assert!(said.contains(&format!("● data  {}", server.url)), "{said}");
+    let (code, said) = mcp(&["debug", "data"]);
+    assert!(
+        code == 0 && said.contains("HTTP 200") && said.contains("OAuth: không tìm thấy metadata"),
+        "{said}"
+    );
+    let (_, said) = mcp(&[
+        "add",
+        "gh",
+        "https://x.test/mcp",
+        "-H",
+        "Authorization: Bearer ${GITHUB_PAT}",
+    ]);
+    assert!(
+        said.contains("opentrading mcp secret set GITHUB_PAT") && !said.contains("Đang kết nối thử"),
+        "{said}"
+    );
+    let (code, said) = mcp(&["secret", "set", "GITHUB_PAT", "ghp_1234567890abcdef"]);
+    assert!(code == 0 && !said.contains("1234567890"), "{said}");
+    assert!(
+        !std::fs::read_to_string(home.path().join("mcp.json"))
+            .unwrap()
+            .contains("ghp_")
+    );
+    assert!(mcp(&["get", "gh"]).1.contains("OAuth: none"));
+    assert_eq!(
+        (
+            mcp(&["disable", "gh"]).0,
+            mcp(&["add", "bad", "npx"]).0,
+            mcp(&["khong"]).0
+        ),
+        (0, 2, 2)
+    );
+
+    let out = ask(home.path(), &["-p", "Giá FPT?", "--model", "groq/m"]);
+    let errors = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "FPT 120.\n", "{errors}");
+    let sent = mock.bodies()[1]["messages"].to_string();
+    assert!(
+        sent.contains("Source: MCP data") && sent.contains("Dùng echo."),
+        "{sent}"
+    );
+    assert_eq!((mcp(&["remove", "gh"]).0, mcp(&["remove", "gh"]).0), (0, 2));
+}
+
 #[test]
 fn version_and_mistakes() {
     let run = |args: &[&str]| {

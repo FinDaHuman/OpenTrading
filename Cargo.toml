@@ -14,6 +14,7 @@ ot-base = { path = "crates/ot-base" }
 ot-core = { path = "crates/ot-core" }
 ot-golden = { path = "crates/ot-golden" }
 ot-memory = { path = "crates/ot-memory" }
+ot-mcp = { path = "crates/ot-mcp" }
 ot-llm = { path = "crates/ot-llm" }
 async-trait = "0.1"
 base64 = "0.22"
