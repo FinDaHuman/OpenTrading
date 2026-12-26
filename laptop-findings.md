@@ -49,7 +49,9 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | Hand list 4, 6, 8, 9, 10 | see above | Done earlier: L1-1, L1-4 (cached tokens shown by cost only), L1-5, L2-1, WSL |
 | Hand list 3, 5, 7 | | To do on the final commit |
 
-W-17 to W-20 are still open on `ffd15359`: it was pushed before they reached you.
+| Interface and program tests on Windows | `babd89ed` | All pass (129). Idle CPU after the first key: 3.5% of a core before, 0% now (debug build). `b9f5c248` changes only the changelog |
+
+W-17 to W-20 are still open on `b9f5c248`, and so are R6-1 to R6-5 of the review.
 
 ## Findings
 
@@ -58,7 +60,7 @@ W-17 to W-20 are still open on `ffd15359`: it was pushed before they reached you
 - **Commit:** `3d89b91d`. **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `key()`: after `LETTER_GRACE` (0.8 s) every letter acts at once.
 - **Steps, seen live:** an ultradesk agent asked to read `uptrend.vn` and the card stood there. I typed the next question, "Room ngoại là gì? …". The card went away at the first letter that is one of its keys (`n`), and the rest was lost.
 - **By reading:** a sentence that starts with "là", "lấy" or "lợi nhuận" would press `L`, "Luôn cho phép", and save a permanent permission. `A` allows the whole session. Digits are already refused on a card that comes from a subagent (`!sudden`); letters are not.
-- **The design is at fault here (mine, part B), not the build.** Changed rule: `N` and `S` may act at once. `Y`, `A`, `L` and `M` only move the choice, and Enter confirms. Enter does nothing within 0.8 s of any other typed key, so a typed sentence ending in Enter cannot confirm either. The card says `enter xác nhận` as now.
+- **The design is at fault here (mine, part B), not the build.** Changed rule, stricter after R6-1: every letter and digit only moves the choice, `N` and `S` too; Enter confirms and Esc refuses. Enter does nothing within 0.8 s of the last typed key, so a typed sentence ending in Enter cannot confirm either. The card says `enter xác nhận` as now.
 - **Test:** type "là gì?" and Enter over a subagent's card: nothing is allowed and nothing is saved.
 
 ### W-19. Nothing says that the data source is still connecting (medium)

@@ -50,12 +50,12 @@
 - **Step names:** each built-in tool gives a Vietnamese phrase for running and done. MCP tools use the server's title when it has one, else a phrase from the tool's name. `ctrl+o` shows today's full detail, unchanged.
 - **Answers:** conclusion first and bold. Sources as `[1]` in the text and one `Nguồn` line at the end, when the answer gives them; never invent one.
 - **Charts:** full width of the text column. Title row: ticker, last price, change; unit and range on the right. Last price marked on the axis, low or high labelled once, dates as `25/12`, comma decimals.
-- **Approval:** the title says what will happen. Body is the diff, wrapped rather than cut. Keys `N` and `S` act at once; `Y`, `A`, `L` and `M` only move the choice and enter confirms. Enter does nothing within 0.8 s of another typed key (changed on 27/12, see W-18).
+- **Approval:** the title says what will happen. Body is the diff, wrapped rather than cut. Letters and digits only move the choice, `N` and `S` too; enter confirms, esc refuses. Enter does nothing within 0.8 s of the last typed key, not of the card's birth (changed on 27/12, see W-18 and R6-1).
 - **Start:** last three sessions, three example questions, and a setup line only for what is missing. The first run, with no model, shows the setup steps instead. The line pattern stays above the text, moves only here, and stops on the first key.
 - **Settings:** groups on the left, items on the right, description only for the picked one, `←→` changes the value.
 - **Ultradesk:** one card in the chat with the three stages as bars and one finding per finished agent. `/desk` opens that card for keys and does not draw a second one. A stage not started says `chờ`.
 - **Data sources:** while one connects, `Đang nối nguồn dữ liệu…` on the start screen and on the right of the status row; yellow with `/mcp` when it fails; nothing when all is well (added on 27/12, see W-19).
-- **Widths:** below 80 columns, right-hand notes go. 80 to 149, one column, text at most 120. From 150, a right column of 44: tickers named in the session with prices already fetched (no extra requests), runs, sources, changed files.
+- **Widths:** below 80 columns, right-hand notes go. 80 to 149, one column, text at most 120. From 150, a right column of 44: tickers named in the session with prices already fetched (no extra requests), and no price rather than a doubtful one: the unit comes from the tool, the newest day wins, the year is shown when it is another one, a change only from daily bars (see R6-2), runs, sources, changed files.
 - **Motion:** none outside the start screen except the working sign. One setting turns all of it off.
 
 ### Reading the boards
