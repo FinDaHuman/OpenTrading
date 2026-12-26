@@ -6,7 +6,7 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
-| 1 | `df50902` (phases 1 to 5) | Not clean: 3 high, 3 medium, 3 low, 1 test gap |
+| 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
 
 The macOS job for `df50902` never got a runner, so that commit has no macOS result. The next push should give one.
 
@@ -109,3 +109,53 @@ The macOS job for `df50902` never got a runner, so that commit has no macOS resu
 - **Reproduce:** Break each rule and run the tests: all pass. The first is covered by `fs-write.test.ts` lines 141 to 168, which `tests.md` marks done.
 - **Expected:** A failing test for each.
 - **Suggested fix:** Add them, and a test for each of R1-1 to R1-5.
+
+## R1-11. MCP sign-ins saved by 0.7.0 stop working
+
+- **Round:** 1, commit `df50902`
+- **Severity:** high
+- **Status:** open
+- **Where:** `crates/ot-mcp/src/oauth.rs`, `belongs()`.
+- **Reproduce:** Sign in to an OAuth server with 0.7.0, let the access token expire, then use the server from Rust. 0.7.0 saves an `issuer` with the tokens and the client, written as the server spells it (`https://auth.example.com`). Rust compares it as text with its own parsed form (`https://auth.example.com/`), so they never match, no refresh is sent, and the server asks for a new sign-in. The comment saying 0.7.0 names no issuer is not right for the version it shipped with (SDK 1.32.2).
+- **Expected:** The refresh goes through, as it does from Rust to 0.7.0.
+- **Suggested fix:** Compare both as parsed addresses and ignore one trailing slash. Test with a record written by 0.7.0.
+
+## R1-12. Redirects carry secrets to another host
+
+- **Round:** 1, commit `df50902`
+- **Severity:** high
+- **Status:** open
+- **Where:** `crates/ot-mcp/src/http.rs`, `http_client()`, used for the servers and for the sign-in requests in `oauth.rs`.
+- **Reproduce:** A server configured with an `X-Api-Key` header answers 307 to another origin: Rust sends every message there with the key. A token endpoint that answers 307 to another origin receives the refresh token. The client follows any redirect, and `reqwest` strips only `Authorization` and cookies.
+- **Expected:** As in 0.7.0: a redirect is followed only within the same scheme, host and port (or from http to https on the same host), and only 307 or 308 for a request with a body. Anything else is an error that names the target.
+- **Suggested fix:** A redirect policy on that client with the same rule, and a test for each of the two cases.
+
+## R1-13. A registration the server has dropped blocks signing in again
+
+- **Round:** 1, commit `df50902`
+- **Severity:** medium
+- **Status:** open
+- **Where:** `crates/ot-mcp/src/oauth.rs`, `SignIn::refresh()` and `login()`.
+- **Reproduce:** Sign in, then have the token endpoint answer `invalid_client` for that client id. Rust forgets the tokens but keeps the client, so `mcp login` uses the same id again and fails with "OAuth: invalid_client" every time.
+- **Expected:** `mcp login` registers a new client and works, as in 0.7.0.
+- **Suggested fix:** On `invalid_client` or `unauthorized_client`, drop the stored client too, in the refresh and in the login.
+
+## R1-14. A reply stream that the server asks to resume is given up
+
+- **Round:** 1, commit `df50902`
+- **Severity:** medium
+- **Status:** open
+- **Where:** `crates/ot-mcp/src/http.rs`, `Http::send()`.
+- **Reproduce:** Answer `tools/call` with an event that has an `id` and `retry` and no data, then close the stream; give the result on a GET with `Last-Event-ID`. This is how the 2025-11-25 protocol lets servers handle long calls. Rust fails with "SSE stream disconnected before the answer" after calling a read-only tool three times. A tool that writes is not retried, so its result is simply lost.
+- **Expected:** The result arrives through the GET, as in 0.7.0.
+- **Suggested fix:** When the stream gave an event id and ended without the answer, wait `retry` (or 1 s) and GET with `Last-Event-ID`, at most twice.
+
+## R1-15. Small differences with web servers
+
+- **Round:** 1, commit `df50902`
+- **Severity:** low
+- **Status:** open
+- **Where:** `crates/ot-mcp/src/http.rs`, `is_stream()`; `crates/ot-mcp/src/sse.rs`; `crates/ot-mcp/src/oauth.rs`, `login()`.
+- **Reproduce:** (a) `Content-Type: Text/Event-Stream` is not seen as a stream. (b) A byte order mark at the start of a stream hides the first event. (c) The `scope` in the `WWW-Authenticate` header is ignored, so the sign-in asks for `scopes_supported` instead. (d) A page of HTML in place of an answer is reported as a dropped stream and retried.
+- **Expected:** 0.7.0 handles (a) to (c), and names the wrong content type for (d).
+- **Suggested fix:** Compare the media type without case, skip a leading mark, prefer the header's scope, and report the content type.
