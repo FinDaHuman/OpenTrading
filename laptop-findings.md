@@ -59,7 +59,9 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 | WSL test suite, sandbox required | `bd895c6e` | All pass (620) |
 
-Open on `bd895c6e`: W-21 only.
+| Windows test suite | `505b856c` | All pass (608). W-21 fixed: the change reads right and has a test |
+
+**Release candidate: `505b856c`.** Nothing of mine is open on it. Still needed before a release: a clean review round for this commit, one complete run of CI, Package and Release on all three systems, and my update test with a window open on its archives.
 
 ### W-21. A price from weekly bars carries the week's first day (low)
 
