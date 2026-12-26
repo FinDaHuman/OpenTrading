@@ -1,5 +1,7 @@
 # Checks for the Windows session
 
+> **Nobody is available to answer questions until the morning (Vietnam time).** Make your own decisions, log each one in your decision list, and move on to other work rather than wait. This changes nothing about what you may do, and the release conditions stay the same.
+
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
 **Round 1, `df50902`: not clean, so not ready to release.**
