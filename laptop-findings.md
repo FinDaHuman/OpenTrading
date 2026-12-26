@@ -61,6 +61,11 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 | Windows test suite | `505b856c` | All pass (608). W-21 fixed: the change reads right and has a test |
 
+| WSL test suite, sandbox required | `505b856c` | All pass (620) |
+| Update with a window open (L3-2, hand list 3) | `505b856c` | Pass, with the archive of Release run 52017829504: the official 0.7.0 updated while another 0.7.0 window ran. That window went on working and closed cleanly; `ot` and `opentrading` both start 0.8.0; the `.old` files went at the next start; `--self-check` passes |
+| Linux archive | `505b856c` | Starts in WSL, `--self-check` passes, needs GLIBC 2.17 at most (W-8 done) |
+| GitHub | `505b856c` | CI green on all three systems. Release and Package: Linux and Windows pass; the macOS jobs never got a runner and are running again |
+
 **Release candidate: `505b856c`.** Nothing of mine is open on it. Still needed before a release: a clean review round for this commit, one complete run of CI, Package and Release on all three systems, and my update test with a window open on its archives.
 
 ### W-21. A price from weekly bars carries the week's first day (low)
