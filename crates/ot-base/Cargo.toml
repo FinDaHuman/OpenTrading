@@ -12,6 +12,7 @@ fancy-regex.workspace = true
 icu_collator.workspace = true
 rand.workspace = true
 regex.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 ryu-js.workspace = true

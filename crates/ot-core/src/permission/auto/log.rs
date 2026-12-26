@@ -170,7 +170,7 @@ pub fn compact_input(def: &ToolDef, input: &Value) -> String {
 /// `{tool: input}` and the marks OpenTrading adds beside it: its MCP server, then which subagent made it.
 pub fn call_line(tool: &str, input: &str, server: Option<&ServerRef>, agent: Option<&str>) -> Value {
     // As JSON again, so a line is not JSON inside a JSON string.
-    let input = serde_json::from_str(input).unwrap_or_else(|_| input.into());
+    let input = ot_base::js::parse(input).unwrap_or_else(|_| input.into());
     let mut out = Map::from_iter([(tool.to_owned(), input)]);
     out.extend(marks(server, agent));
     out.into()

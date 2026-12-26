@@ -34,7 +34,7 @@ fn pick(row: &Value, keys: &[&str]) -> Option<f64> {
 /// The envelope of `vn_equity_quote_batch`. Field names differ between upstreams, so each value is looked up
 /// under several names.
 fn parse_quotes(text: &str, asked: &[String]) -> Quotes {
-    let Ok(reply) = serde_json::from_str::<Value>(text) else {
+    let Ok(reply) = ot_base::js::parse::<Value>(text) else {
         return Quotes {
             missing: asked.to_vec(),
             error: Some(js::head(text, 200).to_owned()),

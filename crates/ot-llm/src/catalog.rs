@@ -381,7 +381,7 @@ impl CatalogStore {
         let bytes = response.bytes().await.map_err(why)?;
         let file = self.0.file.clone();
         let done = tokio::task::spawn_blocking(move || {
-            let raw: Value = serde_json::from_slice(&bytes).ok()?;
+            let raw: Value = ot_base::js::parse_bytes(&bytes).ok()?;
             let catalog = parse(&raw)?;
             // A cache that cannot be written only costs the next start a download.
             let _ = store::write_json(&file, &raw, Privacy::Normal, || Ok(()));

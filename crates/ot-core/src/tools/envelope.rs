@@ -48,7 +48,7 @@ pub fn parse_result(text: &str) -> Option<Value> {
     if js::len(&text[..start]) > 200 {
         return None;
     }
-    serde_json::from_str(&text[start..]).ok()
+    ot_base::js::parse(&text[start..]).ok()
 }
 
 pub fn read_envelope(text: &str) -> Option<EnvelopeFacts> {

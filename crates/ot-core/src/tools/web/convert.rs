@@ -1,9 +1,8 @@
 //! A downloaded page as text the model can read.
 
+use super::markdown::{is_too_deep, plain_text, render};
 use dom_query::Document;
 use dom_smoothie::{Config, Readability};
-use htmd::HtmlToMarkdown;
-use htmd::options::{BulletListMarker, Options};
 use ot_base::{js, re};
 
 /// Charset from the Content-Type header, else a <meta charset>, else UTF-8: some Vietnamese sites still use
@@ -43,24 +42,6 @@ pub struct Converted {
     pub article: bool,
 }
 
-fn markdown(html: &str) -> String {
-    // Images cost tokens and the model cannot see them here.
-    let skip = vec![
-        "script", "style", "noscript", "iframe", "form", "button", "svg", "img", "head",
-    ];
-    let options = Options {
-        bullet_list_marker: BulletListMarker::Dash,
-        ul_bullet_spacing: 1,
-        ol_number_spacing: 1,
-        ..Options::default()
-    };
-    let converter = HtmlToMarkdown::builder().options(options).skip_tags(skip).build();
-    let text = converter.convert(html).unwrap_or_default();
-    let text = re!(r"\[\s*\]\([^)]*\)").replace_all(&text, "");
-    let text = re!(r"(?m)^\s*[-*]\s*$").replace_all(&text, "");
-    re!(r"\n{3,}").replace_all(&text, "\n\n").trim().to_owned()
-}
-
 fn some(text: &str) -> Option<String> {
     Some(text.trim()).filter(|t| !t.is_empty()).map(str::to_owned)
 }
@@ -68,6 +49,14 @@ fn some(text: &str) -> Option<String> {
 /// Main content as markdown: pages of cafef or vietstock are mostly menus and ads. Pages without an article
 /// (data tables, listings) fall back to the whole body minus navigation.
 pub fn html_to_markdown(html: &str, base: &str) -> Converted {
+    // What reads the page below calls itself for each level.
+    if is_too_deep(html) {
+        return Converted {
+            title: None,
+            markdown: plain_text(html),
+            article: false,
+        };
+    }
     let config = Config {
         char_threshold: 300,
         ..Config::default()
@@ -78,14 +67,21 @@ pub fn html_to_markdown(html: &str, base: &str) -> Converted {
     {
         return Converted {
             title: some(&article.title),
-            markdown: markdown(&article.content),
+            markdown: render(&Document::fragment(&*article.content), base),
             article: true,
         };
     }
     let page = Document::from(html);
     let title = some(&page.select("title").text());
-    page.select("nav, header, footer, aside, script, style, noscript, svg, form")
+    page.select("nav, header, footer, aside, script, style, noscript, svg")
         .remove();
+    // A search box, a sign-up: not the page itself, which some sites wrap whole in one form.
+    let whole = js::len(&page.select("body").text());
+    for form in page.select("form").nodes() {
+        if js::len(&form.text()) * 2 < whole {
+            form.remove_from_parent();
+        }
+    }
     // Menus, sidebars and ad slots that are plain divs on many Vietnamese news sites.
     let menu = re!(
         r"(^|[\s_-])(menu|nav|navbar|breadcrumb|sidebar|footer|header|banner|ads?|advert|social|share|popup|modal|cookie)([\s_-]|$)"
@@ -98,7 +94,7 @@ pub fn html_to_markdown(html: &str, base: &str) -> Converted {
     }
     Converted {
         title,
-        markdown: markdown(&page.select("body").inner_html()),
+        markdown: render(&page, base),
         article: false,
     }
 }
@@ -154,6 +150,13 @@ mod tests {
         assert!(
             !got.markdown.contains("MENU") && !got.markdown.contains("QC") && !got.markdown.contains("](/x)")
         );
+    }
+
+    #[test]
+    fn a_page_inside_one_form_is_read() {
+        let page = "<html><body><form id=aspnetForm><input value=x><form></form><table><tr><th>Mã</th><th>Giá</th></tr><tr><td>FPT</td><td>120</td></tr></table></form><form><label>Tìm</label></form></body></html>";
+        let got = html_to_markdown(page, "https://a.vn/").markdown;
+        assert_eq!(got, "| Mã | Giá |\n| --- | --- |\n| FPT | 120 |");
     }
 
     #[test]

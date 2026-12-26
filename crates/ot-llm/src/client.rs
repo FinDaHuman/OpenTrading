@@ -13,6 +13,7 @@ use crate::tokens;
 use crate::wire::{Endpoint, Parser};
 use futures::stream::BoxStream;
 use futures::{Stream, StreamExt};
+use ot_base::js::Joiner;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -215,6 +216,8 @@ impl Model {
             decoder: Decoder::default(),
             parser: self.endpoint().parser(),
             ready: VecDeque::new(),
+            halves: false,
+            joiner: Joiner::default(),
             done: false,
         })
     }
@@ -319,6 +322,9 @@ pub struct EventStream {
     parser: Box<dyn Parser>,
     ready: VecDeque<Result<Event, ModelError>>,
     done: bool,
+    /// Half an emoji came: from then on the texts are put together.
+    halves: bool,
+    joiner: Joiner,
 }
 
 impl EventStream {
@@ -327,8 +333,11 @@ impl EventStream {
             return;
         }
         let mut out = Vec::new();
-        let result = match serde_json::from_str::<Value>(data) {
-            Ok(value) => self.parser.event(&value, &mut out),
+        let result = match ot_base::js::parse_piece(data) {
+            Ok((value, halves)) => {
+                self.halves |= halves;
+                self.parser.event(&value, &mut out)
+            }
             // Not the connection's fault: sending it again would fail alike.
             Err(_) => Err(ModelError {
                 status_code: Some(self.status),
@@ -341,7 +350,44 @@ impl EventStream {
         self.settle(out, result);
     }
 
-    fn settle(&mut self, out: Vec<Event>, result: Result<(), ModelError>) {
+    /// An emoji split over two pieces is put together again.
+    fn whole(&mut self, event: Event) -> Event {
+        let once = |text: String| {
+            let mut joiner = Joiner::default();
+            joiner.push(&text) + joiner.end()
+        };
+        match event {
+            Event::TextDelta { id, text } => Event::TextDelta {
+                id,
+                text: self.joiner.push(&text),
+            },
+            Event::ReasoningDelta { id, text } => Event::ReasoningDelta {
+                id,
+                text: self.joiner.push(&text),
+            },
+            Event::ToolInputDelta { id, delta } => Event::ToolInputDelta {
+                id,
+                delta: self.joiner.push(&delta),
+            },
+            Event::ToolCall {
+                id,
+                name,
+                input,
+                meta,
+            } => Event::ToolCall {
+                id,
+                name,
+                input: once(input),
+                meta,
+            },
+            other => other,
+        }
+    }
+
+    fn settle(&mut self, mut out: Vec<Event>, result: Result<(), ModelError>) {
+        if self.halves {
+            out = out.into_iter().map(|event| self.whole(event)).collect();
+        }
         self.ready.extend(out.into_iter().map(Ok));
         if let Err(error) = result {
             self.done = true;

@@ -77,6 +77,11 @@ pub struct Link {
     pub closed: CancellationToken,
 }
 
+/// The number of a request; some servers send it back as text.
+fn number(id: &Value) -> Option<u64> {
+    id.as_u64().or_else(|| id.as_str()?.parse().ok())
+}
+
 impl Link {
     fn waiting(&self) -> MutexGuard<'_, HashMap<u64, Waiting>> {
         self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
@@ -93,7 +98,7 @@ impl Link {
         let id = message.get("id").filter(|id| !id.is_null());
         match (message["method"].as_str(), id) {
             (None, Some(id)) => {
-                let Some(waiting) = id.as_u64().and_then(|id| self.waiting().remove(&id)) else {
+                let Some(waiting) = number(id).and_then(|id| self.waiting().remove(&id)) else {
                     return;
                 };
                 let error = message.get("error").filter(|e| !e.is_null()).map(|e| Error::Rpc {
@@ -113,7 +118,7 @@ impl Link {
                 let _ = self.outbox.send(reply);
             }
             (Some("notifications/progress"), None) => {
-                let token = message["params"]["progressToken"].as_u64();
+                let token = number(&message["params"]["progressToken"]);
                 if let Some(waiting) = token.and_then(|t| self.waiting().get(&t).map(|w| w.progress.clone()))
                 {
                     waiting.notify_one();

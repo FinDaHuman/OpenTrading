@@ -8,7 +8,7 @@
 use crate::callback::{Callback, redirect_url};
 use crate::config::OAuthConfig;
 use crate::errors::Error;
-use crate::http::http_client;
+use crate::http::Web;
 use crate::secrets::{OAuthRecord, oauth_key, read_oauth, write_oauth};
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
@@ -17,8 +17,8 @@ use ot_base::paths::Home;
 use ot_base::re;
 use ot_base::store::Object;
 use rand::RngCore;
+use reqwest::StatusCode;
 use reqwest::header::WWW_AUTHENTICATE;
-use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::{Mutex, PoisonError};
@@ -53,7 +53,7 @@ fn at(base: &Url, path: &str) -> Url {
 }
 
 /// A JSON object, or none when the address has none.
-async fn get_json(client: &Client, url: Url) -> Result<Option<Value>, Error> {
+async fn get_json(client: &Web, url: Url) -> Result<Option<Value>, Error> {
     let request = client
         .get(url)
         .header("accept", "application/json")
@@ -74,11 +74,7 @@ async fn get_json(client: &Client, url: Url) -> Result<Option<Value>, Error> {
 }
 
 /// The server's own word on who signs people in. `asks`: its `WWW-Authenticate` header.
-async fn protected_resource(
-    client: &Client,
-    server: &Url,
-    asks: Option<&str>,
-) -> Result<Option<Value>, Error> {
+async fn protected_resource(client: &Web, server: &Url, asks: Option<&str>) -> Result<Option<Value>, Error> {
     let named = asks
         .and_then(|a| re!(r#"resource_metadata="?([^",\s]+)"?"#).captures(a))
         .and_then(|m| Url::parse(&m[1]).ok());
@@ -99,7 +95,7 @@ async fn protected_resource(
 }
 
 pub async fn discover(server: &Url, asks: Option<&str>) -> Result<Provider, Error> {
-    let client = http_client()?;
+    let client = Web::new()?;
     let about = protected_resource(&client, server, asks)
         .await
         .unwrap_or_default();
@@ -137,6 +133,10 @@ pub async fn discover(server: &Url, asks: Option<&str>) -> Result<Provider, Erro
             break;
         }
     }
+    // What the server asks for now, before all it could ask for.
+    let asked = asks
+        .and_then(|a| re!(r#"\bscope="([^"]+)""#).captures(a))
+        .map(|m| m[1].to_owned());
     let scopes = about.as_ref().and_then(|a| a["scopes_supported"].as_array());
     let scopes = scopes.map(|list| {
         list.iter()
@@ -148,7 +148,7 @@ pub async fn discover(server: &Url, asks: Option<&str>) -> Result<Provider, Erro
         issuer,
         metadata,
         resource: resource.map(str::to_owned),
-        scopes: scopes.filter(|s| !s.is_empty()),
+        scopes: asked.or(scopes).filter(|s| !s.is_empty()),
     })
 }
 
@@ -199,7 +199,7 @@ impl Provider {
                 Some(_) => "client_secret_post",
             });
         form.extend(self.resource.iter().map(|r| ("resource", r.clone())));
-        let mut request = http_client()?
+        let mut request = Web::new()?
             .post(self.endpoint("token_endpoint", "/token")?)
             .header("accept", "application/json");
         if method == "client_secret_basic" {
@@ -220,7 +220,7 @@ impl Provider {
             .map_err(Error::network)?;
         let status = response.status();
         let body = response.text().await.map_err(Error::network)?;
-        let parsed: Value = serde_json::from_str(&body).unwrap_or_default();
+        let parsed: Value = ot_base::js::parse(&body).unwrap_or_default();
         // Some servers answer an error with 200.
         if let Some(code) = parsed["error"].as_str() {
             if matches!(code, "invalid_grant" | "invalid_client" | "unauthorized_client") {
@@ -272,7 +272,7 @@ impl Provider {
         let url = self
             .endpoint("registration_endpoint", "/register")
             .map_err(|_| no_registration("server không công bố registration_endpoint"))?;
-        let response = http_client()?
+        let response = Web::new()?
             .post(url)
             .json(&about)
             .timeout(STEP_TIMEOUT)
@@ -281,7 +281,7 @@ impl Provider {
             .map_err(Error::network)?;
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
-        let client = serde_json::from_str::<Object>(&body)
+        let client = ot_base::js::parse::<Object>(&body)
             .ok()
             .filter(|c| status.is_success() && c.contains_key("client_id"));
         let mut client = client
@@ -297,12 +297,19 @@ fn no_registration(why: &str) -> Error {
     ))
 }
 
-/// Credentials of another authorization server are never sent to this one. Those of 0.7.0 name none.
+/// Credentials of another authorization server are never sent to this one. 0.7.0 wrote its address as the server
+/// spells it, without the last slash; some name none.
 fn belongs(credentials: &Object, provider: &Provider) -> bool {
-    credentials
-        .get("issuer")
-        .and_then(Value::as_str)
-        .is_none_or(|i| i == provider.issuer.as_str())
+    let same = |i: &str| {
+        Url::parse(i)
+            .is_ok_and(|i| i.as_str().trim_end_matches('/') == provider.issuer.as_str().trim_end_matches('/'))
+    };
+    credentials.get("issuer").and_then(Value::as_str).is_none_or(same)
+}
+
+/// The server no longer knows this app: it has to register again.
+fn forgot_client(error: &Error) -> bool {
+    matches!(error, Error::Rpc { message, .. } if matches!(message.as_str(), "invalid_client" | "unauthorized_client"))
 }
 
 fn configured(config: &OAuthConfig) -> Option<Object> {
@@ -398,8 +405,11 @@ impl SignIn {
         let mut tokens = match provider.token(&client, form).await {
             Ok(tokens) => tokens,
             // The sign-in is over: forget the tokens.
-            Err(Error::Rpc { .. }) => {
+            Err(error @ Error::Rpc { .. }) => {
                 record.expires_at = None;
+                if forgot_client(&error) {
+                    record.client_info = None;
+                }
                 let _ = write_oauth(&self.home, &self.key, &record);
                 return Err(Error::NeedsAuth);
             }
@@ -472,7 +482,21 @@ pub struct Login<'a> {
 /// Registers this app if needed, sends the user to sign in, waits for the browser to come back, and stores the
 /// tokens.
 pub async fn login(login: Login<'_>) -> Result<(), Error> {
-    let Login {
+    match attempt(&login, false).await {
+        // The app's own registration is gone there: once more with a new one.
+        Err(error) if forgot_client(&error) && configured(login.config).is_none() => {
+            attempt(&login, true).await
+        }
+        done => done,
+    }
+    .map_err(|e| match e {
+        Error::Rpc { message, .. } => other(format!("OAuth: {message}")),
+        e => e,
+    })
+}
+
+async fn attempt(login: &Login<'_>, fresh: bool) -> Result<(), Error> {
+    let &Login {
         home,
         name,
         url,
@@ -482,7 +506,7 @@ pub async fn login(login: Login<'_>) -> Result<(), Error> {
     } = login;
     let server = Url::parse(url).map_err(|e| other(format!("{url}: {e}")))?;
     // Asked without a token, the server says who signs people in.
-    let ask = http_client()?.post(server.clone()).header("accept", "application/json, text/event-stream").json(&json!({
+    let ask = Web::new()?.post(server.clone()).header("accept", "application/json, text/event-stream").json(&json!({
         "jsonrpc": "2.0", "id": 0, "method": "initialize",
         "params": { "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": { "name": "opentrading", "version": env!("CARGO_PKG_VERSION") } },
     }));
@@ -510,7 +534,7 @@ pub async fn login(login: Login<'_>) -> Result<(), Error> {
     let stored = record
         .client_info
         .take()
-        .filter(|c| record.callback_port == Some(callback.port) && belongs(c, &provider));
+        .filter(|c| !fresh && record.callback_port == Some(callback.port) && belongs(c, &provider));
     let client = match configured(config).or_else(|| stored.clone()) {
         Some(client) => client,
         None => provider.register(&redirect, config, scope.as_deref()).await?,
@@ -559,10 +583,7 @@ pub async fn login(login: Login<'_>) -> Result<(), Error> {
         ("code_verifier", verifier),
         ("redirect_uri", redirect),
     ];
-    let tokens = provider.token(&client, form).await.map_err(|e| match e {
-        Error::Rpc { message, .. } => other(format!("OAuth: {message}")),
-        e => e,
-    })?;
+    let tokens = provider.token(&client, form).await?;
     if configured(config).is_none() {
         (record.client_info, record.callback_port) = (Some(client), Some(callback.port));
     }

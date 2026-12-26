@@ -39,6 +39,106 @@ pub fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
     ROOT.as_ref().map_or_else(|| a.cmp(b), |c| c.compare(a, b))
 }
 
+/// A character no text uses, standing for half of a surrogate pair (0xD800…0xDFFF) until its other half comes.
+const HALVES: u32 = 0xF_0000;
+
+/// The text with every `\\ud83d` that lacks its other half changed to `instead`. JavaScript cuts text by UTF-16
+/// units, so what it wrote may hold one, and no Rust parser takes it.
+fn repair(text: &str, instead: impl Fn(u32) -> char) -> String {
+    let bytes = text.as_bytes();
+    let unit = |at: usize| {
+        let hex = text
+            .get(at + 2..at + 6)
+            .filter(|_| bytes[at] == b'\\' && bytes.get(at + 1) == Some(&b'u'))?;
+        u32::from_str_radix(hex, 16).ok()
+    };
+    let (mut out, mut from, mut at) = (String::with_capacity(text.len()), 0, 0);
+    while at < bytes.len() {
+        if bytes[at] != b'\\' {
+            at += 1;
+            continue;
+        }
+        let half = unit(at).filter(|u| (0xD800..0xE000).contains(u));
+        let Some(half) = half else {
+            // The escaped character too, so that `\\\\ud83d` is not read as an escape.
+            at += 2;
+            continue;
+        };
+        let paired = half < 0xDC00
+            && at + 6 < bytes.len()
+            && unit(at + 6).is_some_and(|u| (0xDC00..0xE000).contains(&u));
+        if paired {
+            at += 12;
+            continue;
+        }
+        out.push_str(&text[from..at]);
+        out.push(instead(half));
+        at += 6;
+        from = at;
+    }
+    out.push_str(&text[from..]);
+    out
+}
+
+/// JSON from outside: a file 0.7.0 wrote, a provider, a server. Half an emoji becomes U+FFFD instead of losing
+/// everything around it.
+pub fn parse<T: serde::de::DeserializeOwned>(text: &str) -> serde_json::Result<T> {
+    serde_json::from_str(text).or_else(|error| {
+        if !text.contains("\\u") {
+            return Err(error);
+        }
+        serde_json::from_str(&repair(text, |_| '\u{fffd}'))
+    })
+}
+
+pub fn parse_bytes<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> serde_json::Result<T> {
+    parse(&String::from_utf8_lossy(bytes))
+}
+
+/// For a stream, whose pieces may split an emoji: a half stays marked, for [`Joiner`]. True when there is one.
+pub fn parse_piece(text: &str) -> serde_json::Result<(Value, bool)> {
+    serde_json::from_str(text).map(|v| (v, false)).or_else(|error| {
+        if !text.contains("\\u") {
+            return Err(error);
+        }
+        let mark = |half: u32| char::from_u32(HALVES + half - 0xD800).unwrap_or('\u{fffd}');
+        serde_json::from_str(&repair(text, mark)).map(|v| (v, true))
+    })
+}
+
+/// Puts the halves of [`parse_piece`] together over the pieces of one text.
+#[derive(Debug, Default)]
+pub struct Joiner(Option<u32>);
+
+impl Joiner {
+    pub fn push(&mut self, text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        for c in text.chars() {
+            let half = (c as u32).checked_sub(HALVES).filter(|h| *h < 0x800);
+            let first = self.0.take();
+            match (first, half) {
+                (Some(high), Some(low @ 0x400..)) => {
+                    out.extend(char::from_u32(0x1_0000 + (high << 10) + (low - 0x400)))
+                }
+                (first, half) => {
+                    out.extend(first.map(|_| '\u{fffd}'));
+                    match half {
+                        None => out.push(c),
+                        Some(0x400..) => out.push('\u{fffd}'),
+                        high => self.0 = high,
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The end of the text: a half still alone.
+    pub fn end(&mut self) -> &'static str {
+        self.0.take().map_or("", |_| "\u{fffd}")
+    }
+}
+
 /// `String(n)`.
 pub fn number(n: f64) -> String {
     ryu_js::Buffer::new().format(n).to_string()
@@ -182,5 +282,31 @@ mod tests {
                 assert_eq!(stringify(&serde_json::from_str(line).unwrap()), line, "{file}");
             }
         }
+    }
+
+    #[test]
+    fn half_an_emoji_loses_nothing_else() {
+        let read = |text: &str| parse::<Value>(text).unwrap();
+        assert_eq!(
+            read(r#"{"a":"tăng \ud83d","b":1}"#),
+            serde_json::json!({ "a": "tăng \u{fffd}", "b": 1 })
+        );
+        assert_eq!(
+            read(r#"["\udcc8 x","\ud83d\udcc8","\\ud83d","\ud83d\ud83d\udcc8","\ud83dA"]"#),
+            serde_json::json!(["\u{fffd} x", "📈", "\\ud83d", "\u{fffd}📈", "\u{fffd}A"])
+        );
+        assert!(parse::<Value>("{").is_err() && parse::<Value>(r#"{"\ud83d""#).is_err());
+        let mut joiner = Joiner::default();
+        let mut said = String::new();
+        for piece in [
+            r#""tang \ud83d""#,
+            r#""\udcc8 roi \ud83d""#,
+            r#""giảm""#,
+            r#""\udcc8""#,
+            r#""\ud83d""#,
+        ] {
+            said += &joiner.push(parse_piece(piece).unwrap().0.as_str().unwrap());
+        }
+        assert_eq!(said + joiner.end(), "tang 📈 roi \u{fffd}giảm\u{fffd}\u{fffd}");
     }
 }

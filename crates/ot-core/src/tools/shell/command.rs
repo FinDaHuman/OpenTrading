@@ -117,7 +117,8 @@ fn arity(first: &str, two: &str) -> usize {
 /// (`git -c core.hooksPath=x status` runs code through config).
 pub fn command_prefix(command: &str) -> Option<String> {
     let w = words(command);
-    let first = bare(w.first().filter(|_| is_simple(command))?);
+    // `./my\ script.sh` has no name this can read: an empty prefix would cover every other command like it.
+    let first = Some(bare(w.first().filter(|_| is_simple(command))?)).filter(|f| !f.is_empty())?;
     if listed(MUTATING, &first) || sub(&MUTATING_SUB, &first, w.get(1)) {
         return None;
     }
@@ -243,6 +244,7 @@ mod tests {
         check_plain(module, "words", |a| json!(words(&text(a))));
         check_plain(module, "segments", |a| json!(segments(&text(a))));
         check_plain(module, "commandPrefix", |a| command_prefix(&text(a)).into());
+        assert_eq!(command_prefix("./my\\ script.sh"), None);
         check_plain(module, "readOnlyCommand", |a| is_read_only(&text(a)).into());
         check_plain(module, "startsInterpreter", |a| {
             starts_interpreter(&text(a)).into()

@@ -122,7 +122,7 @@ impl Program {
             while let Ok(1..) = lines.read_until(b'\n', &mut line).await {
                 let Some(link) = reader.upgrade() else { return };
                 // Programs also print greetings and logs here.
-                if let Ok(message) = serde_json::from_slice::<Value>(&line) {
+                if let Ok(message) = ot_base::js::parse_bytes::<Value>(&line) {
                     link.deliver(message);
                 }
                 line.clear();

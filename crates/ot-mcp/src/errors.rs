@@ -200,7 +200,7 @@ fn without_stacks(text: &str) -> String {
 
 /// A JSON error body reads better as its message than as JSON.
 fn message_of(text: &str) -> Option<String> {
-    let parsed: Value = serde_json::from_str(text.trim()).ok()?;
+    let parsed: Value = ot_base::js::parse(text.trim()).ok()?;
     parsed.as_object()?;
     let text = |v: &Value| v.as_str().filter(|t| !t.trim().is_empty()).map(str::to_owned);
     ["message", "detail", "error_description", "error"]

@@ -585,6 +585,23 @@ mod tests {
                 .starts_with("Overwrote")
         );
         assert_eq!(decode(&fs::read(&file).unwrap()).text, "x\r\ny\r\n");
+        // Seen in part: an exact place may change, the whole may not, until the rest was read too.
+        deps.state.clear();
+        let page = |offset, limit| super::super::read::ReadOptions {
+            offset: Some(offset),
+            limit: Some(limit),
+            ..Default::default()
+        };
+        let read = |options| super::super::read_path(&file, &options, Some(&deps.state)).unwrap();
+        read(page(1, 1));
+        assert!(write.validate(&new).await.unwrap_err().contains("Only part of"));
+        assert!(
+            edit.validate(&json!({ "path": "con/a.md", "old_string": "x", "new_string": "z" }))
+                .await
+                .is_ok()
+        );
+        read(page(2, 1));
+        assert!(write.validate(&new).await.is_ok());
         assert_eq!(deps.history.list().len(), 4);
         deps.history.undo(4, false).unwrap();
         assert!(decode(&fs::read(&file).unwrap()).text.contains("hai"));

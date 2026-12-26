@@ -55,7 +55,14 @@ pub async fn run(options: Print) -> ExitCode {
         sandbox: options.sandbox,
     };
     match Runtime::open(Home::from_env(), cwd, setup) {
-        Ok(runtime) => answer(&runtime, &options, prompt.trim()).await,
+        Ok(runtime) => {
+            runtime
+                .permissions
+                .rule_problems()
+                .iter()
+                .for_each(|why| eprintln!("! {why}"));
+            answer(&runtime, &options, prompt.trim()).await
+        }
         Err(error) => crate::fail(&error),
     }
 }

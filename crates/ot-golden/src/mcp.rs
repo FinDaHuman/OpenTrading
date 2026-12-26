@@ -243,6 +243,13 @@ impl Server {
         self.state().tokens.clear();
     }
 
+    /// As a server that cleans up its registrations. New ones get other names.
+    pub fn forget_clients(&self) {
+        for client in &mut self.state().clients {
+            client["client_id"] = Value::Null;
+        }
+    }
+
     /// What each registered client sent.
     pub fn clients(&self) -> Vec<Value> {
         self.state().clients.clone()
@@ -303,6 +310,10 @@ impl Server {
         } else if path == "/token" {
             let form = form(&String::from_utf8_lossy(&request.body));
             let of = |key: &str| form.get(key).map(String::as_str).unwrap_or_default();
+            if !self.clients().iter().any(|c| c["client_id"] == of("client_id")) {
+                reply_json(socket, 401, &json!({ "error": "invalid_client" })).await;
+                return true;
+            }
             let good = match of("grant_type") {
                 "authorization_code" => {
                     self.state().codes.remove(of("code")).is_some() && of("code_verifier").len() >= 43
@@ -542,6 +553,48 @@ impl Server {
         tools.extend((0..self.state().options.flood).map(|i| tool(&format!("t{i}"), "", true)));
         tools
     }
+}
+
+/// What [`scripted`] hears of a request.
+#[derive(Clone, Debug)]
+pub struct Heard {
+    /// `POST /mcp`.
+    pub line: String,
+    pub headers: HashMap<String, String>,
+    pub body: String,
+}
+
+/// Status, headers and body.
+pub type Scripted = (u16, Vec<(&'static str, String)>, String);
+
+/// A server that answers as the test says, for what no real server should do. Its address and what it heard.
+pub async fn scripted(
+    answer: impl Fn(&Heard) -> Scripted + Send + Sync + 'static,
+) -> (String, Arc<Mutex<Vec<Heard>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a free port");
+    let url = format!("http://{}", listener.local_addr().expect("a bound port"));
+    let heard: Arc<Mutex<Vec<Heard>>> = Arc::default();
+    let (all, answer) = (heard.clone(), Arc::new(answer));
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let (all, answer) = (all.clone(), answer.clone());
+            tokio::spawn(async move {
+                let Some(request) = read(&mut socket).await else {
+                    return;
+                };
+                let one = Heard {
+                    line: format!("{} {}", request.method, request.path),
+                    headers: request.headers,
+                    body: String::from_utf8_lossy(&request.body).into_owned(),
+                };
+                all.lock().expect("not poisoned").push(one.clone());
+                let (status, headers, body) = answer(&one);
+                let headers: Vec<(&str, &str)> = headers.iter().map(|(k, v)| (*k, v.as_str())).collect();
+                reply(&mut socket, status, &headers, &body).await;
+            });
+        }
+    });
+    (url, heard)
 }
 
 /// Follows an address the way a browser would.

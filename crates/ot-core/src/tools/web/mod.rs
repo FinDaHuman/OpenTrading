@@ -4,6 +4,7 @@ mod convert;
 mod domains;
 mod fetch;
 mod hosted;
+mod markdown;
 mod net;
 mod search;
 mod side;

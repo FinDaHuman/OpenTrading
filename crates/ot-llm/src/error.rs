@@ -88,7 +88,7 @@ impl ModelError {
     }
 
     pub(crate) fn from_response(status: u16, headers: &reqwest::header::HeaderMap, body: String) -> Self {
-        let message = serde_json::from_str::<Value>(&body)
+        let message = ot_base::js::parse::<Value>(&body)
             .ok()
             .and_then(|v| message_of(&v));
         let fallback = || {
@@ -185,7 +185,7 @@ fn message_of(body: &Value) -> Option<String> {
 
 fn raw_message(raw: &Value) -> Option<String> {
     if let Some(text) = raw.as_str() {
-        return match serde_json::from_str::<Value>(text) {
+        return match ot_base::js::parse::<Value>(text) {
             Ok(inner) if inner.is_object() => raw_message(&inner),
             _ => Some(text.to_owned()),
         };

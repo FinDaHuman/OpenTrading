@@ -311,11 +311,11 @@ pub async fn with_retries<T, F: Future<Output = Result<T, ModelError>>>(
     }
 }
 
-/// The wait as the UI shows it.
+/// The wait, without the key that ends it: only the terminal UI has one.
 pub fn retry_text(notice: &RetryNotice) -> String {
     let seconds = ((notice.delay_ms / 1000.0 + 0.5).floor()).max(1.0);
     format!(
-        "Model {}: thử lại sau {seconds}s (lần {}/{}). Esc để dừng.",
+        "Model {}: thử lại sau {seconds}s (lần {}/{}).",
         notice.label, notice.attempt, notice.max
     )
 }
@@ -385,13 +385,16 @@ mod tests {
             }
         }
         check_plain(module, "retryText", |a| {
-            json!(retry_text(&RetryNotice {
-                attempt: a[0]["attempt"].as_u64().unwrap() as u32,
-                max: a[0]["max"].as_u64().unwrap() as u32,
-                delay_ms: a[0]["delayMs"].as_f64().unwrap(),
-                until: 0.0,
-                label: a[0]["label"].as_str().unwrap().into(),
-            }))
+            json!(format!(
+                "{} Esc để dừng.",
+                retry_text(&RetryNotice {
+                    attempt: a[0]["attempt"].as_u64().unwrap() as u32,
+                    max: a[0]["max"].as_u64().unwrap() as u32,
+                    delay_ms: a[0]["delayMs"].as_f64().unwrap(),
+                    until: 0.0,
+                    label: a[0]["label"].as_str().unwrap().into(),
+                })
+            ))
         });
     }
 

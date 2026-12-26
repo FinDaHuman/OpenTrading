@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 /// The arguments of a call, parsed and checked. The error is what the model reads.
 pub fn read_input(tool: &str, text: &str, schema: Option<&Value>) -> Result<Value, String> {
     let input: Value =
-        serde_json::from_str(if text.trim().is_empty() { "{}" } else { text }).map_err(|_| not_json(tool))?;
+        ot_base::js::parse(if text.trim().is_empty() { "{}" } else { text }).map_err(|_| not_json(tool))?;
     let mut issues = Vec::new();
     if let Some(schema) = schema {
         check(schema, &input, &mut Vec::new(), &mut issues);

@@ -112,7 +112,7 @@ fn model_parts(parts: &[Part], gemini3: bool) -> Vec<Value> {
                         signature = Some(SKIP_SIGNATURE.into());
                     }
                     let args = match &c.input {
-                        Value::String(text) => serde_json::from_str(text).unwrap_or_else(|_| json!({})),
+                        Value::String(text) => ot_base::js::parse(text).unwrap_or_else(|_| json!({})),
                         Value::Null => json!({}),
                         input => input.clone(),
                     };

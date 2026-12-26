@@ -50,7 +50,7 @@ pub fn cap_table(output: &str, max: usize) -> Option<String> {
             )
         },
     );
-    let parsed: Value = serde_json::from_str(&output[prefix.len()..]).ok()?;
+    let parsed: Value = ot_base::js::parse(&output[prefix.len()..]).ok()?;
     let room = max.checked_sub(prefix.len())?;
     // One share for every array: a batch of symbols keeps an even number of rows of each, so no symbol
     // reads as having had two candles.

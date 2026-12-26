@@ -105,10 +105,7 @@ impl Sidechain {
 
     pub fn read(&self) -> Option<Saved> {
         let text = fs::read_to_string(&self.file).ok()?;
-        let entries: Vec<Value> = text
-            .lines()
-            .filter_map(|l| serde_json::from_str(l).ok())
-            .collect();
+        let entries: Vec<Value> = text.lines().filter_map(|l| ot_base::js::parse(l).ok()).collect();
         let of = |kind: &'static str| entries.iter().filter(move |e| e["type"] == kind);
         let messages = of("message").filter_map(|e| serde_json::from_value(e["message"].clone()).ok());
         Some(Saved {

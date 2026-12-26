@@ -43,7 +43,7 @@ fn exa_hits(text: &str) -> Vec<Hit> {
 }
 
 fn parallel_hits(text: &str) -> Result<Vec<Hit>, String> {
-    let parsed: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let parsed: Value = ot_base::js::parse(text).map_err(|e| e.to_string())?;
     let of = |item: &Value| {
         let text = |key: &str| item[key].as_str().map(str::to_owned);
         let excerpts = item["excerpts"].as_array().map(|list| {
@@ -70,12 +70,12 @@ fn parallel_hits(text: &str) -> Result<Vec<Hit>, String> {
 /// The JSON-RPC message in a reply: the body itself, or the event of a stream that answers.
 fn message(answer: &Answer) -> Option<Value> {
     let text = String::from_utf8_lossy(&answer.body);
-    if let Ok(value) = serde_json::from_str::<Value>(&text) {
+    if let Ok(value) = ot_base::js::parse::<Value>(&text) {
         return Some(value);
     }
     let events = text
         .lines()
-        .filter_map(|l| serde_json::from_str::<Value>(l.strip_prefix("data:")?.trim()).ok());
+        .filter_map(|l| ot_base::js::parse::<Value>(l.strip_prefix("data:")?.trim()).ok());
     events.into_iter().find(|v| v.get("id").is_some())
 }
 

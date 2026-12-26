@@ -368,11 +368,13 @@ mod tests {
         assert!(
             matches!(get("https://a.vn/chan").await, Ok(Fetched::Page { answer, .. }) if answer.status == 200)
         );
+        let before = b.sent.lock().unwrap().len();
         assert!(
             get("https://a.vn/vong")
                 .await
                 .is_err_and(|e| e.contains("Too many redirects"))
         );
+        assert_eq!(b.sent.lock().unwrap().len() - before, MAX_REDIRECTS + 1);
         assert!(
             get("https://a.vn/file")
                 .await

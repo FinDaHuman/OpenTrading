@@ -221,7 +221,7 @@ fn blocks(m: &Message, ends_request: bool, marks: &mut Marks) -> Vec<Value> {
             }
             Part::ToolCall(c) => {
                 let input = match &c.input {
-                    Value::String(text) => serde_json::from_str(text).unwrap_or_else(|_| json!({})),
+                    Value::String(text) => ot_base::js::parse(text).unwrap_or_else(|_| json!({})),
                     Value::Null => json!({}),
                     input => input.clone(),
                 };

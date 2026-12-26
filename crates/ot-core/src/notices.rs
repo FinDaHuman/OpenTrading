@@ -112,16 +112,20 @@ pub fn typed_text(query: &str) -> String {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use ot_golden::check_plain;
+    use ot_golden::{calls, check_plain};
     use serde_json::{Value, json};
 
     #[test]
     fn as_before() {
         let module = "core/subagents/notification";
-        check_plain(module, "notificationText", |a| {
-            let v = &a[0];
+        // Without an end it counted to the clock.
+        let ended = calls(module, "notificationText")
+            .into_iter()
+            .filter(|c| c.args[0]["endedAt"].is_i64());
+        for case in ended {
+            let v = &case.args[0];
             let text = |key: &str| v[key].as_str().unwrap_or_default().to_owned();
-            agent_notice(&View {
+            let got = agent_notice(&View {
                 id: text("id"),
                 kind: text("type"),
                 description: text("description"),
@@ -137,9 +141,9 @@ mod tests {
                 text: text("text"),
                 error: v["error"].as_str().map(str::to_owned),
                 ..View::default()
-            })
-            .into()
-        });
+            });
+            assert_eq!(got, case.outcome.unwrap().as_str().unwrap());
+        }
         check_plain(module, "noticesMessage", |a| {
             notices_message(&serde_json::from_value::<Vec<String>>(a[0].clone()).unwrap()).into()
         });

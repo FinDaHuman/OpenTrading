@@ -386,7 +386,7 @@ fn read_servers(file: &Path, scope: Scope) -> Vec<ServerEntry> {
         Err(e) if e.kind() == ErrorKind::NotFound => return Vec::new(),
         Err(e) => return broken(format!("Không đọc được {shown}: {e}")),
     };
-    let parsed: Value = match serde_json::from_str(strip_bom(&text)) {
+    let parsed: Value = match ot_base::js::parse(strip_bom(&text)) {
         Ok(parsed) => parsed,
         Err(e) => {
             return broken(format!(

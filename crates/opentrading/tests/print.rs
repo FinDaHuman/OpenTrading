@@ -307,3 +307,24 @@ async fn memory_from_the_store_to_the_request() {
     );
     assert_eq!(mock.bodies().len(), 3);
 }
+
+#[test]
+fn an_emoji_split_over_two_pieces_comes_out_whole() {
+    let piece = |text: &str| {
+        let chunk = json!({ "id": "c", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [{ "index": 0, "delta": { "content": "TEXT" } }] });
+        format!("data: {}\n\n", chunk.to_string().replace("TEXT", text))
+    };
+    let end = json!({ "id": "c", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [{ "index": 0, "delta": {}, "finish_reason": "stop" }] });
+    let (url, served) =
+        serve(piece("tang \\ud83d") + &piece("\\udcc8 roi") + &format!("data: {end}\n\ndata: [DONE]\n\n"));
+    let home = tempfile::tempdir().unwrap();
+    setup(home.path(), &url);
+    let out = ask(home.path(), &["-p", "x", "--model", "groq/m"]);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "tang 📈 roi\n",
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    served.join().unwrap();
+}

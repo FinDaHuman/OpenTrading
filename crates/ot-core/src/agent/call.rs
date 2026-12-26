@@ -37,7 +37,7 @@ pub struct Resolved {
 /// run at this step, but the call itself loads it: the error says so, with its parameters, and the model calls
 /// again instead of spending a tool_search step.
 pub fn resolve(offer: &Offer, name: &str, input: &str) -> Resolved {
-    let raw = || serde_json::from_str(input).unwrap_or_else(|_| input.into());
+    let raw = || ot_base::js::parse(input).unwrap_or_else(|_| input.into());
     let fail = |error: String| Resolved {
         name: name.into(),
         input: raw(),
@@ -53,7 +53,7 @@ pub fn resolve(offer: &Offer, name: &str, input: &str) -> Resolved {
     }
     let folded = renamed(name).filter(|r| built.tools.contains_key(r.tool));
     if let Some(folded) = folded.filter(|r| active(r.tool)) {
-        let fields: Map<String, Value> = serde_json::from_str(input).unwrap_or_default();
+        let fields: Map<String, Value> = ot_base::js::parse(input).unwrap_or_default();
         let input = Value::Object(folded.input(fields)).to_string();
         return checked(offer, built, &built.tools[folded.tool].0, &input);
     }
@@ -110,7 +110,7 @@ fn checked(offer: &Offer, built: &BuiltToolSet, def: &Arc<ToolDef>, input: &str)
     let (input, run) = match parsed {
         Ok(input) => (input, Ok(def.clone())),
         Err(error) => (
-            serde_json::from_str(input).unwrap_or_else(|_| input.into()),
+            ot_base::js::parse(input).unwrap_or_else(|_| input.into()),
             Err(error),
         ),
     };

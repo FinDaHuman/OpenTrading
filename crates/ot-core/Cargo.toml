@@ -17,7 +17,6 @@ encoding_rs.workspace = true
 fancy-regex.workspace = true
 futures.workspace = true
 globset.workspace = true
-htmd.workspace = true
 include_dir.workspace = true
 indexmap.workspace = true
 jiff.workspace = true

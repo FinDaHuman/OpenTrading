@@ -26,9 +26,10 @@ pub fn strip_bom(text: &str) -> &str {
     text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
-/// The file's JSON, or `None` when it is missing, unreadable or broken.
+/// The file's JSON, or `None` when it is missing, unreadable or broken. A byte that is not UTF-8 is replaced:
+/// one bad letter must not make a whole settings file read as missing.
 pub fn read_json(file: &Path) -> Option<Value> {
-    serde_json::from_str(strip_bom(&fs::read_to_string(file).ok()?)).ok()
+    js::parse(strip_bom(&String::from_utf8_lossy(&fs::read(file).ok()?))).ok()
 }
 
 /// A file another process has open for a moment on Windows (a reader, an antivirus scan).
@@ -55,12 +56,12 @@ pub fn read_for_update(file: &Path) -> Result<Object, StoreError> {
         file: file.display().to_string(),
         why,
     };
-    let text = match patiently(|| fs::read_to_string(file)) {
-        Ok(text) => text,
+    let text = match patiently(|| fs::read(file)) {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Object::new()),
         Err(error) => return Err(unreadable(error.to_string())),
     };
-    match serde_json::from_str(strip_bom(&text)) {
+    match js::parse(strip_bom(&text)) {
         Ok(Value::Object(map)) => Ok(map),
         Ok(_) => Err(unreadable("không phải object JSON".into())),
         Err(_) => Err(unreadable("JSON lỗi".into())),

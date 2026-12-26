@@ -100,7 +100,7 @@ impl Watchlists {
             Err(e) => return Err(format!("Could not read {file}: {e}")),
         };
         let kept = "Fix or rename it and try again; the old data has not been overwritten.";
-        let parsed: serde_json::Value = serde_json::from_str(strip_bom(&text))
+        let parsed: serde_json::Value = ot_base::js::parse(strip_bom(&text))
             .map_err(|_| format!("The watchlist file is damaged (invalid JSON): {file}. {kept}"))?;
         serde_json::from_value(parsed)
             .map_err(|_| format!("The watchlist file has the wrong structure: {file}. {kept}"))

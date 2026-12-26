@@ -75,7 +75,7 @@ impl Journal {
         let text = fs::read(self.file()).unwrap_or_default();
         let lines = String::from_utf8_lossy(&text).into_owned();
         let read = |line: &str| {
-            let v: Value = serde_json::from_str(line).ok()?;
+            let v: Value = ot_base::js::parse(line).ok()?;
             let text = |key: &str| v[key].as_str().map(str::to_owned);
             let count = |of: &Value| of.as_u64().unwrap_or(0);
             let key = text("key").filter(|_| v["type"] == "result")?;
@@ -156,7 +156,7 @@ impl Journal {
     /// None when it is missing, damaged, or not one that can be shown.
     pub fn read_meta(&self) -> Option<Recorded> {
         let meta: Map<String, Value> =
-            serde_json::from_slice(&fs::read(self.dir.join("meta.json")).ok()?).ok()?;
+            ot_base::js::parse_bytes(&fs::read(self.dir.join("meta.json")).ok()?).ok()?;
         let text = |key: &str| {
             meta.get(key)?
                 .as_str()

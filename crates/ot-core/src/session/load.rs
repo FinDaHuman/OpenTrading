@@ -30,7 +30,7 @@ fn cwd_from_meta(file: &Path) -> Option<String> {
     BufReader::new(fs::File::open(file).ok()?)
         .read_line(&mut line)
         .ok()?;
-    let entry: Value = serde_json::from_str(&line).ok()?;
+    let entry: Value = ot_base::js::parse(&line).ok()?;
     (entry["type"] == "meta").then(|| entry["cwd"].as_str().map(str::to_owned))?
 }
 
@@ -41,7 +41,7 @@ pub fn list_sessions(home: &Home, cwd: Option<&Path>) -> Vec<Summary> {
     let text = fs::read(root.join("index.jsonl")).unwrap_or_default();
     let mut by_id: IndexMap<String, Summary> = IndexMap::new();
     for line in String::from_utf8_lossy(&text).lines() {
-        let Ok(summary) = serde_json::from_str::<Summary>(line) else {
+        let Ok(summary) = ot_base::js::parse::<Summary>(line) else {
             continue;
         };
         if [
@@ -167,7 +167,7 @@ pub async fn load_session(
         held: None,
     };
     for line in String::from_utf8_lossy(&bytes).lines() {
-        if let Ok(entry) = serde_json::from_str::<Value>(line) {
+        if let Ok(entry) = ot_base::js::parse::<Value>(line) {
             out.read(&entry, &images);
         }
     }
@@ -361,6 +361,34 @@ mod tests {
             ),
             (Some("abc"), 1)
         );
+    }
+
+    /// 0.7.0 cut titles and results by UTF-16 unit.
+    #[tokio::test]
+    async fn half_an_emoji_does_not_lose_a_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = Home::new(dir.path());
+        let from = golden_home().sessions_dir();
+        let old = std::fs::read_to_string(from.join("index.jsonl")).unwrap();
+        let line = old.lines().next().unwrap();
+        let summary: Value = serde_json::from_str(line).unwrap();
+        let file = summary["file"].as_str().unwrap();
+        let to = home.sessions_dir();
+        std::fs::create_dir_all(to.join(file).parent().unwrap()).unwrap();
+        let title = summary["title"].as_str().unwrap();
+        std::fs::write(to.join("index.jsonl"), line.replace(title, "tăng \\ud83d") + "\n").unwrap();
+        let text = std::fs::read_to_string(from.join(file)).unwrap();
+        let cut = r#"{"type":"message","ts":"2026-11-01T08:00:00.000Z","message":{"role":"user","content":"cắt \ud83d"}}"#;
+        std::fs::write(to.join(file), format!("{text}{cut}\n")).unwrap();
+        assert_eq!(list_sessions(&home, None)[0].title, "tăng \u{fffd}");
+        let whole = load_session(&golden_home(), summary["id"].as_str().unwrap(), None)
+            .await
+            .unwrap();
+        let loaded = load_session(&home, summary["id"].as_str().unwrap(), None)
+            .await
+            .unwrap();
+        assert_eq!(loaded.messages.len(), whole.messages.len() + 1);
+        assert_eq!(loaded.messages.last().unwrap().text(), "cắt \u{fffd}");
     }
 
     fn message(v: Value) -> Message {

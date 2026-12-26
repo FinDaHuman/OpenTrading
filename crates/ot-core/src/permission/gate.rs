@@ -108,6 +108,7 @@ struct Lists {
 
 #[derive(Default)]
 struct State {
+    problems: Vec<String>,
     mode: Mode,
     /// Started with --yolo: only then may the mode become ▸▸▸.
     bypass_available: bool,
@@ -266,18 +267,39 @@ impl PermissionGate {
     /// not switch a deny rule off.
     pub fn refresh_rules(&self) {
         let config = Config::load(&self.home);
-        let list = |name: &str| -> Vec<ListRule> {
-            let rules = config.get(name).and_then(Value::as_array);
-            rules
-                .into_iter()
-                .flatten()
-                .filter_map(|r| ListRule::deserialize(r).ok())
-                .collect()
+        let mut problems = Vec::new();
+        let mut list = |name: &str| -> Vec<ListRule> {
+            let rules = config.get(name).cloned().unwrap_or_default();
+            let rules = match rules {
+                Value::Null => Vec::new(),
+                Value::Array(rules) => rules,
+                other => vec![other],
+            };
+            let read = |rule: &Value| {
+                let any = |rule: ListRule| ListRule {
+                    pattern: rule.pattern.filter(|p| !p.is_empty()),
+                    ..rule
+                };
+                ListRule::deserialize(rule).map(any).unwrap_or_else(|_| {
+                    // Taken as wide as it can be read: a typing error must not switch a rule off.
+                    let tool = rule.as_str().or(rule["tool"].as_str()).filter(|t| !t.is_empty()).unwrap_or("*").to_owned();
+                    problems.push(format!("Quy tắc {name} viết sai: {rule}. Tạm áp dụng cho mọi lệnh của \"{tool}\"; sửa trong config.json."));
+                    ListRule { tool, pattern: None }
+                })
+            };
+            rules.iter().map(read).collect()
         };
-        self.state().lists = Lists {
+        let lists = Lists {
             deny: list("permissions.deny"),
             ask: list("permissions.ask"),
         };
+        let mut state = self.state();
+        (state.lists, state.problems) = (lists, problems);
+    }
+
+    /// Deny and ask rules that could not be read as written, for the user.
+    pub fn rule_problems(&self) -> Vec<String> {
+        self.state().problems.clone()
     }
 
     /// A UI answers from now on; it hears every change of the queue, oldest request first.
@@ -948,6 +970,62 @@ mod tests {
         beside.abort();
         let _ = beside.await;
         assert!(b.gate.pending().is_empty());
+    }
+
+    #[tokio::test]
+    async fn what_only_the_user_decides_is_asked_each_time() {
+        let b = bench(json!({}));
+        b.gate.set_mode(Mode::Ask);
+        b.gate.attach(|_| {});
+        let ask = |scope: &'static str| {
+            let gate = b.gate.clone();
+            tokio::spawn(async move {
+                let def = scoped("read_file", None);
+                gate.check(&def, &json!({ "scope": scope }), &ToolContext::new("c"), None)
+                    .await
+                    .is_ok()
+            })
+        };
+        let (first, second) = (ask("secret:/w/.env"), ask("secret:/w/.env"));
+        while b.gate.pending().len() < 2 {
+            tokio::task::yield_now().await;
+        }
+        // For the session: still not for the one already waiting.
+        let id = b.gate.pending()[0].id;
+        b.gate.respond(id, Choice::Session, None);
+        assert_eq!(b.gate.pending().len(), 1);
+        let id = b.gate.pending()[0].id;
+        b.gate.respond(id, Choice::Deny, None);
+        assert_ne!(first.await.unwrap(), second.await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_rule_written_wrong_still_holds() {
+        let b = bench(
+            json!({ "permissions": { "deny": [{ "tool": "mcp__x__*", "pattern": 7 }, { "tool": "shell", "pattern": "" }], "ask": "web_fetch" } }),
+        );
+        assert_eq!(
+            b.check(&def("mcp__x__get"), json!({})).await,
+            Err(DenyReason::Rule)
+        );
+        assert_eq!(
+            b.check(
+                &scoped("shell", Some(Effect::Shell)),
+                json!({ "scope": "cmd:ls" })
+            )
+            .await,
+            Err(DenyReason::Rule)
+        );
+        let problems = b.gate.rule_problems();
+        assert!(
+            problems.len() == 2
+                && problems[0].contains("permissions.deny")
+                && problems[1].contains("web_fetch"),
+            "{problems:?}"
+        );
+        assert_eq!(b.check(&def("khac"), json!({})).await, Ok(()));
+        let all = bench(json!({ "permissions": { "deny": [true] } }));
+        assert_eq!(all.check(&def("khac"), json!({})).await, Err(DenyReason::Rule));
     }
 
     #[tokio::test]

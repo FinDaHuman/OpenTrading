@@ -213,7 +213,7 @@ fn json_body(text: &str) -> Option<&str> {
     text.match_indices(['[', '{'])
         .take_while(|(at, _)| *at <= head)
         .map(|(at, _)| &text[at..])
-        .find(|body| serde_json::from_str::<serde::de::IgnoredAny>(body).is_ok())
+        .find(|body| ot_base::js::parse::<serde::de::IgnoredAny>(body).is_ok())
 }
 
 /// Whether a result earns a ref: a series, or one row of figures (a quote, a one-period statement).
@@ -286,7 +286,7 @@ impl EvidenceFile {
         let complete = bytes.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
         let lines = String::from_utf8_lossy(&bytes[..complete]);
         self.records
-            .extend(lines.lines().filter_map(|line| serde_json::from_str(line).ok()));
+            .extend(lines.lines().filter_map(|line| ot_base::js::parse(line).ok()));
         self.end += complete as u64;
         Ok(())
     }

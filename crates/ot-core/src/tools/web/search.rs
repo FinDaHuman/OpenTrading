@@ -331,7 +331,7 @@ impl Backend {
                 Ok(hits)
             };
         }
-        let data: Value = serde_json::from_slice(&reply).map_err(|e| format!("{name}: {e}"))?;
+        let data: Value = ot_base::js::parse_bytes(&reply).map_err(|e| format!("{name}: {e}"))?;
         let results = if self == Self::Brave {
             &data["web"]["results"]
         } else {

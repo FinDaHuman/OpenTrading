@@ -6,9 +6,9 @@ use ot_base::paths::Home;
 use ot_core::mcp::{McpManager, ServerState, Status, Timing};
 use ot_core::permission::auto::ActionLog;
 use ot_core::tools::{Reply, ToolContext, ToolDef, ToolRegistry};
-use ot_golden::mcp::{Options, Server, browse, hold};
+use ot_golden::mcp::{Heard, Options, Scripted, Server, browse, hold, scripted};
 use ot_mcp::oauth::SignedIn;
-use ot_mcp::secrets::{oauth_key, read_oauth, set_secret};
+use ot_mcp::secrets::{oauth_key, read_oauth, set_secret, write_oauth};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::{BufRead, Write};
@@ -804,4 +804,188 @@ async fn a_program_as_a_server() {
     b.manager.restart("data").await;
     assert_eq!(b.status("data").state, ServerState::Connected);
     b.manager.stop().await;
+}
+
+/// A server that answers `initialize` and lists one tool, `gia`, then whatever `call` says.
+async fn odd(
+    call: impl Fn(&Heard, u64) -> Scripted + Send + Sync + 'static,
+) -> (String, Arc<Mutex<Vec<Heard>>>) {
+    let json = |body: Value| {
+        (
+            200,
+            vec![("content-type", "application/json".to_owned())],
+            body.to_string(),
+        )
+    };
+    let (url, heard) = scripted(move |heard| {
+        let body: Value = serde_json::from_str(&heard.body).unwrap_or_default();
+        let id = body["id"].as_u64().unwrap_or(0);
+        match body["method"].as_str() {
+            Some("initialize") => json(json!({ "jsonrpc": "2.0", "id": id.to_string(), "result": { "protocolVersion": "2025-11-25", "capabilities": { "tools": {} }, "serverInfo": { "name": "x", "version": "1" } } })),
+            Some("tools/list") => json(json!({ "jsonrpc": "2.0", "id": id, "result": { "tools": [{ "name": "gia", "inputSchema": { "type": "object" } }] } })),
+            Some("notifications/initialized") => (202, vec![], String::new()),
+            None if !heard.headers.contains_key("last-event-id") => (405, vec![], String::new()),
+            _ => call(heard, id),
+        }
+    })
+    .await;
+    (format!("{url}/mcp"), heard)
+}
+
+fn result(id: impl Into<Value>, text: &str) -> String {
+    json!({ "jsonrpc": "2.0", "id": id.into(), "result": { "content": [{ "type": "text", "text": text }] } })
+        .to_string()
+}
+
+fn events(text: String) -> Scripted {
+    (
+        200,
+        vec![("content-type", "Text/Event-Stream; charset=utf-8".into())],
+        text,
+    )
+}
+
+#[tokio::test]
+async fn answers_in_unusual_forms() {
+    let asked = |url: String| async move {
+        let b = Bench::new(json!({ "data": { "url": url, "timeoutMs": 5000 } }), quick());
+        b.manager.start(None).await;
+        b.call("gia", json!({})).await
+    };
+    // Its number as text, and a stream that starts with a byte order mark.
+    let (url, _) =
+        odd(|_, id| events(format!("\u{feff}data: {}\n\n", result(id.to_string(), "giá 120")))).await;
+    assert_eq!(asked(url).await.unwrap(), "giá 120");
+    let (url, _) = odd(|_, id| {
+        events(format!(
+            "data: {}\n\n",
+            result(id, "tăng XX").replace("XX", "\\ud83d")
+        ))
+    })
+    .await;
+    assert_eq!(asked(url).await.unwrap(), "tăng \u{fffd}");
+    // The stream ends early and the answer comes to whoever asks again.
+    let first = Mutex::new(0);
+    let (url, heard) = odd(move |heard, id| {
+        if heard.line.starts_with("POST") {
+            *first.lock().unwrap() = id;
+            return events("id: e1\nretry: 10\n\n".into());
+        }
+        events(format!(
+            "id: e2\ndata: {}\n\n",
+            result(*first.lock().unwrap(), "xong")
+        ))
+    })
+    .await;
+    assert_eq!(asked(url).await.unwrap(), "xong");
+    let heard = heard
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|h| h.headers.get("last-event-id").is_some_and(|id| id == "e1"))
+        .count();
+    assert_eq!(heard, 1);
+    // A page where an answer should be.
+    let (url, heard) = odd(|_, _| (200, vec![("content-type", "text/html".into())], "<html>".into())).await;
+    let error = asked(url).await.unwrap_err();
+    assert!(error.contains("Unexpected content type: text/html"), "{error}");
+    assert_eq!(
+        heard
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|h| h.body.contains("tools/call"))
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn keys_never_follow_a_redirect_to_another_server() {
+    let (other, theirs) = scripted(|_| (200, vec![], "{}".into())).await;
+    for status in [302, 307] {
+        let to = other.clone();
+        let (url, _) =
+            scripted(move |_| (status, vec![("location", format!("{to}/mcp"))], String::new())).await;
+        let b = Bench::new(
+            json!({ "data": { "url": format!("{url}/mcp"), "headers": { "X-Api-Key": "bi-mat" } } }),
+            quick(),
+        );
+        b.manager.start(None).await;
+        let error = b.status("data").error.unwrap();
+        assert!(
+            error.contains(&format!("redirect to {other}/mcp was not followed")),
+            "{error}"
+        );
+    }
+    assert!(theirs.lock().unwrap().is_empty());
+    // On the same server it is.
+    let (url, heard) = scripted(|h| {
+        if h.line == "POST /mcp" {
+            (308, vec![("location", "/moi".into())], String::new())
+        } else {
+            (500, vec![], String::new())
+        }
+    })
+    .await;
+    let b = Bench::new(
+        json!({ "data": { "url": format!("{url}/mcp"), "headers": { "X-Api-Key": "k" } } }),
+        quick(),
+    );
+    b.manager.start(None).await;
+    assert!(
+        heard
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|h| h.line == "POST /moi" && h.headers["x-api-key"] == "k" && h.body.contains("initialize"))
+    );
+}
+
+#[tokio::test]
+async fn a_sign_in_of_0_7_0_goes_on_and_a_lost_registration_is_made_again() {
+    let server = Server::start(Options {
+        oauth: true,
+        ..Options::default()
+    })
+    .await;
+    let b = Bench::new(json!({ "data": { "url": server.url } }), quick());
+    let open = |url: &str| {
+        let url = url.to_owned();
+        tokio::spawn(async move { browse(&url).await });
+    };
+    b.manager.start(None).await;
+    let login = async || b.manager.login("data", &open, &CancellationToken::new()).await;
+    login().await.unwrap();
+    let key = oauth_key("data", &server.url);
+    let mut record = read_oauth(&b.home, &key).unwrap();
+    // As 0.7.0 writes it: no last slash.
+    let issuer = json!(format!("http://127.0.0.1:{}", server.port));
+    record
+        .tokens
+        .as_mut()
+        .unwrap()
+        .insert("issuer".into(), issuer.clone());
+    record
+        .client_info
+        .as_mut()
+        .unwrap()
+        .insert("issuer".into(), issuer);
+    write_oauth(&b.home, &key, &record).unwrap();
+    server.forget_tokens();
+    assert_eq!(b.call("echo", json!({ "text": "1" })).await.unwrap(), "1");
+
+    // The server no longer knows the app: signing in registers it again, whether or not a refresh failed first.
+    server.forget_clients();
+    server.forget_tokens();
+    assert!(b.call("echo", json!({ "text": "2" })).await.is_err());
+    assert!(read_oauth(&b.home, &key).unwrap().client_info.is_none());
+    login().await.unwrap();
+    assert_eq!(
+        (
+            server.clients().len(),
+            b.call("echo", json!({ "text": "3" })).await.unwrap()
+        ),
+        (2, "3".to_owned())
+    );
 }

@@ -42,7 +42,7 @@ pub fn read_source_state(text: &str) -> Option<SourceState> {
     if text.len() > MAX_ENVELOPE_CHARS || !text.contains("\"availability\"") {
         return None;
     }
-    let env: Value = serde_json::from_str(text).ok()?;
+    let env: Value = ot_base::js::parse(text).ok()?;
     let availability = match env.get("availability")?.as_str()? {
         "unavailable" => Availability::Unavailable,
         "partial" => Availability::Partial,
