@@ -24,10 +24,7 @@ use crate::tools::loop_guard::LoopGuard;
 use crate::tools::registry::{Defer, MAX_TOOLS_PER_REQUEST};
 use crate::tools::shell::is_math_here;
 use crate::tools::todos::{retire_left_todos, retired_note};
-use crate::turn::failures::{
-    FAILURE_STREAK_NUDGE, FAILURE_STREAK_STOP, failure_nudge, failure_streak_final, gaps_answer,
-    turn_failures,
-};
+use crate::turn::failures::{failure_nudge, failure_streak_final, gaps_answer, turn_failures};
 use crate::turn::operands::{operand_note, python_computation, untraced_operands};
 use crate::turn::shape::answer_after_tools;
 use crate::turn::stop_gate::{
@@ -468,7 +465,7 @@ impl Loop<'_> {
             .plan
             .send_order(built, &messages, Some(self.request.len() - 1));
         let failures = turn_failures(&messages);
-        let stopped = failures.streak >= FAILURE_STREAK_STOP;
+        let stopped = failures.streak >= self.turn.failure_streak.1;
         // With tools off a run that must end in its final tool could not: it ends there now.
         let last_tool = self
             .turn
@@ -508,11 +505,25 @@ impl Loop<'_> {
         if nudged {
             if stopped {
                 tail.push(failure_streak_final());
+                (self.emit)(Event::FailurePolicy {
+                    stopped: true,
+                    streak: failures.streak,
+                    step: self.steps,
+                });
             } else if !off.has("failure-nudge") {
                 // The gap rescue already names the failed sources: their reminder would say it twice.
                 let told = rescue.is_some_and(|r| r.nudge.starts_with(GAPS_RESCUE_START));
                 let gaps = if told { &[][..] } else { &failures.gaps };
-                tail.extend(failure_nudge(gaps, failures.streak, FAILURE_STREAK_NUDGE));
+                let threshold = self.turn.failure_streak.0;
+                let told = failure_nudge(gaps, failures.streak, threshold);
+                if told.is_some() && failures.streak == threshold {
+                    (self.emit)(Event::FailurePolicy {
+                        stopped: false,
+                        streak: threshold,
+                        step: self.steps,
+                    });
+                }
+                tail.extend(told);
             }
             if !off.has("operand-note") {
                 // Numbers typed into an arithmetic command that nothing read holds.

@@ -80,6 +80,7 @@ async fn interface(resume: Option<String>, yolo: bool, sandbox: bool) -> ExitCod
     let setup = ot_core::runtime::Options {
         scratch: true,
         sandbox,
+        ..ot_core::runtime::Options::default()
     };
     let cwd = std::env::current_dir().unwrap_or_default();
     let runtime = match ot_core::runtime::Runtime::open(Home::from_env(), cwd, setup) {

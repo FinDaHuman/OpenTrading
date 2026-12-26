@@ -58,7 +58,10 @@ pub trait Http: Send + Sync {
 pub struct Network(OnceLock<reqwest::Client>);
 
 fn builder() -> reqwest::ClientBuilder {
-    reqwest::Client::builder().connect_timeout(Duration::from_secs(20))
+    reqwest::Client::builder()
+        // DuckDuckGo answers this client with a challenge page over HTTP/2, and with results over HTTP/1.1.
+        .http1_only()
+        .connect_timeout(Duration::from_secs(20))
 }
 
 /// The reason, which reqwest hides one or two levels down, without the address: a query can hold a key.

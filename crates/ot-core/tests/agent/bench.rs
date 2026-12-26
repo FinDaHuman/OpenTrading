@@ -90,7 +90,7 @@ impl Bench {
             home,
         };
         let registry = ToolRegistry::default();
-        registry.register(current_time());
+        registry.register(current_time(None));
         registry.register(todo_write());
         registry.register(quick("boom", |_| Err("nguồn dữ liệu sập".into())));
         registry.register(ToolDef::new("hang", "waits", any(), Hang));

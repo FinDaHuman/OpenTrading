@@ -5,7 +5,7 @@
 //! - no verdict (error, timeout, unreadable) → ask the user; a quota error also pauses the classifier for 10
 //!   minutes, so the user's quota is not spent on every call.
 
-mod classifier;
+pub mod classifier;
 mod context;
 mod log;
 mod rules;

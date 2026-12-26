@@ -14,9 +14,11 @@ pub mod oauth;
 pub mod secrets;
 mod sse;
 mod stdio;
+pub mod tape;
 pub mod trust;
 
 pub use callback::open_browser;
 pub use client::{Client, Event};
 pub use errors::Error;
 pub use http::{Probe, probe};
+pub use tape::Tape;

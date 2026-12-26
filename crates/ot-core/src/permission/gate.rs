@@ -134,7 +134,7 @@ pub struct PermissionGate {
 }
 
 /// The loop guard's scope: the user, not a rule, says "go on".
-const LOOP_SCOPE: &str = "lap-lai";
+pub const LOOP_SCOPE: &str = "lap-lai";
 
 fn wildcard(pattern: &str, value: &str) -> bool {
     // Greedy matching with one step back: the pattern is short, the value may be a long command.

@@ -100,6 +100,7 @@ impl Bench {
             Options {
                 scratch: false,
                 sandbox: false,
+                ..ot_core::runtime::Options::default()
             },
         )
         .unwrap();

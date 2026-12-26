@@ -4,13 +4,14 @@ use crate::errors::Error;
 use crate::http::{Http, Legacy};
 use crate::oauth::SignIn;
 use crate::stdio::Program;
+use crate::tape::Tape;
 use async_trait::async_trait;
 use reqwest::header::HeaderMap;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 use tokio::sync::{Notify, mpsc, oneshot};
 use tokio_util::sync::{CancellationToken, DropGuard};
@@ -174,6 +175,8 @@ struct Inner {
     capabilities: Value,
     instructions: Option<String>,
     _stop: DropGuard,
+    /// Recorded answers, and this server's name in them.
+    tape: OnceLock<(String, Arc<dyn Tape>)>,
 }
 
 #[derive(Clone)]
@@ -214,13 +217,44 @@ impl Client {
                 sign_in,
             } => Arc::new(Legacy::open(url, headers, sign_in.clone(), &link).await?),
         };
-        Self::handshake(transport, link, inbox, stop).await
+        Self::handshake(transport, link, inbox, stop, None).await
     }
 
-    /// Over a transport of the caller's own (recorded answers in an eval).
+    /// A server that is only its recorded answers.
+    pub async fn recorded(
+        server: &str,
+        tape: Arc<dyn Tape>,
+        events: mpsc::UnboundedSender<Event>,
+    ) -> Result<Self, Error> {
+        struct Nobody;
+        #[async_trait]
+        impl Transport for Nobody {
+            async fn send(&self, _: &Value, _: &Arc<Link>) -> Result<(), Error> {
+                Ok(())
+            }
+        }
+        Self::start(Arc::new(Nobody), events, Some((server.to_owned(), tape))).await
+    }
+
+    /// Keeps the answers from here on, and asks the server only for new ones.
+    pub fn record(&self, server: &str, tape: Arc<dyn Tape>) {
+        let hello = json!({ "protocolVersion": VERSION, "capabilities": self.0.capabilities, "instructions": self.0.instructions, "serverInfo": { "name": server, "version": "" } });
+        tape.heard(server, "initialize", &Value::Null, &hello);
+        let _ = self.0.tape.set((server.to_owned(), tape));
+    }
+
+    /// Over a transport of the caller's own.
     pub async fn over(
         transport: Arc<dyn Transport>,
         events: mpsc::UnboundedSender<Event>,
+    ) -> Result<Self, Error> {
+        Self::start(transport, events, None).await
+    }
+
+    async fn start(
+        transport: Arc<dyn Transport>,
+        events: mpsc::UnboundedSender<Event>,
+        tape: Option<(String, Arc<dyn Tape>)>,
     ) -> Result<Self, Error> {
         let (outbox, inbox) = mpsc::unbounded_channel();
         let link = Arc::new(Link {
@@ -230,7 +264,7 @@ impl Client {
             closed: CancellationToken::new(),
         });
         let stop = link.closed.clone().drop_guard();
-        Self::handshake(transport, link, inbox, stop).await
+        Self::handshake(transport, link, inbox, stop, tape).await
     }
 
     async fn handshake(
@@ -238,6 +272,7 @@ impl Client {
         link: Arc<Link>,
         mut inbox: mpsc::UnboundedReceiver<Value>,
         stop: DropGuard,
+        tape: Option<(String, Arc<dyn Tape>)>,
     ) -> Result<Self, Error> {
         let (sender, side) = (transport.clone(), Arc::downgrade(&link));
         let closed = link.closed.clone();
@@ -255,6 +290,7 @@ impl Client {
             capabilities: Value::Null,
             instructions: None,
             _stop: stop,
+            tape: tape.map(OnceLock::from).unwrap_or_default(),
         };
         let about = json!({ "name": "opentrading", "version": env!("CARGO_PKG_VERSION") });
         let hello = json!({ "protocolVersion": VERSION, "capabilities": {}, "clientInfo": about });
@@ -308,15 +344,25 @@ impl Client {
 }
 
 impl Inner {
-    async fn request(
-        &self,
-        method: &str,
-        mut params: Value,
-        limit: Option<Duration>,
-    ) -> Result<Value, Error> {
+    async fn request(&self, method: &str, params: Value, limit: Option<Duration>) -> Result<Value, Error> {
+        let Some((server, tape)) = self.tape.get().filter(|_| method != "ping") else {
+            return self.ask(method, params, limit).await;
+        };
+        if let Some(known) = tape.answer(server, method, &params) {
+            return known;
+        }
+        let result = self.ask(method, params.clone(), limit).await?;
+        tape.heard(server, method, &params, &result);
+        Ok(result)
+    }
+
+    async fn ask(&self, method: &str, mut params: Value, limit: Option<Duration>) -> Result<Value, Error> {
         let link = &self.link;
         if link.closed.is_cancelled() {
             return Err(Error::lost("Connection closed"));
+        }
+        if method == "ping" && self.tape.get().is_some_and(|t| t.1.is_all()) {
+            return Ok(json!({}));
         }
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         if method == "tools/call" {

@@ -53,6 +53,8 @@ pub struct Options {
     pub scratch: bool,
     /// `--sandbox`; also config `shell.sandbox`. Read once: a command can never turn it off.
     pub sandbox: bool,
+    /// Failures in a row before an MCP server is left alone; unset, the usual number.
+    pub breaker_threshold: Option<u32>,
 }
 
 pub struct Runtime {
@@ -141,7 +143,9 @@ impl Runtime {
         let mut registry = ToolRegistry::default();
         registry.workspace = Some(workspace.clone());
         let registry = Arc::new(registry);
-        let mcp = McpManager::new(&home, cwd.clone(), &registry, Timing::default());
+        let mut timing = Timing::default();
+        timing.breaker_threshold = options.breaker_threshold.unwrap_or(timing.breaker_threshold);
+        let mcp = McpManager::new(&home, cwd.clone(), &registry, timing);
 
         let weak = Arc::downgrade(&mcp);
         let servers = Arc::new(move || weak.upgrade().map(|m| m.connected()).unwrap_or_default());
@@ -185,7 +189,7 @@ impl Runtime {
         };
         let [session_list, session_get] = session_tools(&home, Some(stored.clone()));
         for def in [
-            current_time(),
+            current_time(None),
             read_result(registry.results.clone()),
             ask_user(questions.clone()),
             todo_write(),
@@ -315,6 +319,12 @@ impl Runtime {
     /// The constraints and the check of saved memory blocks, whether or not the notebook is on.
     pub fn stored(&self) -> Arc<StoredMemory> {
         self.stored.clone()
+    }
+
+    /// None from here on, for subagents too.
+    pub fn drop_skills(&self) {
+        *self.skills.write().unwrap_or_else(PoisonError::into_inner) = Arc::default();
+        self.registry.forget("load_skill");
     }
 
     pub fn skills(&self) -> Arc<Vec<Skill>> {

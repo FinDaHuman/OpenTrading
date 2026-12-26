@@ -53,6 +53,7 @@ pub async fn run(options: Print) -> ExitCode {
     let setup = Options {
         scratch: false,
         sandbox: options.sandbox,
+        ..Options::default()
     };
     match Runtime::open(Home::from_env(), cwd, setup) {
         Ok(runtime) => {

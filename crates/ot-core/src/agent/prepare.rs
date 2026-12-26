@@ -21,6 +21,7 @@ use crate::tools::loaded::loaded_tools;
 use crate::tools::native_deferral::{carry_reasoning_signatures, native_tool_results};
 use crate::tools::registry::{BuiltToolSet, Defer, ToolSetOptions, strip_images};
 use crate::tools::todos::current_todos;
+use crate::turn::failures::{FAILURE_STREAK_NUDGE, FAILURE_STREAK_STOP};
 use crate::turn::shape::answer_after_tools;
 use jiff::Timestamp;
 use ot_base::config::Config;
@@ -127,6 +128,8 @@ pub struct Turn {
     pub redaction: Option<Arc<dyn RedactionCheck>>,
     /// What an eval switched off.
     pub off: Ablations,
+    /// Failed steps in a row before the model is told, and before its tools are taken away.
+    pub failure_streak: (u32, u32),
 }
 
 impl Turn {
@@ -168,6 +171,7 @@ impl Turn {
             waive: Sources::default(),
             redaction: None,
             off: Ablations::default(),
+            failure_streak: (FAILURE_STREAK_NUDGE, FAILURE_STREAK_STOP),
         }
     }
 

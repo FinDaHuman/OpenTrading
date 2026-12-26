@@ -12,7 +12,7 @@ use ot_llm::message::{Content, Message, Part, Role, ToolOutput};
 use ot_llm::request::ToolDef as Declared;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 
 /// OpenAI, Gemini and Anthropic all reject requests with more tool definitions. Tool choice degrades long
 /// before that, so this is a hard ceiling, not a target.
@@ -22,6 +22,18 @@ const MAX_IMAGE_BASE64: usize = 5 * 1024 * 1024 * 4 / 3;
 const MAX_IMAGES_PER_RESULT: usize = 4;
 
 type Listener = Arc<dyn Fn() + Send + Sync>;
+
+/// A tool that ran, and what it returned before any cut.
+pub struct Ran<'a> {
+    pub call_id: &'a str,
+    pub tool: &'a str,
+    pub input: &'a Value,
+    /// The type of the subagent that made the call.
+    pub agent: Option<&'a str>,
+    pub result: Result<&'a str, &'a str>,
+}
+
+type Observer = Box<dyn Fn(&Ran) + Send + Sync>;
 
 #[derive(Default)]
 pub struct ToolRegistry {
@@ -33,6 +45,8 @@ pub struct ToolRegistry {
     pub results: Results,
     /// Where the file tools work; a subagent shares its parent's.
     pub workspace: Option<Arc<Workspace>>,
+    /// Hears every tool that ran, the subagents' too (an eval).
+    pub observer: Arc<OnceLock<Observer>>,
     /// The subagent this registry belongs to; its tool calls carry it.
     pub origin: Option<AgentOrigin>,
     /// Asks the user before tools with side effects run; unset = run everything (tests).
@@ -92,6 +106,7 @@ impl ToolRegistry {
             lock: self.lock.clone(),
             results: self.results.clone(),
             workspace: self.workspace.clone(),
+            observer: self.observer.clone(),
             origin: Some(origin),
             gate: RwLock::new(self.gate()),
             ..Self::default()
@@ -157,6 +172,10 @@ impl ToolRegistry {
             tools.insert(def.name.clone(), def);
             true
         });
+    }
+
+    pub fn forget(&self, name: &str) {
+        self.change(|tools| tools.remove(name).is_some());
     }
 
     /// Replaces every tool of a source at once, so no request sees a server half loaded.

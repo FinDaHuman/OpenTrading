@@ -101,6 +101,13 @@ impl Results {
         state.counter = state.counter.max(named.unwrap_or(0)).max(saved.unwrap_or(0));
     }
 
+    /// Forgets every result, and refs start at r1 again.
+    pub fn clear(&self) {
+        let mut state = self.state();
+        (state.bytes, state.counter, state.exported) = (0, 0, 0);
+        state.recent.clear();
+    }
+
     /// Write data results as `<ref>.json` into this folder: a shell command cannot read the results the model
     /// sees, so without a file it re-types the numbers. A function, since the folder may move.
     pub fn export_to(&self, dir: Option<ExportDir>) {

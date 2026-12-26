@@ -189,6 +189,8 @@ pub struct McpManager {
     generations: AtomicU64,
     pub(super) changes: watch::Sender<u64>,
     listener: Mutex<Option<Listener>>,
+    /// Recorded answers in place of the servers, or beside them.
+    pub tape: std::sync::OnceLock<Arc<dyn ot_mcp::Tape>>,
 }
 
 impl McpManager {
@@ -204,6 +206,7 @@ impl McpManager {
             generations: AtomicU64::new(1),
             changes: watch::channel(0).0,
             listener: Mutex::default(),
+            tape: std::sync::OnceLock::new(),
         })
     }
 

@@ -233,7 +233,7 @@ mod tests {
         let tool = |name: &str, read_only| ToolDef {
             name: name.into(),
             read_only,
-            ..current_time()
+            ..current_time(None)
         };
         let gets = |tools: &[&str], not: &[&str], tool: &ToolDef| {
             let list = |l: &[&str]| l.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();

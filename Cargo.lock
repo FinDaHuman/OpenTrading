@@ -1604,6 +1604,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "ot-eval"
+version = "0.8.0"
+dependencies = [
+ "async-trait",
+ "jiff",
+ "ot-base",
+ "ot-core",
+ "ot-golden",
+ "ot-llm",
+ "ot-mcp",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "ot-golden"
 version = "0.8.0"
 dependencies = [

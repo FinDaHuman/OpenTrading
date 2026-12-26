@@ -169,6 +169,9 @@ impl McpManager {
             }
         };
         let (client, transport) = (opened.client, opened.transport);
+        if let Some(tape) = self.tape.get().filter(|t| !t.is_all()) {
+            client.record(name, tape.clone());
+        }
         if let Some(server) = self.servers().get_mut(name) {
             server.live = Some(client.clone());
         }
@@ -303,6 +306,17 @@ impl McpManager {
         stderr: &Arc<Mutex<String>>,
     ) -> Result<Opened, OpenError> {
         let deadline = Instant::now() + config.startup_timeout;
+        if let Some(tape) = self.tape.get().filter(|t| t.is_all()) {
+            let (send, events) = mpsc::unbounded_channel();
+            let client = Client::recorded(&entry.name, tape.clone(), send)
+                .await
+                .map_err(OpenError::Server)?;
+            return Ok(Opened {
+                client,
+                events,
+                transport: "http",
+            });
+        }
         let (first, legacy) = match &config.kind {
             Kind::Stdio(s) => {
                 let base = entry.file.parent().unwrap_or(Path::new("."));

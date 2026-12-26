@@ -26,7 +26,7 @@ mod tests {
     fn declared_as_before() {
         check_defs(vec![
             ask_user(Arc::new(AskBroker::default())),
-            current_time(),
+            current_time(None),
             load_skill(Arc::default(), std::sync::Weak::new()),
             read_result(Default::default()),
             todo_write(),

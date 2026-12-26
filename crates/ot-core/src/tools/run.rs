@@ -5,7 +5,7 @@ use super::envelope::read_envelope;
 use super::loop_guard::{loop_denied, loop_description};
 use super::net_dates::normalize_net_dates;
 use super::outcome::{read_source_state, source_notice};
-use super::registry::ToolRegistry;
+use super::registry::{Ran, ToolRegistry};
 use super::results::{Evidence, REF_PREFIX, holds_data};
 use super::table_cap::cap_table;
 use crate::permission::denial::{DenyInfo, DenyReason, denied_message};
@@ -234,6 +234,15 @@ pub async fn run_tool(
         }
     };
     stop.cancel();
+    if let Some(observer) = registry.observer.get() {
+        observer(&Ran {
+            call_id: &call_id,
+            tool: &def.name,
+            input: &input,
+            agent: registry.origin.as_ref().map(|o| o.kind.as_str()),
+            result: result.as_ref().map(|r| r.output.as_str()).map_err(String::as_str),
+        });
+    }
     // An HTML 502 page or a stack trace must not fill the context.
     let reply = result.map_err(|message| truncate(&message, MAX_ERROR_CHARS))?;
     let output = stamp_ref(registry, def, &reply.output, &input, &call_id);

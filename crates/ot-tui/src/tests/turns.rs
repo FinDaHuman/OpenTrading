@@ -230,8 +230,8 @@ async fn a_subagent_asks_through_the_main_window() {
         let all = body["messages"].to_string();
         let child = all.contains("mức kỹ");
         match (child, all.contains("\"role\":\"tool\"")) {
-            (true, false) => Reply::call("w", "write_file", json!({ "path": "con.md", "content": "x" })),
-            (true, true) => Reply::text("Đã ghi con.md."),
+            (true, false) => Reply::call("w", "write_file", json!({ "path": "tep-con.md", "content": "x" })),
+            (true, true) => Reply::text("Đã ghi tep-con.md."),
             (false, false) => Reply::call("a", "spawn_subagent", json!({ "description": "Ghi file", "task": "Ghi", "purpose": "p", "questions": ["q"], "output": "o" })),
             _ => Reply::text("Xong cả."),
         }
@@ -240,7 +240,7 @@ async fn a_subagent_asks_through_the_main_window() {
     bench.type_in("Ghi đi");
     bench.press("enter");
     bench.when(crate::app::App::is_asked).await;
-    bench.sees(&["nghien-cuu", "con.md"]);
+    bench.sees(&["nghien-cuu", "tep-con.md"]);
     // It came by itself: an Enter right away was meant for the prompt.
     bench.press("enter");
     bench.press("1");
@@ -249,7 +249,7 @@ async fn a_subagent_asks_through_the_main_window() {
     bench.press("enter");
     bench.rest().await;
     bench.sees(&["Xong cả."]);
-    assert!(bench.work.path().join("con.md").exists());
+    assert!(bench.work.path().join("tep-con.md").exists());
 }
 
 #[tokio::test(flavor = "multi_thread")]

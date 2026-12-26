@@ -76,7 +76,9 @@ jobs:
           $key.Close()
       - name: Install from the local release
         run: |
-          cargo xtask serve dist/release 8765 &
+          # A copy: Windows cannot rebuild a program that runs, and the update step builds xtask again.
+          cp target/debug/xtask* "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xtask" serve dist/release 8765 &
           sleep 2
           if [ "$RUNNER_OS" = Windows ]; then
             powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw install.ps1 | Invoke-Expression"
@@ -91,7 +93,7 @@ jobs:
         run: |
           OPENTRADING_BUILD_VERSION=9.9.9 cargo xtask build
           cargo xtask package && cargo xtask checksums
-          cargo xtask serve dist/release 8766 &
+          "$RUNNER_TEMP/xtask" serve dist/release 8766 &
           sleep 2
           OPENTRADING_RELEASE_BASE=http://127.0.0.1:8766 ot update 9.9.9
           ot --version | grep -F 9.9.9

@@ -45,6 +45,12 @@ pub enum Event {
     },
     /// A model request failed and is sent again; any later event means the wait is over.
     Retry(RetryNotice),
+    /// So many steps in a row returned only errors that the model was told, or lost its tools (`stopped`).
+    FailurePolicy {
+        stopped: bool,
+        streak: u32,
+        step: u32,
+    },
     /// The turn failed; its [`Done`] still follows.
     Error {
         message: String,

@@ -35,7 +35,7 @@ impl Bundle {
     pub fn open(home: &Home) -> io::Result<Self> {
         let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         if cfg!(debug_assertions) && checkout.join("prompts/identity.md").is_file() {
-            return Ok(Self(checkout.canonicalize().unwrap_or(checkout)));
+            return Ok(Self(dunce::canonicalize(&checkout).unwrap_or(checkout)));
         }
         write_out(&files(), &home.dir().join("bundled")).map(Self)
     }

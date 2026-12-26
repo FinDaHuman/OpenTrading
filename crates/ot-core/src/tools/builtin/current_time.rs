@@ -6,14 +6,15 @@ use jiff::tz::{TimeZone, offset};
 use serde_json::Value;
 
 /// Vietnam wall-clock time, so the model never guesses "now".
-struct CurrentTime;
+/// With a moment of its own it always says that one (an eval asks questions about the past).
+struct CurrentTime(Option<Timestamp>);
 
-pub fn current_time() -> ToolDef {
+pub fn current_time(at: Option<Timestamp>) -> ToolDef {
     ToolDef::new(
         "current_time",
         "Returns the current date and time in Vietnam (Asia/Ho_Chi_Minh, UTC+7) and the weekday. Use when you need today's date or the current time.",
         tool_schema!("current_time"),
-        CurrentTime,
+        CurrentTime(at),
     )
 }
 
@@ -30,7 +31,7 @@ impl Tool for CurrentTime {
     }
 
     async fn execute(&self, _: Value, _: ToolContext) -> Result<Reply, String> {
-        Ok(text(Timestamp::now()).into())
+        Ok(text(self.0.unwrap_or_else(Timestamp::now)).into())
     }
 }
 

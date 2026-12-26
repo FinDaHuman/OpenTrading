@@ -16,7 +16,7 @@ mod math;
 mod run;
 pub mod sandbox;
 
-pub use math::is_math_here;
+pub use math::{compute_intent, is_math, is_math_here};
 pub use run::{Shell, ShellKind, child_env, finishes_with, is_secret_name, python, which};
 
 use crate::diff::{DiffKind, DiffLine};
@@ -31,7 +31,7 @@ use crate::tools::def::{ApprovalPreview, Effect, Reply, Tool, ToolContext, ToolD
 use async_trait::async_trait;
 use command::{command_prefix, critical_delete, is_read_only, mentions_sensitive, starts_interpreter};
 use listing::{Place, is_listing};
-use math::{compute_intent, is_math, math_hint, rewrite_advice};
+use math::{math_hint, rewrite_advice};
 use ot_base::{js, re};
 use run::{RunOptions, SPILL_CAP};
 use sandbox::{Plan, Sandbox};
@@ -42,7 +42,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// How the tool error for arithmetic in a form the grammar does not take starts.
-const NEAR_MISS: &str = "This command is a calculation but not in the arithmetic-only form";
+pub const NEAR_MISS: &str = "This command is a calculation but not in the arithmetic-only form";
 const DEFAULT_TIMEOUT_MS: u64 = 120_000;
 /// A listing of the workspace runs unasked, so it gets a short limit.
 const LISTING_TIMEOUT_MS: u64 = 20_000;
