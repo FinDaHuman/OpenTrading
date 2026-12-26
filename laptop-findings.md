@@ -57,6 +57,8 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | R6-2 prices in the right column | `bd895c6e` | Checked with the real server: TTF at 960 đồng shows 0,96, HQC 1,58, HAG 13,65, FPT 47,10 with 25/12. Weekly bars show no change. One leftover, W-21 |
 | W-17 wicks, W-20 label | `bd895c6e` | Fixed, photographed in Windows Terminal and the old console |
 
+| WSL test suite, sandbox required | `bd895c6e` | All pass (620) |
+
 Open on `bd895c6e`: W-21 only.
 
 ### W-21. A price from weekly bars carries the week's first day (low)
@@ -231,4 +233,4 @@ The user suggests using the Codex CLI source for ideas: `github.com/openai/codex
 
 ## Spending (OpenRouter, limit $15)
 
-about $0.34 so far.
+$0.26, read from the key itself on 27/12 at 05:26.
