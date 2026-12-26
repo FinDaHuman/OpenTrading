@@ -117,6 +117,16 @@ async fn typing_never_answers_a_card() {
             bench.sees(&["Chạy lệnh này?", "Vừa gõ chữ", "Chỉ lần này"]);
         }
     }
+    // Pasted over it, also after a letter by itself had moved the choice.
+    for (first, rest) in [("", 0), ("", 1100), ("a", 0), ("l", 1100)] {
+        tokio::time::sleep(Duration::from_millis(900)).await;
+        bench.type_in(first);
+        bench.app.paste("xem them bang gia bat dong san nua");
+        tokio::time::sleep(Duration::from_millis(rest)).await;
+        bench.app.key(&Key::named("enter"));
+        assert!(bench.app.is_asked(), "{first} {rest}");
+        bench.sees(&["Vừa gõ chữ", "Chỉ lần này"]);
+    }
     assert!(!bench.work.path().join("b.txt").exists());
     assert!(
         !std::fs::read_to_string(bench.home.path().join("config.json"))

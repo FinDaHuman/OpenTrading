@@ -83,7 +83,7 @@ Cửa sổ rộng từ 150 cột có thêm một cột: các mã trong phiên v�
 Thẻ duyệt là một câu hỏi ("Tạo file fpt.md?") kèm nội dung. `←→` hoặc một chữ cái chuyển tới một mục (**Y** lần này, **A** cả phiên, **L** luôn cho phép, **M** đổi chế độ, **N** không, **S** không và nói lý do), rồi `enter` xác nhận. `esc` là không.
 
 - Nội dung dài có dòng `còn N dòng`; `pgdn` / `pgup` để xem hết.
-- Gõ dở câu hỏi tiếp theo thì không bao giờ thành câu trả lời: một chữ cái chỉ chuyển mục khi bấm riêng nó, và `enter` đầu tiên sau khi gõ chữ chỉ nhắc bạn bấm lại. Các thẻ hỏi khác cũng vậy.
+- Gõ dở câu hỏi tiếp theo thì không bao giờ thành câu trả lời: một chữ cái chỉ chuyển mục khi bấm riêng nó, và `enter` đầu tiên sau khi gõ hay dán chữ chỉ nhắc bạn bấm lại. Các thẻ hỏi khác cũng vậy.
 - Cửa sổ quá thấp để thấy nội dung thì không duyệt được.
 
 ## Panel subagent

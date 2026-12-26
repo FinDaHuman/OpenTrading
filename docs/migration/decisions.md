@@ -87,6 +87,7 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 | Finding | Result |
 | --- | --- |
 | R7-1 a rest, then enter, could allow a whole session | Fixed as suggested: a letter inside a word never moves the choice, and the first enter after typing never answers, on any card |
+| W-22 the next question pasted over a card | Fixed the same way for every paste |
 | R7-2 a crash when dragging under a panel | Fixed, with a test; the prompt's place is guarded the same way |
 
 CI, Package and Release passed on all three systems for that commit.

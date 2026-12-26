@@ -410,7 +410,13 @@ impl App {
 
     pub fn paste(&mut self, text: &str) {
         self.idle_since = self.now();
+        // The next question can be pasted as well as typed: the enter after it is no answer to a card either.
+        self.typed.1 = self.now();
+        (self.typing, self.alone) = (true, false);
         if let Some((ask, mut card)) = self.asks.pop_first() {
+            if !card.writes() {
+                card.typed_over();
+            }
             card.paste(self, &prompt::normalize(text));
             self.asks.entry(ask).or_insert(card);
             return;
