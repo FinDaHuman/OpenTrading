@@ -100,6 +100,10 @@ fn last_of(mut days: Vec<(Date, f64)>) -> Option<(Date, f64, Option<f64>)> {
     days.sort_by_key(|d| d.0);
     let nearest = days.windows(2).map(|w| days_between(w[0].0, w[1].0)).min();
     let (day, price) = *days.last()?;
+    // A bar of a week is dated by its first day: its close belongs to another one.
+    if nearest.is_some_and(|n| n > 4) {
+        return None;
+    }
     let before = days.len().checked_sub(2).map(|i| days[i].1);
     let change = before
         .filter(|b| *b > 0.0 && nearest == Some(1))
@@ -172,6 +176,11 @@ impl Rail {
     }
 
     pub fn heard(&mut self, call: &Call) {
+        // One bar alone does not show how long it is; the call says it.
+        let long = ot_base::re!(r#"(?i)\b(1?w|1wk|weekly|week|monthly|month|1mo)\b|\b1?M\b"#);
+        if long.is_match(call.label.split_once('(').map_or("", |(_, args)| args)) {
+            return;
+        }
         if call.state != CallState::Ok {
             return;
         }
@@ -391,7 +400,23 @@ mod tests {
         assert!((found[0].change.unwrap_or(0.0) - 3.516).abs() < 0.01);
         // The change of a week is not one of a day.
         let weekly = bars(r#"{"t":"2026-12-18","c":40},{"t":"2026-12-25","c":44}"#);
-        assert_eq!(heard("vn_quote_history", &weekly)[0].change, None);
+        assert!(heard("vn_quote_history", &weekly).is_empty());
+        // Also when there is only one, which the call tells.
+        let one = bars(r#"{"t":"2026-12-21","c":44}"#);
+        for (label, count) in [
+            ("x(HPG, interval=1W)", 0),
+            ("x(HPG, 1M)", 0),
+            ("x(HPG, 1D)", 1),
+            ("x(VCB)", 1),
+        ] {
+            let mut rail = Rail::default();
+            let call = result("vn_quote_history", &one);
+            rail.heard(&Call {
+                label: label.into(),
+                ..call
+            });
+            assert_eq!(rail.quotes.len(), count, "{label}");
+        }
         // Other tools, units nobody names, no day, an index.
         assert!(heard("vn_forex_ohlcv", &daily).is_empty() && heard("vn_index_ohlcv", &daily).is_empty());
         assert!(

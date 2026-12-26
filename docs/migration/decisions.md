@@ -80,6 +80,7 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 | W-17 candles without wicks | Fixed with the patch of the laptop's notes |
 | W-19 nothing about a source that connects | Fixed |
 | W-20 "↓ Về cuối" over the text | Fixed: it stands on the empty row below |
+| W-21 a weekly bar's price dated by its Monday | Fixed: no price from bars longer than a day |
 
 ### My own release checks
 
