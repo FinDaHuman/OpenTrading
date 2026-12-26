@@ -6,10 +6,17 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 5 | `f042ccb8` (fixes for rounds 3 and 4) | **Not clean, but close:** R3-5 (medium) is still open, and there are 2 new low ones. All high findings are fixed |
 | 4 | `b02785b6` (adds the evals, the demos and the CI fixes) | **Not clean:** 1 new high, 5 new low. R3-1 to R3-7 are still open, so 4 high are open in all |
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+CI for `f042ccb8`: lint, secrets, Ubuntu and **Windows pass**, so W-16 is fixed. CI and Package still read "failure", only because GitHub had no macOS machine free: the jobs `test (macos-latest)` and `install (macos-latest)` never started. Run those again; the last macOS test that ran, on `b02785b6`, passed. `install (macos-latest)` has not run on the last two commits.
+
+What was checked in round 5, on Linux: all 603 tests, clippy and formatting pass. A model that ignores "tools off" now stops at request 9, as in 0.7.0, and no file is written. The three crash and link cases of round 3 are gone. 600 random runs of keys, mouse and window sizes, and 300 random answers, found no crash; nor did windows down to 1 x 1. SIGINT saves the turn and gives the terminal back. The sector field goes and comes back with its text, and a thesis on a sector saves. The evals keep the caps, remove the copy of the keys, and 0.7.0 replays a recording made by Rust. No key-like string is left in the files. 40 one-shot scenarios give the same output, exit code and number of requests as 0.7.0.
+
+## Notes from round 4
 
 CI for `b02785b6`: lint, secrets, macOS and Ubuntu pass. Windows fails on one test, `an_unreadable_source_holds_the_turn` (W-16 in the laptop's notes). Package: Windows and Ubuntu pass, the macOS jobs were cancelled, so nothing is known about them.
 
@@ -25,15 +32,38 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
-# Round 4
+# Round 5
 
-Start with R4-1 and R3-1 to R3-4: these five hold the release.
+What still stands before the next round can be clean: **R3-5** below, then the two here, the two missing tests named in R2-7, and the macOS runs.
+
+R3-5 has not changed: `approval.rs` is as it was. In 80 x 16 the command loses its last two lines and the line "… còn N dòng", with only "1–4/5" in the frame. In 80 x 12 no line of the command shows, and Enter approves it. If you decide to leave it, write why in the decision list.
+
+## R5-1. A deep page without `</head>` comes back empty
+
+- **Round:** 5, commit `f042ccb8`
+- **Severity:** low
+- **Status:** open
+- **Where:** `crates/ot-core/src/tools/web/markdown.rs`, `without()` as `plain_text()` uses it.
+- **Reproduce:** `<html><head><title>FPT</title><body><p>Giá FPT 73.000</p>` followed by 300 nested `<div>` and some text. The result is empty. With `</head>` written out, or in 0.7.0, the text is there. HTML allows leaving `</head>` out, and some minifiers do.
+- **Expected:** The words of the page.
+- **Suggested fix:** An element that is never closed takes the rest of the page only for the kinds where a browser does so too (`script`, `style`, a comment). For `head`, stop at `<body` or drop only the tag.
+
+## R5-2. The trace holds the full path of the recording
+
+- **Round:** 5, commit `f042ccb8`
+- **Severity:** low
+- **Status:** open
+- **Where:** `crates/ot-eval/src/main.rs`, `"mcp_tape"`.
+- **What:** 0.7.0 writes only the file's name. The full path holds the user's folder names, and traces get shared.
+- **Suggested fix:** Write the file name.
+
+# Round 4
 
 ## R4-1. A model that keeps calling tools after they are switched off runs without end
 
 - **Round:** 4, commit `b02785b6`. By the history of the file, older commits have it too
 - **Severity:** high
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-core/src/agent/turn.rs`, `goes_on()`, and the step itself: a plan with `ToolChoice::None` is only sent, never enforced.
 - **Reproduce:** A made-up provider that answers every request with `read_file` on a file that does not exist, ignoring `tool_choice`. Run `opentrading -p "..."`. After 8 failed steps the app says that tools are off. 0.7.0 then stops at request 9: "Model response contained a tool call even though tool choice was none.", exit 1. Rust runs the call and asks again, 61 requests in my run, and stopped only because my script ran out. `maxSteps` has no limit by default, so nothing else ends it. With `--yolo`, a `write_file` sent in the step with tools off really writes the file; in 0.7.0 it does not.
 - **Expected:** No tool runs in a step where tools are off, and the turn ends, as in 0.7.0. Some models and small providers do ignore `tool_choice`, and each round costs the user a request.
@@ -43,7 +73,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 4, commit `b02785b6`
 - **Severity:** low (developer tool, but it spends the owner's quota)
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-eval/src/ledger.rs`, `watch()`: the guard knows only the hard cap. `crates/ot-eval/src/desk.rs`, `go()`: no check between cases.
 - **Reproduce:** `ot-eval desk --only 1,3,6 --size small --daily-cap 4 --yes` with a made-up model. The ledger ends at 9 of 4. 0.7.0 ends at 4 of 4 and refuses the rest.
 - **Expected:** No request is sent once the day's cap is reached.
@@ -53,7 +83,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 4, commit `b02785b6`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-eval/src/main.rs`, `run()`: Ctrl+C is heard only around `work.go()`. `temp_home()` makes the folder readable by other users of the machine (0755; 0.7.0 makes it 0700).
 - **Reproduce:** An MCP server that never answers, `ot-eval run ... --yes`, then Ctrl+C after 4 seconds. The `ot-eval-*` folder stays in the temp folder with `auth.json` in it. 0.7.0 removes it.
 - **Expected:** The copy goes away however the run is stopped.
@@ -63,7 +93,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 4, commit `b02785b6`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-eval/src/main.rs`, `settings`.
 - **Reproduce:** Compare the first line of two traces. 0.7.0 has `shell`, `maxSteps`, and for a recording `mcp_tape` and `mcp_answers`; Rust has none of them. `docs/eval/runner.md` tells the reader to compare runs per shell by `settings.shell`.
 - **Expected:** What must stay equal between two runs is in the header.
@@ -72,7 +102,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 4, commit `b02785b6`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-eval/src/cassette.rs`, `crates/ot-eval/src/main.rs`.
 - **What:** 0.7.0 cannot replay a recording made by Rust ("Không có tool MCP nào"): the `initialize` line has `"params":null` and `"instructions":null`, and the server's version is lost. `ot-eval skills` without `--only` asks 14 cases where 0.7.0 asks a fixed set of 10, so old and new results do not compare. Fine to leave, if the decision list says so.
 
@@ -80,7 +110,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 4, commit `b02785b6`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `tests/golden/calls/core__memory__store__secrets.json` and `core__memory__store__text.json`.
 - **What:** The strings look like keys to the scanner, so the owner gets a mail each time.
 - **Suggested fix:** Keep the made-up keys in two parts in the file and join them in the test, as is usual for detector tests. The old commits keep the alert, which the owner can close as "used in tests".
@@ -96,7 +126,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 3, commit `7d80244`
 - **Severity:** high
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-tui/src/chat/mod.rs`, `scroll()` and `keep_place()`, called with the old `layout`.
 - **Reproduce:** Get an answer longer than the window, type `/new`, then press PageUp, Ctrl+Home or Ctrl+O, or turn the wheel. Every time, in the release build: "index out of bounds: the len is 0", exit 1. The start screen does not draw the conversation, so the rows of the old one stay in `layout` until the next message.
 - **Expected:** Nothing happens.
@@ -106,7 +136,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 3, commit `7d80244`
 - **Severity:** high
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-tui/src/chat/rows.rs`, the row of a closed tool call: `at.min(shown.find('(').unwrap_or(shown.len()))`.
 - **Reproduce:** In a window 100 columns wide, a `glob_files` call whose pattern is 76 letters followed by `(x)`. Any tool label works when its first "(" falls on the cut, such as a long shell command. "end byte index 87 is not a char boundary; it is inside '…'", exit 1. The turn is lost, as it was not saved yet.
 - **Expected:** The line is cut and drawn.
@@ -116,7 +146,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 3, commit `7d80244`
 - **Severity:** high (security)
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-tui/src/ui/markdown.rs`, `Tag::Link`; `crates/ot-tui/src/ui/term.rs`, where the address is written.
 - **Reproduce:** With links on (Windows Terminal, or `OPENTRADING_HYPERLINKS=1`), an answer with `[x](http://a.vn/&#27;\\&#27;]52;c;SEFDS0VE&#7;z)`. The Markdown parser turns `&#27;` into a real escape character, and the address goes to the terminal as it is. The terminal gets a complete OSC 52 code, which sets the clipboard. A web page the model reads could get such a link into an answer. 0.7.0 does not send that link.
 - **Expected:** No control character ever reaches the terminal from an address.
@@ -126,7 +156,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 3, commit `7d80244`
 - **Severity:** medium
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-tui/src/screen.rs`, `stopped()`.
 - **Reproduce:** `kill -INT` while an answer runs, or Ctrl+G with an editor that leaves Ctrl+C to the terminal (`EDITOR` set to a script that sleeps), then Ctrl+C. The process ends with 130, the running turn is not saved, and after `kill -INT` the terminal keeps the mouse mode and the other screen. SIGTERM and SIGHUP are fine.
 - **Expected:** As 0.7.0, which leaves the normal way (`src/tui/main.tsx`): saved, terminal restored, exit 0.
@@ -146,7 +176,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 3, commit `7d80244`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-tui/src/dialogs/notebook.rs`, `thesis()`.
 - **Reproduce:** `/luandiem FPT`, then choose "ngành" or "thị trường" as the kind. The field stays, and what is typed there is dropped without a word.
 - **Expected:** As 0.7.0: the field is there only for a ticker.
@@ -156,7 +186,7 @@ Start with R4-1 and R3-1 to R3-4: these five hold the release.
 
 - **Round:** 3, commit `7d80244`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `f042ccb8`, checked in round 5
 - **Where:** `crates/ot-core/src/tools/web/markdown.rs`, `is_absurd()`.
 - **Reproduce:** `<script ` × 100,000 (800 KB) takes 5 s and `<title>` × 100,000 takes 4.6 s; the time grows with the square of the size, and the tool's time limit cannot stop it.
 - **Expected:** Well under a second.

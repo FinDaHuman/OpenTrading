@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 4, `b02785b6`: not clean, so not ready to release.** L1-1 to L2-1 have passed, by the laptop's notes. L3-1 to L3-3 can run once R3-1 to R3-4 and R4-1 are fixed.
+**Round 5, `f042ccb8`: all high findings are fixed, and one medium one (R3-5) is open, so not ready to release yet.** L1-1 to L2-1 have passed, by the laptop's notes. **L3-1 to L3-3 can run now.** Please also re-run the two macOS jobs of this commit, which GitHub never started for lack of machines, and look at a tool call in a real answer after a failure: nothing may run once the app says that tools are off.
 
 ## L1-1. Settings lock on Windows
 
