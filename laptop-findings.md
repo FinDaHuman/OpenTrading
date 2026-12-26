@@ -66,7 +66,18 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | Linux archive | `505b856c` | Starts in WSL, `--self-check` passes, needs GLIBC 2.17 at most (W-8 done) |
 | GitHub | `505b856c` | CI green on all three systems. Release and Package: Linux and Windows pass; the macOS jobs never got a runner and are running again |
 
-**Not releasing `505b856c`: review round 7 found R7-1 (safety) and R7-2 (a crash with the mouse).** Nothing of mine is open on it. Still needed before a release: a clean review round for this commit, one complete run of CI, Package and Release on all three systems, and my update test with a window open on its archives.
+| Windows test suite | `ad34e2d0` | All pass (609) |
+| R7-1 a rest after a sentence | `ad34e2d0` | Fixed for typing, checked live with a real `shell` request: the reviewer's sentence at 6 keys a second, one ending in "l", a sentence with a rest and then "l", a lone "a" at once. Nothing ran |
+| R7-2 dragging under a panel | `ad34e2d0` | Has a test that passes here |
+
+**Not releasing `ad34e2d0`: W-22 is open.** Before, `505b856c` was held for R7-1 and R7-2; CI, Package and Release passed for it on all three systems.
+
+### W-22. A question pasted over an approval, then Enter, runs the command (medium, safety)
+
+- **Commit:** `ad34e2d0`. **Where:** `App::paste()` in `crates/ot-tui/src/input.rs`: with a card up, the text goes to the card, which drops it, and `typing` is not set.
+- **Steps, seen live:** a `shell` card is up. Paste "xem them bang gia bat dong san nua", then Enter, at once or after 1.1 s. The command runs, allowed once. Text that arrives very fast counts as a paste too, so an expander or a remote session does the same.
+- **Expected:** as for typing: the first Enter only says so.
+- **Fix, tried here:** `paste-over-card.patch` on this branch marks a paste as typing unless the card takes text. With it the three cases hold, and the `ot-tui` tests pass (120). It has no test of its own yet: please add one with a paste, Enter at once and after a rest. Still needed before a release: a clean review round for this commit, one complete run of CI, Package and Release on all three systems, and my update test with a window open on its archives.
 
 ### W-21. A price from weekly bars carries the week's first day (low)
 

@@ -1,0 +1,16 @@
+diff --git a/crates/ot-tui/src/input.rs b/crates/ot-tui/src/input.rs
+index 98411824..3e031aa3 100644
+--- a/crates/ot-tui/src/input.rs
++++ b/crates/ot-tui/src/input.rs
+@@ -411,6 +411,11 @@ impl App {
+     pub fn paste(&mut self, text: &str) {
+         self.idle_since = self.now();
+         if let Some((ask, mut card)) = self.asks.pop_first() {
++            if !card.writes() {
++                // The next question, pasted: the enter after it is not an answer either.
++                card.typed_over();
++                (self.typing, self.alone) = (true, false);
++            }
+             card.paste(self, &prompt::normalize(text));
+             self.asks.entry(ask).or_insert(card);
+             return;
