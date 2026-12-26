@@ -87,7 +87,7 @@ pub const ATTACHMENT_PRUNE_TOKENS: u64 = 20_000;
 /// Consecutive automatic failures before auto-compaction stops for the session.
 pub const MAX_AUTO_FAILURES: u32 = 3;
 
-const PRUNED_TEXT: &str =
+pub const PRUNED_TEXT: &str =
     "(old result pruned to save context; call the tool again if you need these figures)";
 /// For a data result, whose full text is in the session's evidence. A fresh fetch of market data differs from
 /// the figures already cited, so the way back must not be calling the tool again.
@@ -99,7 +99,8 @@ fn pruned_evidence(id: &str) -> String {
 /// How a pruned result starts; the second is the marker before 16/11/2026, still in saved sessions.
 const PRUNED_PREFIXES: [&str; 2] = ["(old result pruned", "(đã dọn kết quả cũ"];
 /// After the first line of a failed call: there was no data to fetch again.
-const PRUNED_ERROR_TEXT: &str = "(this old call failed and its details were pruned; it returned no figures)";
+pub const PRUNED_ERROR_TEXT: &str =
+    "(this old call failed and its details were pruned; it returned no figures)";
 const PRUNED_ERROR_HEAD_CHARS: usize = 200;
 /// A kept turn's tool result longer than this is cut to its start and end when the kept turn alone is too
 /// large.

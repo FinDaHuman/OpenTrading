@@ -22,6 +22,17 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// The reminder blocks, in the order they are sent.
+pub const REMINDER_ORDER: [&str; 7] = [
+    "phien_giao_dich",
+    "quyen_tep",
+    "memory_lien_quan",
+    "viec_can_lam",
+    "hook_context",
+    "ultradesk",
+    "goi_y_skill",
+];
+
 /// The server name of the tools this build brings.
 pub const LOCAL_SOURCE: &str = "local";
 

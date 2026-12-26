@@ -166,7 +166,7 @@ async fn a_summary_that_is_cut_or_too_long_is_not_used() {
     })
     .await;
     assert_eq!(
-        summarize(&bench.turn(""), head(), "TÓM TẮT").await.unwrap(),
+        summarize(&bench.turn(""), &head(), "TÓM TẮT").await.unwrap(),
         "Tóm tắt."
     );
     let sent = bench.mock.bodies();
@@ -177,7 +177,7 @@ async fn a_summary_that_is_cut_or_too_long_is_not_used() {
             && json(sent[1]["messages"].as_array().unwrap().last().unwrap()).contains("TÓM TẮT")
     );
     assert!(
-        summarize(&bench.turn(""), head(), "")
+        summarize(&bench.turn(""), &head(), "")
             .await
             .unwrap_err()
             .contains("bị cắt")

@@ -4,6 +4,9 @@
 pub mod binding;
 pub mod cards;
 pub mod escape;
+pub mod history;
+pub mod redaction;
+pub mod render;
 
 use crate::prompt::budget::Tier;
 use async_trait::async_trait;

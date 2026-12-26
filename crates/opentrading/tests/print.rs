@@ -49,6 +49,67 @@ fn answers_in_every_format() {
     }
 }
 
+fn ask(home: &std::path::Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_opentrading"))
+        .args(args)
+        .current_dir(home)
+        .env("OPENTRADING_HOME", home)
+        .env("OT_TEST_KEY", "secret")
+        .env("NO_PROXY", "127.0.0.1")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_turn_as_json_is_saved_as_a_session() {
+    use ot_golden::mock::{Mock, Reply};
+    let mock = Mock::start(|_, n| match n {
+        0 => Reply::call("c", "current_time", json!({})),
+        1 => Reply::text("Bây giờ là 10:00.").usage(100, 7),
+        _ => Reply::error(401, json!({ "error": { "message": "bad key" } })),
+    })
+    .await;
+    let home = tempfile::tempdir().unwrap();
+    let cache = ot_base::paths::Home::new(home.path()).catalog_cache_file();
+    std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    let catalog = json!({ "groq": { "id": "groq", "name": "Groq", "env": ["OT_TEST_KEY"], "npm": "@ai-sdk/groq",
+        "api": mock.url, "models": { "m": { "id": "m", "name": "m", "tool_call": true } } } });
+    std::fs::write(cache, catalog.to_string()).unwrap();
+    let args = [
+        "-p",
+        "Mấy giờ rồi?",
+        "--model",
+        "groq/m",
+        "--output-format",
+        "json",
+        "--profile",
+        "machine",
+    ];
+    let result = |out: &std::process::Output| -> serde_json::Value {
+        let errors = String::from_utf8_lossy(&out.stderr);
+        serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{errors}"))
+    };
+    let out = ask(home.path(), &args);
+    let answer = result(&out);
+    assert!(out.status.success(), "{answer}");
+    let want = json!({ "answer": "Bây giờ là 10:00.", "outcome": "completed", "unanswered": false, "provider": "groq",
+        "model": "m", "permission_mode": "read-only", "requests": 2, "steps": 2, "input_tokens": 100, "errors": [] });
+    for (key, value) in want.as_object().unwrap() {
+        assert_eq!(&answer[key], value, "{key}");
+    }
+    let saved = std::fs::read_to_string(answer["session_file"].as_str().unwrap()).unwrap();
+    assert!(saved.contains("Mấy giờ rồi?") && saved.lines().last().unwrap().contains("turn_end"));
+    let system = mock.bodies()[0]["messages"][0].to_string();
+    assert!(!system.contains("<style>") && system.contains("YYYY-MM-DD"));
+
+    let failed = ask(home.path(), &args);
+    assert!(!failed.status.success() && result(&failed)["errors"][0].as_str().unwrap().contains("API key"));
+    let empty = ask(home.path(), &["-p"]);
+    assert!(!empty.status.success() && String::from_utf8_lossy(&empty.stderr).contains("Thiếu câu hỏi"));
+    assert_eq!(mock.bodies().len(), 3);
+}
+
 #[test]
 fn version_and_mistakes() {
     let run = |args: &[&str]| {

@@ -12,7 +12,7 @@ use ot_llm::Target;
 use ot_llm::tokens::estimate;
 use std::path::PathBuf;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct ConstraintLine {
     pub id: i64,
     pub version: i64,

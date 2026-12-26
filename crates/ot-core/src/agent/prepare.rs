@@ -7,6 +7,7 @@ use crate::ablation::Ablations;
 use crate::chat::{self, Override, describe_error, resolve_target};
 use crate::compact::tokens_of;
 use crate::memory::binding::{Bound, ConstraintReader, Hold, Sources, bind_lenient};
+use crate::memory::redaction::{RedactionCheck, labels_only};
 use crate::memory::{CardOutcome, MemoryContext, MemoryItem, MemoryProvider};
 use crate::prompt::assemble::{Assembled, Channel, Input, LayerReport, Prompts, Role, assemble};
 use crate::prompt::budget::Tier;
@@ -121,6 +122,9 @@ pub struct Turn {
     pub constraints: Option<Arc<dyn ConstraintReader>>,
     /// The user's choice for this turn: run without the sources that failed to read.
     pub waive: Sources,
+    /// Checks the history's memory blocks against memory.db: blocks of deleted items are masked, blocks it
+    /// cannot vouch for are held in what is sent.
+    pub redaction: Option<Arc<dyn RedactionCheck>>,
     /// What an eval switched off.
     pub off: Ablations,
 }
@@ -161,6 +165,7 @@ impl Turn {
             desk: None,
             constraints: None,
             waive: Sources::default(),
+            redaction: None,
             off: Ablations::default(),
         }
     }
@@ -498,9 +503,9 @@ const COMPACT_MAX_OUTPUT_TOKENS: u64 = 12_000;
 /// turn and tries again, at most twice.
 ///
 /// Memory never reaches the summary: a summary is plain text, so a delete could not mask what it copied, and
-/// the index and constraints are sent again with every request anyway. The caller cuts the memory blocks in
-/// `head` down to their labels.
-pub async fn summarize(turn: &Turn, head: Vec<Message>, prompt: &str) -> Result<String, String> {
+/// the index and constraints are sent again with every request anyway. The memory blocks in `head` are cut
+/// down to their labels.
+pub async fn summarize(turn: &Turn, head: &[Message], prompt: &str) -> Result<String, String> {
     let text = |e: TurnError| e.to_string();
     let resolved = turn.resolve().await.map_err(text)?;
     let effort = turn.effort_for(&Config::load(&turn.harness.home), &resolved.target);
@@ -508,7 +513,7 @@ pub async fn summarize(turn: &Turn, head: Vec<Message>, prompt: &str) -> Result<
         memory: None,
         constraints: None,
         input: String::new(),
-        history: head,
+        history: labels_only(head),
         ..turn.clone()
     };
     // Not an answer turn, and idle compaction runs while the user is away: a failed source is left out.

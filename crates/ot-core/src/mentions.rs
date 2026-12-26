@@ -182,7 +182,7 @@ pub fn sent_before(messages: &[Message]) -> HashSet<String> {
 }
 
 /// One line under the user's message in the transcript.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct AttachedFile {
     pub path: String,
     pub ok: bool,

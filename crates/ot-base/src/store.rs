@@ -82,6 +82,21 @@ pub fn write_json(
     privacy: Privacy,
     before_commit: impl Fn() -> Result<(), LockError>,
 ) -> Result<(), StoreError> {
+    let text = js::stringify_pretty(value) + "\n";
+    replace_file(file, text.as_bytes(), privacy, before_commit)
+}
+
+/// Writes a whole file at once: a reader sees the old one or the new one, never half of it.
+pub fn write_file(file: &Path, bytes: &[u8], privacy: Privacy) -> Result<(), StoreError> {
+    replace_file(file, bytes, privacy, || Ok(()))
+}
+
+fn replace_file(
+    file: &Path,
+    bytes: &[u8],
+    privacy: Privacy,
+    before_commit: impl Fn() -> Result<(), LockError>,
+) -> Result<(), StoreError> {
     let dir = file.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir)?;
     let mut name = file.as_os_str().to_owned();
@@ -91,7 +106,7 @@ pub fn write_json(
         uuid::Uuid::new_v4().simple()
     ));
     let tmp = Path::new(&name);
-    let result = write_private(tmp, &(js::stringify_pretty(value) + "\n"), privacy)
+    let result = write_private(tmp, bytes, privacy)
         .map_err(StoreError::from)
         .and_then(|()| {
             // The lock can be lost while waiting, hence the check inside every attempt.
@@ -112,7 +127,7 @@ pub fn write_json(
     result
 }
 
-fn write_private(file: &Path, text: &str, privacy: Privacy) -> io::Result<()> {
+fn write_private(file: &Path, bytes: &[u8], privacy: Privacy) -> io::Result<()> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -122,7 +137,7 @@ fn write_private(file: &Path, text: &str, privacy: Privacy) -> io::Result<()> {
     }
     #[cfg(not(unix))]
     let _ = privacy;
-    io::Write::write_all(&mut options.open(file)?, text.as_bytes())
+    io::Write::write_all(&mut options.open(file)?, bytes)
 }
 
 /// Read-modify-write of a JSON object under the file's lock, from what is on disk inside it. Returns what

@@ -8,14 +8,14 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `activity.test.tsx` | 8 | pending | |
 | `agent-panel.test.tsx` | 4 | pending | |
 | `agent-tools.test.ts` | 2 | pending | |
-| `agent.test.ts` | 128 | pending | |
+| `agent.test.ts` | 128 | partly | `ot-core/tests/agent`, `agent::*`. Left: `<quyen_tep>` and operand notes with the shell (phase 4), eval thresholds (phase 8). Dropped: hooks (nothing registered one), the finance-policy cases (no product code used it) |
 | `agents.test.ts` | 5 | pending | |
-| `anthropic-cache.test.ts` | 9 | pending | |
+| `anthropic-cache.test.ts` | 9 | done | `agent::shape` (recorded calls), `ot-llm/tests/providers.rs` |
 | `approval-web.test.tsx` | 2 | pending | |
-| `ask.test.ts` | 6 | pending | |
+| `ask.test.ts` | 6 | partly | `ask`, `tools::builtin`; the auto-mode case with phase 4 |
 | `attention.test.ts` | 6 | pending | |
 | `auto-mode.test.ts` | 34 | pending | |
-| `bundle.test.ts` | 6 | pending | |
+| `bundle.test.ts` | 6 | done | `bundle` |
 | `bypass.test.ts` | 5 | pending | |
 | `cache-expiry.test.tsx` | 4 | pending | |
 | `card-autosave.test.ts` | 4 | pending | |
@@ -28,13 +28,13 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `chat-cli.test.ts` | 2 | pending | |
 | `cli-args.test.ts` | 11 | partly | `opentrading` `args`, `tests/print.rs`; self-check with phase 8. Bun shim, bunfig and Solid cases dropped: no Bun |
 | `clipboard.test.ts` | 5 | pending | |
-| `clock.test.ts` | 3 | pending | |
+| `clock.test.ts` | 3 | done | `prompt::clock` (recorded calls) |
 | `command-aliases.test.ts` | 5 | pending | |
-| `compact.test.ts` | 28 | pending | |
+| `compact.test.ts` | 28 | done | `compact`, `compact_marker` (recorded calls), `tests/agent/limits.rs` |
 | `config-save.test.ts` | 3 | done | `ot-base/tests/files.rs` |
 | `context-dialog.test.tsx` | 11 | pending | |
-| `context-report.test.ts` | 15 | pending | |
-| `denial.test.ts` | 15 | pending | |
+| `context-report.test.ts` | 15 | done | `context_report` (recorded calls), `tests/agent/tools.rs` |
+| `denial.test.ts` | 15 | partly | `permission::denial` (recorded calls); the gate's own cases with phase 4 |
 | `describe-error.test.ts` | 4 | done | `ot-core` `chat` |
 | `desk-engine.test.ts` | 39 | pending | |
 | `desk-eval.test.ts` | 9 | pending | |
@@ -44,10 +44,10 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `desk-wire.test.ts` | 1 | pending | |
 | `dev-launch.test.ts` | 4 | pending | |
 | `effort.test.ts` | 29 | partly | `ot-llm` `effort`, `tests/providers.rs`; frontmatter, subagent and desk effort with phase 6 |
-| `empty-answer.test.ts` | 2 | pending | |
+| `empty-answer.test.ts` | 2 | done | `agent::turn`, `tests/agent/recovery.rs` |
 | `enter-grace.test.ts` | 1 | pending | |
-| `envelope.test.ts` | 7 | pending | |
-| `estimate-request.test.ts` | 2 | pending | |
+| `envelope.test.ts` | 7 | done | `tools::envelope`, `tools::outcome` (recorded calls) |
+| `estimate-request.test.ts` | 2 | done | `compact` token counts (recorded calls), `tests/agent/loop_basics.rs` |
 | `eval-approvals.test.ts` | 4 | pending | |
 | `eval-cassette.test.ts` | 6 | pending | |
 | `eval-failure-scenario.test.ts` | 2 | pending | |
@@ -55,43 +55,43 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `eval-runner.test.ts` | 27 | pending | |
 | `eval-score.test.ts` | 26 | pending | |
 | `eval-shell-metrics.test.ts` | 13 | pending | |
-| `evidence.test.ts` | 16 | pending | |
-| `figures-decimals.test.ts` | 2 | pending | |
+| `evidence.test.ts` | 16 | partly | `tools::results`; the chart and desk cases with phases 4 and 6 |
+| `figures-decimals.test.ts` | 2 | done | `turn::figures` (recorded calls) |
 | `file-index.test.ts` | 6 | pending | |
 | `file-links.test.tsx` | 9 | pending | |
 | `file-lock.test.ts` | 17 | partly | `ot-base/tests/lock.rs`. Missing: a lock unreadable for a moment (R25), a failed lock write (R26), a refresh between check and removal (review 2 #6), and the Windows cases; they need a way to make one disk call fail |
 | `file-tool-hints.test.ts` | 8 | pending | |
-| `finance-v46-update.test.ts` | 5 | pending | |
-| `financial-source.test.ts` | 9 | pending | |
-| `folder-trust.test.ts` | 3 | pending | |
+| `finance-v46-update.test.ts` | 5 | dropped | as above |
+| `financial-source.test.ts` | 9 | dropped | `finance-policy` and `financial-source` were reached only from tests |
+| `folder-trust.test.ts` | 3 | done | `folder_trust`, `skills::loader` |
 | `fs-tools.test.ts` | 21 | pending | |
 | `fs-write.test.ts` | 15 | pending | |
 | `handbook-links.test.ts` | 1 | pending | |
-| `harness-marks.test.ts` | 3 | pending | |
-| `history-shape.test.ts` | 6 | pending | |
-| `idle-compact.test.ts` | 2 | pending | |
-| `image-routing.test.ts` | 2 | pending | |
+| `harness-marks.test.ts` | 3 | done | `turn::shape`, `tools::todos` (recorded calls), `ot-llm/tests/providers.rs` |
+| `history-shape.test.ts` | 6 | done | `turn::shape` (recorded calls), `tests/agent/answers.rs` |
+| `idle-compact.test.ts` | 2 | partly | `compact` (recorded calls); the timer with phase 7 |
+| `image-routing.test.ts` | 2 | done | `agent::offer`, `tools::registry` (recorded calls), `ot-llm/tests/providers.rs` |
 | `install-script.test.ts` | 5 | pending | |
 | `install-scripts.test.ts` | 4 | pending | |
-| `loop-failures.test.ts` | 21 | pending | |
-| `loop-guard.test.ts` | 3 | pending | |
-| `machine-profile.test.ts` | 6 | pending | |
+| `loop-failures.test.ts` | 21 | done | `turn::failures` (recorded calls) |
+| `loop-guard.test.ts` | 3 | done | `tools::loop_guard` (recorded calls), `tools::run` |
+| `machine-profile.test.ts` | 6 | partly | whole prompts in `prompt::assemble`, `opentrading/tests/print.rs`; the calculator shell with phase 4 |
 | `markdown.test.tsx` | 2 | pending | |
-| `markup.test.ts` | 13 | pending | |
+| `markup.test.ts` | 13 | done | `turn::markup` (recorded calls) |
 | `mcp-breaker.test.ts` | 12 | pending | |
 | `mcp-client-version.test.ts` | 1 | pending | |
 | `mcp-errors.test.ts` | 7 | pending | |
 | `mcp-prompts.test.ts` | 1 | pending | |
 | `mcp-real-results.test.ts` | 2 | pending | |
 | `mcp-remote.test.ts` | 44 | pending | |
-| `mcp-schema.test.ts` | 8 | pending | |
+| `mcp-schema.test.ts` | 8 | done | `tools::sanitize` (recorded calls) |
 | `mcp.test.ts` | 15 | pending | |
 | `memory-binding-agent.test.ts` | 25 | pending | |
-| `memory-binding.test.ts` | 39 | pending | |
+| `memory-binding.test.ts` | 39 | partly | `memory::binding` (recorded calls); reading `memory.db` with phase 5 |
 | `memory-cards-agent.test.ts` | 4 | pending | |
-| `memory-cards-block.test.ts` | 15 | pending | |
-| `memory-cards-session.test.ts` | 3 | pending | |
-| `memory-history-blocks.test.ts` | 15 | pending | |
+| `memory-cards-block.test.ts` | 15 | done | `memory::cards` (recorded calls) |
+| `memory-cards-session.test.ts` | 3 | done | `session::load`, `session::write` |
+| `memory-history-blocks.test.ts` | 15 | done | `memory::history` (recorded calls) |
 | `memory-notebook-admin-write.test.ts` | 43 | pending | |
 | `memory-notebook-agent.test.ts` | 8 | pending | |
 | `memory-notebook-commands.test.ts` | 4 | pending | |
@@ -101,12 +101,12 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `memory-notebook-pack-tier.test.ts` | 2 | pending | |
 | `memory-notebook-read-tool.test.ts` | 19 | pending | |
 | `memory-notebook-recall.test.ts` | 50 | pending | |
-| `memory-notebook-render.test.ts` | 23 | pending | |
+| `memory-notebook-render.test.ts` | 23 | done | `memory::render` (recorded calls) |
 | `memory-notebook-topics.test.ts` | 10 | pending | |
 | `memory-notebook-tui.test.tsx` | 29 | pending | |
 | `memory-policy.test.ts` | 15 | pending | |
 | `memory-redaction-agent.test.ts` | 23 | pending | |
-| `memory-redaction.test.ts` | 27 | pending | |
+| `memory-redaction.test.ts` | 27 | partly | `memory::redaction` (recorded calls); asking the store with phase 5 |
 | `memory-store-concurrency.test.ts` | 7 | pending | |
 | `memory-store-constraints.test.ts` | 11 | pending | |
 | `memory-store-decisions.test.ts` | 9 | pending | |
@@ -114,15 +114,15 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `memory-store-open.test.ts` | 15 | pending | |
 | `memory-store-presence.test.ts` | 4 | pending | |
 | `memory-store-read-only.test.ts` | 9 | pending | |
-| `memory-store-text.test.ts` | 10 | pending | |
+| `memory-store-text.test.ts` | 10 | done | `ot-memory` `text` (recorded calls) |
 | `memory-store-theses.test.ts` | 13 | pending | |
 | `memory.test.ts` | 7 | pending | |
 | `mentions.test.ts` | 14 | pending | |
 | `model-filter.test.ts` | 4 | done | `ot-llm` `providers` |
 | `model-pick.test.ts` | 6 | pending | |
 | `model-picker.test.tsx` | 18 | pending | |
-| `native-deferral.test.ts` | 8 | partly | `ot-llm` `providers`: which models; the rest with phase 4 |
-| `net-dates.test.ts` | 4 | pending | |
+| `native-deferral.test.ts` | 8 | done | `tools::native_deferral`, `agent::offer`, `agent::call`, `ot-llm/tests/providers.rs` |
+| `net-dates.test.ts` | 4 | done | `tools::net_dates` (recorded calls) |
 | `notify.test.ts` | 8 | pending | |
 | `npm-registry.test.ts` | 5 | pending | |
 | `npm.test.ts` | 2 | pending | |
@@ -132,25 +132,25 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `openrouter-messages.test.ts` | 6 | partly | `ot-llm` `providers`, `tests/providers.rs`; whole turns with phase 3 |
 | `openrouter-routing.test.ts` | 8 | partly | `ot-llm` `routing`, `tests/providers.rs`; `ot-core` `chat`; eval with phase 8 |
 | `openrouter-session.test.ts` | 4 | done | `ot-llm` `tests/providers.rs` |
-| `operand-note.test.ts` | 9 | pending | |
+| `operand-note.test.ts` | 9 | partly | `turn::operands` (recorded calls); with the shell's arithmetic in phase 4 |
 | `paths.test.ts` | 2 | partly | `Home` is passed explicitly, so a changed variable cannot be missed. Missing: one catalog per data folder (`ot-llm`) |
 | `permission.test.ts` | 12 | pending | |
-| `print.test.ts` | 9 | pending | |
-| `profile-read.test.ts` | 17 | pending | |
-| `prompt-gate.test.ts` | 14 | pending | |
+| `print.test.ts` | 9 | partly | `opentrading/tests/print.rs`; the write and `--yolo` cases with phase 4, MCP with phase 5 |
+| `profile-read.test.ts` | 17 | done | `profile`, `timed` |
+| `prompt-gate.test.ts` | 14 | done | `prompt::gate` (recorded calls) |
 | `prompt-history.test.ts` | 4 | pending | |
 | `prompt-parts.test.ts` | 4 | pending | |
 | `prompt-pills.test.tsx` | 6 | pending | |
-| `prompt.test.ts` | 22 | pending | |
+| `prompt.test.ts` | 22 | done | `prompt::*`: whole prompts equal 0.7.0 |
 | `provider-requests.test.ts` | 2 | pending | |
 | `public-scrub.test.ts` | 1 | pending | |
-| `read-result-on-mention.test.ts` | 4 | pending | |
-| `refs-byte-cap.test.ts` | 2 | pending | |
+| `read-result-on-mention.test.ts` | 4 | done | `agent::offer`, `tools::builtin` |
+| `refs-byte-cap.test.ts` | 2 | done | `tools::results` |
 | `release.test.ts` | 5 | pending | |
-| `renamed-tools.test.ts` | 5 | pending | |
-| `request-cap.test.ts` | 2 | pending | |
-| `result-files.test.ts` | 6 | pending | |
-| `resume-gaps.test.tsx` | 3 | pending | |
+| `renamed-tools.test.ts` | 5 | partly | `tools::renamed`, `agent::call`; agent definitions with phase 6 |
+| `request-cap.test.ts` | 2 | done | `agent::budget`, `tests/agent/limits.rs` |
+| `result-files.test.ts` | 6 | partly | `tools::results`; the workspace folder with phase 4 |
+| `resume-gaps.test.tsx` | 3 | partly | `session::load`; the screen with phase 7 |
 | `retry-google.test.ts` | 3 | partly | `ot-llm` `retry`; through a whole turn with phase 3 |
 | `retry.test.ts` | 12 | done | `ot-llm` `retry` |
 | `routing-eval.test.ts` | 3 | pending | |
@@ -158,12 +158,12 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `scratch-size.test.ts` | 6 | pending | |
 | `scratch.test.ts` | 11 | pending | |
 | `scroll.test.tsx` | 8 | pending | |
-| `session-export.test.ts` | 7 | pending | |
-| `session-images.test.ts` | 6 | pending | |
-| `session-redact.test.ts` | 18 | pending | |
+| `session-export.test.ts` | 7 | done | `session::export` |
+| `session-images.test.ts` | 6 | done | `session::images`, `session::load`. New: pictures sent as `file` parts are kept too |
+| `session-redact.test.ts` | 18 | done | `session::load`, `session::write`, `memory::redaction` |
 | `session-tools.test.ts` | 2 | pending | |
-| `session-write.test.ts` | 39 | pending | |
-| `session.test.ts` | 18 | pending | |
+| `session-write.test.ts` | 39 | partly | `session::write`; what the screen says of a receipt with phase 7. Races between async writes do not apply: writes hold a lock |
+| `session.test.ts` | 18 | done | `session::*`; a 0.7.0 session reads the same |
 | `shell-compute-intent.test.ts` | 8 | pending | |
 | `shell-listing.test.ts` | 15 | pending | |
 | `shell-math-agents.test.ts` | 2 | pending | |
@@ -171,30 +171,30 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `shell-math.test.ts` | 14 | pending | |
 | `shell-sandbox.test.ts` | 18 | pending | |
 | `shell.test.ts` | 12 | pending | |
-| `skill-lint.test.ts` | 10 | pending | |
-| `skills.test.ts` | 23 | pending | |
+| `skill-lint.test.ts` | 10 | done | `skills::loader` |
+| `skills.test.ts` | 23 | done | `skills::*`, `tools::builtin` |
 | `spawn-console.test.ts` | 1 | pending | |
-| `stop-gate.test.ts` | 49 | pending | |
+| `stop-gate.test.ts` | 49 | done | `turn::stop_gate` (recorded calls), `tests/agent/recovery.rs` |
 | `stream-view.test.ts` | 8 | pending | |
 | `structured-output.test.ts` | 16 | pending | |
 | `subagent-brief.test.ts` | 3 | pending | |
 | `subagent-limiter.test.ts` | 6 | pending | |
 | `subagent-session-tools.test.ts` | 3 | pending | |
 | `subagent.test.ts` | 33 | pending | |
-| `table-cap.test.ts` | 8 | pending | |
+| `table-cap.test.ts` | 8 | done | `tools::table_cap` (recorded calls) |
 | `temp-helper.test.ts` | 2 | pending | |
-| `title.test.ts` | 4 | pending | |
+| `title.test.ts` | 4 | done | `session::title`; `ot-llm` `effort` covers the room for reasoning |
 | `toast.test.tsx` | 1 | pending | |
-| `todos.test.ts` | 9 | pending | |
+| `todos.test.ts` | 9 | done | `tools::todos`, `tools::builtin`, `tests/agent/answers.rs` |
 | `tool-desc-lint.test.ts` | 5 | pending | |
-| `tool-errors.test.ts` | 4 | pending | |
-| `tool-label.test.ts` | 4 | pending | |
-| `tool-nudge.test.ts` | 8 | pending | |
-| `tool-outcome.test.ts` | 13 | pending | |
-| `tool-output.test.ts` | 4 | pending | |
-| `tool-search-defaults.test.ts` | 2 | pending | |
-| `tool-search.test.ts` | 20 | pending | |
-| `tools.test.ts` | 14 | pending | |
+| `tool-errors.test.ts` | 4 | done | `tools::errors`, `tools::input`, `tests/agent/loop_basics.rs` |
+| `tool-label.test.ts` | 4 | done | `tools::label` |
+| `tool-nudge.test.ts` | 8 | done | `agent::offer`, `agent::shape` (recorded calls) |
+| `tool-outcome.test.ts` | 13 | done | `tools::outcome`, `turn::failures` (recorded calls) |
+| `tool-output.test.ts` | 4 | done | `tools::run`, `tools::registry` |
+| `tool-search-defaults.test.ts` | 2 | partly | `agent::offer`; the built-in tool set with phase 4 |
+| `tool-search.test.ts` | 20 | done | `tools::search`, `tools::builtin`, `tests/agent/tools.rs` |
+| `tools.test.ts` | 14 | done | `tools::run`, `tools::registry`, `tools::builtin` |
 | `transcript-view.test.ts` | 5 | pending | |
 | `tui-approval.test.tsx` | 3 | pending | |
 | `tui-ask.test.tsx` | 9 | pending | |

@@ -95,3 +95,34 @@ async fn a_model_without_tools_gets_none() {
     let ran = bench.ask("x").await;
     assert!(ran.sent[0].get("tools").is_none() && ran.has_notice("không hỗ trợ tool"));
 }
+
+#[tokio::test]
+async fn the_context_view_shows_what_would_be_sent() {
+    let bench = Bench::new(|_, _| Reply::text("Xong.")).await;
+    fill(&bench, 60);
+    let ran = bench.ask("một").await;
+    let mut turn = bench.turn("");
+    turn.history = ran.done.messages;
+    let view = ot_core::agent::preview(&turn).await.unwrap();
+    let kinds: Vec<String> = view.sections.iter().map(|s| format!("{:?}", s.kind)).collect();
+    assert_eq!(kinds, ["System", "Tools", "Messages"]);
+    assert_eq!(
+        (
+            view.model.as_str(),
+            view.history.turns,
+            view.deferred[0].tools.len()
+        ),
+        ("groq · tooly", 1, 60)
+    );
+    assert!(
+        view.sections[1].rows[0]
+            .text
+            .as_ref()
+            .unwrap()
+            .contains("tool_search")
+    );
+    assert_eq!(
+        view.sections[2].rows.last().map(|r| (r.id.as_str(), r.pending)),
+        Some(("input", true))
+    );
+}

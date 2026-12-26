@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+base64.workspace = true
 futures.workspace = true
 include_dir.workspace = true
 indexmap.workspace = true

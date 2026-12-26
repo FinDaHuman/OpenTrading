@@ -1,6 +1,7 @@
 //! Everything the agent loop tells a UI while a turn runs. Tool events are correlated by `call_id`.
 
 use crate::memory::cards::CardDraft;
+use crate::memory::redaction::{Held, RedactItem};
 use crate::prompt::clock::ClockSnapshot;
 use crate::turn::stop_gate::RecoveryKind;
 use ot_llm::Message;
@@ -35,6 +36,13 @@ pub enum Event {
     Retract(u8),
     /// A suggestion card the final answer ended with, checked.
     Card(CardDraft),
+    /// At the start of a turn, memory blocks were masked. `kept` replaces the history (masks the store
+    /// confirmed), `record` goes into one redact line, `held` says blocks were left out of what is sent only.
+    MemoryRedaction {
+        kept: Vec<Message>,
+        record: Vec<RedactItem>,
+        held: Option<Held>,
+    },
     /// A model request failed and is sent again; any later event means the wait is over.
     Retry(RetryNotice),
     /// The turn failed; its [`Done`] still follows.

@@ -13,6 +13,7 @@ use super::step::{self, Failure, Step, StepRequest, stall_window};
 use crate::compact::{KEEP_TURNS, prune_attachments, prune_tool_results, tokens_of};
 use crate::memory::binding::{Bound, bind_turn, check_fits};
 use crate::memory::cards::{accept_card, strip_card_messages};
+use crate::memory::redaction::redact_history;
 use crate::messages::{calls, close_dangling_calls, output_text, results};
 use crate::notices::typed_text;
 use crate::prompt::assemble::{LOCAL_SOURCE, Role};
@@ -72,7 +73,7 @@ fn rescue_notice(kind: RecoveryKind) -> &'static str {
 /// Runs one user turn. Problems before the first request (no model, a turn held by its binding) are the
 /// error; everything after that is told as events, and the [`Done`] always holds a history that is safe to
 /// send back next turn.
-pub async fn run(turn: Turn, emit: Emit) -> Result<Done, TurnError> {
+pub async fn run(mut turn: Turn, emit: Emit) -> Result<Done, TurnError> {
     // A subagent spends its parent's budget, less the reserve kept for the parent's answer.
     let own = if turn.role == Role::Main {
         turn.budget()
@@ -103,6 +104,18 @@ pub async fn run(turn: Turn, emit: Emit) -> Result<Done, TurnError> {
     // Never cut the constraints to fit: a model too small for them whole gets no request.
     check_fits(&bound, identity.as_deref().unwrap_or_default(), &resolved.target)
         .map_err(|hold| TurnError::held(hold, turn.role))?;
+    // After the binding, so a held turn masks and says nothing. Every request of this turn uses this one view.
+    if let Some(check) = turn.redaction.clone() {
+        let masked = redact_history(&turn.history, &*check).await;
+        if !masked.record.is_empty() || masked.held.is_some() {
+            emit(Event::MemoryRedaction {
+                kept: masked.kept,
+                record: masked.record,
+                held: masked.held,
+            });
+        }
+        turn.history = masked.sent;
+    }
     if let Some(gate) = turn.registry.gate() {
         gate.turn(&turn.input, turn.registry.origin.as_ref());
     }
