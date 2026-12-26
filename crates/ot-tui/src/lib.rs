@@ -23,5 +23,14 @@ mod work;
 
 pub use screen::{Options, run};
 
+/// Whether the colours of code blocks are in this build: how many pieces a small one has.
+pub fn check_colours() -> usize {
+    ui::highlight::Highlighter::default()
+        .lines("ts", "const a = 1")
+        .iter()
+        .map(Vec::len)
+        .sum()
+}
+
 #[cfg(test)]
 mod tests;

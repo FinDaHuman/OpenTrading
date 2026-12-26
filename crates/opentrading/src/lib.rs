@@ -3,26 +3,40 @@
 pub mod args;
 mod mcp;
 mod print;
+mod self_check;
+mod update;
 
 use args::Cli;
+use ot_base::Home;
+use ot_base::build::VERSION;
+use ot_core::update::{Install, compare, known_latest};
 use std::io::IsTerminal;
 use std::process::ExitCode;
 use std::time::Duration;
 
-/// `opentrading 0.8.0 (<commit>, <target>)`. The first line is read by the updater of 0.7.0: keep its form.
+/// Set by the release build: "linux-x64".
+const TARGET: Option<&str> = option_env!("OPENTRADING_TARGET");
+
+fn install() -> Install {
+    Install::of(&std::env::current_exe().unwrap_or_default(), TARGET)
+}
+
+/// `opentrading 0.8.0 (<commit>, <target>)`. The first line is read by the updaters of every version since
+/// 0.7.0: keep its form.
 fn version() -> String {
-    let version = env!("CARGO_PKG_VERSION");
-    let built = match (
-        option_env!("OPENTRADING_COMMIT"),
-        option_env!("OPENTRADING_TARGET"),
-    ) {
+    let built = match (option_env!("OPENTRADING_COMMIT"), TARGET) {
         (Some(commit), Some(target)) => format!(" ({commit}, {target})"),
         _ => String::new(),
     };
     let at = std::env::current_exe()
         .map(|p| p.display().to_string())
         .unwrap_or_default();
-    format!("opentrading {version}{built}\ncài tại {at}\n")
+    let mut text = format!("opentrading {VERSION}{built}\ncài tại {at}\n");
+    let latest = known_latest(&Home::from_env()).filter(|l| TARGET.is_some() && compare(l, VERSION).is_gt());
+    if let Some(latest) = latest {
+        text += &format!("có bản mới {latest}: opentrading update\n");
+    }
+    text
 }
 
 fn fail(message: &str) -> ExitCode {
@@ -68,11 +82,20 @@ async fn interface(resume: Option<String>, yolo: bool, sandbox: bool) -> ExitCod
         sandbox,
     };
     let cwd = std::env::current_dir().unwrap_or_default();
-    let runtime = match ot_core::runtime::Runtime::open(ot_base::Home::from_env(), cwd, setup) {
+    let runtime = match ot_core::runtime::Runtime::open(Home::from_env(), cwd, setup) {
         Ok(runtime) => runtime,
         Err(error) => return fail(&error),
     };
-    match ot_tui::run(runtime.into(), ot_tui::Options { resume, yolo }).await {
+    match ot_tui::run(
+        runtime.into(),
+        ot_tui::Options {
+            resume,
+            yolo,
+            install: Some(install()),
+        },
+    )
+    .await
+    {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => fail(&format!("Terminal lỗi: {error}")),
     }
@@ -118,6 +141,7 @@ pub fn main() -> ExitCode {
             sandbox,
             ..
         } => block_on(move || interface(resume, yolo, sandbox)),
-        Cli::SelfCheck | Cli::Update(_) => fail("Bản Rust chưa có phần này (docs/decisions/0007-rust.md)."),
+        Cli::SelfCheck => self_check::run(),
+        Cli::Update(args) => block_on(|| update::run(&args)),
     }
 }

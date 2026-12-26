@@ -1,31 +1,34 @@
 name: Package
 
 # The installers (install.sh / install.ps1, `ot update`) and the npm packages on 3 OSes: 6 jobs,
-# each building the binary for its own platform first (scripts/build.ts runs --version and
-# --self-check). They run on every push to main and on a pull request that touches what they
-# check, not on every pull request (ci.yml builds the Linux binary for those).
+# each building the binary for its own platform first (which runs --version and --self-check). They
+# run on every push to main and on a pull request that touches what they check, not on every one.
 # Not required by branch protection, so a pull request this skips can still merge.
 
 on:
   push:
-    branches: [main]
+    # The second branch is the Rust rewrite (docs/decisions/0007-rust.md); drop it once merged.
+    branches: [main, claude/eloquent-mayer-vll8mq]
   pull_request:
     paths:
       - .github/workflows/package.yml
       - install.ps1
       - install.sh
-      - scripts/**
-      - src/index.tsx
-      - src/cli/**
-      - src/core/build-info.ts
-      - src/core/bundle.ts
-      - src/core/update.ts
-      - package.json
-      - bun.lock
+      - .cargo/config.toml
+      - Cargo.lock
+      - scripts/npm/**
+      - crates/opentrading/**
+      - crates/xtask/**
+      - crates/ot-base/src/build.rs
+      - crates/ot-core/src/bundle.rs
+      - crates/ot-core/src/update.rs
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  CARGO_TERM_COLOR: always
 
 concurrency:
   group: package-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
@@ -34,7 +37,7 @@ concurrency:
 jobs:
   install:
     # install.sh / install.ps1 against a local copy of a release: download, checksum, PATH, `ot`, uninstall.
-    timeout-minutes: 15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -47,18 +50,22 @@ jobs:
       OPENTRADING_RELEASE_BASE: http://127.0.0.1:8765
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          # The version in package.json "packageManager", the same on CI and every machine.
-          bun-version-file: package.json
-      # Bun's download cache, keyed on the lockfile; bun install then only links.
       - uses: actions/cache@v6
         with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-      - run: bun install --frozen-lockfile
-      - run: bun run build --single && bun scripts/package.ts && bun scripts/checksums.ts dist/release
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/cargo-zigbuild
+            target
+          key: package-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: package-${{ runner.os }}-
+      - name: zig, to link against an old glibc
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install -q ziglang==0.17.1
+          echo "CARGO_ZIGBUILD_PYTHON_PATH=$RUNNER_TEMP/zig/bin/python" >> "$GITHUB_ENV"
+          command -v cargo-zigbuild || cargo install --locked cargo-zigbuild@0.25.1
+      - run: cargo xtask build && cargo xtask package && cargo xtask checksums
       - name: Seed an unexpanded user PATH entry (Windows)
         if: runner.os == 'Windows'
         shell: powershell
@@ -69,7 +76,7 @@ jobs:
           $key.Close()
       - name: Install from the local release
         run: |
-          bun scripts/dev/serve-release.ts dist/release 8765 &
+          cargo xtask serve dist/release 8765 &
           sleep 2
           if [ "$RUNNER_OS" = Windows ]; then
             powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw install.ps1 | Invoke-Expression"
@@ -82,9 +89,9 @@ jobs:
           opentrading --self-check
       - name: ot update to a newer build, run through ot itself
         run: |
-          OPENTRADING_BUILD_VERSION=9.9.9 bun run build --single
-          bun scripts/package.ts && bun scripts/checksums.ts dist/release
-          bun scripts/dev/serve-release.ts dist/release 8766 &
+          OPENTRADING_BUILD_VERSION=9.9.9 cargo xtask build
+          cargo xtask package && cargo xtask checksums
+          cargo xtask serve dist/release 8766 &
           sleep 2
           OPENTRADING_RELEASE_BASE=http://127.0.0.1:8766 ot update 9.9.9
           ot --version | grep -F 9.9.9
@@ -124,7 +131,7 @@ jobs:
 
   npm:
     # The npm packages for each runner's platform, installed globally into a temp prefix.
-    timeout-minutes: 15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -135,21 +142,25 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          # The version in package.json "packageManager", the same on CI and every machine.
-          bun-version-file: package.json
-      # Bun's download cache, keyed on the lockfile; bun install then only links.
       - uses: actions/cache@v6
         with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/cargo-zigbuild
+            target
+          key: package-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: package-${{ runner.os }}-
+      - name: zig, to link against an old glibc
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install -q ziglang==0.17.1
+          echo "CARGO_ZIGBUILD_PYTHON_PATH=$RUNNER_TEMP/zig/bin/python" >> "$GITHUB_ENV"
+          command -v cargo-zigbuild || cargo install --locked cargo-zigbuild@0.25.1
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: bun install --frozen-lockfile
-      - run: bun run build --single && bun scripts/npm.ts
+      - run: cargo xtask build && cargo xtask npm
       - name: npm i -g from the packed files
         run: |
           prefix="$RUNNER_TEMP/npm-global"

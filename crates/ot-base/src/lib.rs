@@ -2,6 +2,7 @@
 //! Everything here is synchronous; async callers go through `spawn_blocking`.
 
 pub mod auth;
+pub mod build;
 pub mod config;
 pub mod js;
 pub mod lock;

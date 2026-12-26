@@ -8,6 +8,7 @@ use crate::ui::theme::Depth;
 use crossterm::event::{Event, EventStream, KeyEventKind};
 use futures::StreamExt;
 use ot_core::runtime::Runtime;
+use ot_core::update::{Channel, Install};
 use ratatui::layout::Position;
 use ratatui::terminal::Terminal;
 use std::io::{self, BufWriter, Stdout};
@@ -22,6 +23,8 @@ pub struct Options {
     pub resume: Option<String>,
     /// ▸▸▸ may be switched on, after a warning.
     pub yolo: bool,
+    /// How this copy came here, to say when there is a newer one.
+    pub install: Option<Install>,
 }
 
 /// Between two frames.
@@ -206,6 +209,9 @@ pub async fn run(rt: Arc<Runtime>, options: Options) -> io::Result<()> {
     term::guard_panics();
     let mut terminal = open()?;
     app.start(options.resume, options.yolo);
+    if let Some(install) = options.install {
+        app.look_for_update(Channel::default(), install);
+    }
     let result = go(&mut app, &mut acts, &mut terminal).await;
     app.quit();
     let lines = finish(&mut app, &mut acts).await;

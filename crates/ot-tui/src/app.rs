@@ -16,6 +16,7 @@ use crate::ui::clock;
 use crate::ui::text::{one_line, truncate};
 use crate::view::Areas;
 use indexmap::IndexMap;
+use ot_base::build;
 use ot_base::config::Config;
 use ot_base::store::Object;
 use ot_core::ask::AskRequest;
@@ -36,6 +37,7 @@ use ot_core::skills::loader::Problem;
 use ot_core::subagents::result::{short_time, short_tokens};
 use ot_core::subagents::{self, Change, View};
 use ot_core::tools::todos::{Todo, current_todos};
+use ot_core::update::{self, Channel, Install};
 use ot_llm::catalog::Catalog;
 use ot_llm::{Message, Target};
 use serde_json::Value;
@@ -840,6 +842,48 @@ impl App {
                 self.problems.len()
             ));
         }
+    }
+
+    /// Says once a day at most that there is a newer version, and clears what a Windows update left behind.
+    pub fn look_for_update(&self, channel: Channel, install: Install) {
+        if install == Install::Source {
+            return;
+        }
+        let (ui, home, wanted) = (
+            self.ui.clone(),
+            self.rt.harness.home.clone(),
+            update::wants_checks(&self.config),
+        );
+        let now = self.now();
+        tokio::spawn(async move {
+            if let Install::Binary { dir, .. } = &install {
+                update::remove_leftovers(dir);
+            }
+            if !wanted {
+                return;
+            }
+            let Some(latest) = channel.check(&home, build::VERSION, &install, now).await else {
+                return;
+            };
+            let how = if install == Install::Npm {
+                format!("npm i -g {}@latest", build::NPM_PACKAGE)
+            } else {
+                "ot update".into()
+            };
+            ui.tell(move |app| {
+                app.notify(Notice {
+                    key: "update".into(),
+                    title: Some(format!("Có OpenTrading {latest}")),
+                    text: format!(
+                        "Đang dùng {}. Cập nhật: {how} (tắt thông báo trong /config)",
+                        build::VERSION
+                    ),
+                    toast: true,
+                    millis: 15_000,
+                    ..Notice::default()
+                });
+            });
+        });
     }
 
     /// Old temp folders go, never this session's.
