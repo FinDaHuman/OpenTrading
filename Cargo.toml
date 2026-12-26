@@ -13,11 +13,13 @@ publish = false
 ot-base = { path = "crates/ot-base" }
 ot-core = { path = "crates/ot-core" }
 ot-golden = { path = "crates/ot-golden" }
+ot-tui = { path = "crates/ot-tui" }
 ot-memory = { path = "crates/ot-memory" }
 ot-mcp = { path = "crates/ot-mcp" }
 ot-llm = { path = "crates/ot-llm" }
 async-trait = "0.1"
 base64 = "0.22"
+crossterm = { version = "0.29", features = ["event-stream"] }
 dom_query = "0.30"
 dom_smoothie = "0.20"
 dunce = "1"
@@ -31,7 +33,9 @@ include_dir = "0.7"
 indexmap = { version = "2", features = ["serde"] }
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 libc = "0.2"
+pulldown-cmark = { version = "0.13", default-features = false }
 pdf-extract = "0.9"
+ratatui = { package = "ratatui-core", version = "0.1.2", default-features = false, features = ["std", "underline-color"] }
 rand = "0.9"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["charset", "http2", "gzip", "json", "rustls-tls-native-roots", "rustls-tls-webpki-roots", "stream"] }
@@ -45,12 +49,14 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 serde_yaml_ng = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"
+syntect = { version = "5.3", default-features = false, features = ["default-fancy"] }
 tempfile = "3.27"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-util = "0.7"
 unicode-normalization = "0.1"
 unicode-segmentation = "1"
+unicode-width = "0.2"
 url = "2"
 uuid = { version = "1.30", features = ["v4"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }

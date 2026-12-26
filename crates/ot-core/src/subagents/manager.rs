@@ -118,6 +118,7 @@ pub struct Handle {
 }
 
 /// What listeners are told.
+#[derive(Clone)]
 pub enum Change {
     View(View),
     /// A background run ended: its result is ready for the main agent.

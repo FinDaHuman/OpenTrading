@@ -5,7 +5,9 @@ mod mcp;
 mod print;
 
 use args::Cli;
+use std::io::IsTerminal;
 use std::process::ExitCode;
+use std::time::Duration;
 
 /// `opentrading 0.8.0 (<commit>, <target>)`. The first line is read by the updater of 0.7.0: keep its form.
 fn version() -> String {
@@ -28,10 +30,51 @@ fn fail(message: &str) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn block_on(work: impl Future<Output = ExitCode>) -> ExitCode {
-    match tokio::runtime::Runtime::new() {
-        Ok(runtime) => runtime.block_on(work),
-        Err(error) => fail(&error.to_string()),
+/// The stack Windows gives a program's first thread is 1 MB: too little for a whole turn in one future.
+const STACK: usize = 8 * 1024 * 1024;
+
+fn block_on<F: Future<Output = ExitCode>>(work: impl FnOnce() -> F + Send) -> ExitCode {
+    let run = move || {
+        let runtime = match tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .thread_stack_size(STACK / 2)
+            .build()
+        {
+            Ok(runtime) => runtime,
+            Err(error) => return fail(&error.to_string()),
+        };
+        let code = runtime.block_on(work());
+        // A search still walking a big folder must not keep the program open.
+        runtime.shutdown_timeout(Duration::from_millis(300));
+        code
+    };
+    std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new()
+            .stack_size(STACK)
+            .spawn_scoped(scope, run);
+        thread.map_or_else(
+            |e| fail(&e.to_string()),
+            |t| t.join().unwrap_or(ExitCode::FAILURE),
+        )
+    })
+}
+
+async fn interface(resume: Option<String>, yolo: bool, sandbox: bool) -> ExitCode {
+    if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+        return fail("Giao diện cần một terminal. Hỏi một câu không cần giao diện: ot -p \"câu hỏi\".");
+    }
+    let setup = ot_core::runtime::Options {
+        scratch: true,
+        sandbox,
+    };
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let runtime = match ot_core::runtime::Runtime::open(ot_base::Home::from_env(), cwd, setup) {
+        Ok(runtime) => runtime,
+        Err(error) => return fail(&error),
+    };
+    match ot_tui::run(runtime.into(), ot_tui::Options { resume, yolo }).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => fail(&format!("Terminal lỗi: {error}")),
     }
 }
 
@@ -67,10 +110,14 @@ pub fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Cli::Error(message) => fail(&message),
-        Cli::Print(options) => block_on(print::run(options)),
-        Cli::Mcp(args) => block_on(mcp::run(&args)),
-        Cli::SelfCheck | Cli::Update(_) | Cli::Tui { .. } => {
-            fail("Bản Rust chưa có phần này (docs/decisions/0007-rust.md).")
-        }
+        Cli::Print(options) => block_on(move || print::run(options)),
+        Cli::Mcp(args) => block_on(|| mcp::run(&args)),
+        Cli::Tui {
+            resume,
+            yolo,
+            sandbox,
+            ..
+        } => block_on(move || interface(resume, yolo, sandbox)),
+        Cli::SelfCheck | Cli::Update(_) => fail("Bản Rust chưa có phần này (docs/decisions/0007-rust.md)."),
     }
 }

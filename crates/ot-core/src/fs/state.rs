@@ -66,6 +66,11 @@ impl FileState {
         self.seen().get(&path_key(file)).cloned()
     }
 
+    /// It changed behind the model's back: to be read again first.
+    pub fn forget(&self, file: &Path) {
+        self.seen().remove(&path_key(file));
+    }
+
     pub fn clear(&self) {
         self.seen().clear();
     }

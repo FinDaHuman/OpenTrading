@@ -1,0 +1,53 @@
+//! Time as the screen shows it.
+
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+
+/// Milliseconds since 1970.
+pub fn now() -> i64 {
+    Timestamp::now().as_millisecond()
+}
+
+/// Enter this soon after a card took the keys was meant for the prompt under it.
+pub const ENTER_GRACE: i64 = 400;
+
+/// "12s", "1m 05s", "1h 02m".
+pub fn elapsed(millis: i64) -> String {
+    let s = millis.max(0) / 1000;
+    match s {
+        0..60 => format!("{s}s"),
+        60..3600 => format!("{}m {:02}s", s / 60, s % 60),
+        _ => format!("{}h {:02}m", s / 3600, s % 3600 / 60),
+    }
+}
+
+pub fn vietnam(millis: i64) -> jiff::Zoned {
+    let zone = TimeZone::get("Asia/Ho_Chi_Minh").unwrap_or(TimeZone::UTC);
+    Timestamp::from_millisecond(millis)
+        .unwrap_or_default()
+        .to_zoned(zone)
+}
+
+pub fn local(millis: i64) -> jiff::Zoned {
+    Timestamp::from_millisecond(millis)
+        .unwrap_or_default()
+        .to_zoned(TimeZone::system())
+}
+
+const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+pub fn spinner(now: i64) -> &'static str {
+    SPINNER[(now / 90).rem_euclid(10) as usize]
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn times() {
+        assert_eq!(
+            [0, 12_900, 65_000, 3_720_000].map(super::elapsed),
+            ["0s", "12s", "1m 05s", "1h 02m"]
+        );
+        assert_eq!(super::vietnam(0).strftime("%H:%M").to_string(), "08:00");
+    }
+}

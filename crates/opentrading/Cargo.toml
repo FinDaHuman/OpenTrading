@@ -24,6 +24,7 @@ ot-base.workspace = true
 ot-core.workspace = true
 ot-llm.workspace = true
 ot-mcp.workspace = true
+ot-tui.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true

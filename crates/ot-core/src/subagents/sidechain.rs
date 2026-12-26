@@ -118,6 +118,62 @@ impl Sidechain {
     }
 }
 
+/// The agents a session's folder holds, for a session opened again. Those of a desk run belong to their run.
+pub fn stored_views(session_dir: &Path) -> Vec<View> {
+    let at = |v: &Value| {
+        v.as_str()
+            .and_then(|t| t.parse::<jiff::Timestamp>().ok())
+            .map_or(0, |t| t.as_millisecond())
+    };
+    let read = |file: PathBuf| {
+        let meta: Value = ot_base::js::parse_bytes(&fs::read(&file).ok()?).ok()?;
+        let id = meta["agentId"].as_str().filter(|_| meta["deskRunId"].is_null())?;
+        let text =
+            fs::read(session_dir.join("subagents").join(format!("agent-{id}.jsonl"))).unwrap_or_default();
+        let entries: Vec<Value> = String::from_utf8_lossy(&text)
+            .lines()
+            .filter_map(|l| ot_base::js::parse(l).ok())
+            .collect();
+        let last = |kind: &str, field: &str| {
+            let found = entries.iter().rev().find(|e| e["type"] == kind);
+            found
+                .and_then(|e| e[field].as_str())
+                .unwrap_or_default()
+                .to_owned()
+        };
+        Some(View {
+            id: id.into(),
+            kind: meta["agentType"].as_str().unwrap_or("subagent").into(),
+            description: meta["description"].as_str().unwrap_or_default().into(),
+            prompt: last("agent_meta", "prompt"),
+            text: last("agent_end", "text"),
+            // One cut off with the app is not running any more.
+            status: meta["status"]
+                .as_str()
+                .and_then(Status::parse)
+                .filter(|s| !s.is_active())
+                .unwrap_or(Status::Stopped),
+            created_at: at(&meta["createdAt"]),
+            ended_at: Some(at(&meta["updatedAt"])),
+            tool_count: meta["toolCount"].as_u64().unwrap_or(0) as u32,
+            tokens: Tokens {
+                input: meta["usage"]["input"].as_u64().unwrap_or(0),
+                output: meta["usage"]["output"].as_u64().unwrap_or(0),
+            },
+            ..View::default()
+        })
+    };
+    let files = fs::read_dir(session_dir.join("subagents"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path());
+    files
+        .filter(|p| p.to_string_lossy().ends_with(".meta.json"))
+        .filter_map(read)
+        .collect()
+}
+
 impl Status {
     /// The word in the files.
     pub fn stored(self) -> &'static str {

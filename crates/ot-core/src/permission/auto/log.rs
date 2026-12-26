@@ -10,9 +10,13 @@
 //! next message, or for a subagent's calls until it hands back.
 
 use super::tag;
+use crate::agent::shape::visible_user_text;
+use crate::messages::calls;
 use crate::notices::AGENT_NOTE;
+use crate::tools::ToolRegistry;
 use crate::tools::def::{AgentOrigin, ServerRef, ToolDef};
 use ot_base::{js, re};
+use ot_llm::message::{Message, Role};
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 
@@ -246,6 +250,25 @@ impl ActionLog {
             entries: Vec::new(),
             harness: texts.iter().map(|t| t.trim().to_owned()).collect(),
         }
+    }
+
+    /// From a session opened again: what the user wrote and what was called, not the results.
+    pub fn of(history: &[Message], registry: &ToolRegistry, harness: &[String]) -> Self {
+        let mut log = Self::with_harness(harness);
+        for message in history {
+            match message.role {
+                Role::User => log.turn(&visible_user_text(message), None),
+                Role::Assistant => {
+                    for call in calls(message) {
+                        if let Some(def) = registry.get(&call.tool_name) {
+                            log.action(&def, &call.input, None);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        log
     }
 
     /// The next turn with exactly this text came from the harness, not the user.

@@ -132,6 +132,9 @@ impl Runtime {
             .map(str::to_owned)
             .collect();
         let scratch = options.scratch.then(|| Arc::new(Scratchpad::new(&cwd)));
+        if let Some(pad) = &scratch {
+            pad.enable(config.flag("scratchpad.enabled") != Some(false));
+        }
         let workspace = Arc::new(Workspace::new(&home, &cwd, &dirs, scratch));
         let sandbox = options.sandbox || config.flag("shell.sandbox") == Some(true);
 
@@ -307,6 +310,11 @@ impl Runtime {
         *self.skills.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(loaded.skills);
         loaded.problems.extend(problems);
         loaded.problems
+    }
+
+    /// The constraints and the check of saved memory blocks, whether or not the notebook is on.
+    pub fn stored(&self) -> Arc<StoredMemory> {
+        self.stored.clone()
     }
 
     pub fn skills(&self) -> Arc<Vec<Skill>> {

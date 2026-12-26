@@ -12,6 +12,7 @@ pub mod types;
 pub use limiter::{Limiter, Slot};
 pub use manager::{Change, Handle, Manager, SessionRef, Setup, StartSpec, child_tools};
 pub use result::{AgentResult, Failure};
+pub use sidechain::stored_views;
 pub use types::{AgentSource, AgentType};
 
 use indexmap::IndexMap;

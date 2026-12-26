@@ -39,6 +39,7 @@ impl Starter for Arc<Manager> {
     }
 }
 
+#[derive(Clone)]
 pub enum Change {
     View(RunView),
     /// Once per run, when it ends: the one notice the main agent gets.

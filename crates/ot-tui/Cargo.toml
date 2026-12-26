@@ -1,0 +1,40 @@
+[package]
+name = "ot-tui"
+description = "OpenTrading: the terminal interface"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+crossterm.workspace = true
+futures.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+ot-base.workspace = true
+ot-core.workspace = true
+ot-llm.workspace = true
+ot-mcp.workspace = true
+ot-memory.workspace = true
+pulldown-cmark.workspace = true
+rand.workspace = true
+ratatui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+syntect.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+unicode-segmentation.workspace = true
+unicode-width.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+ot-golden.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
