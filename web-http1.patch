@@ -1,0 +1,16 @@
+diff --git a/crates/ot-core/src/tools/web/net.rs b/crates/ot-core/src/tools/web/net.rs
+index 71df2763..07ca9ac1 100644
+--- a/crates/ot-core/src/tools/web/net.rs
++++ b/crates/ot-core/src/tools/web/net.rs
+@@ -58,7 +58,10 @@ pub trait Http: Send + Sync {
+ pub struct Network(OnceLock<reqwest::Client>);
+ 
+ fn builder() -> reqwest::ClientBuilder {
+-    reqwest::Client::builder().connect_timeout(Duration::from_secs(20))
++    reqwest::Client::builder()
++        // DuckDuckGo refuses this client over HTTP/2.
++        .http1_only()
++        .connect_timeout(Duration::from_secs(20))
+ }
+ 
+ /// The reason, which reqwest hides one or two levels down, without the address: a query can hold a key.

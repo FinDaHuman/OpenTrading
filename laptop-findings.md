@@ -17,7 +17,28 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | L2-1 ultradesk on a real model | | Waits for the terminal UI: `-p` does not start it |
 | Live MCP server, 176 tools | `9921417d` | Pass: same FPT price and growth as 0.7.0; token never written to disk |
 
+| Windows test suite | `83dca2a2` | All pass (499 lines `ok`, a few of them my own) |
+| Terminal interface in a real Windows console | `83dca2a2` | Pass so far: start, help, sessions, settings, context, resize; a live turn with a candle chart; a write approved from its diff; ultradesk card and progress; ctrl+c twice exits |
+| 0.7.0 data opened in Rust (copy, no keys) | `83dca2a2` | Pass: 114 sessions listed, one reopened |
+| Release build, static runtime | `83dca2a2` | Starts, 30 MB, no `VCRUNTIME140.dll`. First screen in 0.05 to 0.15 s; a key shows after 19 ms (0.7.0: 24 ms) |
+
 ## Findings
+
+### W-10. Free web search fails every time (high, regression)
+
+- **Commit:** `83dca2a2` (the code is older). **Where:** `builder()` in `crates/ot-core/src/tools/web/net.rs`.
+- **Steps:** without a search key, ask for one `web_search`. Rust and 0.7.0 were run side by side, twice each. **0.7.0:** 8 results both times. **Rust:** `DuckDuckGo returned no readable results (it may be blocked)` both times.
+- **Cause, measured:** DuckDuckGo answers this client with its challenge page (202) over HTTP/2, 3 times of 3, and with results over HTTP/1.1, 3 times of 3. An `Accept` header makes no difference. 0.7.0 uses HTTP/1.1.
+- **Fix, tested:** `web-http1.patch` on this branch adds `.http1_only()` to that builder. With it the same question returns 8 results. It also gives `web_fetch` 0.7.0's protocol.
+
+### W-11. `--self-check` is still missing (release)
+
+- `opentrading --self-check` prints "Bản Rust chưa có phần này". The release workflow runs it on macOS.
+
+### W-12. Small ones in the interface
+
+- In a debug build the skill folder is told to the model as `\\?\D:\…`, a form the app itself refuses to read without asking (`bundle.rs`, `canonicalize`). `dunce::canonicalize`, used elsewhere, avoids it. Release builds are not affected, by reading.
+- The ultradesk card says `0 request · ↑0 ↓0 token` until the first agent ends, although agents have already made requests. I did not check 0.7.0 here.
 
 ### W-9 (same as R2-6). CI on Ubuntu is red from a race in a test server (medium: makes CI unreliable)
 
@@ -28,6 +49,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 ### W-7. The Windows binary needs the Visual C++ runtime (high, blocks the release)
 
 - **Commit:** `9921417d`. **Steps:** `dumpbin /dependents opentrading.exe`. **Actual:** it needs `VCRUNTIME140.dll`, which a clean Windows does not have, so the app would not start there. CI runners and developer PCs have it, so no test would notice.
+- **Checked on `83dca2a2`:** with `RUSTFLAGS="-C target-feature=+crt-static"` the release build no longer lists `VCRUNTIME140.dll` or `api-ms-win-crt`, and it starts.
 - **Suggestion:** build the Windows targets with `-C target-feature=+crt-static` (a target section in `.cargo/config.toml`, so the bundled SQLite follows it), and let the release job fail when `dumpbin /dependents` still lists `VCRUNTIME` or `api-ms-win-crt`.
 
 ### W-8. A Linux binary built on a new Ubuntu does not run on older systems (high, blocks the release)
@@ -118,4 +140,4 @@ The user suggests using the Codex CLI source for ideas: `github.com/openai/codex
 
 ## Spending (OpenRouter, limit $15)
 
-about $0.12 so far.
+about $0.16 so far.
