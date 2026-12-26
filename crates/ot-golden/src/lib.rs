@@ -66,3 +66,64 @@ pub fn check(module: &str, function: &str, f: impl Fn(&[Value]) -> Result<Value,
         wrong.iter().take(5).cloned().collect::<Vec<_>>().join("\n")
     );
 }
+
+/// A recorded value as plain JSON: `undefined` members go, a set becomes a list, an error an object
+/// of its fields, a whole float an integer. A bare `undefined` becomes null.
+pub fn plain(value: &Value) -> Value {
+    match value {
+        Value::Object(o) => match o.get("$").and_then(Value::as_str) {
+            Some("undefined") => Value::Null,
+            Some("set") => plain(&o["v"]),
+            Some("error") => {
+                let mut out = o.get("own").map(plain).unwrap_or_default();
+                if let Some(out) = out.as_object_mut() {
+                    for key in ["name", "message"] {
+                        if let Some(v) = o.get(key) {
+                            out.entry(key).or_insert_with(|| v.clone());
+                        }
+                    }
+                }
+                out
+            }
+            _ => o
+                .iter()
+                .filter(|(_, v)| !is_undefined(v))
+                .map(|(k, v)| (k.clone(), plain(v)))
+                .collect(),
+        },
+        Value::Array(a) => a.iter().map(plain).collect(),
+        Value::Number(n) => match n.as_f64() {
+            Some(f) if n.is_f64() && f.fract() == 0.0 && f.abs() < 9e15 => Value::from(f as i64),
+            _ => value.clone(),
+        },
+        _ => value.clone(),
+    }
+}
+
+/// Like [`check`], over [`plain`] values on both sides.
+pub fn check_plain(module: &str, function: &str, f: impl Fn(&[Value]) -> Value) {
+    let cases = calls(module, function);
+    let total = cases.len();
+    let mut wrong = Vec::new();
+    for case in cases {
+        let args: Vec<Value> = case.args.iter().map(plain).collect();
+        // A thrown error is compared as `{"throws": message}`.
+        let want = match case.outcome {
+            Ok(value) => plain(&value),
+            Err(message) => serde_json::json!({ "throws": message }),
+        };
+        let got = plain(&f(&args));
+        if got != want {
+            wrong.push(format!(
+                "args {}\n  want {want}\n  got  {got}",
+                Value::Array(args)
+            ));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{module}.{function}: {} of {total} recorded calls differ\n{}",
+        wrong.len(),
+        wrong.iter().take(5).cloned().collect::<Vec<_>>().join("\n")
+    );
+}

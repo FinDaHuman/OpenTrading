@@ -1,0 +1,19 @@
+[package]
+name = "ot-core"
+description = "The agent: turns, prompts, tools, sessions and permissions"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ot-base.workspace = true
+ot-llm.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+ot-golden.workspace = true
+
+[lints]
+workspace = true

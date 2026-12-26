@@ -19,14 +19,14 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `bypass.test.ts` | 5 | pending | |
 | `cache-expiry.test.tsx` | 4 | pending | |
 | `card-autosave.test.ts` | 4 | pending | |
-| `catalog-cache.test.ts` | 2 | pending | |
-| `catalog-refresh.test.ts` | 7 | pending | |
+| `catalog-cache.test.ts` | 2 | done | `ot-llm` `catalog` |
+| `catalog-refresh.test.ts` | 7 | done | `ot-llm` `catalog` |
 | `chart-refs.test.ts` | 16 | pending | |
 | `chart-ui.test.tsx` | 17 | pending | |
 | `chart-units.test.ts` | 14 | pending | |
 | `chart.test.ts` | 16 | pending | |
 | `chat-cli.test.ts` | 2 | pending | |
-| `cli-args.test.ts` | 11 | pending | |
+| `cli-args.test.ts` | 11 | partly | `opentrading` `args`, `tests/print.rs`; self-check with phase 8. Bun shim, bunfig and Solid cases dropped: no Bun |
 | `clipboard.test.ts` | 5 | pending | |
 | `clock.test.ts` | 3 | pending | |
 | `command-aliases.test.ts` | 5 | pending | |
@@ -35,7 +35,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `context-dialog.test.tsx` | 11 | pending | |
 | `context-report.test.ts` | 15 | pending | |
 | `denial.test.ts` | 15 | pending | |
-| `describe-error.test.ts` | 4 | pending | |
+| `describe-error.test.ts` | 4 | done | `ot-core` `chat` |
 | `desk-engine.test.ts` | 39 | pending | |
 | `desk-eval.test.ts` | 9 | pending | |
 | `desk-mcp-recovery.test.ts` | 4 | pending | |
@@ -43,7 +43,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `desk-tool.test.ts` | 9 | pending | |
 | `desk-wire.test.ts` | 1 | pending | |
 | `dev-launch.test.ts` | 4 | pending | |
-| `effort.test.ts` | 29 | pending | |
+| `effort.test.ts` | 29 | partly | `ot-llm` `effort`, `tests/providers.rs`; frontmatter, subagent and desk effort with phase 6 |
 | `empty-answer.test.ts` | 2 | pending | |
 | `enter-grace.test.ts` | 1 | pending | |
 | `envelope.test.ts` | 7 | pending | |
@@ -118,20 +118,20 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `memory-store-theses.test.ts` | 13 | pending | |
 | `memory.test.ts` | 7 | pending | |
 | `mentions.test.ts` | 14 | pending | |
-| `model-filter.test.ts` | 4 | pending | |
+| `model-filter.test.ts` | 4 | done | `ot-llm` `providers` |
 | `model-pick.test.ts` | 6 | pending | |
 | `model-picker.test.tsx` | 18 | pending | |
-| `native-deferral.test.ts` | 8 | pending | |
+| `native-deferral.test.ts` | 8 | partly | `ot-llm` `providers`: which models; the rest with phase 4 |
 | `net-dates.test.ts` | 4 | pending | |
 | `notify.test.ts` | 8 | pending | |
 | `npm-registry.test.ts` | 5 | pending | |
 | `npm.test.ts` | 2 | pending | |
 | `office.test.ts` | 10 | pending | |
-| `opencode-headers.test.ts` | 6 | pending | |
-| `openrouter-attribution.test.ts` | 2 | pending | |
-| `openrouter-messages.test.ts` | 6 | pending | |
-| `openrouter-routing.test.ts` | 8 | pending | |
-| `openrouter-session.test.ts` | 4 | pending | |
+| `opencode-headers.test.ts` | 6 | partly | `ot-llm` `tests/providers.rs`; every entry point setting the id with phase 3 |
+| `openrouter-attribution.test.ts` | 2 | done | `ot-llm` `tests/providers.rs` |
+| `openrouter-messages.test.ts` | 6 | partly | `ot-llm` `providers`, `tests/providers.rs`; whole turns with phase 3 |
+| `openrouter-routing.test.ts` | 8 | partly | `ot-llm` `routing`, `tests/providers.rs`; `ot-core` `chat`; eval with phase 8 |
+| `openrouter-session.test.ts` | 4 | done | `ot-llm` `tests/providers.rs` |
 | `operand-note.test.ts` | 9 | pending | |
 | `paths.test.ts` | 2 | partly | `Home` is passed explicitly, so a changed variable cannot be missed. Missing: one catalog per data folder (`ot-llm`) |
 | `permission.test.ts` | 12 | pending | |
@@ -151,8 +151,8 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `request-cap.test.ts` | 2 | pending | |
 | `result-files.test.ts` | 6 | pending | |
 | `resume-gaps.test.tsx` | 3 | pending | |
-| `retry-google.test.ts` | 3 | pending | |
-| `retry.test.ts` | 12 | pending | |
+| `retry-google.test.ts` | 3 | partly | `ot-llm` `retry`; through a whole turn with phase 3 |
+| `retry.test.ts` | 12 | done | `ot-llm` `retry` |
 | `routing-eval.test.ts` | 3 | pending | |
 | `safe-write.test.ts` | 5 | partly | `ot-base/tests/files.rs`. Missing: MCP secrets and trust, folder trust, model prefs, permission rules (their modules come later) |
 | `scratch-size.test.ts` | 6 | pending | |

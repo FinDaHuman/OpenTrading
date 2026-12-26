@@ -1,3 +1,4 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
-await-holding-invalid-types = ["tokio::sync::MutexGuard"]
+# ModelError carries the provider's whole answer; requests are few, so its size does not matter.
+large-error-threshold = 512

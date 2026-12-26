@@ -31,6 +31,14 @@ pub fn tail(text: &str, max: usize) -> &str {
     text
 }
 
+/// `a.localeCompare(b)`: the Unicode collation order, not the byte order (`a < B < ă < c`).
+pub fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
+    use icu_collator::{Collator, CollatorBorrowed, options::CollatorOptions};
+    static ROOT: std::sync::LazyLock<Option<CollatorBorrowed<'static>>> =
+        std::sync::LazyLock::new(|| Collator::try_new(Default::default(), CollatorOptions::default()).ok());
+    ROOT.as_ref().map_or_else(|| a.cmp(b), |c| c.compare(a, b))
+}
+
 /// `String(n)`.
 pub fn number(n: f64) -> String {
     ryu_js::Buffer::new().format(n).to_string()

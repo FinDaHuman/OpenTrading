@@ -1,0 +1,32 @@
+[package]
+name = "ot-llm"
+description = "Model catalog, provider wire formats, reasoning effort and retry"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ot-base.workspace = true
+base64.workspace = true
+futures.workspace = true
+httpdate.workspace = true
+indexmap.workspace = true
+rand.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+ot-golden.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

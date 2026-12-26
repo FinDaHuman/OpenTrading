@@ -1,0 +1,36 @@
+[package]
+name = "opentrading"
+description = "OpenTrading: AI phân tích chứng khoán Việt Nam trong terminal"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "opentrading"
+path = "src/main.rs"
+
+# The short name.
+[[bin]]
+name = "ot"
+path = "src/ot.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+futures.workspace = true
+ot-base.workspace = true
+ot-core.workspace = true
+ot-llm.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+ot-golden.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
