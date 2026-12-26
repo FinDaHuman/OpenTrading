@@ -1,21 +1,21 @@
 //! The card before a tool changes something: what it is about, the call or its diff, and how far a yes goes.
 
-use super::{Flow, Pane, Panel, option};
+use super::{Flow, Pane, Panel, Scroll};
 use crate::app::App;
 use crate::chat::Item;
 use crate::ui::clock::ENTER_GRACE;
 use crate::ui::editor::Editor;
 use crate::ui::key::Key;
-use crate::ui::text::{keep_end, truncate, truncate_columns, width};
-use crate::ui::theme::{self, bold, fg, mix};
+use crate::ui::text::{cut_lines, keep_end, paragraph, truncate, truncate_columns, width};
+use crate::ui::theme::{self, bold, fg};
 use ot_base::js;
 use ot_core::diff::DiffKind;
 use ot_core::permission::mode::Mode;
 use ot_core::permission::{ApprovalRequest, Choice};
 use ot_core::tools::def::Effect;
-use ratatui::style::Color;
 use ratatui::text::{Line, Span};
 use serde_json::Value;
+use std::cell::Cell;
 
 pub struct Approval {
     request: ApprovalRequest,
@@ -23,15 +23,73 @@ pub struct Approval {
     /// "No, because …".
     note: Option<Editor>,
     shown: i64,
+    /// How far down the content is read.
+    scroll: Scroll,
+    /// Some of the content was on the screen in the last frame: nothing is approved unseen.
+    seen: Cell<bool>,
 }
+
+/// A letter meant for the prompt must not approve what has just come up over it.
+const LETTER_GRACE: i64 = 800;
 
 fn label(choice: Choice) -> &'static str {
     match choice {
-        Choice::Once => "Có",
-        Choice::Session => "Có, cả phiên này",
+        Choice::Once => "Cho phép",
+        Choice::Session => "Cho phép cả phiên",
         Choice::Always => "Luôn cho phép",
-        Choice::Mode => "Có, và chuyển sang ▸ sửa có hỏi",
+        Choice::Mode => "Chuyển sang Sửa có hỏi",
         Choice::Deny => "Không",
+    }
+}
+
+fn letter(choice: Choice) -> &'static str {
+    match choice {
+        Choice::Once => "y",
+        Choice::Session => "a",
+        Choice::Always => "l",
+        Choice::Mode => "m",
+        Choice::Deny => "n",
+    }
+}
+
+fn file_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// What a yes makes happen, as a question; and the word for that yes.
+fn asks(r: &ApprovalRequest) -> (String, &'static str) {
+    let named = |key: &str| r.input[key].as_str().unwrap_or_default();
+    match r.tool.as_str() {
+        "write_file" | "edit_file" => {
+            let name = file_name(named("path"));
+            let new = r
+                .preview
+                .as_ref()
+                .is_some_and(|p| p.removed == 0 && p.diff.iter().all(|l| l.kind == DiffKind::Added));
+            if new {
+                (format!("Tạo file {name}?"), "Tạo file")
+            } else {
+                (format!("Sửa file {name}?"), "Sửa file")
+            }
+        }
+        "shell" => ("Chạy lệnh này?".into(), "Chạy lệnh"),
+        "web_fetch" => {
+            let host = named("url")
+                .split("://")
+                .nth(1)
+                .and_then(|u| u.split('/').next())
+                .unwrap_or_default()
+                .to_owned();
+            (format!("Đọc trang {host}?"), "Đọc trang")
+        }
+        "read_file" => (format!("Đọc file {}?", file_name(named("path"))), "Đọc file"),
+        name => match name.strip_prefix("mcp__").and_then(|n| n.split_once("__")) {
+            Some((server, tool)) => (
+                format!("Cho {server} chạy {}?", tool.replace(['_', '-'], " ")),
+                "Cho phép",
+            ),
+            None => (format!("Cho chạy {}?", name.replace('_', " ")), "Cho phép"),
+        },
     }
 }
 
@@ -72,18 +130,18 @@ fn kind(r: &ApprovalRequest) -> String {
     } else if scope == "lap-lai" {
         return "model gọi lặp lại cùng một lời gọi".into();
     } else if r.mode == Mode::ReadOnly && r.effect.is_some() {
-        return "đang ở chế độ ‖ chỉ đọc".into();
+        return "đang ở chế độ chỉ đọc".into();
     } else if r.notice.is_some() {
-        return "auto mode chuyển cho bạn duyệt".into();
+        return "chế độ tự động chuyển cho bạn duyệt".into();
     } else if destructive(r) {
         return "thay đổi không hoàn tác được".into();
     } else if let Some(domain) = scope.strip_prefix("domain:") {
         return format!("đọc trang từ domain mới: {domain}");
     }
     match r.effect {
-        Some(Effect::File) => "ghi file",
-        Some(Effect::Shell) => "chạy lệnh",
-        None => "tool ghi",
+        Some(Effect::File) => "trong thư mục đang làm",
+        Some(Effect::Shell) => "chạy trên máy của bạn",
+        None => "có thể thay đổi dữ liệu",
     }
     .into()
 }
@@ -96,7 +154,7 @@ fn hint(choice: Choice, r: &ApprovalRequest) -> String {
     let scope = scope(r);
     let command = scope.strip_prefix("cmd:").map(|c| truncate(c, 30));
     match choice {
-        Choice::Once => "chạy lần này".into(),
+        Choice::Once => "chỉ lần này".into(),
         Choice::Session => {
             let what = if ["secret:", "unc:", "odd:"].iter().any(|k| scope.starts_with(k)) {
                 "đúng file này".into()
@@ -121,7 +179,7 @@ fn hint(choice: Choice, r: &ApprovalRequest) -> String {
             None => "lưu vào cấu hình, cho đúng server này".into(),
         },
         Choice::Mode => "các lần ghi sau vẫn hỏi; shift+tab để đổi lại".into(),
-        Choice::Deny => "model nhận thông báo bị từ chối · tab để kèm lời nhắn".into(),
+        Choice::Deny => "model được báo là bạn không cho phép".into(),
     }
 }
 
@@ -130,7 +188,7 @@ fn record(choice: Choice) -> &'static str {
         Choice::Once => "lần này",
         Choice::Session => "cho cả phiên",
         Choice::Always => "luôn luôn",
-        Choice::Mode => "lần này, chuyển sang ▸ sửa có hỏi",
+        Choice::Mode => "lần này, chuyển sang Sửa có hỏi",
         Choice::Deny => "",
     }
 }
@@ -142,7 +200,19 @@ impl Approval {
             at: 0,
             note: None,
             shown: now,
+            scroll: Scroll::default(),
+            seen: Cell::new(true),
         }
+    }
+
+    /// A yes only to what was on the screen.
+    fn choose(&self, app: &mut App, at: usize) -> Flow {
+        let yes = self.request.choices.get(at).is_some_and(|c| *c != Choice::Deny);
+        if yes && !self.seen.get() {
+            app.warn("Cửa sổ quá thấp để xem nội dung cần duyệt: kéo cao hơn rồi chọn lại.");
+            return Flow::Stay;
+        }
+        self.answer(app, at, None)
     }
 
     /// The answer belongs under its call; a refusal shows there already as the tool's error.
@@ -175,95 +245,112 @@ impl Approval {
         Flow::Close
     }
 
-    fn call(&self, panel: &mut Panel, (cells, rows): (usize, usize)) {
+    /// The diff, the command or the arguments: all of it, wrapped rather than cut.
+    fn content(&self, cells: usize) -> Vec<Line<'static>> {
         let r = &self.request;
-        let mut head = Vec::new();
-        if let Some(agent) = &r.agent {
-            head.push(Span::styled(format!("{} › ", agent.kind), fg(theme::THAM)));
+        let mut out = Vec::new();
+        if let Some(preview) = &r.preview {
+            let digits = preview
+                .diff
+                .iter()
+                .filter_map(|l| l.n)
+                .max()
+                .unwrap_or(1)
+                .to_string()
+                .len()
+                .max(3);
+            for line in &preview.diff {
+                let (mark, color) = match line.kind {
+                    DiffKind::Added => ("+", theme::TANG),
+                    DiffKind::Removed => ("-", theme::GIAM),
+                    DiffKind::Same => (" ", theme::TX2),
+                    DiffKind::Gap => ("…", theme::TX3),
+                };
+                let text = truncate_columns(&line.text, usize::MAX);
+                let mut parts = cut_lines(&text, cells.saturating_sub(digits + 4).max(8));
+                if parts.is_empty() {
+                    parts.push(String::new());
+                }
+                for (i, part) in parts.into_iter().enumerate() {
+                    let number = line
+                        .n
+                        .filter(|_| i == 0)
+                        .map_or_else(String::new, |n| n.to_string());
+                    let mark = if i == 0 { mark } else { " " };
+                    out.push(Line::from(vec![
+                        Span::styled(format!("{number:>digits$}  "), fg(theme::TX3)),
+                        Span::styled(format!("{mark} {part}"), fg(color)),
+                    ]));
+                }
+            }
+            return out;
         }
-        let badge = if destructive(r) {
-            "  [không hoàn tác]"
-        } else {
-            ""
+        if let Some(command) = r.input["command"]
+            .as_str()
+            .filter(|_| r.effect == Some(Effect::Shell))
+        {
+            out.extend(
+                command
+                    .lines()
+                    .flat_map(|l| cut_lines(&truncate_columns(l, usize::MAX), cells))
+                    .map(|l| Line::styled(l, fg(theme::TX))),
+            );
+        }
+        for (key, value) in r.input.as_object().into_iter().flatten() {
+            if key == "command" && !out.is_empty() {
+                continue;
+            }
+            let text = if let Value::String(text) = value {
+                text.clone()
+            } else {
+                js::stringify(value)
+            };
+            out.extend(paragraph(
+                &format!("{key}: {}", js::head(text.trim(), 2000)),
+                cells,
+                fg(theme::TX2),
+            ));
+        }
+        out
+    }
+
+    /// The choices, side by side when they fit; how far the chosen one goes under them.
+    fn choices(&self, cells: usize) -> Vec<Line<'static>> {
+        let r = &self.request;
+        let yes = asks(r).1;
+        let one = |i: usize, c: Choice| {
+            let text = if c == Choice::Once { yes } else { label(c) };
+            let text = format!(" {}  {text} ", letter(c).to_uppercase());
+            let style = if i == self.at {
+                bold(theme::TX).bg(theme::RAISED)
+            } else {
+                fg(theme::TX2)
+            };
+            Span::styled(text, style)
         };
-        match &r.preview {
-            Some(preview) => {
-                let room = cells.saturating_sub(width(&r.tool) + 4);
-                head.push(Span::styled(format!("{}  ", r.tool), bold(theme::TX)));
-                head.push(Span::styled(keep_end(&preview.title, room), fg(theme::SAN)));
+        let mut all: Vec<Span<'static>> = r.choices.iter().enumerate().map(|(i, c)| one(i, *c)).collect();
+        all.push(Span::styled(" S  Không, và nói lý do ", fg(theme::TX2)));
+        let mut lines = vec![Vec::new()];
+        let mut used = 0;
+        for span in all {
+            let wide = span.width() + 1;
+            if used + wide > cells && used > 0 {
+                lines.push(Vec::new());
+                used = 0;
             }
-            None => head.push(Span::styled(
-                truncate(&r.label, cells.saturating_sub(width(badge) + 12)),
-                bold(theme::TX),
-            )),
-        }
-        head.push(Span::styled(badge, fg(theme::GIAM)));
-        if r.annotations.as_ref().and_then(|a| a.open_world) == Some(true) {
-            head.push(Span::styled("  [ra ngoài]", fg(theme::TX3)));
-        }
-        panel.line(head);
-        match &r.preview {
-            Some(preview) => {
-                let room = rows.saturating_sub(r.choices.len() + 7).clamp(3, 18);
-                let number = |n: Option<usize>| n.map_or_else(|| "    ".to_owned(), |n| format!("{n:>4}"));
-                for line in preview.diff.iter().take(room) {
-                    let (mark, color, back) = match line.kind {
-                        DiffKind::Added => ("+", theme::TANG, Some(mix(theme::PANEL, theme::TANG, 0.14))),
-                        DiffKind::Removed => ("-", theme::GIAM, Some(mix(theme::PANEL, theme::GIAM, 0.14))),
-                        DiffKind::Same => (" ", theme::TX3, None),
-                        DiffKind::Gap => ("…", theme::TX3, None),
-                    };
-                    let text = truncate_columns(&line.text, cells.saturating_sub(7));
-                    let gap = " ".repeat(cells.saturating_sub(7 + width(&text)));
-                    let mut line = Line::from(vec![
-                        Span::styled(format!("{} {mark} ", number(line.n)), fg(theme::TX3)),
-                        Span::styled(text + &gap, fg(color)),
-                    ]);
-                    if let Some(back) = back {
-                        line = line.patch_style(ratatui::style::Style::new().bg(back));
-                    }
-                    panel.line(line);
-                }
-                if preview.diff.len() > room {
-                    let text = format!(
-                        "… còn {} dòng (+{} −{})",
-                        preview.diff.len() - room,
-                        preview.added,
-                        preview.removed
-                    );
-                    panel.line(Line::styled(text, fg(theme::TX3)));
-                }
+            if let Some(line) = lines.last_mut() {
+                line.extend([span, Span::raw(" ")]);
             }
-            None => {
-                let args = r.input.as_object();
-                for (key, value) in args.into_iter().flatten().take(3) {
-                    let text = if let Value::String(text) = value {
-                        text.clone()
-                    } else {
-                        js::stringify(value)
-                    };
-                    let text = truncate(text.trim(), cells.saturating_sub(width(key) + 3).min(300));
-                    panel.line(vec![
-                        Span::styled(format!("{key}: "), fg(theme::TX3)),
-                        Span::styled(text, fg(theme::TX2)),
-                    ]);
-                }
-                if let Some(more) = args.map(|a| a.len()).filter(|n| *n > 3) {
-                    panel.line(Line::styled(
-                        format!("+{} tham số khác", more - 3),
-                        fg(theme::TX3),
-                    ));
-                }
-            }
+            used += wide;
         }
-        if let Some(notice) = &r.notice {
-            panel.text(&format!("▸▸ {notice}"), cells, fg(theme::THAM));
+        let mut lines: Vec<Line<'static>> = lines.into_iter().map(Line::from).collect();
+        if let Some(choice) = r.choices.get(self.at) {
+            lines.push(Line::styled(
+                truncate(&format!(" {}", crate::app::capitalized(&hint(*choice, r))), cells),
+                fg(theme::TX3),
+            ));
         }
-        if r.preview.is_none() {
-            for line in r.description.lines().filter(|l| !l.is_empty()).take(2) {
-                panel.line(Line::styled(truncate(line, cells), fg(theme::TX3)));
-            }
-        }
+        lines
     }
 }
 
@@ -287,22 +374,32 @@ impl Pane for Approval {
             }
             return Flow::Stay;
         }
-        // A subagent's card can come while the user types: keys meant for the prompt must not approve it.
+        // A card can come while the user types: keys meant for the prompt must not approve it.
         let sudden = self.request.agent.is_some();
+        let age = app.now() - self.shown;
+        if let Some(at) = self.request.choices.iter().position(|c| key.is(letter(*c))) {
+            return if age >= LETTER_GRACE {
+                self.choose(app, at)
+            } else {
+                Flow::Stay
+            };
+        }
         match key.name.as_str() {
-            "up" => self.at = (self.at + count - 1) % count,
-            "down" => self.at = (self.at + 1) % count,
-            "enter" if !sudden || app.now() - self.shown >= ENTER_GRACE => {
-                return self.answer(app, self.at, None);
+            "up" | "left" => self.at = (self.at + count - 1) % count,
+            "down" | "right" => self.at = (self.at + 1) % count,
+            "pageup" | "pagedown" => {
+                self.scroll.key(key);
             }
+            "enter" if !sudden || age >= ENTER_GRACE => return self.choose(app, self.at),
             "esc" => return self.answer(app, deny, None),
-            "tab" => {
+            "s" if age < LETTER_GRACE => {}
+            "tab" | "s" => {
                 self.at = deny;
                 self.note = Some(Editor::line(""));
             }
             _ => {
                 if let Some(d) = key.digit().filter(|d| *d <= count && !sudden) {
-                    return self.answer(app, d - 1, None);
+                    return self.choose(app, d - 1);
                 }
             }
         }
@@ -315,54 +412,82 @@ impl Pane for Approval {
         }
     }
 
-    fn draw(&self, _app: &App, size: (usize, usize)) -> Panel {
+    fn draw(&self, _app: &App, (cells, rows): (usize, usize)) -> Panel {
         let r = &self.request;
         let danger = destructive(r)
             || ["secret:", "unc:", "odd:", "protected:", "outside:"]
                 .iter()
                 .any(|k| scope(r).starts_with(k));
-        let accent: Color = if danger { theme::GIAM } else { theme::THAM };
-        let who = r
-            .agent
-            .as_ref()
-            .map(|a| format!(" · subagent {} ({})", a.kind, truncate(&a.description, 30)))
-            .unwrap_or_default();
         let keys = if self.note.is_some() {
-            "enter từ chối kèm lời nhắn · esc quay lại".into()
-        } else if r.agent.is_some() {
-            "↑↓ chọn · enter xác nhận · tab từ chối kèm lời nhắn · esc từ chối".into()
+            "enter từ chối kèm lời nhắn · esc quay lại"
         } else {
-            format!(
-                "↑↓ chọn · enter xác nhận · 1-{} chọn nhanh · tab từ chối kèm lời nhắn · esc từ chối",
-                r.choices.len()
-            )
+            "←→ chọn · enter xác nhận · esc = không"
         };
-        let mut panel = Panel::new(format!("△ Cần xác nhận · {}{who}", kind(r)), keys).accent(accent);
-        self.call(&mut panel, size);
-        let cells = size.0;
-        if let Some(note) = &self.note {
+        let mut panel = Panel::new(asks(r).0, keys).accent(if danger { theme::GIAM } else { theme::THAM });
+        let size = r.preview.as_ref().map(|p| match (p.added, p.removed) {
+            (added, 0) => format!("{added} dòng mới · "),
+            (added, removed) => format!("+{added} −{removed} dòng · "),
+        });
+        panel.right = format!("{}{}", size.unwrap_or_default(), kind(r));
+        panel.foot = if let Some(note) = &self.note {
             let label = "Lời nhắn cho model: ";
             let drawn = note.draw(cells.saturating_sub(width(label)), 1, fg(theme::TX), &[]);
-            panel.blank();
-            panel.focus = Some(panel.body.len());
-            panel.cursor = Some((width(label) + usize::from(drawn.cursor.0), panel.body.len()));
             let mut line = vec![Span::styled(label, fg(theme::THAM))];
             if note.is_empty() {
                 line.push(Span::styled("ví dụ: dùng repo khác", fg(theme::TX3)));
             }
             line.extend(drawn.lines.into_iter().flatten());
-            panel.line(line);
+            vec![Line::from(line)]
+        } else {
+            self.choices(cells)
+        };
+        // Beside the content, only while there is room for it.
+        let mut about = Vec::new();
+        if let Some(agent) = &r.agent {
+            about.push(Line::styled(
+                truncate(&format!("Subagent: {}", agent.description), cells),
+                fg(theme::THAM),
+            ));
         }
-        let names = r.choices.iter().map(|c| width(label(*c))).max().unwrap_or(0);
-        panel.foot = vec![Line::styled("Cho phép chạy?", bold(theme::TX))];
-        panel.foot.extend(r.choices.iter().enumerate().map(|(i, c)| {
-            let color = if *c == Choice::Deny {
-                theme::GIAM
+        if danger && rows > 8 {
+            about.push(Line::styled(
+                truncate(&format!("Cẩn thận: {}", kind(r)), cells),
+                fg(theme::GIAM),
+            ));
+        }
+        if let Some(notice) = &r.notice {
+            about.extend(paragraph(notice, cells, fg(theme::THAM)));
+        }
+        if let Some(preview) = &r.preview {
+            about.push(Line::styled(keep_end(&preview.title, cells), fg(theme::TX3)));
+        } else {
+            let lines = r.description.lines().filter(|l| !l.is_empty()).take(2);
+            about.extend(lines.map(|l| Line::styled(truncate(l, cells), fg(theme::TX3))));
+        }
+        let content = self.content(cells);
+        let room = rows.saturating_sub(panel.foot.len() + 1);
+        about.truncate(room.saturating_sub(content.len().min(3) + 1));
+        if !about.is_empty() {
+            about.push(Line::default());
+        }
+        let space = room.saturating_sub(about.len());
+        // What does not fit is said, in the room there is.
+        let hidden = content.len() > space;
+        let shown = if hidden { space.saturating_sub(1) } else { space };
+        self.seen.set(shown > 0 || content.is_empty());
+        let top = self.scroll.window(content.len(), shown);
+        let total = content.len();
+        panel.body = about;
+        panel.body.extend(content.into_iter().skip(top).take(shown));
+        if hidden && space > 0 {
+            let left = total - top - shown.min(total - top);
+            let text = if left > 0 {
+                format!("còn {left} dòng · pgdn xem tiếp")
             } else {
-                theme::TANG
+                format!("hết {total} dòng · pgup xem lại")
             };
-            option(i, i == self.at, label(*c), names, &hint(*c, r), color, cells)
-        }));
+            panel.body.push(Line::styled(text, fg(theme::THAM)));
+        }
         panel
     }
 }

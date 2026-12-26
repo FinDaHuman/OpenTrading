@@ -528,7 +528,8 @@ impl App {
                 .rev()
                 .find(|e| matches!(&e.item, Item::User { text, .. } if *text == msg.display))
                 .map(|e| e.id);
-            self.chat.retain(|id, _| Some(id) != line);
+            self.chat
+                .retain(|id, item| Some(id) != line && !(matches!(item, Item::Steps) && Some(id) > line));
             let waiting = std::mem::take(&mut self.queue).into_iter().map(|m| m.draft);
             let draft = if msg.draft.is_blank() {
                 Draft::plain(&msg.display)
@@ -547,6 +548,9 @@ impl App {
                 files: Vec::new(),
             })
         });
+        if !again {
+            self.chat.push(Item::Steps);
+        }
         if self.work.as_ref().is_none_or(|w| w.compacting) {
             self.work = Some(Work::new(self.now()));
         }
@@ -760,10 +764,12 @@ impl App {
                 if name == TODO_WRITE {
                     self.stream.todos.insert(call_id.clone(), input);
                 }
+                let title = self.title_of(&name);
                 self.push(Item::Tool(Call {
                     id: call_id,
                     name,
                     label,
+                    title,
                     state: CallState::Running,
                     output: String::new(),
                     millis: None,
@@ -782,6 +788,9 @@ impl App {
                     call.state = if ok { CallState::Ok } else { CallState::Failed };
                     (call.output, call.millis) = (output, Some(millis));
                 });
+                if let Some(call) = self.chat.call(&call_id) {
+                    self.rail.heard(call);
+                }
                 if let Some(chart) = chart.filter(|_| ok) {
                     self.note_chart(&call_id, &chart);
                     self.push_chart(&chart);
@@ -915,6 +924,13 @@ impl App {
         self.live_todos = None;
         self.watch_scratch();
         ended
+    }
+
+    /// What a server calls its tool, when that is more than the tool's name.
+    pub fn title_of(&self, name: &str) -> Option<String> {
+        let shown = self.rt.registry.get(name)?.display_name.clone()?;
+        let title = shown.split_once(" · ").map(|(_, title)| title.to_owned())?;
+        (!name.ends_with(&title)).then_some(title)
     }
 
     fn keep(&mut self, done: &Done) {

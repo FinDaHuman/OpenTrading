@@ -1,10 +1,10 @@
 //! One entry of the conversation as rows.
 
-use super::{Call, CallState, Group, Item, Look, Thinking, desk, run_id_of};
-use crate::ui::clock::{elapsed, spinner};
+use super::{Call, CallState, Item, Look, Thinking, desk, run_id_of, steps};
+use crate::ui::clock::{elapsed, spinner, spoken};
 use crate::ui::highlight::Highlighter;
 use crate::ui::links::Links;
-use crate::ui::text::{one_line, pad, truncate, truncate_columns, width, wrap};
+use crate::ui::text::{one_line, truncate, truncate_columns, width, wrap};
 use crate::ui::theme::{self, bold, fg, mix};
 use crate::ui::{Row, bar, chart, markdown, stream};
 use ot_core::desk::tool::DESK_RUN;
@@ -61,6 +61,7 @@ pub(super) fn hanging(glyph: &str, color: Color, spans: &[Span<'static>], width:
                 line: Line::from([vec![before], wrapped.spans].concat()),
                 gutter: cells,
                 joins: wrapped.joins,
+                ground: None,
             }
         })
         .collect()
@@ -71,6 +72,7 @@ fn one(gutter: &str, color: Color, spans: Vec<Span<'static>>) -> Row {
         line: Line::from([vec![Span::styled(gutter.to_owned(), fg(color))], spans].concat()),
         gutter: width(gutter),
         joins: None,
+        ground: None,
     }
 }
 
@@ -174,7 +176,7 @@ impl Painter<'_, '_> {
         self.look.width
     }
 
-    pub fn rows(&mut self, item: &Item, group: Option<&Group>) -> Vec<Row> {
+    pub fn rows(&mut self, item: &Item) -> Vec<Row> {
         match item {
             Item::User { text, files } => self.user(text, files),
             Item::Answer { text, done } => self.answer(text, *done),
@@ -184,16 +186,9 @@ impl Painter<'_, '_> {
                 started,
                 millis,
             } => self.thought(&thought(text), *done, *started, *millis),
-            Item::Tool(call) => {
-                let mut rows = Vec::new();
-                if let Some(group) = group {
-                    rows.push(self.group(group, call));
-                }
-                if group.is_none_or(|g| g.open) {
-                    rows.extend(self.call(call));
-                }
-                rows
-            }
+            Item::Tool(call) => self.call(call),
+            // Drawn from the whole turn, not from here.
+            Item::Steps => Vec::new(),
             Item::Info(text) => hanging(
                 "· ",
                 theme::TX3,
@@ -212,9 +207,12 @@ impl Painter<'_, '_> {
                 &[Span::styled(text.clone(), fg(theme::GIAM))],
                 self.width(),
             ),
-            Item::Chart(data) => chart::render(data, self.width().saturating_sub(2))
+            Item::Chart(data) => chart::render(data, self.width())
                 .into_iter()
-                .map(|line| one("  ", theme::RULE, crate::ui::text::spans(line)))
+                .map(|line| Row {
+                    ground: Some(theme::PANEL),
+                    ..one("", theme::RULE, crate::ui::text::spans(line))
+                })
                 .collect(),
             Item::Compacted {
                 summary,
@@ -250,7 +248,7 @@ impl Painter<'_, '_> {
                     String::new()
                 };
                 let text = format!("{head} sau {}{running} ", elapsed(*millis));
-                vec![self.divider("✻ ", if *unanswered { theme::THAM } else { theme::TANG }, &text)]
+                vec![self.divider("• ", if *unanswered { theme::THAM } else { theme::TX3 }, &text)]
             }
             Item::Card {
                 card, state, saved, ..
@@ -273,42 +271,38 @@ impl Painter<'_, '_> {
             line: Line::from(spans),
             gutter: width(glyph),
             joins: None,
+            ground: None,
         }
     }
 
+    /// The user's words on ground of their own.
     fn user(&self, text: &str, files: &[ot_core::mentions::AttachedFile]) -> Vec<Row> {
         let cells = self.width();
-        let wrapped = wrap(
-            &[Span::styled(text.to_owned(), fg(theme::TX))],
-            cells.saturating_sub(4).max(8),
-        );
-        let count = wrapped.len();
-        let mut rows: Vec<Row> = wrapped
-            .into_iter()
-            .enumerate()
-            .map(|(i, w)| {
-                let bar = Span::styled(
-                    "▌ ",
-                    fg(theme::along(&theme::BRAND, i as f64 / count.max(2) as f64)),
-                );
-                let mut line = Line::from([vec![bar], w.spans].concat());
-                let left = cells.saturating_sub(line.width());
-                line.push_span(Span::raw(" ".repeat(left)));
-                Row {
-                    line: line.patch_style(ratatui::style::Style::new().bg(theme::PANEL)),
-                    gutter: 2,
-                    joins: w.joins,
-                }
-            })
-            .collect();
-        for (i, file) in files.iter().enumerate() {
+        let word = ot_core::desk::keyword::keyword_range(text);
+        let spans = match word {
+            Some(at) => vec![
+                Span::styled(text[..at.start].to_owned(), fg(theme::TX)),
+                Span::styled(text[at.clone()].to_owned(), fg(theme::XANH)),
+                Span::styled(text[at.end..].to_owned(), fg(theme::TX)),
+            ],
+            None => vec![Span::styled(text.to_owned(), fg(theme::TX))],
+        };
+        let mut rows = vec![Row::default()];
+        rows.extend(wrap(&spans, cells.max(8)).into_iter().map(|w| Row {
+            line: Line::from(w.spans),
+            joins: w.joins,
+            ..Row::default()
+        }));
+        rows.extend(files.iter().map(|file| {
             let color = if file.ok { theme::TX3 } else { theme::GIAM };
-            rows.push(result(
-                i == 0,
-                truncate(&file.note, cells.saturating_sub(4)),
+            one(
+                "",
                 color,
-            ));
-        }
+                vec![Span::styled(truncate(&file.note, cells), fg(color))],
+            )
+        }));
+        rows.push(Row::default());
+        rows.iter_mut().for_each(|row| row.ground = Some(theme::RAISED));
         rows
     }
 
@@ -332,6 +326,7 @@ impl Painter<'_, '_> {
                     line: Line::from([vec![Span::styled(glyph, fg(before.1))], words].concat()),
                     gutter: cells + row.gutter,
                     joins: row.joins,
+                    ground: None,
                 }
             })
             .collect()
@@ -339,28 +334,24 @@ impl Painter<'_, '_> {
 
     fn answer(&mut self, text: &str, done: bool) -> Vec<Row> {
         let view = stream::view(text, done);
-        let mut rows = self.markdown(&view.markdown, ("● ", theme::TANG), false);
+        let mut rows = self.markdown(&view.markdown, ("", theme::RULE), false);
         let blink = |spans: &mut Vec<Span<'static>>, now: i64| {
-            let light = (now as f64 / 400.0).sin().abs();
-            spans.push(Span::styled("▍", fg(mix(theme::RULE, theme::TANG, light))));
+            let on = (now / 500) % 2 == 0;
+            spans.push(Span::styled("▍", fg(if on { theme::XANH } else { theme::RULE })));
         };
         if view.held > 0 {
             if !rows.is_empty() {
                 rows.push(Row::default());
             }
             let text = format!("đang dựng bảng… {} hàng ", view.held);
-            rows.push(one(
-                "  ",
-                theme::RULE,
-                theme::shimmer(&text, theme::TX3, theme::TX, self.look.now as f64 / 1000.0),
-            ));
+            rows.push(one("", theme::RULE, crate::ui::busy(&text, self.look.now)));
         } else if !done {
             match rows.last_mut().filter(|_| view.writing) {
                 Some(last) => blink(&mut last.line.spans, self.look.now),
                 None => {
                     let mut line = Vec::new();
                     blink(&mut line, self.look.now);
-                    rows.push(one(if rows.is_empty() { "● " } else { "  " }, theme::TANG, line));
+                    rows.push(one("", theme::RULE, line));
                 }
             }
         }
@@ -383,16 +374,11 @@ impl Painter<'_, '_> {
         } else {
             ""
         };
-        let mut head = vec![Span::styled("✻ ", fg(theme::TRAN))];
+        let mut head = vec![Span::styled("• ", fg(theme::TX3))];
         if done {
             head.push(Span::styled(format!("Đã suy luận{took}"), fg(theme::TX3)));
         } else {
-            head.extend(theme::shimmer(
-                "Đang suy luận…",
-                theme::TX3,
-                theme::TRAN,
-                self.look.now as f64 / 1000.0,
-            ));
+            head.push(Span::styled("Đang suy luận…", fg(theme::TX2)));
             head.push(Span::styled(took, fg(theme::TX3)));
         }
         head.push(Span::styled(hint, fg(theme::TX3)));
@@ -401,6 +387,7 @@ impl Painter<'_, '_> {
             line: Line::from(head),
             gutter: cells,
             joins: None,
+            ground: None,
         }];
         if open {
             let shown = stream::view(text, done).markdown;
@@ -409,64 +396,29 @@ impl Painter<'_, '_> {
         rows
     }
 
-    /// "● Đã gọi 5 tool · 3 lần suy luận · 3.2s · ctrl+o xem".
-    fn group(&self, group: &Group, first: &Call) -> Row {
-        let running = group.running > 0;
-        let what = if group.calls == 1 {
-            split_name(&first.name).0.to_owned()
-        } else {
-            format!("{} tool", group.calls)
-        };
-        let (glyph, color, head) = if running {
-            (spinner(self.look.now), theme::THAM, format!("Đang gọi {what}…"))
-        } else {
-            ("●", theme::TANG, format!("Đã gọi {what}"))
-        };
-        let thoughts = if group.thoughts > 0 {
-            format!(" · {} lần suy luận", group.thoughts)
-        } else {
-            String::new()
-        };
-        let took = if running {
-            String::new()
-        } else {
-            seconds(Some(group.millis))
-        };
-        let hint = if group.open {
-            "bấm để gộp lại"
-        } else {
-            "ctrl+o xem"
-        };
-        one(
-            &format!("{glyph} "),
-            color,
-            vec![
-                Span::styled(
-                    truncate(&head, self.width().saturating_sub(50).max(10)),
-                    bold(theme::TX),
-                ),
-                Span::styled(format!("{thoughts}{took} · {hint}"), fg(theme::TX3)),
-            ],
-        )
-    }
-
     fn call(&mut self, call: &Call) -> Vec<Row> {
         let cells = self.width();
+        if call.name == DESK_RUN && !self.open {
+            let card = self.desk_run(call);
+            if !card.is_empty() {
+                return card;
+            }
+        }
         let waiting = self
             .look
             .waiting
             .get(&call.id)
             .copied()
-            .filter(|_| call.state == CallState::Running);
+            .filter(|_| call.state == CallState::Running && call.decision.is_none());
         let failed_source = call.state == CallState::Ok && call.output.starts_with(SOURCE_FAILED_PREFIX);
         let loaded = call.state == CallState::Failed && loaded_prefix_of(&call.output).is_some();
         let (glyph, color) = match call.state {
             CallState::Running if waiting.is_some() => ("△", theme::THAM),
-            CallState::Running => (spinner(self.look.now), theme::THAM),
-            CallState::Ok if failed_source => ("●", theme::THAM),
-            CallState::Ok => ("●", theme::TANG),
+            CallState::Running => (spinner(self.look.now), theme::XANH),
+            CallState::Ok if failed_source => ("△", theme::THAM),
+            CallState::Ok => ("✓", theme::TANG),
             CallState::Failed if loaded => ("●", theme::TX3),
-            CallState::Failed => ("●", theme::GIAM),
+            CallState::Failed => ("✘", theme::GIAM),
         };
         let (label, server) = split_name(&call.label);
         let at = label.find('(').unwrap_or(label.len());
@@ -484,18 +436,20 @@ impl Painter<'_, '_> {
             ];
             hanging(&format!("{glyph} "), color, &spans, cells)
         } else {
-            let shown = truncate(label, cells.saturating_sub(width(&after) + 3).max(10));
-            // Of the cut text: a place in the whole one may stand inside the "…".
-            let at = shown.find('(').unwrap_or(shown.len());
-            vec![one(
-                &format!("{glyph} "),
-                color,
+            // In plain words; its name, arguments and server with ctrl+o.
+            let (what, with) = steps::named(call);
+            let took = call.millis.map(|ms| spoken(ms as i64)).unwrap_or_default();
+            let room = cells.saturating_sub(width(&what) + width(&took) + 6);
+            let row = steps::ends(
                 vec![
-                    Span::styled(shown[..at].to_owned(), bold(theme::TX)),
-                    Span::styled(shown[at..].to_owned(), fg(theme::TX2)),
-                    Span::styled(after, fg(theme::TX3)),
+                    Span::styled(format!("{glyph} "), fg(color)),
+                    Span::styled(what, bold(theme::TX)),
+                    Span::styled(format!("  {}", truncate(&one_line(&with), room)), fg(theme::TX2)),
                 ],
-            )]
+                took,
+                cells,
+            );
+            vec![Row { gutter: 2, ..row }]
         };
         for row in &mut rows {
             let spans = std::mem::take(&mut row.line.spans);
@@ -521,7 +475,7 @@ impl Painter<'_, '_> {
                 }
                 first = false;
             }
-        } else if !call.output.is_empty() {
+        } else if !call.output.is_empty() && (self.open || call.state == CallState::Failed) {
             self.output(&mut rows, call, loaded, first);
         }
         if call.name == DESK_RUN {
@@ -552,7 +506,7 @@ impl Painter<'_, '_> {
         } else {
             theme::TX3
         };
-        let max = if failed { 10 } else { 3 };
+        let max = if failed { 4 } else { 3 };
         let lines: Vec<&str> = call.output.trim_end().lines().collect();
         // One hidden line would only be replaced by the line that says so.
         let shown = if self.open || lines.len() <= max + 1 {
@@ -581,37 +535,23 @@ impl Painter<'_, '_> {
         }
     }
 
-    /// The live card while the run goes, a line once it ended.
+    /// The card while the run goes, a line once it ended.
     fn desk_run(&self, call: &Call) -> Vec<Row> {
         let Some(run) = run_id_of(&call.output).and_then(|id| self.look.runs.get(id)) else {
             return Vec::new();
         };
-        if run.status.is_live() || self.open {
-            let card = desk::Card {
-                run,
-                agents: self.look.agents,
-                playbooks: self.look.playbooks,
-                rows: 5,
-                now: self.look.now,
-                footer: None,
-            };
-            return card
-                .draw(self.width().saturating_sub(4))
-                .into_iter()
-                .map(|line| one(NEXT, theme::RULE, crate::ui::text::spans(line)))
-                .collect();
-        }
-        let color = if run.status == ot_core::desk::RunStatus::Done {
-            theme::TANG
-        } else {
-            theme::THAM
+        let card = desk::Card {
+            run,
+            agents: self.look.agents,
+            playbooks: self.look.playbooks,
+            rows: 8,
+            now: self.look.now,
         };
-        let text = format!("◆ {} · ctrl+o xem · /desk", desk::run_summary(run, self.look.now));
-        vec![result(
-            false,
-            truncate(&text, self.width().saturating_sub(4)),
-            color,
-        )]
+        if run.status.is_live() || self.open {
+            card.draw(self.width())
+        } else {
+            vec![card.line(self.width())]
+        }
     }
 
     fn compacted(&mut self, summary: Option<&str>, sizes: Option<(f64, f64)>, pruned: usize) -> Vec<Row> {
@@ -629,7 +569,7 @@ impl Painter<'_, '_> {
             ),
             None => format!("Đã dọn {pruned} kết quả tool cũ{sizes} "),
         };
-        let mut rows = vec![self.divider("◈ ", theme::SAN, &text)];
+        let mut rows = vec![self.divider("• ", theme::TX3, &text)];
         if let Some(summary) = summary.filter(|_| self.look.expand) {
             rows.extend(self.markdown(summary, ("┊ ", theme::RULE), true));
         }
@@ -643,11 +583,15 @@ impl Painter<'_, '_> {
         saved: Option<(CardKind, i64)>,
     ) -> Vec<Row> {
         let pending = state == CardState::Pending;
-        let frame = fg(if pending { theme::THAM } else { theme::RULE });
+        let frame = if pending {
+            bold(theme::THAM)
+        } else {
+            fg(theme::TX3)
+        };
         let cells = self.width();
         let lesson = card.kind == CardKind::Lesson;
         let title = format!(
-            " ◇ Gợi ý lưu · {}{} ",
+            "Gợi ý lưu · {}{}",
             card_kind_label(card.kind),
             if lesson { " (model đề xuất)" } else { "" }
         );
@@ -672,36 +616,23 @@ impl Painter<'_, '_> {
                 .map(|q| (format!("Bạn đã nói: \"{q}\""), theme::TX3)),
         );
         lines.push(status);
-        let rest = cells.saturating_sub(width(&title) + 3);
-        let mut rows = vec![one(
-            "",
-            theme::RULE,
-            vec![Span::styled(format!("╭─{title}{}╮", "─".repeat(rest)), frame)],
-        )];
+        let mut rows = vec![
+            Row::default(),
+            Row::from(Line::styled(title.trim().to_owned(), frame)),
+        ];
         for (text, color) in lines {
-            for w in wrap(&[Span::styled(text, fg(color))], cells.saturating_sub(4)) {
-                let used: usize = w.spans.iter().map(Span::width).sum();
-                let mut spans = vec![Span::styled("│ ", frame)];
-                spans.extend(w.spans);
-                spans.push(Span::styled(
-                    format!("{} │", pad("", cells.saturating_sub(used + 4))),
-                    frame,
-                ));
-                rows.push(Row {
-                    line: Line::from(spans),
-                    gutter: 2,
-                    joins: w.joins,
-                });
-            }
+            rows.extend(
+                wrap(&[Span::styled(text, fg(color))], cells)
+                    .into_iter()
+                    .map(|w| Row {
+                        line: Line::from(w.spans),
+                        joins: w.joins,
+                        ..Row::default()
+                    }),
+            );
         }
-        rows.push(one(
-            "",
-            theme::RULE,
-            vec![Span::styled(
-                format!("╰{}╯", "─".repeat(cells.saturating_sub(2))),
-                frame,
-            )],
-        ));
+        rows.push(Row::default());
+        rows.iter_mut().for_each(|row| row.ground = Some(theme::PANEL));
         rows
     }
 }

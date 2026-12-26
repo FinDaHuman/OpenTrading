@@ -499,6 +499,7 @@ impl App {
         self.work = None;
         self.stream = Default::default();
         self.chat.clear();
+        self.rail = Default::default();
         (self.agents, self.runs) = Default::default();
         (self.queue, self.results, self.results_wait) = Default::default();
         (self.history, self.clock, self.live_todos) = Default::default();
@@ -544,6 +545,8 @@ impl App {
             if let Some(line) = left.await {
                 ui.tell(move |app| app.push(line));
             }
+            // Now that the one just left is on disk.
+            ui.tell(App::load_home);
         });
     }
 
@@ -697,7 +700,10 @@ impl App {
     fn show_messages(&mut self, messages: &[Message], loaded: &Loaded) {
         for item in transcript(messages) {
             let item = match item {
-                transcript::Item::User { text, files } => Item::User { text, files },
+                transcript::Item::User { text, files } => {
+                    self.push(Item::User { text, files });
+                    Item::Steps
+                }
                 transcript::Item::Assistant(text) => Item::Answer { text, done: true },
                 transcript::Item::Reasoning(text) => Item::Thought {
                     text,
@@ -731,16 +737,20 @@ impl App {
                 } => {
                     let label = label(&self.rt.registry, &name, &input);
                     let chart = loaded.charts.get(&call_id).cloned();
-                    self.push(Item::Tool(Call {
+                    let title = self.title_of(&name);
+                    let call = Call {
                         id: call_id,
                         name,
                         label,
+                        title,
                         state: if ok { CallState::Ok } else { CallState::Failed },
                         output,
                         millis: None,
                         decision: None,
                         step: None,
-                    }));
+                    };
+                    self.rail.heard(&call);
+                    self.push(Item::Tool(call));
                     if let Some(chart) = chart {
                         self.push_chart(&chart);
                     }

@@ -6,6 +6,13 @@ fn quiet() -> impl Fn(&Value, usize) -> Reply + Send + Sync + 'static {
     |_, _| Reply::text("Vâng.")
 }
 
+/// To a setting by typing its name.
+fn setting(bench: &mut Bench, name: &str) {
+    bench.press(&["backspace"; 40].join(" "));
+    bench.type_in(name);
+    bench.pick(name);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn settings_apply_at_once() {
     let mut bench = Bench::new(quiet()).await;
@@ -13,27 +20,40 @@ async fn settings_apply_at_once() {
     let rows = [
         ("Tìm tool", "toolSearch", json!("on")),
         ("Tự nén hội thoại", "autoCompact", json!("off")),
-        ("Hiện suy luận", "ui", json!("full")),
-        ("Hiện tool calls", "ui", json!("grouped")),
+        ("Suy luận của model", "ui", json!("full")),
+        ("Các bước làm việc", "ui", json!("list")),
+        ("Biểu tượng", "ui", json!("full")),
+        ("Chuyển động", "ui", json!(false)),
+        ("Độ rộng", "ui", json!(140)),
         ("Tìm web qua Exa", "webSearchHostedMcp", json!(true)),
         ("Hỏi effort khi chọn model", "ui", json!(false)),
         ("Tốc độ lăn chuột", "ui", json!(8)),
     ];
     for (row, key, value) in rows {
-        bench.pick(row);
+        setting(&mut bench, row);
         bench.press("enter");
         let config = bench.config();
         let saved = &config[key];
         let has = *saved == value || saved.as_object().is_some_and(|o| o.values().any(|v| *v == value));
         assert!(has, "{row}: {config}");
     }
+    // Back the way it came, with ←.
+    setting(&mut bench, "Các bước làm việc");
+    bench.press("left");
+    assert_eq!(bench.config()["ui"]["toolCalls"], "grouped");
+    // By group, without typing.
+    bench.press("esc");
+    bench.sees(&["Hiển thị", "Bộ nhớ hội thoại", "gõ để lọc"]);
+    bench.press("tab tab");
+    bench.sees(&["Chế độ quyền"]);
+    setting(&mut bench, "Tốc độ lăn chuột");
     // 8 → faster the faster it spins → 3.
     bench.press("enter");
     assert_eq!(crate::dialogs::config::scroll_of(&bench.app), (8.0, true));
     bench.press("enter");
     assert_eq!(crate::dialogs::config::scroll_of(&bench.app), (3.0, false));
 
-    bench.pick("Subagent chạy song song");
+    setting(&mut bench, "Subagent chạy song song");
     bench.press("enter");
     bench.type_in("0");
     bench.press("enter");
@@ -49,11 +69,11 @@ async fn settings_apply_at_once() {
         (Some(3), 3)
     );
 
-    bench.pick("Ngưỡng tự nén");
+    setting(&mut bench, "Ngưỡng tự nén");
     bench.press("enter");
     bench.pick("80%");
     bench.press("enter");
-    bench.pick("Ngưỡng tự nén");
+    setting(&mut bench, "Ngưỡng tự nén");
     bench.press("enter");
     bench.pick("Trần theo token");
     bench.press("enter");
@@ -63,7 +83,7 @@ async fn settings_apply_at_once() {
     let limits = bench.app.limits().unwrap();
     assert!(limits.capped && limits.window == 100_000.0 && limits.threshold < 80_000.0);
 
-    bench.pick("Model cho subagent");
+    setting(&mut bench, "Model cho subagent");
     bench.press("enter");
     bench.pick("Kimi K2");
     bench.press("enter");
@@ -73,7 +93,7 @@ async fn settings_apply_at_once() {
     bench.press("enter");
     assert!(bench.config()["subagents"]["model"].is_null());
     // Keys nobody here knows stay.
-    bench.press("esc");
+    bench.press("esc esc");
     bench.lacks(&["Cài đặt"]);
 }
 
@@ -102,7 +122,7 @@ async fn choosing_a_model_and_its_effort() {
     bench.press("enter");
     assert_eq!(bench.config()["model"], "openai/gpt-oss-120b");
     assert_eq!(bench.app.effort().map(|e| e.as_str()), Some("high"));
-    bench.sees(&["● high"]);
+    bench.sees(&["GPT OSS 120B high"]);
     bench.ask("Chào").await;
     assert!(
         bench.mock.bodies()[0]
@@ -132,7 +152,7 @@ async fn a_key_is_typed_and_never_shown() {
     let mut bench = Bench::unstarted(json!({ "provider": null, "model": null }), quiet()).await;
     write(bench.home.path(), "auth.json", "{}");
     bench.app.start(None, false);
-    bench.until("Chưa kết nối provider").await;
+    bench.until("Kết nối model bằng API key").await;
     bench.ask("Chào").await;
     bench.sees(&["Chưa kết nối provider. Gõ /connect để nhập API key."]);
     bench.run("/connect").await;
@@ -154,7 +174,7 @@ async fn sessions_are_listed_and_opened() {
     bench.sees(&["Chưa có lượt nào để lưu."]);
     bench.ask("Câu của phiên cũ").await;
     bench.run("/new").await;
-    bench.until("Harness AI").await;
+    bench.until("Hỏi thử").await;
     bench.run("/sessions").await;
     bench.until("Định giá FPT").await;
     bench.press("enter");
@@ -242,7 +262,7 @@ async fn what_the_next_request_carries() {
     bench.press("left");
     for _ in 0..40 {
         bench.press("down");
-        bench.sees(&["❯"]);
+        bench.sees(&["›"]);
     }
     bench.press("esc");
     bench.run("/tools").await;

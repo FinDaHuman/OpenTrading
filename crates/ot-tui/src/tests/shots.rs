@@ -72,7 +72,7 @@ async fn design() {
         _ => Reply::text("Đã ghi.").after(Duration::from_secs(30)),
     })
     .await;
-    bench.size = (128, 38);
+    bench.size = (120, 34);
     let price = |i: i64| {
         let v = 118.0 + (i as f64 * 0.21) + (i as f64 / 7.0).sin() * 5.0;
         (v * 10.0).round() / 10.0
@@ -102,6 +102,16 @@ async fn design() {
     bench.app.push_chart(&json!({ "kind": "compare", "title": "So sánh 60 phiên (%)", "series": [line("FPT", 1.4), line("VCB", 0.5), line("HPG", -0.6)] }));
     bench.app.push_chart(&json!({ "kind": "bar", "title": "Doanh thu theo quý (nghìn tỷ)", "labels": ["Q1", "Q2", "Q3", "Q4", "Q1", "Q2", "Q3"], "series": [14.1, 15.2, 15.9, 17.6, 16.1, 17.2, 18.4] }));
     save(&mut bench, "6-charts");
+    for (name, size) in [
+        ("w-wide", (168, 40)),
+        ("w-narrow", (70, 24)),
+        ("w-small", (50, 16)),
+    ] {
+        bench.size = size;
+        save(&mut bench, name);
+        bench.app.chat.go_to_end();
+    }
+    bench.size = (120, 34);
     bench.type_in("Ghi lại vào ghi-chu/fpt.md");
     bench.press("enter");
     bench.until("ghi-chu").await;
@@ -199,5 +209,10 @@ async fn design() {
         tokio::time::sleep(Duration::from_millis(150)).await;
         bench.rest().await;
         save(&mut bench, name);
+        if name == "8-config" {
+            bench.size = (70, 24);
+            save(&mut bench, "w-config");
+            bench.size = (120, 34);
+        }
     }
 }

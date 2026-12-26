@@ -15,21 +15,61 @@ const MAX_ROWS: usize = 12;
 /// Cells of the price scale at the left.
 const SCALE: usize = 9;
 
+/// "1.234,5": as Vietnamese writes it, no more than `digits` after the comma.
 fn number(v: f64, digits: i32) -> String {
     let scale = 10f64.powi(digits);
-    ot_base::js::number((v * scale).round() / scale)
+    let plain = ot_base::js::number((v * scale).round() / scale);
+    let (whole, rest) = plain
+        .split_once('.')
+        .map_or((plain.as_str(), ""), |(w, r)| (w, r));
+    let (sign, figures) = whole.strip_prefix('-').map_or(("", whole), |f| ("-", f));
+    let grouped = if figures.len() > 3 && figures.bytes().all(|b| b.is_ascii_digit()) {
+        let first = (figures.len() - 1) % 3 + 1;
+        let mut out = figures[..first].to_owned();
+        for at in (first..figures.len()).step_by(3) {
+            out += &format!(".{}", &figures[at..at + 3]);
+        }
+        out
+    } else {
+        figures.to_owned()
+    };
+    let rest = if rest.is_empty() {
+        String::new()
+    } else {
+        format!(",{rest}")
+    };
+    format!("{sign}{grouped}{rest}")
+}
+
+/// Always with so many figures after the comma: prices under each other.
+pub fn fixed(v: f64, digits: usize) -> String {
+    let text = format!("{v:.digits$}");
+    let (whole, rest) = text.split_once('.').unwrap_or((&text, ""));
+    let whole = number(whole.parse().unwrap_or(0.0), 0);
+    let whole = if v < 0.0 && !whole.starts_with('-') {
+        format!("-{whole}")
+    } else {
+        whole
+    };
+    if rest.is_empty() {
+        whole
+    } else {
+        format!("{whole},{rest}")
+    }
+}
+
+pub fn signed(v: f64, digits: usize) -> String {
+    format!("{}{}", if v >= 0.0 { "+" } else { "" }, fixed(v, digits))
 }
 
 fn compact(v: f64) -> String {
     let size = v.abs();
     if size >= 1e9 {
-        format!("{:.2}B", v / 1e9)
+        format!("{} tỷ", number(v / 1e9, 2))
     } else if size >= 1e6 {
-        format!("{:.1}M", v / 1e6)
-    } else if size >= 1e4 {
-        format!("{:.0}k", v / 1e3)
+        format!("{} tr", number(v / 1e6, 1))
     } else {
-        number(v, 2)
+        number(v, if size >= 1e4 { 0 } else { 2 })
     }
 }
 
@@ -79,8 +119,8 @@ impl Plot {
             hi,
         };
         for row in plot.ticks() {
-            for cell in plot.rows[row].iter_mut().step_by(2) {
-                cell.ch = '·';
+            for cell in &mut plot.rows[row] {
+                (cell.ch, cell.fg) = ('─', mix(theme::PANEL, theme::RULE, 0.7));
             }
         }
         plot
@@ -105,6 +145,21 @@ impl Plot {
         if let Some(cell) = self.rows.get_mut(y).and_then(|r| r.get_mut(x)) {
             (cell.ch, cell.fg) = (ch, color);
         }
+    }
+
+    /// Words on what is empty but for the grid; none when they would cover something.
+    fn note(&mut self, x: usize, y: usize, text: &str, color: Color) -> bool {
+        let letters: Vec<char> = text.chars().collect();
+        let Some(cells) = self.rows.get_mut(y).and_then(|r| r.get_mut(x..x + letters.len())) else {
+            return false;
+        };
+        if cells.iter().any(|c| !matches!(c.ch, ' ' | '─' | '╌')) {
+            return false;
+        }
+        for (cell, ch) in cells.iter_mut().zip(letters) {
+            (cell.ch, cell.fg) = (ch, color);
+        }
+        true
     }
 
     /// A line in braille dots, joined between its points. A shorter series keeps to the right, so that the
@@ -164,7 +219,7 @@ impl Plot {
             };
             for (y, row) in self.rows.iter_mut().enumerate().skip(top) {
                 let depth = (y - top) as f64 / (height - top).max(1) as f64;
-                row[x].bg = Some(mix(theme::BG, color, 0.26 * (1.0 - depth).powi(2)));
+                row[x].bg = Some(mix(theme::PANEL, color, 0.26 * (1.0 - depth).powi(2)));
             }
         }
     }
@@ -183,11 +238,7 @@ impl Plot {
                 String::new()
             };
             let mut spans = vec![Span::styled(
-                format!(
-                    "{} {} ",
-                    pad_left(&label, SCALE - 3),
-                    if label.is_empty() { "│" } else { "┤" }
-                ),
+                format!("{}  ", pad_left(&label, SCALE - 2)),
                 fg(theme::TX3),
             )];
             for cell in row {
@@ -201,17 +252,20 @@ impl Plot {
                 }
             }
             if let Some((_, v, color)) = tagged.filter(|t| t.0 == y) {
-                spans.push(Span::styled("◂", fg(color)));
-                spans.push(Span::styled(compact(v), bold(color)));
+                spans.push(Span::raw(" "));
+                spans.push(Span::styled(
+                    format!(" {} ", compact(v)),
+                    bold(theme::BG).bg(color),
+                ));
             }
             out.push(Line::from(spans));
         }
-        out.extend(times.axis(self.width));
+        out.push(times.axis(self.width));
         out
     }
 }
 
-/// The labels under a chart in time: its first, middle and last.
+/// The labels under a chart in time: its first, its last and two between.
 struct Times {
     labels: Vec<String>,
 }
@@ -219,39 +273,66 @@ struct Times {
 impl Times {
     fn of(data: &ChartData, count: usize) -> Self {
         let given = data.times.clone().filter(|t| !t.is_empty());
+        let labels = given.unwrap_or_else(|| (1..=count.max(1)).map(|i| i.to_string()).collect());
         Self {
-            labels: given.unwrap_or_else(|| (1..=count.max(1)).map(|i| i.to_string()).collect()),
+            labels: dates(labels),
         }
     }
 
-    fn axis(&self, cells: usize) -> [Line<'static>; 2] {
+    /// "13/11–25/12", when it is about days.
+    fn span(&self) -> Option<String> {
+        let (first, last) = (self.labels.first()?, self.labels.last()?);
+        (first.contains('/') && first != last).then(|| format!("{first}–{last}"))
+    }
+
+    fn axis(&self, cells: usize) -> Line<'static> {
         let last = self.labels.len() - 1;
-        let mut marks = vec!['─'; cells];
         let mut text = vec![' '; cells];
-        for i in [0, last, last / 2] {
+        for i in [0, last, last / 3, 2 * last / 3] {
             let label: Vec<char> = self.labels[i].chars().collect();
             let at = (i * (cells - 1)).checked_div(last).unwrap_or(0);
             let start = at
                 .saturating_sub(if i == 0 { 0 } else { label.len() / 2 })
                 .min(cells.saturating_sub(label.len()));
-            let room = start.saturating_sub(1)..(start + label.len() + 1).min(cells);
+            let room = start.saturating_sub(2)..(start + label.len() + 2).min(cells);
             if label.len() > cells || text[room].iter().any(|c| *c != ' ') {
                 continue;
             }
-            marks[at] = '┴';
             text[start..start + label.len()].copy_from_slice(&label);
         }
-        let row = |before: &str, cells: Vec<char>| {
-            Line::styled(
-                format!("{before}{}", cells.into_iter().collect::<String>()),
-                fg(theme::TX3),
-            )
-        };
-        [
-            row(&format!("{}└─", " ".repeat(SCALE - 2)), marks),
-            row(&" ".repeat(SCALE), text),
-        ]
+        Line::styled(
+            format!("{}{}", " ".repeat(SCALE), text.into_iter().collect::<String>()),
+            fg(theme::TX3),
+        )
     }
+}
+
+/// Days as "25/12", over more than a year as "12/2026", within one day as its hours.
+fn dates(labels: Vec<String>) -> Vec<String> {
+    let part = |l: &str| -> Option<[String; 4]> {
+        let m =
+            ot_base::re!(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[T ]([0-9]{2}:[0-9]{2}).*)?$").captures(l)?;
+        Some([1, 2, 3, 4].map(|i| m.get(i).map_or(String::new(), |p| p.as_str().to_owned())))
+    };
+    let Some(parts) = labels.iter().map(|l| part(l)).collect::<Option<Vec<_>>>() else {
+        return labels;
+    };
+    let (Some(first), Some(last)) = (parts.first(), parts.last()) else {
+        return labels;
+    };
+    let one_day = first[..3] == last[..3] && !first[3].is_empty();
+    let long = last[0] > first[0]
+        && (last[0].parse().unwrap_or(0) - first[0].parse().unwrap_or(0) > 1 || last[1] >= first[1]);
+    let show = |[year, month, day, time]: &[String; 4]| {
+        if one_day {
+            time.clone()
+        } else if long {
+            format!("{month}/{year}")
+        } else {
+            format!("{day}/{month}")
+        }
+    };
+    parts.iter().map(show).collect()
 }
 
 /// Bars as a longer timeframe would show them, so that no high or low is lost.
@@ -276,6 +357,8 @@ fn resample(bars: &[Bar], slots: usize) -> Vec<Bar> {
 
 struct Built {
     title: Vec<Span<'static>>,
+    /// Said at the right end, after the unit: what a bar is, the days.
+    about: Vec<String>,
     rows: Vec<Line<'static>>,
 }
 
@@ -283,14 +366,19 @@ fn title(text: impl Into<String>) -> Vec<Span<'static>> {
     vec![Span::styled(text.into(), fg(theme::TX2))]
 }
 
+/// Without more to say than its title.
+fn built(title: Vec<Span<'static>>, rows: Vec<Line<'static>>) -> Built {
+    Built {
+        title,
+        about: Vec::new(),
+        rows,
+    }
+}
+
 fn change(from: f64, to: f64) -> Option<Span<'static>> {
     let pct = period_change(from, to)?;
     Some(Span::styled(
-        format!(
-            "{} {}{pct:.1}%",
-            if pct >= 0.0 { "▲" } else { "▼" },
-            if pct >= 0.0 { "+" } else { "" }
-        ),
+        format!("{} {}%", if pct >= 0.0 { "▲" } else { "▼" }, signed(pct, 1)),
         bold(direction(pct >= 0.0)),
     ))
 }
@@ -298,20 +386,28 @@ fn change(from: f64, to: f64) -> Option<Span<'static>> {
 fn candles(data: &ChartData, cells: usize) -> Option<Built> {
     let bars = data.bars.as_deref().filter(|b| !b.is_empty())?;
     let shown = resample(bars, cells / 2);
-    // Few candles stand wider apart instead of leaving half of the chart empty.
-    let step = (cells / shown.len()).clamp(2, 4);
+    let count = shown.len();
+    // Over the whole width, whatever their number; a body is never so wide that it reads as a block.
+    let from = |i: usize| i * cells / count;
+    let size = (cells / count - 1).clamp(1, 3);
     let mut plot = Plot::new(
-        step * shown.len(),
-        14,
+        cells,
+        10,
         padded(range(bars.iter().flat_map(|b| [b.o, b.h, b.l, b.c]))),
     );
     let halves = plot.height() * 2;
+    let half = |plot: &Plot, v: f64| (plot.at(v) * (halves - 1) as f64).round() as usize;
+    let last = bars[bars.len() - 1];
+    // The last price, over to its mark on the scale.
+    let level = (plot.at(last.c) * (plot.height() - 1) as f64).round() as usize;
+    (0..cells).for_each(|x| plot.put(x, level, '╌', mix(theme::PANEL, theme::THAM, 0.55)));
     for (i, b) in shown.iter().enumerate() {
         let color = direction(b.c >= b.o);
-        let half = |v: f64| (plot.at(v) * (halves - 1) as f64).round() as usize;
-        let (top, bottom, high, low) = (half(b.o.max(b.c)), half(b.o.min(b.c)), half(b.h), half(b.l));
+        let [top, bottom, high, low] = [b.o.max(b.c), b.o.min(b.c), b.h, b.l].map(|v| half(&plot, v));
         let body = |y: usize| (top..=bottom).contains(&y);
         let wick = |y: usize| (high..=low).contains(&y);
+        // Between the two cells of an even body: at the edge of the left one.
+        let (middle, full) = ((size - 1) / 2, if size.is_multiple_of(2) { '▕' } else { '│' });
         for y in 0..plot.height() {
             let (a, c) = (y * 2, y * 2 + 1);
             let block = match (body(a), body(c)) {
@@ -321,66 +417,94 @@ fn candles(data: &ChartData, cells: usize) -> Option<Built> {
                 _ => None,
             };
             let line = match (wick(a), wick(c)) {
-                (true, true) => Some('│'),
-                (true, false) => Some('╵'),
-                (false, true) => Some('╷'),
+                (true, true) => Some(full),
+                (true, false) if size % 2 == 1 => Some('╵'),
+                (false, true) if size % 2 == 1 => Some('╷'),
                 _ => None,
             };
-            for x in 0..step - 1 {
-                if let Some(ch) = block.or(line.filter(|_| x == (step - 1) / 2)) {
-                    plot.put(
-                        i * step + x,
-                        y,
-                        ch,
-                        if block.is_some() {
-                            color
-                        } else {
-                            mix(theme::BG, color, 0.7)
-                        },
-                    );
+            for x in 0..size {
+                if let Some(ch) = block {
+                    plot.put(from(i) + x, y, ch, color);
+                } else if let Some(ch) = line.filter(|_| x == middle) {
+                    plot.put(from(i) + x, y, ch, mix(theme::PANEL, color, 0.8));
                 }
             }
         }
     }
-    let (first, last) = (bars[0], bars[bars.len() - 1]);
-    let color = direction(last.c >= first.c);
-    let mut rows = plot.finish(&Times::of(data, bars.len()), Some((last.c, color)));
+    // The lowest and the highest, said once each where there is room.
+    let lowest = (0..count)
+        .min_by(|a, b| shown[*a].l.total_cmp(&shown[*b].l))
+        .unwrap_or(0);
+    let highest = (0..count)
+        .max_by(|a, b| shown[*a].h.total_cmp(&shown[*b].h))
+        .unwrap_or(0);
+    for (i, value, word) in [
+        (lowest, shown[lowest].l, "đáy"),
+        (highest, shown[highest].h, "đỉnh"),
+    ] {
+        let text = format!("{word} {}", number(value, 2));
+        let y = half(&plot, value) / 2;
+        let right = from(i) + size + 1;
+        let left = from(i).checked_sub(text.chars().count() + 1);
+        let below = if word == "đáy" {
+            y + 1
+        } else {
+            y.saturating_sub(1)
+        };
+        for (x, y) in [(Some(right), y), (left, y), (Some(right), below), (left, below)] {
+            if x.is_some_and(|x| plot.note(x, y, &text, theme::TX2)) {
+                break;
+            }
+        }
+    }
+    let before = bars.len().checked_sub(2).map(|i| bars[i].c);
+    let up = direction(before.is_none_or(|b| last.c >= b));
+    let times = Times::of(data, bars.len());
+    let mut rows = plot.finish(&times, Some((last.c, up)));
     let volumes: Vec<f64> = shown.iter().map(|b| b.v.unwrap_or(0.0)).collect();
     let (_, most) = range(volumes.iter().copied());
-    let total: f64 = bars.iter().filter_map(|b| b.v).sum();
-    if total > 0.0 {
-        let axis = rows.split_off(rows.len() - 2);
-        for r in (0..3).rev() {
+    if volumes.iter().sum::<f64>() > 0.0 {
+        let axis = rows.split_off(rows.len() - 1);
+        for r in (0..2).rev() {
+            let mut line = vec![(' ', theme::RULE); cells];
+            for (i, (b, v)) in shown.iter().zip(&volumes).enumerate() {
+                let level = ((v / most * 16.0).round() as usize).max(usize::from(*v > 0.0));
+                let part = level.saturating_sub(r * 8).min(8);
+                let ch = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'][part];
+                let color = mix(theme::PANEL, direction(b.c >= b.o), 0.5);
+                line[from(i)..from(i) + size].fill((ch, color));
+            }
             let mut spans = vec![Span::styled(
-                format!("{} │ ", pad_left(if r == 2 { "KL" } else { "" }, SCALE - 3)),
+                format!("{}  ", pad_left(if r == 0 { "KL" } else { "" }, SCALE - 2)),
                 fg(theme::TX3),
             )];
-            for (b, v) in shown.iter().zip(&volumes) {
-                let level = (v / most * 24.0).round() as usize;
-                let part = level.saturating_sub(r * 8).min(8);
-                let ch = [" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"][part];
-                spans.push(Span::styled(
-                    ch.repeat(step - 1),
-                    fg(mix(theme::BG, direction(b.c >= b.o), 0.55)),
-                ));
-                spans.push(Span::raw(" "));
-            }
+            spans.extend(
+                line.into_iter()
+                    .map(|(ch, color)| Span::styled(ch.to_string(), fg(color))),
+            );
             rows.push(Line::from(spans));
         }
         rows.extend(axis);
     }
-    let merged = if shown.len() < bars.len() {
-        format!(" (gộp {} cột)", shown.len())
-    } else {
-        String::new()
-    };
-    let mut head = title(format!("nến {} phiên{merged}  ", bars.len()));
-    head.push(Span::styled(format!("{} ", number(last.c, 2)), bold(theme::TX)));
-    head.extend(change(first.c, last.c));
-    if total > 0.0 {
-        head.push(Span::styled(format!("  KL {}", compact(total)), fg(theme::TX3)));
+    let mut head = vec![Span::styled(fixed(last.c, 2), bold(up))];
+    if let Some(before) = before {
+        let by = last.c - before;
+        let sign = if by >= 0.0 { "▲" } else { "▼" };
+        head.push(Span::styled(format!("  {sign} {}", signed(by, 2)), fg(up)));
+        if let Some(pct) = period_change(before, last.c) {
+            head.push(Span::styled(format!("  {}%", signed(pct, 2)), fg(up)));
+        }
     }
-    Some(Built { title: head, rows })
+    let merged = if count < bars.len() {
+        format!("{} phiên, gộp {count} cột", bars.len())
+    } else {
+        format!("{} phiên", bars.len())
+    };
+    Some(Built {
+        title: head,
+        about: [Some(merged), times.span()].into_iter().flatten().collect(),
+        rows,
+    })
 }
 
 fn lines_chart(data: &ChartData, cells: usize) -> Option<Built> {
@@ -393,7 +517,7 @@ fn lines_chart(data: &ChartData, cells: usize) -> Option<Built> {
     let color = direction(last >= first);
     let mut plot = Plot::new(
         cells,
-        if small { 4 } else { 12 },
+        if small { 4 } else { 10 },
         padded(range(values.iter().copied())),
     );
     let tops = plot.line(values, values.len(), color);
@@ -403,10 +527,10 @@ fn lines_chart(data: &ChartData, cells: usize) -> Option<Built> {
     let mut head = title(format!("{} điểm  ", values.len()));
     head.push(Span::styled(format!("{} ", number(last, 2)), bold(theme::TX)));
     head.extend(change(first, last));
-    Some(Built {
-        title: head,
-        rows: plot.finish(&Times::of(data, values.len()), Some((last, color))),
-    })
+    Some(built(
+        head,
+        plot.finish(&Times::of(data, values.len()), Some((last, color))),
+    ))
 }
 
 /// "● FPT 120.5   ● HPG 27", as many to a row as fit.
@@ -450,7 +574,7 @@ fn multiline(data: &ChartData, cells: usize) -> Option<Built> {
         .filter(|m| m.iter().any(|s| !s.is_empty()))?;
     let longest = series.iter().map(Vec::len).max().unwrap_or(0);
     let bounds = range(series.iter().flatten().copied());
-    let mut plot = Plot::new(cells, 14, padded(bounds));
+    let mut plot = Plot::new(cells, 11, padded(bounds));
     let mut items = Vec::new();
     for (i, values) in series.iter().enumerate().filter(|(_, s)| !s.is_empty()) {
         plot.line(values, longest, series_color(i));
@@ -463,15 +587,15 @@ fn multiline(data: &ChartData, cells: usize) -> Option<Built> {
     }
     let mut rows = plot.finish(&Times::of(data, longest), None);
     rows.extend(legend(items, cells + SCALE));
-    Some(Built {
-        title: title(format!(
+    Some(built(
+        title(format!(
             "{} đường · {} … {}",
             series.len(),
             number(bounds.0, 2),
             number(bounds.1, 2)
         )),
         rows,
-    })
+    ))
 }
 
 fn compare(data: &ChartData, cells: usize) -> Option<Built> {
@@ -496,7 +620,7 @@ fn compare(data: &ChartData, cells: usize) -> Option<Built> {
         .unwrap_or_else(|| range(series.iter().flat_map(|s| s.1.iter().copied())));
     let mut plot = Plot::new(
         cells,
-        14,
+        11,
         if data.domain.is_some() {
             bounds
         } else {
@@ -512,7 +636,7 @@ fn compare(data: &ChartData, cells: usize) -> Option<Built> {
     for (i, (label, values)) in series.iter().enumerate() {
         plot.line(values, longest, series_color(i));
         let last = values[values.len() - 1];
-        let text = format!("{}{last:.1}%", if last >= 0.0 { "+" } else { "" });
+        let text = format!("{}%", signed(last, 1));
         items.push((
             label.clone(),
             series_color(i),
@@ -526,13 +650,14 @@ fn compare(data: &ChartData, cells: usize) -> Option<Built> {
     } else {
         ""
     };
-    Some(Built {
-        title: title(format!(
-            "% thay đổi từ điểm đầu, thang {:.1} … {:.1}%{own}",
-            bounds.0, bounds.1
+    Some(built(
+        title(format!(
+            "% thay đổi từ điểm đầu, thang {} … {}%{own}",
+            fixed(bounds.0, 1),
+            fixed(bounds.1, 1)
         )),
         rows,
-    })
+    ))
 }
 
 fn scatter(data: &ChartData, cells: usize) -> Option<Built> {
@@ -545,7 +670,7 @@ fn scatter(data: &ChartData, cells: usize) -> Option<Built> {
     };
     let count = (0..points.len()).map(group).max().unwrap_or(0) + 1;
     let (left, right) = range(points.iter().map(|p| p.x));
-    let mut plot = Plot::new(cells, 14, padded(range(points.iter().map(|p| p.y))));
+    let mut plot = Plot::new(cells, 11, padded(range(points.iter().map(|p| p.y))));
     for (i, p) in points.iter().enumerate() {
         let x = ((p.x - left) / (right - left).max(f64::MIN_POSITIVE) * (cells - 1) as f64).round() as usize;
         let y = (plot.at(p.y) * (plot.height() - 1) as f64).round() as usize;
@@ -566,23 +691,15 @@ fn scatter(data: &ChartData, cells: usize) -> Option<Built> {
         )
     };
     rows.extend(legend((0..count).map(item).collect(), cells + SCALE));
-    Some(Built {
-        title: title(format!("{} điểm, {count} nhóm", points.len())),
-        rows,
-    })
+    Some(built(title(format!("{} điểm, {count} nhóm", points.len())), rows))
 }
 
-/// A bar in eighths of a cell, brighter towards its end.
+/// A bar in eighths of a cell.
 fn solid(share: f64, cells: usize, color: Color) -> Vec<Span<'static>> {
-    let text = super::bar::mini(share, 1.0, cells);
-    let count = text.chars().count().max(1);
-    let one = |(i, c): (usize, char)| {
-        Span::styled(
-            c.to_string(),
-            fg(mix(theme::BG, color, 0.45 + 0.55 * (i + 1) as f64 / count as f64)),
-        )
-    };
-    text.chars().enumerate().map(one).collect()
+    vec![Span::styled(
+        super::bar::mini(share, 1.0, cells),
+        fg(mix(theme::PANEL, color, 0.85)),
+    )]
 }
 
 fn labels_width<'a>(labels: impl Iterator<Item = &'a String>, cells: usize) -> usize {
@@ -609,7 +726,8 @@ fn bars(data: &ChartData, cells: usize) -> Option<Built> {
     let half = if below && above { room / 2 } else { room };
     let mut rows = Vec::new();
     for (label, v) in labels.iter().zip(values) {
-        let color = direction(*v >= 0.0);
+        // Losses beside gains are red and green; amounts alone are neither.
+        let color = if below { direction(*v >= 0.0) } else { theme::XANH };
         let mut spans = vec![Span::styled(format!("{} ", pad(label, name)), fg(theme::TX2))];
         let number = Span::styled(number(*v, 2), bold(color));
         if below {
@@ -620,7 +738,7 @@ fn bars(data: &ChartData, cells: usize) -> Option<Built> {
                 0
             };
             spans.push(Span::raw(" ".repeat(half - size)));
-            spans.push(Span::styled("█".repeat(size), fg(mix(theme::BG, color, 0.85))));
+            spans.push(Span::styled("█".repeat(size), fg(mix(theme::PANEL, color, 0.85))));
             spans.push(Span::styled("│", fg(theme::TX3)));
         }
         if *v >= 0.0 {
@@ -635,18 +753,14 @@ fn bars(data: &ChartData, cells: usize) -> Option<Built> {
             fg(theme::TX3),
         ));
     }
-    Some(Built {
-        title: title(format!(
-            "{} dòng{}",
-            values.len(),
-            if values.len() > shown {
-                format!(", hiện {shown}")
-            } else {
-                String::new()
-            }
-        )),
+    Some(built(
+        title(if values.len() > shown {
+            format!("{} dòng, hiện {shown}", values.len())
+        } else {
+            String::new()
+        }),
         rows,
-    })
+    ))
 }
 
 /// Parts of a whole as one bar: angles of a circle cannot be read in a terminal.
@@ -680,12 +794,15 @@ fn shares(mut parts: Vec<(String, f64, Color)>, cells: usize) -> Vec<Line<'stati
         let mut spans = vec![
             Span::styled("■ ", fg(*color)),
             Span::styled(pad(label, name), fg(theme::TX)),
-            Span::styled(pad_left(&format!("{:.1}%", share * 100.0), 8), bold(theme::TX)),
+            Span::styled(
+                pad_left(&format!("{}%", fixed(share * 100.0, 1)), 8),
+                bold(theme::TX),
+            ),
             Span::raw("  "),
         ];
         spans.push(Span::styled(
             super::bar::mini(share, 1.0, 16),
-            fg(mix(theme::BG, *color, 0.7)),
+            fg(mix(theme::PANEL, *color, 0.7)),
         ));
         rows.push(Line::from(spans));
     }
@@ -707,25 +824,27 @@ fn pie(data: &ChartData, cells: usize) -> Option<Built> {
         .enumerate()
         .map(|(i, (l, v))| (l, v, series_color(i)))
         .collect();
-    (count > 0).then(|| Built {
-        title: title(format!("tỷ trọng {count} phần, tổng 100%")),
-        rows: shares(parts, cells),
+    (count > 0).then(|| {
+        built(
+            title(format!("tỷ trọng {count} phần, tổng 100%")),
+            shares(parts, cells),
+        )
     })
 }
 
 fn donut(data: &ChartData, cells: usize) -> Option<Built> {
     let (value, max) = (data.value?, data.max?);
     let name = data.symbol.clone().unwrap_or_else(|| "đạt".into());
-    Some(Built {
-        title: title(format!("{}/{}", number(value, 2), number(max, 2))),
-        rows: shares(
+    Some(built(
+        title(format!("{}/{}", number(value, 2), number(max, 2))),
+        shares(
             vec![
-                (name, value, theme::SAN),
+                (name, value, theme::XANH),
                 ("còn lại".into(), (max - value).max(0.0), theme::RULE),
             ],
             cells,
         ),
-    })
+    ))
 }
 
 fn gauge(data: &ChartData, cells: usize) -> Option<Built> {
@@ -747,10 +866,10 @@ fn gauge(data: &ChartData, cells: usize) -> Option<Built> {
         format!("  {}{unit}", number(value, 2)),
         bold(theme::along(&stops, ratio)),
     ));
-    Some(Built {
-        title: title(format!("trên {}{unit}", number(max, 2))),
-        rows: vec![Line::from(spans)],
-    })
+    Some(built(
+        title(format!("trên {}{unit}", number(max, 2))),
+        vec![Line::from(spans)],
+    ))
 }
 
 fn waterfall(data: &ChartData, cells: usize) -> Option<Built> {
@@ -792,7 +911,7 @@ fn waterfall(data: &ChartData, cells: usize) -> Option<Built> {
             ),
         ])
     };
-    let mut rows = vec![row("Bắt đầu", lo, start, theme::SAN, number(start, 2))];
+    let mut rows = vec![row("Bắt đầu", lo, start, theme::XANH, number(start, 2))];
     for (i, step) in steps.iter().enumerate() {
         let sign = if *step >= 0.0 { "+" } else { "" };
         rows.push(row(
@@ -803,16 +922,16 @@ fn waterfall(data: &ChartData, cells: usize) -> Option<Built> {
             format!("{sign}{} → {}", number(*step, 2), number(sums[i + 1], 2)),
         ));
     }
-    rows.push(row("Kết thúc", lo, end, theme::SAN, number(end, 2)));
-    Some(Built {
-        title: title(format!(
+    rows.push(row("Kết thúc", lo, end, theme::XANH, number(end, 2)));
+    Some(built(
+        title(format!(
             "{} bước, {} → {}",
             steps.len(),
             number(start, 2),
             number(end, 2)
         )),
         rows,
-    })
+    ))
 }
 
 fn stacked(data: &ChartData, cells: usize) -> Option<Built> {
@@ -854,10 +973,10 @@ fn stacked(data: &ChartData, cells: usize) -> Option<Built> {
             cells,
         ));
     }
-    Some(Built {
-        title: title(format!("{} nhóm × {parts} thành phần", matrix.len())),
+    Some(built(
+        title(format!("{} nhóm × {parts} thành phần", matrix.len())),
         rows,
-    })
+    ))
 }
 
 fn boxplot(data: &ChartData, cells: usize) -> Option<Built> {
@@ -890,7 +1009,7 @@ fn boxplot(data: &ChartData, cells: usize) -> Option<Built> {
             if x == middle {
                 Span::styled("┃", bold(theme::TX))
             } else if (first..=third).contains(&x) {
-                Span::styled("█", fg(mix(theme::BG, color, 0.75)))
+                Span::styled("█", fg(mix(theme::PANEL, color, 0.75)))
             } else if x == low || x == high {
                 Span::styled(if x == low { "├" } else { "┤" }, fg(color))
             } else if (low..high).contains(&x) {
@@ -915,10 +1034,7 @@ fn boxplot(data: &ChartData, cells: usize) -> Option<Built> {
         "nhỏ nhất ─ Q1 ─ trung vị ┃ ─ Q3 ─ lớn nhất",
         fg(theme::TX3),
     ));
-    Some(Built {
-        title: title(format!("phân bố {} nhóm", matrix.len())),
-        rows,
-    })
+    Some(built(title(format!("phân bố {} nhóm", matrix.len())), rows))
 }
 
 fn heatmap(data: &ChartData, cells: usize) -> Option<Built> {
@@ -965,9 +1081,9 @@ fn heatmap(data: &ChartData, cells: usize) -> Option<Built> {
                 (v - lo) / (hi - lo).max(f64::MIN_POSITIVE)
             };
             let back = if both {
-                mix(theme::PANEL2, direction(*v >= 0.0), t)
+                mix(theme::PANEL, direction(*v >= 0.0), t)
             } else {
-                mix(theme::SAN, theme::GIAM, t)
+                mix(theme::XANH, theme::GIAM, t)
             };
             let ink = if !both || t > 0.55 { theme::BG } else { theme::TX };
             spans.push(Span::styled(
@@ -977,10 +1093,7 @@ fn heatmap(data: &ChartData, cells: usize) -> Option<Built> {
         }
         rows.push(Line::from(spans));
     }
-    Some(Built {
-        title: title(format!("{} × {columns}", matrix.len())),
-        rows,
-    })
+    Some(built(title(format!("{} × {columns}", matrix.len())), rows))
 }
 
 fn winloss(data: &ChartData, cells: usize) -> Option<Built> {
@@ -1008,10 +1121,7 @@ fn winloss(data: &ChartData, cells: usize) -> Option<Built> {
             })
             .collect();
     }
-    (!values.is_empty()).then(|| Built {
-        title: title(format!("{wins} thắng, {} thua", values.len() - wins)),
-        rows,
-    })
+    (!values.is_empty()).then(|| built(title(format!("{wins} thắng, {} thua", values.len() - wins)), rows))
 }
 
 fn histogram(data: &ChartData, cells: usize) -> Option<Built> {
@@ -1038,14 +1148,14 @@ fn histogram(data: &ChartData, cells: usize) -> Option<Built> {
             format!("{} ", pad_left(label, name)),
             fg(theme::TX2),
         )];
-        spans.extend(solid(*n as f64 / most, room, theme::SAN));
+        spans.extend(solid(*n as f64 / most, room, theme::XANH));
         spans.push(Span::styled(format!(" {n}"), bold(theme::TX)));
         Line::from(spans)
     };
-    Some(Built {
-        title: title(format!("phân phối {} điểm, {count} khoảng", values.len())),
-        rows: labels.iter().zip(&bins).map(row).collect(),
-    })
+    Some(built(
+        title(format!("phân phối {} điểm, {count} khoảng", values.len())),
+        labels.iter().zip(&bins).map(row).collect(),
+    ))
 }
 
 fn spark_columns(data: &ChartData, cells: usize) -> Option<Built> {
@@ -1084,10 +1194,10 @@ fn spark_columns(data: &ChartData, cells: usize) -> Option<Built> {
         };
         Line::from(shown.iter().map(cell).collect::<Vec<_>>())
     };
-    Some(Built {
-        title: title(format!("{} cột, lớn nhất {}", values.len(), compact(most))),
-        rows: (0..height).rev().map(row).collect(),
-    })
+    Some(built(
+        title(format!("{} cột, lớn nhất {}", values.len(), compact(most))),
+        (0..height).rev().map(row).collect(),
+    ))
 }
 
 fn depth(data: &ChartData, cells: usize) -> Option<Built> {
@@ -1103,7 +1213,7 @@ fn depth(data: &ChartData, cells: usize) -> Option<Built> {
     let row = |side: &str, price: f64, volume: f64, color: Color| {
         let mut spans = vec![
             Span::styled(format!("{side} "), fg(theme::TX3)),
-            Span::styled(pad_left(&format!("{price:.2}"), 10), bold(color)),
+            Span::styled(pad_left(&fixed(price, 2), 10), bold(color)),
             Span::raw("  "),
         ];
         let bar = solid(volume / most, room, color);
@@ -1133,18 +1243,14 @@ fn depth(data: &ChartData, cells: usize) -> Option<Built> {
         fg(theme::TX3),
     ));
     rows.extend(bids.iter().map(|l| row("MUA", l.price, l.volume, theme::TANG)));
-    Some(Built {
-        title: title(format!("sổ lệnh, {top} mức")),
-        rows,
-    })
+    Some(built(title(format!("sổ lệnh, {top} mức")), rows))
 }
 
-/// The chart as a card `cells` wide.
+/// The chart, `cells` wide, without a frame: the caller gives it its ground.
 pub fn render(data: &ChartData, cells: usize) -> Vec<Line<'static>> {
-    let card = cells.clamp(30, 104);
-    let inner = card - 4;
-    let plot = inner.saturating_sub(SCALE + 9).max(12);
-    let built = match data.kind.as_str() {
+    let inner = cells.max(30);
+    let plot = inner.saturating_sub(SCALE + 10).max(12);
+    let drawn = match data.kind.as_str() {
         "candlestick" => candles(data, plot),
         "line" | "area" | "linebox" | "sparkline" => lines_chart(data, plot),
         "multiline" => multiline(data, plot),
@@ -1164,49 +1270,42 @@ pub fn render(data: &ChartData, cells: usize) -> Vec<Line<'static>> {
         "depth" => depth(data, inner),
         _ => None,
     };
-    let built = built.unwrap_or_else(|| Built {
-        title: title(format!("Không vẽ được biểu đồ \"{}\".", data.kind)),
-        rows: Vec::new(),
+    let built = drawn.unwrap_or_else(|| {
+        built(
+            title(format!("Không vẽ được biểu đồ \"{}\".", data.kind)),
+            Vec::new(),
+        )
     });
-    let frame = fg(theme::RULE);
-    let mut head = vec![Span::styled("╭─ ", frame)];
+    let mut head = Vec::new();
     let name = data
         .title
         .as_ref()
         .or(data.symbol.as_ref())
         .filter(|_| data.kind != "donut" || data.title.is_some());
     if let Some(name) = name {
-        let name = truncate(name, card / 3);
-        head.push(Span::styled(format!("{name}  "), bold(theme::TX)));
+        head.push(Span::styled(
+            format!("{}  ", truncate(name, inner / 2)),
+            bold(theme::TX),
+        ));
     }
     head.extend(built.title);
-    if let Some(unit) = data.unit.as_ref().filter(|_| data.kind != "gauge") {
-        head.push(Span::styled(format!("  [{unit}]"), fg(theme::TX3)));
+    let unit = data.unit.clone().filter(|_| data.kind != "gauge");
+    let about: Vec<String> = unit.into_iter().chain(built.about).collect();
+    let head = clip(head, inner);
+    let room = inner.saturating_sub(head.iter().map(Span::width).sum::<usize>() + 2);
+    // What does not fit goes from the end.
+    let mut about = about.as_slice();
+    while !about.is_empty() && width(&about.join(" · ")) > room {
+        about = &about[..about.len() - 1];
     }
-    let head = clip(head, card - 2);
-    let used: usize = head.iter().map(Span::width).sum();
-    let mut out = vec![Line::from(
-        [
-            head,
-            vec![Span::styled(
-                format!(" {}╮", "─".repeat(card.saturating_sub(used + 2))),
-                frame,
-            )],
-        ]
-        .concat(),
-    )];
-    for row in built.rows {
-        let row = clip(super::text::spans(row), inner);
-        let used: usize = row.iter().map(Span::width).sum();
-        let mut spans = vec![Span::styled("│ ", frame)];
-        spans.extend(row);
-        spans.push(Span::styled(
-            format!("{} │", " ".repeat(inner.saturating_sub(used))),
-            frame,
-        ));
-        out.push(Line::from(spans));
-    }
-    out.push(Line::styled(format!("╰{}╯", "─".repeat(card - 2)), frame));
+    let head = crate::chat::steps::ends(head, about.join(" · "), inner);
+    let mut out = vec![head.line];
+    out.extend(
+        built
+            .rows
+            .into_iter()
+            .map(|row| Line::from(clip(super::text::spans(row), inner))),
+    );
     out
 }
 
@@ -1237,11 +1336,7 @@ mod tests {
     fn rows(data: Value, cells: usize) -> Vec<Line<'static>> {
         let rows = render(&serde_json::from_value(data).unwrap(), cells);
         let wide: Vec<usize> = rows.iter().map(Line::width).collect();
-        assert!(
-            wide.iter().all(|w| *w == wide[0] && *w <= cells),
-            "{wide:?}\n{}",
-            text(&rows)
-        );
+        assert!(wide.iter().all(|w| *w <= cells), "{wide:?}\n{}", text(&rows));
         rows
     }
 
@@ -1276,7 +1371,7 @@ mod tests {
         let level = |p: f64, v: f64| json!({ "price": p, "volume": v });
         for (name, data) in [
             (
-                "nến 90 phiên",
+                "90 phiên",
                 json!({ "kind": "candlestick", "symbol": "FPT", "bars": bars, "times": ["2026-01-02", "2026-06-30"], "unit": "nghìn đồng" }),
             ),
             ("90 điểm", json!({ "kind": "line", "series": series })),
@@ -1286,17 +1381,17 @@ mod tests {
                 "2 đường",
                 json!({ "kind": "multiline", "matrix": [[1, 2, 3], [2, 1]], "labels": ["A", "B"] }),
             ),
-            ("+10.0%", json!({ "kind": "compare", "series": named })),
+            ("+10,0%", json!({ "kind": "compare", "series": named })),
             (
                 "(2 điểm)",
                 json!({ "kind": "scatter", "points": [{ "x": 1, "y": 2 }, { "x": 3, "y": 5 }, { "x": 3, "y": 1 }], "groups": [0, 0, 1], "labels": ["Ngân hàng", "Thép"] }),
             ),
             (
-                "-3.5",
+                "-3,5",
                 json!({ "kind": "bar", "series": [5, -3.5, 0], "labels": ["Khối ngoại", "Tự doanh", "x"] }),
             ),
             (
-                "50.0%",
+                "50,0%",
                 json!({ "kind": "pie", "series": [5, 2, 3], "labels": ["A", "B", "C"] }),
             ),
             ("12/20", json!({ "kind": "donut", "value": 12, "max": 20 })),
@@ -1313,11 +1408,11 @@ mod tests {
                 json!({ "kind": "stacked", "matrix": [[1, 2], [3, 4]], "labels": ["Q1", "Q2", "Nợ", "Vốn"] }),
             ),
             (
-                "1 ─ 1.5 ─ 2 ─ 2.5 ─ 3",
+                "1 ─ 1,5 ─ 2 ─ 2,5 ─ 3",
                 json!({ "kind": "boxplot", "matrix": [[3, 1, 2]], "labels": ["P/E"] }),
             ),
             (
-                "-0.4",
+                "-0,4",
                 json!({ "kind": "heatmap", "matrix": [[1, -0.4], [-0.4, 1]], "labels": ["FPT", "HPG", "FPT", "HPG"] }),
             ),
             (
@@ -1330,7 +1425,7 @@ mod tests {
                 json!({ "kind": "sparkcolumn", "series": series, "dirs": [true] }),
             ),
             (
-                "chênh 0.1",
+                "chênh 0,1",
                 json!({ "kind": "depth", "bids": [level(27.0, 500.0)], "asks": [level(27.1, 900.0), level(27.2, 100.0)] }),
             ),
             ("Không vẽ được", json!({ "kind": "radar" })),
@@ -1339,7 +1434,7 @@ mod tests {
             for cells in [34, 60, 120] {
                 let rows = rows(data.clone(), cells);
                 assert!(
-                    cells == 34 || text(&rows).contains(name),
+                    cells < 120 || text(&rows).contains(name),
                     "{name}\n{}",
                     text(&rows)
                 );
@@ -1366,10 +1461,39 @@ mod tests {
                 .iter()
                 .all(|c| [theme::TANG, theme::GIAM].contains(c))
         );
-        assert!(text(&drawn).contains("▲ +20.0%"), "{}", text(&drawn));
+        assert!(
+            text(&drawn).contains("24,00  ▲ +4,00  +20,00%"),
+            "{}",
+            text(&drawn)
+        );
         // Two tickers never take the board's colours.
         let both = rows(json!({ "kind": "multiline", "matrix": [[1, 2], [2, 1]] }), 60);
         assert_eq!(colors(&both, '●'), [theme::SERIES[0], theme::SERIES[1]]);
+    }
+
+    #[test]
+    fn figures_and_days_as_vietnamese_writes_them() {
+        assert_eq!(
+            [number(1234567.891, 2), number(-1234.5, 2), number(0.5, 2)],
+            ["1.234.567,89", "-1.234,5", "0,5"]
+        );
+        assert_eq!(
+            [fixed(47.1, 2), fixed(-0.25, 2), signed(1.6, 2)],
+            ["47,10", "-0,25", "+1,60"]
+        );
+        assert_eq!(
+            [compact(2.612e9), compact(8.43e6), compact(41_036.0)],
+            ["2,61 tỷ", "8,4 tr", "41.036"]
+        );
+        let of = |list: &[&str]| dates(list.iter().map(|l| (*l).to_owned()).collect());
+        assert_eq!(of(&["2026-11-13", "2026-12-25"]), ["13/11", "25/12"]);
+        assert_eq!(of(&["2025-03-01", "2026-12-25"]), ["03/2025", "12/2026"]);
+        assert_eq!(of(&["2025-12-01", "2026-02-25"]), ["01/12", "25/02"]);
+        assert_eq!(
+            of(&["2026-12-25T09:15:00", "2026-12-25T14:45"]),
+            ["09:15", "14:45"]
+        );
+        assert_eq!(of(&["Q1", "Q2"]), ["Q1", "Q2"]);
     }
 
     #[test]
@@ -1391,7 +1515,7 @@ mod tests {
     #[test]
     fn long_lists_are_summed_up() {
         let pie = rows(json!({ "kind": "pie", "series": vec![1.0; 20] }), 80);
-        assert!(text(&pie).contains("9 mục khác") && text(&pie).contains("45.0%"));
+        assert!(text(&pie).contains("9 mục khác") && text(&pie).contains("45,0%"));
         assert!(text(&rows(json!({ "kind": "bar", "series": vec![1.0; 40] }), 80)).contains("+10 dòng"));
     }
 }

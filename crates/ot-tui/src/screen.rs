@@ -2,6 +2,7 @@
 
 use crate::app::{Act, App, Ui};
 use crate::prompt::burst::GAP;
+use crate::ui::glyph::Glyphs;
 use crate::ui::key::Key;
 use crate::ui::term::{self, Screen};
 use crate::ui::theme::Depth;
@@ -54,6 +55,12 @@ fn draw(terminal: &mut Out, app: &mut App) -> io::Result<()> {
             frame.set_cursor_position(Position::new(x, y));
         }
     })?;
+    let setting = app.config.str("ui.glyphs");
+    let glyphs = Glyphs::of(setting, |name| std::env::var(name).ok(), cfg!(windows));
+    if terminal.backend().glyphs != glyphs {
+        terminal.backend_mut().glyphs = glyphs;
+        terminal.clear()?;
+    }
     if !app.raw.is_empty() {
         terminal.backend_mut().raw(&std::mem::take(&mut app.raw))?;
     }

@@ -66,7 +66,7 @@ pub struct McpPane {
 pub fn state(state: ServerState) -> (&'static str, Color, &'static str) {
     match state {
         ServerState::Connected => ("✓", theme::TANG, "đã kết nối"),
-        ServerState::Connecting => ("◌", theme::THAM, "đang kết nối…"),
+        ServerState::Connecting => ("◌", theme::XANH, "đang kết nối…"),
         ServerState::Failed => ("✘", theme::GIAM, "lỗi"),
         ServerState::NeedsAuth => ("△", theme::THAM, "cần đăng nhập"),
         ServerState::Disabled => ("○", theme::TX3, "đã tắt"),
@@ -533,7 +533,7 @@ impl McpPane {
             let on = n == self.at;
             n += 1;
             let main = if on { bold(theme::TX) } else { fg(theme::TX2) };
-            let mut spans = vec![Span::styled(if on { "❯ " } else { "  " }, bold(theme::TANG))];
+            let mut spans = vec![Span::styled(if on { "› " } else { "  " }, bold(theme::XANH))];
             match &row {
                 Row::Server(name) => {
                     if let Some(s) = app.mcp.iter().find(|s| s.name == *name) {
@@ -832,7 +832,7 @@ impl Pane for McpPane {
                     let on = i == self.at;
                     let (mark, text, color) = badge(tool);
                     let line = Line::from(vec![
-                        Span::styled(if on { "❯ " } else { "  " }, bold(theme::TANG)),
+                        Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
                         Span::styled(format!("{mark} "), fg(color)),
                         Span::styled(
                             pad(&short(tool), names),
@@ -860,13 +860,11 @@ impl Pane for McpPane {
                     format!("Đang đăng nhập {name}…"),
                     "c copy link · esc huỷ đăng nhập",
                 )
-                .accent(theme::SAN);
+                .accent(theme::XANH);
                 match url {
-                    None => panel.line(theme::shimmer(
+                    None => panel.line(crate::ui::busy(
                         "Đang tìm máy chủ đăng nhập và đăng ký ứng dụng…",
-                        theme::TX2,
-                        theme::SAN,
-                        app.now() as f64 / 1000.0,
+                        app.now(),
                     )),
                     Some(url) => {
                         panel.line(Line::styled(
@@ -879,7 +877,7 @@ impl Pane for McpPane {
                             fg(theme::TX3),
                         ));
                         for line in crate::ui::text::cut_lines(url, cells) {
-                            panel.line(Line::styled(line, crate::ui::links::style(fg(theme::SAN), url)));
+                            panel.line(Line::styled(line, crate::ui::links::style(fg(theme::XANH), url)));
                         }
                         panel.text("Quay lại đây sau khi đăng nhập xong; OpenTrading tự nhận kết quả (tối đa 5 phút).", cells, fg(theme::TX3));
                     }
@@ -957,7 +955,7 @@ impl Pane for McpPane {
                 ] {
                     panel.line(Line::styled(
                         label,
-                        if on { bold(theme::TANG) } else { fg(theme::TX3) },
+                        if on { bold(theme::TX) } else { fg(theme::TX3) },
                     ));
                     super::field(&mut panel, editor, cells, placeholder);
                     if on {
@@ -996,12 +994,7 @@ impl Pane for McpPane {
             }
         };
         if let Some(busy) = self.busy {
-            panel.foot.push(Line::from(theme::shimmer(
-                &format!("◌ {busy}"),
-                theme::TX3,
-                theme::THAM,
-                app.now() as f64 / 1000.0,
-            )));
+            panel.foot.push(Line::from(crate::ui::busy(busy, app.now())));
         }
         if let Some(error) = &self.error {
             panel

@@ -72,6 +72,31 @@ pub fn render(source: &str, width: usize, look: Look, highlighter: &mut Highligh
     r.out
 }
 
+/// The numbers of sources, "[1]", in the colour of links.
+fn sources(spans: Vec<Span<'static>>) -> Vec<Span<'static>> {
+    let mark = ot_base::re!(r"\[[0-9]{1,2}\]");
+    let mut out = Vec::with_capacity(spans.len());
+    for span in spans {
+        let mut from = 0;
+        // Code keeps its own colours, and so do links.
+        let found = mark
+            .find_iter(&span.content)
+            .filter(|_| span.style.bg.is_none() && span.style.fg != Some(theme::XANH));
+        for m in found {
+            out.push(Span::styled(span.content[from..m.start()].to_owned(), span.style));
+            out.push(Span::styled(m.as_str().to_owned(), span.style.fg(theme::XANH)));
+            from = m.end();
+        }
+        if from == 0 {
+            out.push(span);
+        } else if from < span.content.len() {
+            out.push(Span::styled(span.content[from..].to_owned(), span.style));
+        }
+    }
+    out.retain(|s| !s.content.is_empty());
+    out
+}
+
 /// "+2,4%" green, "−1,3%" red. Elsewhere in prose a minus is a range ("5-7%"), so it needs a space before it.
 fn board(spans: Vec<Span<'static>>) -> Vec<Span<'static>> {
     let figure = ot_base::re!(r"(^|[\s(\[])(([+▲])|([-−–▼]))\s?[0-9][0-9.,]*\s?%");
@@ -144,6 +169,7 @@ impl Renderer<'_> {
         };
         line.extend(spans);
         self.out.push(Row {
+            ground: None,
             line: Line::from(line),
             gutter: if gutter > 0 { used + gutter } else { indent },
             joins,
@@ -164,6 +190,7 @@ impl Renderer<'_> {
                 line: Line::from(bars),
                 gutter,
                 joins: None,
+                ground: None,
             });
         }
     }
@@ -180,7 +207,7 @@ impl Renderer<'_> {
         }
         let mut spans = std::mem::take(&mut self.inline);
         if !self.look.muted {
-            spans = board(spans);
+            spans = sources(board(spans));
         }
         self.wrapped(spans);
     }
@@ -200,7 +227,7 @@ impl Renderer<'_> {
                 let style = if self.look.muted {
                     self.style().fg(theme::TX2)
                 } else {
-                    self.style().fg(theme::SAN).bg(theme::PANEL)
+                    self.style().bg(theme::PANEL)
                 };
                 self.word(&t, style);
             }
@@ -220,7 +247,7 @@ impl Renderer<'_> {
             }
             Event::TaskListMarker(done) => {
                 let mark = if done {
-                    ("◉ ", theme::TANG)
+                    ("✓ ", theme::TANG)
                 } else {
                     ("○ ", theme::TX3)
                 };
@@ -253,18 +280,14 @@ impl Renderer<'_> {
                 let muted = self.look.muted;
                 let color = match level {
                     _ if muted => theme::TX2,
-                    HeadingLevel::H1 | HeadingLevel::H2 => theme::TANG,
-                    HeadingLevel::H3 => theme::SAN,
-                    _ => theme::TX,
+                    HeadingLevel::H1 | HeadingLevel::H2 | HeadingLevel::H3 => theme::TX,
+                    _ => theme::TX2,
                 };
                 self.push_style(|_| bold(color));
             }
             Tag::BlockQuote(_) => {
                 self.block();
-                let bar = vec![Span::styled(
-                    "▎ ",
-                    fg(if self.look.muted { theme::RULE } else { theme::TRAN }),
-                )];
+                let bar = vec![Span::styled("▎ ", fg(theme::RULE))];
                 self.prefixes.push(Prefix {
                     first: None,
                     rest: bar,
@@ -302,14 +325,9 @@ impl Renderer<'_> {
                     self.gap = true;
                     self.block();
                 }
-                let color = if self.look.muted {
-                    theme::TX3
-                } else {
-                    [theme::TANG, theme::SAN, theme::TRAN][(deep.max(1) - 1) % 3]
-                };
                 let cells = text::width(&mark);
                 self.prefixes.push(Prefix {
-                    first: Some(vec![Span::styled(mark, bold(color))]),
+                    first: Some(vec![Span::styled(mark, fg(theme::TX3))]),
                     rest: vec![Span::raw(" ".repeat(cells))],
                 });
             }
@@ -337,7 +355,7 @@ impl Renderer<'_> {
                 let muted = self.look.muted;
                 let opens = self.look.links && address.contains("://");
                 self.push_style(|s| {
-                    let s = if muted { s } else { s.fg(theme::SAN) };
+                    let s = if muted { s } else { s.fg(theme::XANH) };
                     if opens {
                         links::style(s, &address)
                     } else {
@@ -360,7 +378,7 @@ impl Renderer<'_> {
                 let spans = std::mem::take(&mut self.inline);
                 self.styles.pop();
                 self.heading = None;
-                self.title(level, spans);
+                self.wrapped(spans);
                 self.gap = level != HeadingLevel::H1;
             }
             TagEnd::BlockQuote(_) => {
@@ -412,33 +430,6 @@ impl Renderer<'_> {
             }
             _ => {}
         }
-    }
-
-    fn title(&mut self, level: HeadingLevel, spans: Vec<Span<'static>>) {
-        if self.look.muted || level > HeadingLevel::H2 {
-            return self.wrapped(spans);
-        }
-        if level == HeadingLevel::H2 {
-            self.prefixes.push(Prefix {
-                first: Some(vec![Span::styled("▍ ", fg(theme::SAN))]),
-                rest: vec![Span::raw("  ")],
-            });
-            self.wrapped(spans);
-            self.prefixes.pop();
-            return;
-        }
-        let name = plain(&spans);
-        let cells = text::width(&name).min(self.room());
-        self.wrapped(theme::gradient(
-            &name,
-            &theme::BRAND,
-            Style::new().add_modifier(Modifier::BOLD),
-        ));
-        self.row(
-            theme::gradient(&"▔".repeat(cells), &theme::BRAND, Style::new()),
-            cells,
-            None,
-        );
     }
 
     fn code_block(&mut self, lang: &str, code: &str) {
@@ -498,44 +489,28 @@ impl Renderer<'_> {
                     .max(1)
             })
             .collect();
-        let room = self.room().saturating_sub(3 * columns + 1).max(columns);
-        let widths = fit(&natural, &figures, room);
-        let frame = fg(theme::RULE);
-        let total: usize = widths.iter().sum::<usize>() + 3 * columns + 1;
-        let rule = |left: &str, middle: &str, right: &str, line: &str| {
-            let parts: Vec<String> = widths.iter().map(|w| line.repeat(w + 2)).collect();
-            vec![Span::styled(
-                format!("{left}{}{right}", parts.join(middle)),
-                frame,
-            )]
-        };
-        self.row(rule("╭", "┬", "╮", "─"), total, None);
+        // Space between the columns and one line under the head: no box around it.
+        const BETWEEN: usize = 3;
+        let gaps = BETWEEN * (columns - 1);
+        let widths = fit(&natural, &figures, self.room().saturating_sub(gaps).max(columns));
+        let total: usize = widths.iter().sum::<usize>() + gaps;
+        let rule = || vec![Span::styled("─".repeat(total), fg(theme::RULE))];
         let tall = widths.iter().zip(&natural).any(|(w, n)| w < n);
         for (r, row) in table.rows.iter().enumerate() {
             let head = r == 0;
-            let back = if head {
-                Some(theme::mix(theme::BG, theme::TANG, 0.10))
-            } else if r % 2 == 0 && !tall {
-                Some(theme::BG2)
-            } else {
-                None
-            };
             let cells: Vec<Vec<Wrapped>> = (0..columns)
                 .map(|c| {
                     let mut spans = row.get(c).cloned().unwrap_or_default();
-                    if head && !self.look.muted {
-                        spans = spans
-                            .into_iter()
-                            .map(|s| Span::styled(s.content, s.style.patch(bold(theme::TANG))))
-                            .collect();
+                    if head {
+                        spans.iter_mut().for_each(|s| s.style = s.style.fg(theme::TX2));
                     } else if !self.look.muted {
-                        spans = board(spans);
+                        spans = sources(board(spans));
                     }
                     wrap(&spans, widths[c])
                 })
                 .collect();
             for n in 0..cells.iter().map(Vec::len).max().unwrap_or(1) {
-                let mut line = vec![Span::styled("│", frame)];
+                let mut line = Vec::new();
                 for c in 0..columns {
                     let spans = cells[c].get(n).map(|w| w.spans.clone()).unwrap_or_default();
                     let left = widths[c].saturating_sub(spans.iter().map(Span::width).sum());
@@ -545,27 +520,19 @@ impl Renderer<'_> {
                         Some(Alignment::None) | None if figures[c] => left,
                         _ => 0,
                     };
-                    line.push(Span::raw(" ".repeat(before + 1)));
+                    let between = if c > 0 { BETWEEN } else { 0 };
+                    line.push(Span::raw(" ".repeat(between + before)));
                     line.extend(spans);
-                    line.push(Span::raw(" ".repeat(left - before + 1)));
-                    line.push(Span::styled("│", frame));
-                }
-                if let Some(back) = back {
-                    // Its edges stay clean.
-                    let last = line.len() - 1;
-                    for span in line[1..last].iter_mut().filter(|s| s.style.bg.is_none()) {
-                        span.style = span.style.bg(back);
-                    }
+                    line.push(Span::raw(" ".repeat(left - before)));
                 }
                 self.row(line, 0, None);
             }
             if head && table.rows.len() > 1 {
-                self.row(rule("┝", "┿", "┥", "━"), total, None);
+                self.row(rule(), total, None);
             } else if tall && r + 1 < table.rows.len() {
-                self.row(rule("├", "┼", "┤", "─"), total, None);
+                self.row(Vec::new(), 0, None);
             }
         }
-        self.row(rule("╰", "┴", "╯", "─"), total, None);
     }
 }
 
@@ -646,7 +613,6 @@ mod tests {
             lines(source, 40),
             [
                 "Tổng quan",
-                "▔▔▔▔▔▔▔▔▔",
                 "Một đoạn dài. Tiếp.",
                 "",
                 "1. một",
@@ -688,12 +654,10 @@ mod tests {
         assert_eq!(
             lines(source, 60),
             [
-                "╭──────────┬───────┬───────╮",
-                "│ Mã       │   Giá │   Đổi │",
-                "┝━━━━━━━━━━┿━━━━━━━┿━━━━━━━┥",
-                "│ FPT      │ 120,5 │ +2,1% │",
-                "│ Hòa Phát │    27 │ -1,3% │",
-                "╰──────────┴───────┴───────╯",
+                "Mã           Giá     Đổi",
+                "────────────────────────",
+                "FPT        120,5   +2,1%",
+                "Hòa Phát      27   -1,3%",
             ]
         );
         let shown = rows(source, 60);
@@ -704,17 +668,10 @@ mod tests {
         // Too wide: the words wrap, the figures stay whole.
         let narrow = lines(
             "| Mã | Nhận định |\n|---|---|\n| 1.234.567 | rất dài và nhiều chữ |",
-            26,
+            24,
         );
-        assert_eq!(
-            narrow[3..6],
-            [
-                "│ 1.234.567 │ rất dài và │",
-                "│           │ nhiều chữ  │",
-                "╰───────────┴────────────╯"
-            ]
-        );
-        assert!(narrow.iter().all(|l| text::width(l) <= 26));
+        assert_eq!(narrow[2..4], ["1.234.567   rất dài và", "            nhiều chữ"]);
+        assert!(narrow.iter().all(|l| text::width(l) <= 24));
     }
 
     #[test]

@@ -4,8 +4,9 @@
 mod agents;
 mod desk;
 mod rows;
+pub mod steps;
 
-pub use desk::{Card as DeskCard, run_id_of, run_summary, so_far, status_text};
+pub use desk::{playbook_name, progress_of, run_id_of, run_summary, so_far, status_text};
 
 use crate::ui::highlight::Highlighter;
 use crate::ui::links::Links;
@@ -31,18 +32,21 @@ use std::rc::Rc;
 use std::sync::Arc;
 use unicode_segmentation::UnicodeSegmentation;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CallState {
+    #[default]
     Running,
     Ok,
     Failed,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Call {
     pub id: String,
     pub name: String,
     pub label: String,
+    /// What the tool's server calls it, for people.
+    pub title: Option<String>,
     pub state: CallState,
     pub output: String,
     pub millis: Option<u64>,
@@ -70,6 +74,8 @@ pub enum Item {
         millis: Option<i64>,
     },
     Tool(Call),
+    /// Where the steps of a turn stand, right under its question.
+    Steps,
     Info(String),
     Warning(String),
     Error(String),
@@ -127,6 +133,28 @@ impl Thinking {
     }
 }
 
+/// Config `ui.toolCalls`: the steps of a turn once its answer is there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Show {
+    /// One line for all.
+    #[default]
+    Folded,
+    /// One line each.
+    List,
+    /// Each with its result.
+    Full,
+}
+
+impl Show {
+    pub fn parse(value: Option<&str>) -> Self {
+        match value {
+            Some("list") => Self::List,
+            Some("full") => Self::Full,
+            _ => Self::Folded,
+        }
+    }
+}
+
 /// What the rows are drawn from beside the entries.
 pub struct Look<'a> {
     pub now: i64,
@@ -134,8 +162,9 @@ pub struct Look<'a> {
     /// Ctrl+O.
     pub expand: bool,
     pub thinking: Thinking,
-    /// Runs of tool calls as one line.
-    pub grouped: bool,
+    pub steps: Show,
+    /// The turn that runs now.
+    pub live: Option<steps::Live>,
     /// Calls that wait for the user, and what for.
     pub waiting: HashMap<String, &'static str>,
     /// Subagents that wait for the user.
@@ -176,14 +205,14 @@ enum Top {
 /// A letter of the conversation: the entry, its row, the cell.
 type Place = (usize, usize, usize);
 
-/// Tool calls shown as one line, on the row of the first.
-struct Group {
-    first: usize,
-    calls: usize,
-    running: usize,
+/// The entries of a turn that its steps stand for.
+#[derive(Default)]
+struct Fold {
+    calls: Vec<usize>,
     thoughts: usize,
-    millis: u64,
     open: bool,
+    live: bool,
+    millis: Option<i64>,
 }
 
 #[derive(Default)]
@@ -202,7 +231,6 @@ pub struct Chat {
     entries: Vec<Entry>,
     last_id: u64,
     top: Top,
-    groups_open: HashSet<u64>,
     layout: Layout,
     /// Rows there were when the view left the end: more means something new.
     seen: usize,
@@ -211,7 +239,9 @@ pub struct Chat {
     highlighter: RefCell<Highlighter>,
 }
 
-const OWN_ROW: [&str; 3] = [SPAWN_SUBAGENT, DESK_RUN, "ask_user"];
+const OWN_ROW: [&str; 2] = [DESK_RUN, "ask_user"];
+/// Words before a call that are shorter than this are said of the step, not of the answer.
+const ASIDE: usize = 280;
 
 impl Chat {
     pub fn is_empty(&self) -> bool {
@@ -234,7 +264,6 @@ impl Chat {
         (self.top, self.marked, self.seen) = Default::default();
         // Rows of what is gone: a key may come before the next frame.
         self.layout = Layout::default();
-        self.groups_open.clear();
     }
 
     pub fn entries(&self) -> &[Entry] {
@@ -267,6 +296,14 @@ impl Chat {
             }
         }
         false
+    }
+
+    pub fn call(&self, id: &str) -> Option<&Call> {
+        self.entries
+            .iter()
+            .rev()
+            .filter_map(|e| e.item.call())
+            .find(|c| c.id == id)
     }
 
     /// Every call still marked running ended without a result.
@@ -303,68 +340,73 @@ impl Chat {
         }
     }
 
-    /// Calls that may go into a group. One that failed or waits for the user keeps its row.
+    /// Calls their turn's steps stand for. One that failed, that the user let run or that waits for them keeps
+    /// its row.
     fn folds(item: &Item, look: &Look) -> bool {
         let Some(call) = item.call().filter(|c| !OWN_ROW.contains(&c.name.as_str())) else {
             return false;
         };
+        let asks = |v: &View| v.parent_call.as_deref() == Some(&call.id) && look.asking.contains(&v.id);
         match call.state {
-            CallState::Running => !look.waiting.contains_key(&call.id),
+            CallState::Running => !look.waiting.contains_key(&call.id) && !look.agents.values().any(asks),
             CallState::Failed => loaded_prefix_of(&call.output).is_some(),
-            CallState::Ok => !call.output.starts_with(SOURCE_FAILED_PREFIX),
+            CallState::Ok => call.decision.is_none() && !call.output.starts_with(SOURCE_FAILED_PREFIX),
         }
     }
 
-    /// Which entries show, and the groups.
-    fn arrange(&self, look: &Look) -> (Vec<bool>, HashMap<usize, Group>) {
+    /// Which entries show, and what each turn's steps stand for.
+    fn arrange(&self, look: &Look) -> (Vec<bool>, HashMap<usize, Fold>) {
         let mut shown: Vec<bool> = self
             .entries
             .iter()
             .map(|e| Self::is_shown(&e.item, look.thinking))
             .collect();
-        let mut groups: HashMap<usize, Group> = HashMap::new();
-        if !look.grouped || look.expand {
-            return (shown, groups);
-        }
-        let mut open: Option<usize> = None;
-        // Reasoning after a group's last call is part of it only when another call follows.
-        let mut between: Vec<usize> = Vec::new();
-        for i in 0..self.entries.len() {
-            if !shown[i] {
-                continue;
-            }
-            let entry = &self.entries[i];
-            if let Some(call) = entry.item.call().filter(|_| Self::folds(&entry.item, look)) {
-                let first = *open.get_or_insert(i);
-                let group = groups.entry(first).or_insert_with(|| Group {
-                    first,
-                    calls: 0,
-                    running: 0,
-                    thoughts: 0,
-                    millis: 0,
-                    open: self.groups_open.contains(&entry.id),
-                });
-                if first != i {
-                    if !group.open {
-                        between.iter().for_each(|at| shown[*at] = false);
+        let mut folds = HashMap::new();
+        let heads: Vec<usize> = (0..self.entries.len())
+            .filter(|i| matches!(self.entries[*i].item, Item::Steps))
+            .collect();
+        for (n, &at) in heads.iter().enumerate() {
+            let end = heads.get(n + 1).copied().unwrap_or(self.entries.len());
+            let mut fold = Fold {
+                live: look.live.is_some() && n + 1 == heads.len(),
+                open: self.entries[at].opened,
+                ..Fold::default()
+            };
+            // With every step spelled out there is nothing to stand for: only the head of the one that runs.
+            let spelled = look.expand || (look.steps == Show::Full && !fold.live);
+            let last = (at + 1..end)
+                .rev()
+                .find(|i| self.entries[*i].item.call().is_some());
+            for i in at + 1..end {
+                match &self.entries[i].item {
+                    Item::Done {
+                        millis,
+                        unanswered,
+                        background,
+                    } => {
+                        fold.millis = Some(*millis);
+                        shown[i] = *unanswered || *background > 0 || spelled;
                     }
-                    shown[i] = group.open;
+                    _ if spelled => {}
+                    item if Self::folds(item, look) => {
+                        fold.calls.push(i);
+                        shown[i] = fold.open && !fold.live;
+                    }
+                    Item::Thought { .. } if shown[i] && look.thinking == Thinking::Collapsed => {
+                        fold.thoughts += 1;
+                        shown[i] = fold.open && !fold.live;
+                    }
+                    Item::Answer { text, done: true }
+                        if last.is_some_and(|l| l > i) && text.len() < ASIDE =>
+                    {
+                        shown[i] = fold.open && !fold.live;
+                    }
+                    _ => {}
                 }
-                group.thoughts += std::mem::take(&mut between).len();
-                group.calls += 1;
-                group.running += usize::from(call.state == CallState::Running);
-                group.millis += call.millis.unwrap_or(0);
-            } else if open.is_some()
-                && matches!(entry.item, Item::Thought { .. })
-                && look.thinking == Thinking::Collapsed
-            {
-                between.push(i);
-            } else {
-                open = None;
-                between.clear();
             }
+            folds.insert(at, fold);
         }
-        (shown, groups)
+        (shown, folds)
     }
 
     /// The spawn calls of one model request, which show as one block.
@@ -390,15 +432,32 @@ impl Chat {
         from..to
     }
 
-    fn rows_of(&mut self, i: usize, look: &Look, group: Option<&Group>) -> Rc<Vec<Row>> {
-        let open = look.expand || self.entries[i].opened;
+    fn rows_of(&mut self, i: usize, look: &Look, fold: Option<&Fold>) -> Rc<Vec<Row>> {
+        if let Some(fold) = fold {
+            let calls = fold
+                .calls
+                .iter()
+                .filter_map(|c| self.entries[*c].item.call())
+                .collect();
+            let steps = steps::Steps {
+                calls,
+                thoughts: fold.thoughts,
+                open: fold.open,
+                millis: fold.millis,
+            };
+            let list = look.steps == Show::List && !fold.open;
+            return Rc::new(match (fold.live, list) {
+                (true, _) => steps.live(look),
+                (false, true) => steps.list(look),
+                (false, false) => steps.folded(look.width),
+            });
+        }
         let entry = &self.entries[i];
+        let full = look.steps == Show::Full && matches!(entry.item, Item::Tool(_));
+        let open = look.expand || full || entry.opened;
         let still = match &entry.item {
             Item::Tool(call) => {
-                call.state != CallState::Running
-                    && call.name != SPAWN_SUBAGENT
-                    && call.name != DESK_RUN
-                    && group.is_none()
+                call.state != CallState::Running && call.name != SPAWN_SUBAGENT && call.name != DESK_RUN
             }
             Item::Thought { done, .. } | Item::Answer { done, .. } => *done,
             _ => true,
@@ -448,7 +507,7 @@ impl Chat {
                 let open = look.expand || self.entries[range.start].opened;
                 agents::rows(&calls, i - range.start, open, look)
             }
-            item => painter.rows(item, group),
+            item => painter.rows(item),
         };
         let rows = Rc::new(rows);
         if still {
@@ -480,7 +539,7 @@ impl Chat {
     }
 
     fn lay_out(&mut self, look: &Look, area: Rect) {
-        let (shown, groups) = self.arrange(look);
+        let (shown, folds) = self.arrange(look);
         let mut layout = Layout {
             height: usize::from(area.height),
             area,
@@ -491,11 +550,13 @@ impl Chat {
             layout.starts.push(layout.total);
             let mut rows = Rc::default();
             if shown {
-                rows = self.rows_of(i, look, groups.get(&i));
-                if self.has_gap(before, i) {
-                    rows = Rc::new([&[Row::default()], rows.as_slice()].concat());
+                rows = self.rows_of(i, look, folds.get(&i));
+                if !rows.is_empty() {
+                    if self.has_gap(before, i) {
+                        rows = Rc::new([&[Row::default()], rows.as_slice()].concat());
+                    }
+                    before = Some(i);
                 }
-                before = Some(i);
             }
             layout.total += rows.len();
             layout.rows.push(rows);
@@ -546,6 +607,14 @@ impl Chat {
                 break;
             };
             let row = &self.layout.rows[i][r];
+            if let Some(ground) = row.ground {
+                // Two cells past the text at both sides: the margins of the column.
+                let left = area.x.saturating_sub(2).max(buffer.area.x);
+                let right = (area.right() + 2).min(buffer.area.right());
+                for x in left..right {
+                    buffer[(x, area.y + y)].set_bg(ground);
+                }
+            }
             buffer.set_line(area.x, area.y + y, &row.line, area.width);
             let Some((from, to)) = marked.filter(|(a, b)| (a.0, a.1) <= (i, r) && (i, r) <= (b.0, b.1))
             else {
@@ -561,7 +630,7 @@ impl Chat {
             for x in start..end.min(usize::from(area.width)) {
                 buffer[(area.x + x as u16, area.y + y)].set_style(Style::new().bg(theme::mix(
                     theme::BG,
-                    theme::SAN,
+                    theme::XANH,
                     0.4,
                 )));
             }
@@ -629,23 +698,14 @@ impl Chat {
         let Some((i, row, _)) = self.at(x, y).filter(|_| !look.expand) else {
             return;
         };
-        let (_, groups) = self.arrange(look);
         let blank = usize::from(is_blank(self.layout.rows[i].first()));
         let head = self.layout.starts[i] + blank;
         let y = usize::from(y - self.layout.area.y);
         let screen_y = head.saturating_sub(self.layout.top).min(y);
         let id = self.entries[i].id;
-        if let Some(group) = groups.get(&i).filter(|_| row <= blank) {
-            let id = self.entries[group.first].id;
-            if !self.groups_open.remove(&id) {
-                self.groups_open.insert(id);
-            }
-            self.top = Top::Hold(id, screen_y);
-            return;
-        }
         let target = match &self.entries[i].item {
             Item::Tool(call) if call.name == SPAWN_SUBAGENT => self.siblings(i).start,
-            Item::Tool(_) => i,
+            Item::Tool(_) | Item::Steps => i,
             Item::Thought { .. } if look.thinking == Thinking::Collapsed && row <= blank => i,
             _ => return,
         };
@@ -710,7 +770,7 @@ impl Chat {
 }
 
 fn is_blank(row: Option<&Row>) -> bool {
-    row.is_some_and(|r| r.line.spans.is_empty())
+    row.is_some_and(|r| r.line.spans.is_empty() && r.ground.is_none())
 }
 
 fn place_of(layout: &Layout, row: usize) -> Option<(usize, usize)> {

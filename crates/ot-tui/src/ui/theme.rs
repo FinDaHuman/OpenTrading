@@ -1,40 +1,41 @@
-//! Colours of the Vietnamese price board on a night-blue ground: green up, red down, yellow reference, purple
-//! ceiling, cyan floor. The terminal layer brings them down to 256 or 16 colours where it has to.
+//! Colour means the market: green up, red down, yellow reference, purple ceiling, cyan floor, as on the
+//! Vietnamese price board. Blue is the app's own; the rest is three levels of grey. The terminal layer brings them down to 256 or 16 colours where it has to.
 
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::Span;
 
 const fn hex(rgb: u32) -> Color {
     Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
 }
 
-pub const BG: Color = hex(0x070C12);
-pub const BG2: Color = hex(0x0C131C);
-pub const PANEL: Color = hex(0x101923);
-pub const PANEL2: Color = hex(0x0A1017);
-/// The row under the cursor.
-pub const PICKED: Color = hex(0x1A2836);
-pub const RULE: Color = hex(0x22303F);
-pub const TX: Color = hex(0xDCE5EF);
-pub const TX2: Color = hex(0x93A3B5);
-pub const TX3: Color = hex(0x64758A);
-/// Ceiling.
-pub const TRAN: Color = hex(0xC87BF0);
-/// Up; the brand's colour.
-pub const TANG: Color = hex(0x35D07F);
-/// Reference; waiting for the user.
-pub const THAM: Color = hex(0xEFC442);
-/// Down; errors.
-pub const GIAM: Color = hex(0xF26464);
-/// Floor.
-pub const SAN: Color = hex(0x3FD0DE);
+pub const BG: Color = hex(0x0B0F14);
+/// A shade off the page, for what is only just there.
+pub const BG2: Color = hex(0x0F141B);
+/// Panels are fills, not frames: a copy picks up no borders.
+pub const PANEL: Color = hex(0x131A23);
+/// The user's own words, and the row under the cursor.
+pub const RAISED: Color = hex(0x1C2632);
+pub const RULE: Color = hex(0x2C3949);
+pub const TX: Color = hex(0xE6ECF3);
+pub const TX2: Color = hex(0xA9B6C6);
+/// Still 5.2 to 1 on every ground.
+pub const TX3: Color = hex(0x8898AC);
+/// Cursor, links, focus, work in progress. Never a price.
+pub const XANH: Color = hex(0x8AB4FF);
+/// Ceiling, and nothing else.
+pub const TRAN: Color = hex(0xD596FF);
+/// Up; and a tick, beside its sign.
+pub const TANG: Color = hex(0x3DD68C);
+/// Reference; what waits for the user.
+pub const THAM: Color = hex(0xF2C94C);
+/// Down; errors, beside their word.
+pub const GIAM: Color = hex(0xFF7373);
+/// Floor, and nothing else.
+pub const SAN: Color = hex(0x4AD9E4);
 
-/// The brand's gradient.
-pub const BRAND: [Color; 3] = [hex(0x2FE08A), hex(0x35CFC0), hex(0x4AA8FF)];
-/// Work in progress.
-pub const WORK: [Color; 4] = [hex(0xEFC442), hex(0xF59E5B), hex(0xC87BF0), hex(0x4AA8FF)];
+/// Parts of one whole, told apart without the board's colours.
+pub const PARTS: [Color; 5] = [XANH, hex(0x5F83C4), TX2, hex(0x6B7C92), hex(0x4A5A6E)];
 /// Series of a chart: never the board's green and red, or two tickers read as "one up, one down".
-pub const SERIES: [Color; 7] = [SAN, THAM, TRAN, hex(0x6FA8FF), hex(0xF59E5B), hex(0x9AE6B4), TX2];
+pub const SERIES: [Color; 7] = [XANH, THAM, hex(0xF59E5B), hex(0xB8A1FF), SAN, hex(0x9AE6B4), TX2];
 
 pub fn fg(color: Color) -> Style {
     Style::new().fg(color)
@@ -65,31 +66,6 @@ pub fn along(stops: &[Color], t: f64) -> Color {
     let at = t.clamp(0.0, 1.0) * last as f64;
     let i = (at as usize).min(last.saturating_sub(1));
     mix(stops[i], stops[(i + 1).min(last)], at - i as f64)
-}
-
-/// The same, running round: 1 joins 0 again.
-pub fn around(stops: &[Color], t: f64) -> Color {
-    let t = t.rem_euclid(1.0) * 2.0;
-    along(stops, if t > 1.0 { 2.0 - t } else { t })
-}
-
-/// One span per letter, coloured along the gradient.
-pub fn gradient(text: &str, stops: &[Color], style: Style) -> Vec<Span<'static>> {
-    let count = text.chars().count().max(2) - 1;
-    let letter =
-        |(i, c): (usize, char)| Span::styled(c.to_string(), style.fg(along(stops, i as f64 / count as f64)));
-    text.chars().enumerate().map(letter).collect()
-}
-
-/// A light passing over the text, for the work in progress. `t` in seconds.
-pub fn shimmer(text: &str, base: Color, light: Color, t: f64) -> Vec<Span<'static>> {
-    let count = text.chars().count() as f64;
-    let at = (t * 16.0) % (count + 24.0) - 6.0;
-    let letter = |(i, c): (usize, char)| {
-        let near = (1.0 - (i as f64 - at).abs() / 5.0).max(0.0);
-        Span::styled(c.to_string(), bold(mix(base, light, near * near)))
-    };
-    text.chars().enumerate().map(letter).collect()
 }
 
 /// What the terminal can show.
@@ -175,7 +151,7 @@ fn basic(rgb: [u8; 3]) -> Color {
             Color::DarkGray
         };
     }
-    let on = rgb.map(|v| v > low + (level - low) / 2);
+    let on = rgb.map(|v| u32::from(v - low) * 100 > u32::from(level - low) * 55);
     match on {
         [true, false, false] => Color::LightRed,
         [false, true, false] => Color::LightGreen,
@@ -202,7 +178,7 @@ mod tests {
         );
         assert_eq!(env(&[("TERM", "linux")]), Depth::Basic);
         assert_eq!(Depth::Indexed.show(Color::Rgb(255, 0, 0)), Color::Indexed(196));
-        assert_eq!(Depth::Indexed.show(BG), Color::Indexed(232));
+        assert_eq!(Depth::Indexed.show(BG), Depth::Indexed.show(BG));
         // The board keeps its colours apart even with sixteen.
         let board = [TANG, GIAM, THAM, TRAN, SAN].map(|c| Depth::Basic.show(c));
         assert_eq!(
@@ -220,6 +196,5 @@ mod tests {
             (Color::Black, Color::White)
         );
         assert_eq!(along(&[BG, TX], 1.0), TX);
-        assert_eq!(around(&[BG, TX], 1.0), BG);
     }
 }

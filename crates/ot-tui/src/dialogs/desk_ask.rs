@@ -122,10 +122,10 @@ impl Pane for DeskAsk {
     fn draw(&self, _app: &App, (cells, _): (usize, usize)) -> Panel {
         let r = &self.request;
         let mut panel = Panel::new(
-            format!("◆ ultradesk · {}", r.playbook),
+            format!("Chạy ultradesk {}?", crate::chat::playbook_name(&r.playbook)),
             "↑↓ chọn · ←→ đổi quy mô/effort · enter xác nhận · esc không chạy",
         )
-        .accent(theme::TRAN);
+        .accent(theme::XANH);
         panel.text(&r.summary, cells, bold(theme::TX));
         panel.text(&r.phases.join(" → "), cells, fg(theme::TX3));
         if !r.first_time {
@@ -141,7 +141,7 @@ impl Pane for DeskAsk {
         let requests = group_digits(f64::from(cost.requests));
         for (i, row) in ROWS.iter().enumerate() {
             let on = i == self.at;
-            let main = if on { bold(theme::TRAN) } else { fg(theme::TX) };
+            let main = if on { bold(theme::TX) } else { fg(theme::TX) };
             let pair = |label: &str, value: &str| {
                 vec![
                     Span::styled(pad(label, 9), main),
@@ -150,7 +150,7 @@ impl Pane for DeskAsk {
                     Span::styled("▸", fg(theme::TX3)),
                 ]
             };
-            let mut spans = vec![Span::styled(if on { "❯ " } else { "  " }, bold(theme::TRAN))];
+            let mut spans = vec![Span::styled(if on { "› " } else { "  " }, bold(theme::XANH))];
             match row {
                 Row::Size => {
                     spans.extend(pair("Quy mô", size_text(self.size)));

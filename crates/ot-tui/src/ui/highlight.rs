@@ -21,15 +21,18 @@ fn color_of(stack: &ScopeStack) -> Color {
         if is(&["comment", "punctuation.definition.comment"]) {
             return theme::TX3;
         } else if is(&["string", "punctuation.definition.string"]) {
-            return theme::TANG;
+            return theme::TX2;
         } else if is(&["constant"]) {
             return theme::THAM;
         } else if is(&["keyword", "storage"]) {
-            return theme::TRAN;
-        } else if is(&["entity.name", "support.function", "entity.other.attribute-name"]) {
-            return theme::SAN;
-        } else if is(&["variable.parameter"]) {
-            return theme::SERIES[4];
+            return theme::XANH;
+        } else if is(&[
+            "entity.name",
+            "support.function",
+            "entity.other.attribute-name",
+            "variable.parameter",
+        ]) {
+            return theme::TX;
         }
     }
     theme::TX
@@ -125,9 +128,9 @@ mod tests {
         assert_eq!(
             (find("giá"), find("ghi"), find("return"), find("5")),
             (
-                Some(theme::TANG),
+                Some(theme::TX2),
                 Some(theme::TX3),
-                Some(theme::TRAN),
+                Some(theme::XANH),
                 Some(theme::THAM)
             )
         );

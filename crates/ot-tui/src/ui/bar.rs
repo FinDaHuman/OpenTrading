@@ -78,7 +78,10 @@ pub fn gauge(g: &Gauge, cells: usize) -> Vec<Span<'static>> {
             Span::styled("│", fg(theme::THAM))
         } else if i < used {
             let color = if g.sure {
-                theme::along(&[theme::TANG, theme::THAM, theme::GIAM], i as f64 / cells as f64)
+                theme::along(
+                    &[theme::XANH, theme::XANH, theme::THAM, theme::GIAM],
+                    i as f64 / cells as f64,
+                )
             } else {
                 theme::TX2
             };
@@ -103,20 +106,17 @@ pub fn mini(value: f64, max: f64, cells: usize) -> String {
 }
 
 /// Work done, as a line: "━━━━╸────".
-pub fn progress(done: f64, total: f64, cells: usize, stops: &[Color]) -> Vec<Span<'static>> {
+pub fn progress(done: f64, total: f64, cells: usize, color: Color) -> Vec<Span<'static>> {
     let ratio = if total > 0.0 {
         (done / total).clamp(0.0, 1.0)
     } else {
         0.0
     };
     let halves = (ratio * cells as f64 * 2.0).round() as usize;
-    let one = |i: usize| {
-        let color = theme::along(stops, i as f64 / cells.max(2) as f64);
-        match halves.saturating_sub(i * 2) {
-            0 => Span::styled("─", fg(theme::RULE)),
-            1 => Span::styled("╸", fg(color)),
-            _ => Span::styled("━", fg(color)),
-        }
+    let one = |i: usize| match halves.saturating_sub(i * 2) {
+        0 => Span::styled("─", fg(theme::RULE)),
+        1 => Span::styled("╸", fg(color)),
+        _ => Span::styled("━", fg(color)),
     };
     (0..cells).map(one).collect()
 }
@@ -177,7 +177,7 @@ mod tests {
             (mini(1.0, 1000.0, 4), mini(500.0, 1000.0, 4), mini(1.0, 3.0, 1)),
             ("▏".into(), "██".into(), "▍".into())
         );
-        assert_eq!(text(&progress(1.0, 4.0, 6, &theme::BRAND)), "━╸────");
+        assert_eq!(text(&progress(1.0, 4.0, 6, theme::XANH)), "━╸────");
         assert_eq!(
             [0.0, 950.0, 1234.0, 41_036.0, 1e6, 1.27e6].map(short),
             ["0", "950", "1.2k", "41k", "1M", "1.3M"]

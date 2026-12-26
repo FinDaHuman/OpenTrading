@@ -11,20 +11,20 @@ async fn the_command_list() {
     let mut bench = Bench::new(quiet()).await;
     bench.type_in("/");
     bench.sees(&[
-        "❯ /connect",
+        "› /connect",
         "/model",
         "↑↓ chọn · enter chạy · tab điền · esc đóng",
     ]);
     bench.press("up");
-    bench.sees(&["❯ /exit"]);
+    bench.sees(&["› /exit"]);
     bench.press("down");
     bench.type_in("resum");
     // Another tool's name for it.
-    bench.sees(&["❯ /sessions", "(/resume)"]);
+    bench.sees(&["› /sessions", "(/resume)"]);
     bench.press("esc");
-    bench.lacks(&["❯ /sessions"]);
+    bench.lacks(&["› /sessions"]);
     bench.press("backspace");
-    bench.sees(&["❯"]);
+    bench.sees(&["›"]);
     bench.press("esc esc esc");
     assert_eq!(bench.typed(), "");
     bench.type_in("/sang");
@@ -123,10 +123,10 @@ async fn files_are_offered_and_read() {
     write(bench.work.path(), "bao-cao/fpt.md", "ROE 28%");
     write(bench.work.path(), "ghi-chu.txt", "x");
     bench.type_in("Xem @bao");
-    bench.until("❯ @bao-cao/").await;
+    bench.until("› @bao-cao/").await;
     bench.press("tab");
     assert_eq!(bench.typed(), "Xem @bao-cao/");
-    bench.sees(&["❯ @bao-cao/fpt.md"]);
+    bench.sees(&["› @bao-cao/fpt.md"]);
     bench.press("enter");
     assert_eq!(bench.typed(), "Xem @bao-cao/fpt.md ");
     bench.press("enter");
@@ -135,7 +135,7 @@ async fn files_are_offered_and_read() {
     assert!(body.contains("ROE 28%"), "{body}");
     bench.type_in("@");
     bench.press("esc");
-    bench.lacks(&["❯ @"]);
+    bench.lacks(&["› @b", "tab điền"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -151,7 +151,7 @@ async fn lines_and_selections() {
     assert_eq!(bench.typed(), "một\nhai\n");
     bench.press("ctrl+c");
     let frame = bench.screen();
-    assert!(frame.contains("Hỏi về thị trường"));
+    assert!(frame.contains("Hỏi về một mã"));
     bench.type_in(&"dài ".repeat(60));
     let rows = bench.screen().lines().filter(|l| l.contains("dài dài")).count();
     assert!(rows >= 3, "{rows} rows");
@@ -208,13 +208,13 @@ async fn small_screens_keep_what_matters() {
         bench.app.enter(command);
         let screen = bench.screen();
         assert!(
-            screen.contains("esc đóng") && screen.contains("ctx"),
+            screen.contains("esc đóng") && screen.contains("bộ nhớ"),
             "{command}:\n{screen}"
         );
     }
     bench.press("esc");
     bench.app.warn("Một thông báo rất dài mà dòng chế độ không đủ chỗ để hiện hết nên phải xuống dòng riêng của nó cho đủ");
-    bench.sees(&["Một thông báo rất dài", "cho đủ", "Hỏi về thị trường"]);
+    bench.sees(&["Một thông báo rất dài", "cho đủ", "Hỏi tiếp"]);
     for size in [(20, 6), (30, 8), (1, 1), (200, 60)] {
         bench.size = size;
         bench.screen();

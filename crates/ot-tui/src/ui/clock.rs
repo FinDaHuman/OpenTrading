@@ -34,10 +34,37 @@ pub fn local(millis: i64) -> jiff::Zoned {
         .to_zoned(TimeZone::system())
 }
 
+/// "0,3 giây", "11 giây", "1 phút 38 giây".
+pub fn spoken(millis: i64) -> String {
+    let (ms, s) = (millis.max(0), millis.max(0) / 1000);
+    match s {
+        _ if ms < 950 => format!("0,{} giây", (ms / 100).max(1)),
+        0..60 => format!("{} giây", s.max(1)),
+        60..3600 if s % 60 == 0 => format!("{} phút", s / 60),
+        60..3600 => format!("{} phút {} giây", s / 60, s % 60),
+        _ => format!("{} giờ {} phút", s / 3600, s % 3600 / 60),
+    }
+}
+
+/// Config `ui.motion`: off, nothing on the screen moves by itself.
+static STILL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_motion(on: bool) {
+    STILL.store(!on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn moves() -> bool {
+    !STILL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 pub fn spinner(now: i64) -> &'static str {
-    SPINNER[(now / 90).rem_euclid(10) as usize]
+    if moves() {
+        SPINNER[(now / 90).rem_euclid(10) as usize]
+    } else {
+        "•"
+    }
 }
 
 #[cfg(test)]

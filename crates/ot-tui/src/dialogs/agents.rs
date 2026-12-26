@@ -259,7 +259,7 @@ pub struct TasksPane {
 fn state(status: Status) -> (&'static str, Color) {
     match status {
         Status::Queued => ("chờ slot", theme::TX3),
-        Status::Running => ("đang chạy", theme::THAM),
+        Status::Running => ("đang chạy", theme::XANH),
         Status::Completed => ("xong", theme::TANG),
         Status::Failed => ("lỗi", theme::GIAM),
         Status::Stopped => ("đã dừng", theme::TX3),
@@ -315,8 +315,8 @@ impl Pane for TasksPane {
         sorted.sort_by_key(|v| (!v.status.is_active(), -v.created_at));
         let item = |v: &&View| {
             let (mark, color) = match v.status {
-                Status::Completed => ("●", theme::TANG),
-                s if s.is_active() => ("◆", theme::THAM),
+                Status::Completed => ("●", theme::XANH),
+                s if s.is_active() => ("◆", theme::XANH),
                 _ => ("✘", theme::GIAM),
             };
             let group = if v.status.is_active() {
@@ -440,7 +440,7 @@ pub fn view_body(panel: &mut Panel, view: &View, cells: usize) {
         head(panel, format!("Tool ({})", view.tool_count));
         for call in view.tools.iter().rev().take(12).rev() {
             let (mark, color) = match call.ok {
-                None => ("…", theme::THAM),
+                None => ("…", theme::XANH),
                 Some(false) => ("✘", theme::GIAM),
                 Some(true) => ("●", theme::TX3),
             };

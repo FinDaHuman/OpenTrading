@@ -75,7 +75,7 @@ pub struct ContextPane {
     open: Option<(usize, Scroll)>,
 }
 
-const PARTS: [Color; 5] = [theme::TANG, theme::SAN, theme::TRAN, theme::THAM, theme::TX2];
+const PARTS: [Color; 5] = theme::PARTS;
 
 impl ContextPane {
     pub fn open(app: &mut App) {
@@ -281,7 +281,7 @@ fn overview(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
                 .map_or_else(|| (input - read - written).max(0.0), |u| u as f64);
             let mut items = vec![
                 ("đọc từ cache".to_owned(), read, theme::TANG),
-                ("ghi vào cache".into(), written, theme::SAN),
+                ("ghi vào cache".into(), written, theme::XANH),
                 ("uncached".into(), uncached, theme::THAM),
             ];
             items.retain(|i| i.1 > 0.0 || i.0 != "ghi vào cache");
@@ -425,7 +425,7 @@ fn order(panel: &mut Panel, p: &Preview, at: usize, cells: usize) {
                 row.tokens.unwrap_or(0)
             };
             let line = Line::from(vec![
-                Span::styled(if on { "❯ " } else { "  " }, bold(theme::TANG)),
+                Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
                 Span::styled(format!("{:>2} ", n + 1), fg(theme::TX3)),
                 Span::styled(
                     pad(&name(&row.id), names),
@@ -515,14 +515,14 @@ fn history(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
         ),
     );
     let parts = [
-        ("Bản tóm tắt nén".to_owned(), h.summary.unwrap_or(0), theme::TRAN),
+        ("Bản tóm tắt nén".to_owned(), h.summary.unwrap_or(0), theme::XANH),
         ("Bạn gõ".into(), h.user, theme::TX),
         ("Nhắc nhở đã gửi".into(), h.reminders, theme::TX2),
         ("Model trả lời".into(), h.assistant, theme::TANG),
         (
             format!("Gọi tool ({})", h.calls.count),
             h.calls.tokens,
-            theme::SAN,
+            theme::XANH,
         ),
         (
             format!("Kết quả tool ({})", h.results.count),
@@ -638,12 +638,7 @@ impl Pane for ContextPane {
             Loaded::Ready(preview) => preview,
             Loaded::Waiting => {
                 let mut panel = Panel::new("Ngữ cảnh", "esc đóng");
-                panel.line(theme::shimmer(
-                    "Đang tính…",
-                    theme::TX3,
-                    theme::TANG,
-                    app.now() as f64 / 1000.0,
-                ));
+                panel.line(crate::ui::busy("Đang tính…", app.now()));
                 return panel;
             }
             Loaded::Failed(why) => {

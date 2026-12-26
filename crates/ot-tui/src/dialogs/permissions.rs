@@ -245,7 +245,7 @@ impl Pane for PermissionsPane {
                 panel.blank();
                 let text = match kind {
                     Kind::Allow => {
-                        "Tool này chạy không hỏi (trừ ở chế độ ‖ chỉ đọc với ghi file/chạy lệnh). Xoá thì lần sau sẽ hỏi lại."
+                        "Tool này chạy không hỏi (trừ ở chế độ Chỉ đọc với ghi file/chạy lệnh). Xoá thì lần sau sẽ hỏi lại."
                     }
                     Kind::Deny => {
                         "Lời gọi khớp quy tắc này luôn bị chặn, kể cả khi bạn đã cho phép trước đó."
@@ -262,7 +262,7 @@ impl Pane for PermissionsPane {
         let mode = ot_core::tools::run::Gate::mode(gate.as_ref());
         panel.body.extend(label_value(
             "Chế độ",
-            &format!("{} (shift+tab để đổi)", mode.label()),
+            &format!("{} (shift+tab để đổi)", crate::view::mode_name(mode).to_owned()),
             cells,
             theme::TX,
         ));

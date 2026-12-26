@@ -164,16 +164,19 @@ pub const AUTO_TEXT: [&str; 3] = [
 /// The first switch to ▸▸ asks; until then the gate keeps its mode.
 pub fn auto(from: Mode) -> Choice {
     Choice {
-        title: "Bật chế độ ▸▸ tự động?".into(),
+        title: "Bật chế độ Tự động?".into(),
         accent: theme::THAM,
         text: AUTO_TEXT.iter().map(|t| ((*t).to_owned(), theme::TX2)).collect(),
         options: vec![
             ("Bật".into(), "cho phiên này".into()),
             (
                 "Bật và đặt làm mặc định".into(),
-                "các phiên sau mở ở ▸▸ tự động".into(),
+                "các phiên sau mở ở Tự động".into(),
             ),
-            ("Không, quay lại".into(), format!("giữ {}", from.label())),
+            (
+                "Không, quay lại".into(),
+                format!("giữ {}", crate::view::mode_name(from)),
+            ),
         ],
         no: 2,
         at: 0,
@@ -191,7 +194,7 @@ pub fn auto(from: Mode) -> Choice {
             if i == 1 {
                 ok &= app.save("permissions.defaultMode", Some("auto".into()));
                 if ok {
-                    app.done("Đã bật ▸▸ tự động và đặt làm mặc định cho các phiên sau");
+                    app.done("Đã bật Tự động và đặt làm mặc định cho các phiên sau");
                 }
             }
         }),
@@ -207,7 +210,7 @@ pub fn yolo() -> Choice {
         "Tiếp tục nghĩa là bạn chịu trách nhiệm về mọi việc model làm trong phiên này.",
     ];
     Choice {
-        title: "CẢNH BÁO: OpenTrading đang chạy ở chế độ ▸▸▸ bỏ qua quyền (--yolo)".into(),
+        title: "CẢNH BÁO: OpenTrading đang chạy ở chế độ Bỏ qua quyền (--yolo)".into(),
         accent: theme::GIAM,
         text: text.iter().map(|t| ((*t).to_owned(), theme::TX2)).collect(),
         options: options(&[("Không, thoát", ""), ("Tôi chấp nhận", "")]),

@@ -1369,10 +1369,10 @@ impl FormPane {
     fn draw_field(&self, panel: &mut Panel, i: usize, counts: &[FieldCount], cells: usize) {
         let (field, on) = (&self.fields[i], i == self.at);
         let mut head = vec![
-            Span::styled(if on { "❯ " } else { "  " }, bold(theme::TANG)),
+            Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
             Span::styled(
                 field.label.clone(),
-                if on { bold(theme::TANG) } else { fg(theme::TX2) },
+                if on { bold(theme::TX) } else { fg(theme::TX2) },
             ),
         ];
         if let Some(c) = counts.iter().find(|c| c.field == field.id) {
@@ -1418,7 +1418,7 @@ impl FormPane {
                     let used: usize = spans.iter().map(Span::width).sum();
                     spans.push(Span::raw(" ".repeat(cells.saturating_sub(used))));
                     for span in spans.iter_mut().skip(1).filter(|s| s.style.bg.is_none()) {
-                        span.style = span.style.bg(theme::PANEL2);
+                        span.style = span.style.bg(theme::PANEL);
                     }
                     panel.line(spans);
                 }
@@ -1650,7 +1650,7 @@ impl Pane for FormPane {
                 (true, true) => bold(theme::BG).bg(theme::TANG),
                 (true, false) => fg(theme::TANG),
             };
-            line.push(Span::styled(if on { "❯" } else { " " }, bold(theme::TANG)));
+            line.push(Span::styled(if on { "›" } else { " " }, bold(theme::TANG)));
             line.push(Span::styled(format!(" {label} "), style));
             line.push(Span::raw("  "));
         }

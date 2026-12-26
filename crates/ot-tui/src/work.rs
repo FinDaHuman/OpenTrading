@@ -1,16 +1,14 @@
-//! The row that says what is being worked on. It claims only what the app knows: the todo in progress, the
-//! tool that runs, whether the model thinks or writes.
+//! What the turn that runs is at. It claims only what the app knows: the todo in progress, the tool that runs,
+//! whether the model thinks or writes.
 
-use crate::chat::Look;
-use crate::ui::clock::elapsed;
-use crate::ui::text::{truncate, width};
-use crate::ui::theme::{self, bold, fg, mix};
+use crate::chat::Call;
+use crate::chat::steps::{self, Live};
+use crate::ui::clock::spoken;
 use indexmap::IndexMap;
 use ot_core::agent::Event;
 use ot_core::subagents::result::short_tokens;
 use ot_core::tools::todos::{Todo, TodoStatus};
 use ot_llm::retry::RetryNotice;
-use ratatui::text::{Line, Span};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
@@ -29,7 +27,7 @@ pub struct Work {
     billed: f64,
     coming: f64,
     last_sign: i64,
-    tools: IndexMap<String, String>,
+    tools: IndexMap<String, Call>,
     phase: Option<Phase>,
     retry: Option<RetryNotice>,
     tip: &'static str,
@@ -56,8 +54,8 @@ const TIPS: [&str; 14] = [
     "/model đổi model: model rẻ cho câu hỏi nhanh, model mạnh cho phân tích sâu",
 ];
 
-/// Nothing heard for this long turns the glyph red over the next two seconds.
-const STALL: i64 = 3000;
+/// Nothing heard for this long is said.
+const STALL: i64 = 8000;
 
 impl Work {
     pub fn new(now: i64) -> Self {
@@ -117,9 +115,18 @@ impl Work {
                 self.phase = Some(Phase::Thinking);
             }
             Event::ToolStart {
-                call_id, name, input, ..
+                call_id,
+                name,
+                label,
+                input,
+                ..
             } => {
-                self.tools.insert(call_id.clone(), name.clone());
+                let call = Call {
+                    name: name.clone(),
+                    label: label.clone(),
+                    ..Call::default()
+                };
+                self.tools.insert(call_id.clone(), call);
                 self.coming += tokens(&input.to_string());
                 self.phase = None;
             }
@@ -144,20 +151,17 @@ impl Work {
         }
     }
 
-    fn verb(&self, doing: Option<&str>) -> String {
+    fn verb(&self) -> String {
         if self.compacting {
             return "Đang nén hội thoại".into();
         }
-        if let Some(doing) = doing {
-            return doing.to_owned();
-        }
-        if let Some(name) = self.tools.values().next() {
+        if let Some(call) = self.tools.values().next() {
             let more = if self.tools.len() > 1 {
-                format!(" +{}", self.tools.len() - 1)
+                format!(" và {} việc khác", self.tools.len() - 1)
             } else {
                 String::new()
             };
-            return format!("Đang gọi {}{more}", ot_core::tools::outcome::short_name(name));
+            return steps::doing(call) + &more;
         }
         match self.phase {
             Some(Phase::Thinking) => "Đang suy luận".into(),
@@ -166,74 +170,43 @@ impl Work {
         }
     }
 
-    pub fn draw(&self, todos: &[Todo], tips: bool, look: &Look) -> Vec<Line<'static>> {
-        let (now, cells) = (look.now, look.width);
-        if let Some(retry) = &self.retry {
+    pub fn live(&self, todos: Vec<Todo>, tips: bool, now: i64) -> Live {
+        let trouble = self.retry.as_ref().map(|retry| {
             let left = ((retry.until - now as f64) / 1000.0).ceil().max(0.0);
             let wait = if left > 0.0 {
-                format!("thử lại sau {left}s")
+                format!("thử lại sau {left} giây")
             } else {
-                "đang thử lại…".into()
+                "đang thử lại".into()
             };
-            let text = format!(
+            format!(
                 "{} · {wait} (lần {}/{}) · esc dừng",
                 crate::app::capitalized(&retry.label),
                 retry.attempt,
                 retry.max
-            );
-            return vec![Line::from(vec![
-                Span::styled("△ ", bold(theme::THAM)),
-                Span::styled(truncate(&text, cells - 2), fg(theme::THAM)),
-            ])];
-        }
-        let doing = todos.iter().position(|t| t.status == TodoStatus::InProgress);
-        let verb = format!(
-            "{}…",
-            truncate(
-                &self.verb(doing.map(|i| todos[i].content.as_str())),
-                cells.saturating_sub(36).max(12)
             )
-        );
-        let quiet = !self.tools.is_empty() || self.paused_at.is_some();
-        let stall = if quiet {
-            0.0
-        } else {
-            ((now - self.last_sign - STALL) as f64 / 2000.0).clamp(0.0, 1.0)
-        };
-        let glyph = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"][(now / 110).rem_euclid(10) as usize];
-        let color = mix(
-            theme::around(&theme::WORK, now as f64 / 3000.0),
-            theme::GIAM,
-            stall,
-        );
-        let mut line = vec![Span::styled(format!("{glyph} "), bold(color))];
-        line.extend(theme::shimmer(&verb, theme::TX, theme::THAM, now as f64 / 1000.0));
+        });
+        let doing = todos.iter().find(|t| t.status == TodoStatus::InProgress);
         let out = (self.billed + self.coming).round() as u64;
         // A handful at the start is noise.
         let tokens = if out >= 100 {
-            format!(" · ↓ {} token", short_tokens(out))
+            format!(" · {} token", short_tokens(out))
         } else {
             String::new()
         };
-        line.push(Span::styled(
-            format!("  {}{tokens} · esc dừng", elapsed(self.worked(now))),
-            fg(theme::TX3),
-        ));
-        let mut out = vec![Line::from(line)];
-        let next = todos[doing.map_or(0, |i| i + 1)..]
-            .iter()
-            .find(|t| t.status == TodoStatus::Pending);
-        let under = next
-            .map(|t| format!("Tiếp: {}", t.content))
-            .or_else(|| (tips && self.worked(now) >= 10_000).then(|| format!("Mẹo: {}", self.tip)));
-        if let Some(under) = under {
-            let text = truncate(&under, cells.saturating_sub(width("  ╰ ")));
-            out.push(Line::from(vec![
-                Span::styled("  ╰ ", fg(theme::RULE)),
-                Span::styled(text, fg(theme::TX3)),
-            ]));
+        // Silence is worth a word: the request may hang.
+        let silent = self.tools.is_empty() && self.paused_at.is_none() && now - self.last_sign >= STALL;
+        let quiet = if silent {
+            format!(" · im {}", spoken(now - self.last_sign))
+        } else {
+            String::new()
+        };
+        Live {
+            doing: doing.map_or_else(|| self.verb(), |t| t.content.clone()),
+            stats: format!("{}{tokens}{quiet} · esc dừng", spoken(self.worked(now))),
+            trouble,
+            todos,
+            tip: (tips && self.worked(now) >= 10_000).then_some(self.tip),
         }
-        out
     }
 }
 
@@ -244,7 +217,7 @@ mod tests {
     #[test]
     fn says_only_what_is_known() {
         let mut work = Work::new(0);
-        assert_eq!(work.verb(None), "Đang làm việc");
+        assert_eq!(work.verb(), "Đang làm việc");
         let start = |id: &str| Event::ToolStart {
             call_id: id.into(),
             name: "mcp__opentrading__valuation_run".into(),
@@ -254,8 +227,7 @@ mod tests {
         };
         work.heard(&start("a"), 1);
         work.heard(&start("b"), 2);
-        assert_eq!(work.verb(None), "Đang gọi valuation_run +1");
-        assert_eq!(work.verb(Some("So P/E")), "So P/E");
+        assert_eq!(work.verb(), "Đang lấy định giá và 1 việc khác");
         work.heard(&Event::Text("x".repeat(800)), 3);
         assert_eq!(work.coming.round(), 202.0);
         let retry = RetryNotice {
@@ -266,7 +238,7 @@ mod tests {
             label: "quá tải".into(),
         };
         work.heard(&Event::Retry(retry), 4);
-        assert_eq!(work.verb(None), "Đang làm việc");
+        assert_eq!(work.verb(), "Đang làm việc");
         work.heard(&Event::Progress, 5);
         assert!(work.retry.is_none());
     }

@@ -13,6 +13,7 @@ mod input;
 mod notify;
 mod panel;
 mod prompt;
+mod rail;
 mod run;
 mod screen;
 mod session;

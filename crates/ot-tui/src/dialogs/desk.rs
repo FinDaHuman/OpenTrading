@@ -4,7 +4,7 @@
 use super::agents::view_body;
 use super::{Flow, Pane, Panel, Scroll};
 use crate::app::App;
-use crate::chat::{DeskCard, status_text};
+use crate::chat::{playbook_name, status_text};
 use crate::ui::clock::elapsed;
 use crate::ui::key::Key;
 use crate::ui::picker::{Item, Picked, Picker};
@@ -29,9 +29,9 @@ pub struct DeskPane {
 fn state(status: AgentStatus) -> (&'static str, Color, &'static str) {
     match status {
         AgentStatus::Queued => ("◌", theme::TX3, "chờ"),
-        AgentStatus::Running => ("✻", theme::THAM, "đang chạy"),
+        AgentStatus::Running => ("✻", theme::XANH, "đang chạy"),
         AgentStatus::Done => ("✓", theme::TANG, "xong"),
-        AgentStatus::Cached => ("↺", theme::SAN, "từ journal"),
+        AgentStatus::Cached => ("↺", theme::XANH, "từ journal"),
         AgentStatus::Failed => ("✘", theme::GIAM, "lỗi"),
         AgentStatus::Skipped => ("○", theme::TX3, "bỏ qua"),
     }
@@ -170,14 +170,17 @@ impl Pane for DeskPane {
                 .map(|c| format!(" ({})", c.as_str()))
                 .unwrap_or_default();
             let (mark, color) = match run.status {
-                RunStatus::Done => ("●", theme::TANG),
-                _ if live => ("◆", theme::THAM),
+                RunStatus::Done => ("●", theme::XANH),
+                _ if live => ("◆", theme::XANH),
                 _ => ("△", theme::THAM),
             };
-            let item = Item::new(format!("{} · {}", run.playbook, run.id), run.id.clone())
-                .hint(format!("{}{cut} · {}", status_text(run.status), stats(run, app)))
-                .marked(mark, color)
-                .group(if live { "Đang chạy" } else { "Đã xong" });
+            let item = Item::new(
+                format!("{} · {}", playbook_name(&run.playbook), run.id),
+                run.id.clone(),
+            )
+            .hint(format!("{}{cut} · {}", status_text(run.status), stats(run, app)))
+            .marked(mark, color)
+            .group(if live { "Đang chạy" } else { "Đã xong" });
             items.push((live, run.created_at, item));
         }
         for run in self.recorded.iter().filter(|r| !app.runs.contains_key(&r.id)) {
@@ -197,10 +200,13 @@ impl Pane for DeskPane {
             items.push((
                 false,
                 at,
-                Item::new(format!("{} · {}", run.playbook, run.id), run.id.clone())
-                    .hint(hint)
-                    .mark("△")
-                    .group("Lần mở trước"),
+                Item::new(
+                    format!("{} · {}", playbook_name(&run.playbook), run.id),
+                    run.id.clone(),
+                )
+                .hint(hint)
+                .mark("△")
+                .group("Lần mở trước"),
             ));
         }
         items.sort_by_key(|(live, at, _)| (!live, -at));
@@ -250,10 +256,10 @@ impl Pane for DeskPane {
         let now = app.now();
         let Some(id) = &self.open else {
             let mut panel = Panel::new(
-                "◆ Ultradesk",
+                "Ultradesk",
                 "enter xem · ctrl+p tạm dừng · ctrl+x dừng · ctrl+r chạy tiếp · esc đóng",
             )
-            .accent(theme::TRAN);
+            .accent(theme::XANH);
             if self.runs.is_empty() {
                 panel.text(
                     "Chưa có run ultradesk nào trong phiên này. Gõ ultradesk trong câu hỏi, hoặc /desk on.",
@@ -267,10 +273,10 @@ impl Pane for DeskPane {
         };
         let Some(run) = app.runs.get(id) else {
             let mut panel = Panel::new(
-                format!("◆ Ultradesk · {id}"),
+                format!("Ultradesk · {id}"),
                 "ctrl+r chạy tiếp từ journal · esc quay lại",
             )
-            .accent(theme::TRAN);
+            .accent(theme::XANH);
             if let Some(run) = self.recorded.iter().find(|r| r.id == *id) {
                 let text = format!(
                     "{} · {} · {} agent · {} request. Run của lần mở trước; ctrl+r để chạy tiếp từ journal.",
@@ -331,24 +337,20 @@ impl Pane for DeskPane {
             _ => "ctrl+r chạy tiếp · ",
         };
         let mut panel = Panel::new(
-            format!("◆ Ultradesk · {id}"),
+            format!("{} · {id}", playbook_name(&run.playbook)),
             format!("↑↓ chọn agent · enter xem · {keys}esc"),
         )
-        .accent(theme::TRAN);
-        let logs = if run.logs.len() > 1 {
-            format!(" · {} dòng log", run.logs.len())
-        } else {
-            String::new()
-        };
-        let card = DeskCard {
-            run,
-            agents: &app.agents,
-            playbooks: app.rt.desk.playbooks(),
-            rows: 0,
-            now,
-            footer: Some(format!("{}{logs}", stats(run, app))),
-        };
-        panel.body = card.draw(cells);
+        .accent(theme::XANH);
+        panel.right = stats(run, app);
+        if let Some(log) = run.logs.last() {
+            panel.text(log, cells, fg(theme::TX3));
+        }
+        if let Some(error) = &run.error {
+            panel.text(&format!("Lỗi: {error}"), cells, fg(theme::GIAM));
+        }
+        if !panel.body.is_empty() {
+            panel.blank();
+        }
         if run.agents.is_empty() {
             panel.line(Line::styled("Chưa có agent nào bắt đầu.", fg(theme::TX3)));
         } else {

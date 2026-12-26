@@ -6,12 +6,14 @@ mod chatting;
 mod memory;
 mod panels;
 mod prompting;
+mod screens;
 mod shot;
 mod shots;
 mod turns;
 
 use crate::app::{Act, App, Ui};
 use crate::prompt;
+use crate::ui::glyph::Glyphs;
 use crate::ui::key::Key;
 use ot_core::runtime::{Options, Runtime};
 use ot_core::tools::ToolDef;
@@ -125,6 +127,14 @@ impl Bench {
         let mut buffer = Buffer::empty(area);
         self.app.tick();
         self.app.draw(area, &mut buffer);
+        // Whatever is drawn, in any test: the old console of Windows has a letter for it.
+        for cell in &buffer.content {
+            let shown = Glyphs::Safe.show(cell.symbol());
+            assert!(
+                shown.chars().all(Glyphs::is_safe),
+                "{shown:?} is in no font of the old console"
+            );
+        }
         buffer
     }
 
@@ -227,8 +237,8 @@ impl Bench {
     /// The row the cursor of an open list is on.
     pub fn picked(&mut self) -> String {
         let screen = self.screen();
-        let row = screen.lines().find(|l| l.contains('❯')).unwrap_or_default();
-        row.split('❯')
+        let row = screen.lines().find(|l| l.contains('›')).unwrap_or_default();
+        row.split('›')
             .nth(1)
             .unwrap_or_default()
             .trim_matches([' ', '│'])

@@ -3,7 +3,8 @@
 
 use crate::attention::{Attention, Busy, Kind};
 use crate::cache;
-use crate::chat::{Chat, Item, Look, Thinking};
+use crate::chat::steps::Live;
+use crate::chat::{Chat, Item, Look, Show, Thinking};
 use crate::commands::{self, Command};
 use crate::dialogs::{Ask, Pane, approval, choice, desk_ask, question};
 use crate::input::{Drag, Wheel};
@@ -161,6 +162,8 @@ pub struct App {
     pub esc_armed: i64,
     pub leaving: bool,
     pub started: i64,
+    pub home: crate::home::Home,
+    pub rail: crate::rail::Rail,
     pub time: fn() -> i64,
 
     pub areas: Areas,
@@ -245,6 +248,8 @@ impl App {
             esc_armed: 0,
             leaving: false,
             started: now,
+            home: Default::default(),
+            rail: Default::default(),
             time: clock::now,
             areas: Areas::default(),
             drag: None,
@@ -405,7 +410,8 @@ impl App {
             width,
             expand: self.expand,
             thinking: self.thinking(),
-            grouped: self.config.str("ui.toolCalls") == Some("grouped"),
+            steps: Show::parse(self.config.str("ui.toolCalls")),
+            live: self.live(),
             waiting,
             asking: self
                 .approvals
@@ -415,6 +421,13 @@ impl App {
                 .collect(),
             slots: self.slots(),
         }
+    }
+
+    /// What the head of the running turn's steps says.
+    fn live(&self) -> Option<Live> {
+        let tips = self.config.flag("ui.tips") != Some(false);
+        let work = self.work.as_ref().filter(|w| !w.compacting)?;
+        Some(work.live(self.todos(), tips, self.now()))
     }
 
     /// Subagents running, and how many may.
@@ -720,6 +733,7 @@ impl App {
 
     pub fn push_chart(&mut self, data: &Value) {
         if let Ok(data) = serde_json::from_value(data.clone()) {
+            self.rail.drew(&data);
             self.push(Item::Chart(Box::new(data)));
         }
     }
@@ -807,6 +821,8 @@ impl App {
             self.rt.subagents.set_max(max as usize);
         }
         self.attach_session("");
+        self.load_home();
+        crate::ui::clock::set_motion(self.config.flag("ui.motion") != Some(false));
         self.chat.links.set_roots(self.rt.workspace.roots());
         let (rt, ui) = (self.rt.clone(), self.ui.clone());
         tokio::spawn(async move { rt.mcp.start(None).await });
@@ -970,7 +986,8 @@ pub struct LookParts {
     pub width: usize,
     pub expand: bool,
     pub thinking: Thinking,
-    pub grouped: bool,
+    pub steps: Show,
+    pub live: Option<Live>,
     pub waiting: HashMap<String, &'static str>,
     pub asking: HashSet<String>,
     pub slots: (usize, usize),
@@ -983,7 +1000,8 @@ impl LookParts {
             width: self.width,
             expand: self.expand,
             thinking: self.thinking,
-            grouped: self.grouped,
+            steps: self.steps,
+            live: self.live,
             waiting: self.waiting,
             asking: self.asking,
             slots: self.slots,

@@ -4,6 +4,7 @@ pub mod bar;
 pub mod chart;
 pub mod clock;
 pub mod editor;
+pub mod glyph;
 pub mod highlight;
 pub mod key;
 pub mod links;
@@ -24,6 +25,8 @@ pub struct Row {
     pub gutter: usize,
     /// It goes on the row above: the text between them when copied.
     pub joins: Option<&'static str>,
+    /// The whole row on this ground, past the text's edges.
+    pub ground: Option<ratatui::style::Color>,
 }
 
 impl From<Line<'static>> for Row {
@@ -33,4 +36,13 @@ impl From<Line<'static>> for Row {
             ..Self::default()
         }
     }
+}
+
+/// What is being waited for, after the sign that something works.
+pub fn busy(text: &str, now: i64) -> Vec<ratatui::text::Span<'static>> {
+    use ratatui::text::Span;
+    vec![
+        Span::styled(format!("{} ", clock::spinner(now)), theme::fg(theme::XANH)),
+        Span::styled(text.to_owned(), theme::fg(theme::TX2)),
+    ]
 }

@@ -245,6 +245,9 @@ impl App {
     }
 
     fn prompt_key(&mut self, key: &Key) {
+        if self.home_key(key) {
+            return;
+        }
         let commands = self.command_list();
         let files = if commands.is_empty() {
             self.matching_files()

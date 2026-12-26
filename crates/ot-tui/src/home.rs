@@ -1,256 +1,277 @@
-//! The screen before the first question: the wordmark on a drifting tape. The tape is decoration without a
-//! number on it, so that nobody takes it for market data.
+//! The screen before the first question: where to go on, what to ask, and what is still missing. One line moves
+//! above it until the first key; it carries no number, so that nobody takes it for market data.
 
 use crate::app::App;
-use crate::ui::text::{truncate, width};
-use crate::ui::theme::{self, bold, fg, gradient, mix};
+use crate::dialogs::sessions::SessionsPane;
+use crate::ui::clock::local;
+use crate::ui::key::Key;
+use crate::ui::text::{pad, truncate, width};
+use crate::ui::theme::{self, bold, fg, mix};
 use ot_core::mcp::ServerState;
+use ot_core::session::{Summary, list_sessions};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 
-const OPEN: [&str; 3] = [
-    "▟▀▀▙ █▀▀▙ █▀▀▀ █▀▀▙",
-    "█  █ █▄▄▛ █▀▀  █  █",
-    "▜▄▄▛ █    █▄▄▄ █  █",
+const EXAMPLES: [&str; 3] = [
+    "Phân tích cơ bản HPG, nêu 3 rủi ro lớn nhất",
+    "Lọc cổ phiếu ngân hàng P/B dưới 1, ROE trên 15%",
+    "Hôm nay khối ngoại mua bán gì?",
 ];
-const TRADING: [&str; 3] = [
-    "▀█▀ █▀▀▙ ▟▀▀▙ █▀▀▙ ▀ █▀▀▙ ▟▀▀▀",
-    " █  █▄▄▛ █▄▄█ █  █ █ █  █ █ ▀█",
-    " █  █ ▝▙ █  █ █▄▄▛ █ █  █ ▜▄▄█",
-];
+/// Sessions offered.
+const LAST: usize = 3;
+/// The text's column.
+const WIDE: usize = 78;
 
-const STARTS: [(&str, &str); 6] = [
-    ("/connect", "nhập API key: Groq, Gemini, NVIDIA, OpenAI…"),
-    ("/model", "chọn model"),
-    ("/profile", "hồ sơ nhà đầu tư của bạn"),
-    ("/mcp", "kết nối nguồn dữ liệu"),
-    ("/skills", "skill phân tích"),
-    ("/help", "mọi lệnh và phím tắt"),
-];
-
-struct Trace {
-    color: Color,
-    strength: f64,
-    speed: f64,
-    waves: [f64; 3],
-    phase: f64,
-    offset: f64,
+/// What the screen offers, and which of it is chosen.
+#[derive(Default)]
+pub struct Home {
+    sessions: Vec<Summary>,
+    total: usize,
+    pub at: usize,
+    /// The line stands still from this moment on.
+    still: Option<i64>,
 }
 
-const TRACES: [Trace; 3] = [
-    Trace {
-        color: theme::TRAN,
-        strength: 0.35,
-        speed: 4.8,
-        waves: [0.029, 0.067, 0.013],
-        phase: 4.4,
-        offset: 0.3,
-    },
-    Trace {
-        color: theme::SAN,
-        strength: 0.45,
-        speed: 7.2,
-        waves: [0.037, 0.083, 0.017],
-        phase: 2.1,
-        offset: 0.12,
-    },
-    Trace {
-        color: theme::TANG,
-        strength: 0.65,
-        speed: 10.8,
-        waves: [0.045, 0.11, 0.023],
-        phase: 0.0,
-        offset: -0.18,
-    },
-];
+#[derive(Clone, Debug, PartialEq)]
+enum Go {
+    Resume(String),
+    Sessions,
+    Ask(&'static str),
+}
 
-impl Trace {
-    /// Its height at a column, 0 to 1 from the top.
-    fn at(&self, x: f64, t: f64) -> f64 {
-        let u = x + t * self.speed;
-        let wave = (u * self.waves[0] + self.phase).sin() * 0.5
-            + (u * self.waves[1] + self.phase * 1.7).sin() * 0.22
-            + (u * self.waves[2] + t * 0.3).sin() * 0.28;
-        0.5 + self.offset + wave * 0.26
+impl Home {
+    fn offers(&self, ready: bool) -> Vec<Go> {
+        if !ready {
+            return Vec::new();
+        }
+        let mut out: Vec<Go> = self.sessions.iter().map(|s| Go::Resume(s.id.clone())).collect();
+        if self.total > self.sessions.len() {
+            out.push(Go::Sessions);
+        }
+        out.extend(EXAMPLES.map(Go::Ask));
+        out
     }
 }
 
-/// `t` in seconds.
-pub fn tape(area: Rect, buffer: &mut Buffer, t: f64) {
-    let (w, h) = (f64::from(area.width), f64::from(area.height));
-    let beam = (t * 9.0) % (w + 60.0) - 30.0;
-    for x in 0..area.width {
-        let near = (1.0 - (f64::from(x) - beam).abs() / 14.0).max(0.0);
-        if near > 0.0 {
-            let light = Style::new().bg(mix(theme::BG, theme::BG2, near * near));
-            buffer.set_style(
-                Rect {
-                    x: area.x + x,
-                    y: area.y,
-                    width: 1,
-                    height: area.height,
-                },
-                light,
-            );
-        }
-    }
-    for y in (1..area.height).step_by(3) {
-        for x in (2..area.width).step_by(6) {
-            buffer[(area.x + x, area.y + y)]
-                .set_symbol("·")
-                .set_fg(mix(theme::BG, theme::RULE, 0.9));
-        }
-    }
-    // Quieter in the middle, where the words are.
-    let edge = |x: f64, y: f64| {
-        let (dx, dy) = ((x / w - 0.5) * 2.0, (y / h - 0.5) * 2.0);
-        0.28 + 0.72 * (dx * dx * 0.8 + dy * dy * 1.4).sqrt().min(1.0)
+/// "hôm nay 00:34", "hôm qua 23:38", "25/12".
+fn when(iso: &str, now: i64) -> String {
+    let Ok(at) = iso.parse::<jiff::Timestamp>() else {
+        return String::new();
     };
-    for trace in &TRACES {
-        for x in 0..area.width {
-            // Two columns of dots to a cell, joined over what lies between them.
-            let dot = |half: f64| (trace.at(f64::from(x) + half, t) * h * 4.0) as i64;
-            let (left, right) = (dot(0.0), dot(0.5));
-            let mut cells: Vec<(i64, u32)> = Vec::new();
-            let mut set = |at: i64, column: usize| {
-                const BITS: [[u32; 4]; 2] = [[1, 2, 4, 64], [8, 16, 32, 128]];
-                let bit = BITS[column][at.rem_euclid(4) as usize];
-                match cells.iter_mut().find(|c| c.0 == at.div_euclid(4)) {
-                    Some(cell) => cell.1 |= bit,
-                    None => cells.push((at.div_euclid(4), bit)),
-                }
-            };
-            set(left, 0);
-            let step = if right >= left { 1 } else { -1 };
-            let mut at = left;
-            while at != right {
-                at += step;
-                set(at, 1);
-            }
-            set(right, 1);
-            for (row, bits) in cells {
-                if row < 0 || row >= i64::from(area.height) {
-                    continue;
-                }
-                let sweep = (f64::from(x) * 0.05 - t * 1.3).sin().powi(2);
-                let light = trace.strength * edge(f64::from(x), row as f64) * (0.55 + 0.45 * sweep);
-                let symbol = char::from_u32(0x2800 + bits).unwrap_or('·');
-                buffer[(area.x + x, area.y + row as u16)]
-                    .set_char(symbol)
-                    .set_fg(mix(theme::BG, trace.color, light));
-            }
+    let (at, today) = (local(at.as_millisecond()), local(now));
+    let day = if at.date() == today.date() {
+        "hôm nay"
+    } else if today.yesterday().is_ok_and(|y| y.date() == at.date()) {
+        "hôm qua"
+    } else {
+        return at.strftime("%d/%m").to_string();
+    };
+    format!("{day} {}", at.strftime("%H:%M"))
+}
+
+impl App {
+    /// The sessions of this folder, read off the screen's thread.
+    pub fn load_home(&mut self) {
+        let (home, cwd, ui) = (self.rt.harness.home.clone(), self.rt.cwd.clone(), self.ui.clone());
+        tokio::task::spawn_blocking(move || {
+            let mut sessions = list_sessions(&home, Some(cwd.as_path()));
+            let total = sessions.len();
+            sessions.truncate(LAST);
+            ui.tell(move |app| (app.home.sessions, app.home.total) = (sessions, total));
+        });
+    }
+
+    /// A model answers: without one there is nothing to go on with yet.
+    fn is_ready(&self) -> bool {
+        self.provider.is_some() && self.model.is_some()
+    }
+
+    /// Arrows and Enter while nothing is typed. True when the key was for this screen.
+    pub fn home_key(&mut self, key: &Key) -> bool {
+        self.home.still.get_or_insert(self.now());
+        if !self.chat.is_empty() || !self.prompt.is_empty() {
+            return false;
+        }
+        let offers = self.home.offers(self.is_ready());
+        let at = self.home.at.min(offers.len().saturating_sub(1));
+        match key.name.as_str() {
+            "down" if at + 1 < offers.len() => self.home.at = at + 1,
+            // From the first one ↑ goes on to earlier questions, as anywhere else.
+            "up" if at > 0 => self.home.at = at - 1,
+            "enter" => match offers.get(at) {
+                Some(Go::Resume(id)) => self.resume(id.clone()),
+                Some(Go::Sessions) => SessionsPane::open(self),
+                // Into the box, not off to the model: it costs a request.
+                Some(Go::Ask(text)) => self.prompt.set(&crate::prompt::Draft::plain(text)),
+                None => return false,
+            },
+            _ => return false,
+        }
+        true
+    }
+}
+
+/// One line of dots across `area`.
+fn wave(area: Rect, buffer: &mut Buffer, t: f64) {
+    let (dots, color) = (f64::from(area.height) * 4.0, mix(theme::BG, theme::XANH, 0.5));
+    for x in 0..area.width {
+        // Every other column of dots, so that it reads as dotted.
+        let u = f64::from(x) + t * 6.0;
+        let y = 0.5 + 0.28 * (u * 0.105).sin() + 0.12 * (u * 0.265 + 1.0).sin();
+        let dot = (y * dots).clamp(0.0, dots - 1.0) as u32;
+        let bit = [1u32, 2, 4, 64][(dot % 4) as usize];
+        if let Some(symbol) = char::from_u32(0x2800 + bit) {
+            buffer[(area.x + x, area.y + (dot / 4) as u16)]
+                .set_char(symbol)
+                .set_fg(color);
         }
     }
 }
 
 pub fn draw(app: &App, area: Rect, buffer: &mut Buffer) {
-    let t = (app.now() - app.started) as f64 / 1000.0;
-    tape(area, buffer, t);
-    let mut lines: Vec<Line<'static>> = Vec::new();
-    let cells = usize::from(area.width).saturating_sub(12);
-    if cells >= 54 && area.height >= 18 {
-        // Light runs over the word now and then.
-        let gleam = (t * 0.22).fract() * 2.2 - 0.6;
-        for row in 0..3 {
-            let mut spans = vec![Span::styled(OPEN[row], bold(theme::TX)), Span::raw("  ")];
-            let count = TRADING[row].chars().count() as f64;
-            spans.extend(TRADING[row].chars().enumerate().map(|(i, c)| {
-                let at = i as f64 / count;
-                let light = (1.0 - (at - gleam).abs() * 5.0).max(0.0) * 0.7;
-                Span::styled(
-                    c.to_string(),
-                    bold(mix(theme::along(&theme::BRAND, at), theme::TX, light)),
-                )
-            }));
-            lines.push(Line::from(spans));
+    let home = &app.home;
+    let now = app.now();
+    let cells = usize::from(area.width).saturating_sub(4).min(WIDE);
+    let left = area.x + (area.width - cells as u16) / 2;
+    let quiet = fg(theme::TX3);
+    let mut lines: Vec<Line<'static>> = vec![
+        Line::from(vec![
+            Span::styled("OpenTrading", bold(theme::TX)),
+            Span::styled(format!("  {}", ot_base::build::VERSION), quiet),
+        ]),
+        Line::styled(
+            truncate(
+                "Phân tích chứng khoán Việt Nam cùng AI. Không phải tư vấn đầu tư.",
+                cells,
+            ),
+            fg(theme::TX2),
+        ),
+        Line::default(),
+    ];
+    let offers = home.offers(app.is_ready());
+    // Its cursor shows only while the arrows are its own.
+    let has_keys = app.pane.is_none() && !app.is_asked() && app.prompt.is_empty();
+    let at = home.at.min(offers.len().saturating_sub(1));
+    let row = |i: usize, text: &str, right: &str, color| {
+        let on = has_keys && i == at;
+        let room = cells.saturating_sub(width(right) + 4);
+        let line = Line::from(vec![
+            Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
+            Span::styled(pad(text, room), if on { bold(theme::TX) } else { fg(color) }),
+            Span::styled(format!("  {right}"), quiet),
+        ]);
+        if on {
+            crate::ui::picker::picked(line, cells)
+        } else {
+            line
+        }
+    };
+    if !offers.is_empty() {
+        if !home.sessions.is_empty() {
+            lines.push(Line::styled("Tiếp tục", quiet));
+        }
+        for (i, offer) in offers.iter().enumerate() {
+            match offer {
+                Go::Resume(_) => {
+                    let s = &home.sessions[i];
+                    let right = format!("{} · {} lượt", when(&s.updated_at, now), s.turns);
+                    lines.push(row(i, &s.title, &right, theme::TX));
+                }
+                Go::Sessions => lines.push(row(i, &format!("Xem cả {} phiên", home.total), "", theme::XANH)),
+                Go::Ask(text) => {
+                    if *text == EXAMPLES[0] {
+                        if i > 0 {
+                            lines.push(Line::default());
+                        }
+                        lines.push(Line::styled("Hỏi thử", quiet));
+                    }
+                    lines.push(row(i, text, "", theme::TX2));
+                }
+            }
         }
     } else {
-        let mut spans = vec![Span::styled("Open", bold(theme::TX))];
-        spans.extend(gradient("Trading", &theme::BRAND, bold(theme::TX)));
+        let step = |n: usize, done: bool, what: &str, how: &str| {
+            let sign = if done { "✓ ".to_owned() } else { format!("{n} ") };
+            Line::from(vec![
+                Span::styled(sign, fg(if done { theme::TANG } else { theme::THAM })),
+                Span::styled(pad(what, 34), fg(if done { theme::TX3 } else { theme::TX })),
+                Span::styled(how.to_owned(), fg(theme::XANH)),
+            ])
+        };
+        lines.push(Line::styled("Bắt đầu", quiet));
+        lines.push(step(
+            1,
+            app.provider.is_some(),
+            "Kết nối model bằng API key",
+            "/connect",
+        ));
+        lines.push(step(2, app.model.is_some(), "Chọn model", "/model"));
+        lines.push(step(3, !app.mcp.is_empty(), "Kết nối nguồn dữ liệu", "/mcp"));
+    }
+    // Only what is missing.
+    let live = app.mcp.iter().any(|s| s.state == ServerState::Connected);
+    let connecting = app.mcp.iter().any(|s| s.state == ServerState::Connecting);
+    if app.is_ready() && !live && !connecting {
+        lines.push(Line::default());
+        let mut spans = vec![Span::styled("Chưa có nguồn dữ liệu.", fg(theme::THAM))];
+        if cells >= 74 {
+            spans.push(Span::styled(
+                " Giá và báo cáo tài chính sẽ thiếu.",
+                fg(theme::TX2),
+            ));
+        }
+        spans.push(Span::styled("  Kết nối bằng /mcp", fg(theme::XANH)));
         lines.push(Line::from(spans));
     }
-    lines.push(Line::default());
-    lines.push(Line::from(vec![
-        Span::styled("▲ ", bold(theme::TANG)),
-        Span::styled("Harness AI phân tích chứng khoán Việt Nam", fg(theme::TX2)),
-    ]));
-    let live = app
-        .mcp
-        .iter()
-        .filter(|s| s.state == ServerState::Connected)
-        .count();
-    let data = if live > 0 {
-        format!("{live} nguồn dữ liệu MCP đã kết nối")
-    } else {
-        "chưa kết nối nguồn dữ liệu — /mcp để thêm".into()
-    };
-    lines.push(Line::styled(
-        truncate(&format!("{data} · không phải tư vấn đầu tư"), cells),
-        fg(theme::TX3),
-    ));
-    let workspace = &app.rt.workspace;
-    let why = workspace
-        .fallback
-        .map(|f| format!(" (mở ở {f} nên dùng thư mục riêng)"))
-        .unwrap_or_default();
-    let place = format!(
-        "workspace {}{why}",
-        crate::dialogs::sessions::short_path(&workspace.primary)
-    );
-    lines.push(Line::styled(truncate(&place, cells), fg(theme::TX3)));
-    if area.height >= 16 {
-        lines.push(Line::default());
-        let (names, abouts) = (10, STARTS.iter().map(|s| width(s.1)).max().unwrap_or(0));
-        for pair in STARTS.chunks(if area.height < 24 && cells >= 2 * (names + abouts) + 6 {
-            2
-        } else {
-            1
-        }) {
-            let mut spans = Vec::new();
-            for (i, (name, about)) in pair.iter().enumerate() {
-                if i > 0 {
-                    spans.push(Span::raw("   "));
-                }
-                spans.push(Span::styled(crate::ui::text::pad(name, names), bold(theme::TANG)));
-                spans.push(Span::styled(
-                    crate::ui::text::pad(about, abouts.min(cells - names)),
-                    fg(theme::TX3),
-                ));
-            }
-            lines.push(Line::from(spans));
+    let rows = usize::from(area.height);
+    let hint = usize::from(!offers.is_empty() && rows > lines.len() + 1);
+    // The market at the top right, as over a conversation.
+    let market = app.market();
+    let wide = market.iter().map(Span::width).sum::<usize>() as u16;
+    if wide + 4 < area.width {
+        buffer.set_line(area.right() - 2 - wide, area.y, &Line::from(market), wide);
+    }
+    let free = rows.saturating_sub(lines.len() + hint + 1);
+    let mut y = area.y + 1;
+    if free >= 5 {
+        let moves = app.config.flag("ui.motion") != Some(false);
+        let t = home.still.unwrap_or(now) - app.started;
+        wave(
+            Rect { y, height: 4, ..area },
+            buffer,
+            if moves { t as f64 / 1000.0 } else { 0.0 },
+        );
+        y += 5;
+    }
+    for line in lines.iter().take(rows.saturating_sub(1 + hint)) {
+        buffer.set_line(left, y, line, cells as u16);
+        y += 1;
+        if y >= area.bottom() {
+            return;
         }
     }
-    let missing = match (&app.provider, &app.model) {
-        (None, _) => Some("Chưa kết nối provider — gõ /connect để bắt đầu"),
-        (_, None) => Some("Chưa chọn model — gõ /model"),
-        _ => None,
-    };
-    if let Some(missing) = missing {
-        lines.push(Line::default());
-        lines.push(Line::from(vec![
-            Span::styled("● ", bold(theme::THAM)),
-            Span::styled(missing, fg(theme::THAM)),
-        ]));
+    if hint > 0 {
+        let text = truncate("↑↓ chọn · enter mở · gõ để hỏi câu mới", cells);
+        buffer.set_string(left, area.bottom() - 1, text, quiet.bg(theme::BG));
     }
-    // A solid card: the tape frames the words and never runs through them.
-    let wide = (lines.iter().map(Line::width).max().unwrap_or(0) + 8).min(usize::from(area.width)) as u16;
-    let tall = (lines.len() as u16 + 2).min(area.height);
-    let card = Rect {
-        x: area.x + (area.width - wide) / 2,
-        y: area.y + (area.height - tall) / 2,
-        width: wide,
-        height: tall,
-    };
-    for y in card.y..card.bottom() {
-        for x in card.x..card.right() {
-            buffer[(x, y)].reset();
-            buffer[(x, y)].set_bg(theme::BG);
-        }
-    }
-    for (i, line) in lines.iter().enumerate().take(usize::from(tall.saturating_sub(1))) {
-        let own = (line.width() as u16).min(wide);
-        buffer.set_line(card.x + (wide - own) / 2, card.y + 1 + i as u16, line, own);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn days_in_words() {
+        let now = 1_798_304_400_000;
+        let iso = |ms: i64| {
+            jiff::Timestamp::from_millisecond(ms)
+                .unwrap_or_default()
+                .to_string()
+        };
+        assert!(when(&iso(now), now).starts_with("hôm nay "));
+        assert!(when(&iso(now - 86_400_000), now).starts_with("hôm qua "));
+        assert!(when(&iso(now - 5 * 86_400_000), now).contains('/'));
+        assert_eq!(when("x", now), "");
     }
 }

@@ -32,9 +32,9 @@ async fn agents_side_by_side() {
     bench.type_in("So sánh");
     bench.press("enter");
     bench.when(|app| app.agents.len() == 2).await;
-    bench.until("↓ quản lý").await;
-    bench.sees(&["main", "nghien-cuu", "Định giá FPT", "Định giá HPG", "2 subagent"]);
+    bench.until("2 subagent").await;
     bench.press("down");
+    bench.sees(&["main", "nghien-cuu", "Định giá FPT", "Định giá HPG"]);
     bench.sees(&["↑↓ chọn · enter xem · x ×2 dừng"]);
     bench.press("enter");
     bench.sees(&["Subagent · nghien-cuu", "Yêu cầu"]);
@@ -78,7 +78,7 @@ async fn a_result_from_behind_gets_a_turn_of_its_own() {
     bench.type_in("Tìm lãi suất");
     bench.press("enter");
     bench.until("Đang chạy nền.").await;
-    bench.sees(&["1 nền"]);
+    bench.sees(&["1 subagent"]);
     bench.until("Đã có: 4,5%.").await;
     bench.sees(&["Subagent nền nghien-cuu (Lãi suất) · xong"]);
     let asked: Vec<Value> = bench.mock.bodies();
@@ -143,7 +143,7 @@ async fn the_types_there_are() {
         .to_owned();
     bench.press("enter");
     assert_eq!(bench.app.sticky, std::slice::from_ref(&name));
-    bench.sees(&[&format!("✦ {name}")]);
+    bench.sees(&[name.as_str()]);
     bench.run(&format!("/skill {name}")).await;
     assert!(bench.app.sticky.is_empty());
     bench.run("/skill khong-co").await;
@@ -163,7 +163,7 @@ async fn ultradesk_asks_what_it_may_cost() {
     .await;
     bench.size = (110, 40);
     bench.type_in("Kiểm chứng ultradesk giúp tôi");
-    bench.sees(&["ultradesk: yêu cầu này được chạy playbook"]);
+    bench.sees(&["Được chạy ultradesk"]);
     bench.press("enter");
     bench.when(crate::app::App::is_asked).await;
     bench.sees(&["kiem-chung", "agent", "request"]);
@@ -174,9 +174,9 @@ async fn ultradesk_asks_what_it_may_cost() {
     bench.sees(&["Chưa có run ultradesk nào"]);
     bench.press("esc");
     bench.run("/desk on").await;
-    bench.sees(&["desk ●"]);
+    bench.sees(&["Ultradesk bật"]);
     bench.run("/desk off").await;
-    bench.lacks(&["desk ●"]);
+    bench.lacks(&["Ultradesk bật"]);
     bench.run("/desk resume dk-khong-co").await;
     bench.run("/desk bay").await;
     bench.sees(&["Dùng: /desk, /desk on"]);

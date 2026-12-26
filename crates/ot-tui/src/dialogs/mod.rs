@@ -75,6 +75,8 @@ pub trait Pane: Any {
 #[derive(Default)]
 pub struct Panel {
     pub title: String,
+    /// At the right end of the title's row.
+    pub right: String,
     /// Tabs in place of the title's rest, and the one open.
     pub tabs: Option<(Vec<String>, usize)>,
     pub accent: Option<Color>,
@@ -121,7 +123,9 @@ impl Panel {
         let picked = list
             .lines
             .iter()
-            .position(|l| l.spans.first().is_some_and(|s| s.content.starts_with('❯')));
+            .skip(1)
+            .position(|l| l.spans.first().is_some_and(|s| s.content.starts_with('›')))
+            .map(|p| p + 1);
         self.focus = picked.map(|p| at + p);
         self.body.extend(list.lines);
     }
@@ -150,12 +154,20 @@ impl Scroll {
         true
     }
 
+    /// The first of `total` lines to show in `room`.
+    pub fn window(&self, total: usize, room: usize) -> usize {
+        let top = self.top.get().min(total.saturating_sub(room));
+        self.top.set(top);
+        self.page.set(room);
+        top
+    }
+
     /// `rows`: what the panel may take for its body and foot.
     pub fn apply(&self, panel: &mut Panel, rows: usize) {
         let foot = if panel.foot.is_empty() {
             0
         } else {
-            panel.foot.len() + 1
+            panel.foot.len()
         };
         let room = rows.saturating_sub(foot).max(1);
         let last = panel.body.len().saturating_sub(room);
@@ -165,7 +177,7 @@ impl Scroll {
     }
 }
 
-/// "❯ 1. Có        chạy lần này".
+/// "› 1. Có        chạy lần này".
 pub fn option(
     at: usize,
     on: bool,
@@ -176,7 +188,7 @@ pub fn option(
     max: usize,
 ) -> Line<'static> {
     let line = Line::from(vec![
-        Span::styled(if on { "❯ " } else { "  " }, bold(color)),
+        Span::styled(if on { "› " } else { "  " }, bold(color)),
         Span::styled(format!("{}. ", at + 1), fg(theme::TX3)),
         Span::styled(
             crate::ui::text::pad(label, cells),
@@ -208,21 +220,49 @@ pub fn label_value(label: &str, value: &str, cells: usize, color: Color) -> Vec<
     lines
 }
 
-/// The rows a panel wants, its frame included.
-pub fn height(panel: &Panel) -> usize {
-    let foot = if panel.foot.is_empty() {
-        0
-    } else {
-        panel.foot.len() + 1
-    };
-    panel.body.len() + foot + 2
+/// Rows around the body: with air between them, or as few as they can be in a low window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Air {
+    Roomy,
+    Tight,
 }
 
-/// Draws a panel; the cursor's place on the screen, if it has one.
-pub fn draw(panel: Panel, area: Rect, buffer: &mut Buffer) -> Option<(u16, u16)> {
-    let accent = panel.accent.unwrap_or(theme::TANG);
-    let (cells, rows) = (usize::from(area.width), usize::from(area.height));
-    if cells < 8 || rows < 3 {
+impl Air {
+    pub fn of(rows: u16) -> Self {
+        if rows >= 26 { Self::Roomy } else { Self::Tight }
+    }
+
+    /// Above the body, and under it.
+    fn around(self, hint: bool) -> (usize, usize) {
+        match self {
+            Self::Roomy => (3, if hint { 3 } else { 1 }),
+            Self::Tight => (1, usize::from(hint)),
+        }
+    }
+
+    pub fn rows(self) -> usize {
+        let (above, under) = self.around(true);
+        above + under
+    }
+}
+
+fn foot_rows(panel: &Panel, air: Air) -> usize {
+    match panel.foot.len() {
+        0 => 0,
+        n => n + usize::from(air == Air::Roomy),
+    }
+}
+
+/// The rows a panel wants.
+pub fn height(panel: &Panel, air: Air) -> usize {
+    let (above, under) = air.around(!panel.hint.is_empty());
+    panel.body.len() + foot_rows(panel, air) + above + under
+}
+
+/// Draws a panel, a fill without a frame; the cursor's place on the screen, if it has one.
+pub fn draw(panel: Panel, area: Rect, air: Air, buffer: &mut Buffer) -> Option<(u16, u16)> {
+    let rows = usize::from(area.height);
+    if area.width < 12 || rows < 3 {
         return None;
     }
     for y in area.y..area.bottom() {
@@ -231,76 +271,61 @@ pub fn draw(panel: Panel, area: Rect, buffer: &mut Buffer) -> Option<(u16, u16)>
             buffer[(x, y)].set_style(Style::new().bg(theme::PANEL));
         }
     }
-    let edge = |i: usize| fg(theme::mix(accent, theme::RULE, i as f64 / cells as f64 * 1.3)).bg(theme::PANEL);
-    let mut head = vec![Span::styled(
-        format!(" {} ", truncate(&panel.title, cells.saturating_sub(8))),
-        bold(accent),
-    )];
-    if let Some((tabs, on)) = &panel.tabs {
-        for (i, tab) in tabs.iter().enumerate() {
-            let style = if i == *on {
-                bold(theme::BG).bg(accent)
-            } else {
-                fg(theme::TX2)
-            };
-            head.push(Span::styled(format!(" {tab} "), style));
-        }
-        head.push(Span::raw(" "));
-    }
-    let mut frame = |y: u16, left: &str, right: &str, words: Vec<Span<'static>>| {
-        for i in 0..cells {
-            buffer.set_string(area.x + i as u16, y, "─", edge(i));
-        }
-        buffer.set_string(area.x, y, left, edge(0));
-        buffer.set_string(area.right() - 1, y, right, edge(cells));
-        buffer.set_line(
-            area.x + 2,
-            y,
-            &Line::from(crate::ui::chart::clip(words, cells - 4)),
-            area.width - 4,
-        );
-    };
-    frame(area.y, "╭", "╮", head);
-    let hint = if panel.hint.is_empty() {
-        Vec::new()
-    } else {
-        vec![Span::styled(format!(" {} ", panel.hint), fg(theme::TX3))]
-    };
-    frame(area.bottom() - 1, "╰", "╯", hint);
-    for y in area.y + 1..area.bottom() - 1 {
-        buffer.set_string(area.x, y, "│", edge(0));
-        buffer.set_string(area.right() - 1, y, "│", edge(cells));
-    }
-    let foot = if panel.foot.is_empty() {
-        0
-    } else {
-        panel.foot.len() + 1
-    };
-    let room = (rows - 2).saturating_sub(foot).max(1);
+    let (left, inner) = (area.x + 2, area.width - 4);
+    let cells = usize::from(inner);
+    let (above, under) = air.around(!panel.hint.is_empty());
+    let foot = foot_rows(&panel, air);
+    let room = rows.saturating_sub(above + under + foot).max(1);
     let total = panel.body.len();
     // The focused row stays in view, with what stands above it when it is near the top.
     let top = panel
         .focus
         .map_or(0, |f| if f < room { 0 } else { f + 1 - room })
         .min(total.saturating_sub(room));
-    let inner = area.width - 4;
-    for (i, line) in panel.body.iter().skip(top).take(room).enumerate() {
-        buffer.set_line(area.x + 2, area.y + 1 + i as u16, line, inner);
-    }
-    if total > room {
-        let more = format!(" {}–{}/{total} ", top + 1, top + room);
-        let x = area.right().saturating_sub(width(&more) as u16 + 2);
-        buffer.set_string(x, area.bottom() - 1, more, fg(theme::TX2).bg(theme::PANEL));
-    }
-    for (i, line) in panel.foot.iter().enumerate() {
-        let y = area.bottom() - 1 - (panel.foot.len() - i) as u16;
-        if y > area.y {
-            buffer.set_line(area.x + 2, y, line, inner);
+    let accent = panel.accent.unwrap_or(theme::TX);
+    let right = if total > room {
+        format!("{}–{}/{total}", top + 1, top + room)
+    } else {
+        panel.right.clone()
+    };
+    let title = truncate(&panel.title, cells.saturating_sub(width(&right) + 2));
+    let mut head = vec![Span::styled(title, bold(accent))];
+    if let Some((tabs, on)) = &panel.tabs {
+        for (i, tab) in tabs.iter().enumerate() {
+            let style = if i == *on {
+                bold(theme::XANH)
+            } else {
+                fg(theme::TX3)
+            };
+            head.push(Span::styled(format!("   {tab}"), style));
         }
+    }
+    let head = crate::chat::steps::ends(crate::ui::chart::clip(head, cells), right, cells);
+    let y = area.y + u16::from(air == Air::Roomy);
+    buffer.set_line(left, y, &head.line, inner);
+    let first = area.y + above as u16;
+    for (i, line) in panel.body.iter().skip(top).take(room).enumerate() {
+        buffer.set_line(left, first + i as u16, line, inner);
+    }
+    let end = area.bottom() - under as u16;
+    for (i, line) in panel.foot.iter().enumerate() {
+        let y = end.saturating_sub((panel.foot.len() - i) as u16);
+        if y > area.y {
+            buffer.set_line(left, y, line, inner);
+        }
+    }
+    if !panel.hint.is_empty() {
+        let y = area.bottom() - 1 - u16::from(air == Air::Roomy);
+        buffer.set_string(
+            left,
+            y,
+            truncate(&panel.hint, cells),
+            fg(theme::TX3).bg(theme::PANEL),
+        );
     }
     let (x, y) = panel.cursor?;
     let y = y.checked_sub(top).filter(|y| *y < room)?;
-    Some((area.x + 2 + (x as u16).min(inner - 1), area.y + 1 + y as u16))
+    Some((left + (x as u16).min(inner - 1), first + y as u16))
 }
 
 impl App {
@@ -328,7 +353,7 @@ impl App {
 /// A field to type in, with its cursor.
 pub fn field(panel: &mut Panel, editor: &crate::ui::editor::Editor, cells: usize, placeholder: &str) {
     let drawn = editor.draw(cells.saturating_sub(2), 1, fg(theme::TX), &[]);
-    let mut line = vec![Span::styled("› ", bold(theme::TANG))];
+    let mut line = vec![Span::styled("› ", bold(theme::XANH))];
     if editor.is_empty() {
         line.push(Span::styled(placeholder.to_owned(), fg(theme::TX3)));
     }
@@ -337,5 +362,5 @@ pub fn field(panel: &mut Panel, editor: &crate::ui::editor::Editor, cells: usize
     line.push(Span::raw(" ".repeat(left)));
     panel.cursor = Some((2 + usize::from(drawn.cursor.0), panel.body.len()));
     panel.focus = Some(panel.body.len());
-    panel.line(Line::from(line).patch_style(Style::new().bg(theme::PANEL2)));
+    panel.line(Line::from(line).patch_style(Style::new().bg(theme::RAISED)));
 }

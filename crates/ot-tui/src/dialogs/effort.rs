@@ -231,24 +231,18 @@ impl Pane for EffortPane {
             let on = i == self.at;
             let main = if on { bold(theme::TX) } else { fg(theme::TX2) };
             let line = Line::from(vec![
-                Span::styled(if on { "❯ " } else { "  " }, bold(theme::TANG)),
+                Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
                 Span::styled(pad(label, 18), main),
                 Span::styled("◂ ", fg(theme::TX3)),
-                Span::styled(
-                    pad(&value, 14),
-                    if on { bold(theme::TRAN) } else { fg(theme::TX) },
-                ),
+                Span::styled(pad(&value, 14), if on { bold(theme::TX) } else { fg(theme::TX) }),
                 Span::styled("▸  ", fg(theme::TX3)),
                 Span::styled(truncate(&note, cells.saturating_sub(40)), fg(color)),
             ]);
             panel.line(if on { picked(line, cells) } else { line });
         }
         panel.blank();
-        let legend = Effort::ALL
-            .map(|e| format!("{} {}", e.symbol(), e.as_str()))
-            .join(" · ");
         panel.text(
-            &format!("Effort cao: model nghĩ lâu hơn, trả lời chậm hơn và tốn token/quota hơn. auto = mặc định của provider. Mỗi model nhớ mức riêng và chỉ hiện các mức nó có. Ký hiệu: {legend}. off tắt suy luận; model nhỏ có thể bỏ công cụ và đoán số liệu."),
+            "Effort cao: model nghĩ lâu hơn, trả lời chậm hơn và tốn token/quota hơn. auto = mặc định của provider. Mỗi model nhớ mức riêng và chỉ hiện các mức nó có. off tắt suy luận; model nhỏ có thể bỏ công cụ và đoán số liệu.",
             cells,
             fg(theme::TX3),
         );

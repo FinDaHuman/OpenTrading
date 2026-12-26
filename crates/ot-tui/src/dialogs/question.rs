@@ -159,7 +159,7 @@ impl Question {
         panel.foot = ["Gửi câu trả lời", "Huỷ"]
             .iter()
             .enumerate()
-            .map(|(i, l)| super::option(i, i == self.at, l, 16, "", theme::SAN, cells))
+            .map(|(i, l)| super::option(i, i == self.at, l, 16, "", theme::XANH, cells))
             .collect();
     }
 }
@@ -233,7 +233,7 @@ impl Pane for Question {
     }
 
     fn draw(&self, _app: &App, (cells, _): (usize, usize)) -> Panel {
-        let mut panel = Panel::new("? Câu hỏi cho bạn", "").accent(theme::SAN);
+        let mut panel = Panel::new("? Câu hỏi cho bạn", "").accent(theme::XANH);
         if self.tabbed() {
             let mark = |i: usize| if self.text(i).is_empty() { "○" } else { "●" };
             let mut tabs: Vec<String> = self
@@ -285,12 +285,12 @@ impl Pane for Question {
             };
             let label = option.map_or("Khác (tự nhập)", |o| o.label.as_str());
             let mut line = vec![
-                Span::styled(if on { "❯ " } else { "  " }, bold(theme::SAN)),
+                Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
                 Span::styled(format!("{}. ", i + 1), fg(theme::TX3)),
                 Span::styled(mark, fg(theme::TANG)),
                 Span::styled(
                     truncate(label, cells.saturating_sub(8)),
-                    if on { bold(theme::SAN) } else { fg(theme::TX) },
+                    if on { bold(theme::TX) } else { fg(theme::TX) },
                 ),
             ];
             if chosen && !question.multi_select {
@@ -320,7 +320,7 @@ impl Pane for Question {
             panel.blank();
             panel.focus = Some(panel.body.len());
             panel.cursor = Some((width(label) + usize::from(drawn.cursor.0), panel.body.len()));
-            let mut line = vec![Span::styled(label, fg(theme::SAN))];
+            let mut line = vec![Span::styled(label, fg(theme::XANH))];
             line.extend(drawn.lines.into_iter().flatten());
             panel.line(line);
         }

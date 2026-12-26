@@ -8,13 +8,14 @@ use ot_core::permission::mode::Mode;
 async fn a_question_and_its_answer() {
     let mut bench = Bench::new(|_, _| Reply::text("Xin **chào** bạn.").usage(1200, 30)).await;
     bench.sees(&[
-        "Harness AI phân tích chứng khoán Việt Nam",
-        "Hỏi về thị trường",
-        "Groq · openai/gpt-oss-120b",
+        "Phân tích chứng khoán Việt Nam cùng AI",
+        "Hỏi về một mã",
+        "GPT OSS 120B",
+        "bộ nhớ trống",
     ]);
     bench.ask("Chào").await;
-    bench.sees(&["Chào", "Xin chào bạn.", "ctx 1%", "Định giá FPT"]);
-    bench.lacks(&["**", "Harness AI phân tích"]);
+    bench.sees(&["Chào", "Xin chào bạn.", "bộ nhớ 1%", "Định giá FPT"]);
+    bench.lacks(&["**", "Hỏi thử"]);
     assert_eq!(bench.typed(), "");
     assert_eq!(bench.app.history.len(), 2);
     // What is on screen is on disk, and opens again.
@@ -40,13 +41,19 @@ async fn tools_and_reasoning_show_what_was_done() {
     let long: String = (1..=40).map(|i| format!("dòng {i}\n")).collect();
     bench.app.rt.registry.register(tool("demo", &long));
     bench.ask("Mấy giờ?").await;
-    bench.sees(&["Để tôi xem giờ.", "current_time", "demo", "dòng 1", "Xong rồi."]);
-    bench.lacks(&["dòng 38"]);
+    // One line says it all, until it is asked for.
+    bench.sees(&["Xong rồi.", "ctrl+o"]);
+    bench.lacks(&["current_time", "dòng 1", "Để tôi xem giờ."]);
     bench.press("ctrl+o");
     bench.app.chat.go_to_end();
     bench.sees(&["dòng 38", "Xong rồi."]);
     bench.press("ctrl+o");
-    bench.lacks(&["dòng 38"]);
+    bench.lacks(&["dòng 38", "current_time"]);
+    bench.app.save("ui.toolCalls", Some("full".into()));
+    bench.sees(&["dòng 38", "Xong rồi."]);
+    bench.app.save("ui.toolCalls", Some("list".into()));
+    bench.sees(&["Xem giờ", "Xong rồi."]);
+    bench.lacks(&["dòng 1", "current_time"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -58,11 +65,12 @@ async fn escape_stops_and_gives_back_what_waited() {
     .await;
     bench.type_in("câu một");
     bench.press("enter");
-    bench.sees(&["đang trả lời…", "esc dừng"]);
+    bench.sees(&["esc dừng"]);
+    bench.until("Đang").await;
     bench.asked(1).await;
     bench.type_in("câu hai");
     bench.press("enter");
-    bench.sees(&["câu hai", "gửi khi câu trả lời xong"]);
+    bench.sees(&["câu hai", "tự gửi khi xong"]);
     bench.press("esc");
     bench.rest().await;
     bench.sees(&["Đã dừng.", "Tin đang chờ đã được trả về ô nhập"]);
@@ -138,12 +146,11 @@ async fn approving_a_write() {
     bench.press("enter");
     bench.when(crate::app::App::is_asked).await;
     bench.sees(&[
-        "Cần xác nhận",
-        "f0.md",
+        "Tạo file f0.md?",
         "+ FPT",
         "Đang chờ bạn xác nhận…",
-        "1. Có",
-        "3. Không",
+        "Y  Tạo file",
+        "N  Không",
     ]);
     bench.press("1");
     bench.rest().await;
@@ -170,12 +177,12 @@ async fn approving_a_write() {
 async fn the_mode_goes_round_and_auto_asks_first() {
     let mut bench = Bench::new(|_, _| Reply::text("")).await;
     let mode = |b: &Bench| ot_core::tools::run::Gate::mode(b.app.rt.permissions.as_ref());
-    bench.sees(&["‖ chỉ đọc (shift+tab đổi)"]);
+    bench.sees(&["Chỉ đọc shift+tab"]);
     bench.press("shift+tab");
     assert_eq!(mode(&bench), Mode::Ask);
     bench.press("alt+m");
     assert_eq!(mode(&bench), Mode::Ask);
-    bench.sees(&["Bật chế độ ▸▸ tự động?", "(chờ xác nhận)"]);
+    bench.sees(&["Bật chế độ Tự động?", "chờ xác nhận"]);
     bench.press("shift+tab");
     assert_eq!(mode(&bench), Mode::ReadOnly);
     bench.press("shift+tab shift+tab 1");
@@ -191,11 +198,11 @@ async fn yolo_warns_first() {
     let mut bench = Bench::unstarted(json!({}), |_, _| Reply::text("")).await;
     bench.app.start(None, true);
     let mode = |b: &Bench| ot_core::tools::run::Gate::mode(b.app.rt.permissions.as_ref());
-    bench.sees(&["CẢNH BÁO", "Không, thoát", "(chờ xác nhận)"]);
+    bench.sees(&["CẢNH BÁO", "Không, thoát", "chờ xác nhận"]);
     assert_eq!(mode(&bench), Mode::ReadOnly);
     bench.press("2");
     assert_eq!(mode(&bench), Mode::Bypass);
-    bench.sees(&["▸▸▸"]);
+    bench.sees(&["Bỏ qua quyền"]);
     bench.press("shift+tab");
     assert_eq!(mode(&bench), Mode::ReadOnly);
     // Enter alone never switches it on: it leaves.

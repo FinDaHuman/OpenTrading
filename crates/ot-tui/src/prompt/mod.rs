@@ -34,7 +34,7 @@ impl Part {
 
     fn style(&self) -> Style {
         if matches!(self, Self::File(_)) {
-            bold(theme::SAN)
+            bold(theme::XANH)
         } else {
             bold(theme::BG).bg(theme::THAM)
         }

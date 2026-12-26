@@ -59,7 +59,7 @@ impl<T> Item<T> {
     /// ● or ○.
     pub fn on(self, on: bool) -> Self {
         if on {
-            self.marked("●", theme::TANG)
+            self.marked("●", theme::XANH)
         } else {
             self.marked("○", theme::TX3)
         }
@@ -217,7 +217,7 @@ impl<T: Clone + PartialEq> Picker<T> {
         self.rows.set(rows);
         let visible = self.visible();
         let filter = self.filter.draw(cells.saturating_sub(2), 1, fg(theme::TX), &[]);
-        let mut first = vec![Span::styled("› ", bold(theme::TANG))];
+        let mut first = vec![Span::styled("/ ", fg(theme::TX3))];
         if self.filter.is_empty() {
             first.push(Span::styled(self.placeholder, fg(theme::TX3)));
         } else {
@@ -277,7 +277,7 @@ impl<T: Clone + PartialEq> Picker<T> {
             let hint = truncate(&item.hint, hint_cells);
             let gap = hint_cells.saturating_sub(width(&hint));
             let mut spans = vec![
-                Span::styled(if on { "❯ " } else { "  " }, bold(theme::TANG)),
+                Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
                 Span::styled(pad(item.mark, 2), fg(item.mark_color)),
                 Span::styled(
                     pad(&item.label, label_cells),
@@ -312,7 +312,7 @@ impl<T: Clone + PartialEq> Picker<T> {
 pub fn picked(mut line: Line<'static>, cells: usize) -> Line<'static> {
     let left = cells.saturating_sub(line.width());
     line.push_span(Span::raw(" ".repeat(left)));
-    line.patch_style(ratatui::style::Style::new().bg(theme::PICKED))
+    line.patch_style(ratatui::style::Style::new().bg(theme::RAISED))
 }
 
 #[cfg(test)]
@@ -353,7 +353,7 @@ mod tests {
         assert!(text(&p, 20)[2].starts_with("  Gần đây ──"));
         assert_eq!(
             text(&p, 20)[7],
-            "❯   Gemini  Google · 1M                                [ghi]"
+            "›   Gemini  Google · 1M                                [ghi]"
         );
         p.set(items());
         assert_eq!(p.key_of().map(|k| k.1).as_deref(), Some("Google"));
@@ -379,7 +379,7 @@ mod tests {
             (rows.len(), rows.last().map(String::as_str)),
             (8, Some("  30/40"))
         );
-        assert!(rows.iter().any(|r| r.starts_with("❯   mục 29")));
+        assert!(rows.iter().any(|r| r.starts_with("›   mục 29")));
         p.key(&Key::named("pageup"));
         assert_eq!(p.current(), Some(&23));
     }

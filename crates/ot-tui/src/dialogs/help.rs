@@ -46,11 +46,11 @@ const KEYS: [(&str, &str); 18] = [
     ),
     (
         "shift+tab · alt+m",
-        "đổi chế độ quyền: ‖ chỉ đọc (ghi file hỏi từng lần) ↔ ▸ sửa có hỏi (cho phép được cả thư mục trong phiên)",
+        "đổi chế độ quyền: Chỉ đọc (ghi file hỏi từng lần) ↔ Sửa có hỏi (cho phép được cả thư mục trong phiên)",
     ),
     (
         "ctrl+o",
-        "mở rộng / thu gọn kết quả tool và suy luận (bấm chuột: chỉ mở một dòng)",
+        "xem từng bước làm việc: tên tool, tham số, kết quả, suy luận (bấm chuột: chỉ mở một dòng)",
     ),
     (
         "ctrl+t",
@@ -177,7 +177,7 @@ impl Pane for Shortcuts {
     }
 
     fn draw(&self, _app: &App, (cells, _): (usize, usize)) -> Panel {
-        let mut panel = Panel::new("Phím tắt", "phím bất kỳ để đóng").accent(theme::SAN);
+        let mut panel = Panel::new("Phím tắt", "phím bất kỳ để đóng").accent(theme::XANH);
         let column = cells / 3;
         panel.line(
             COLUMNS
@@ -191,7 +191,7 @@ impl Pane for Shortcuts {
                 let names = keys.iter().map(|k| width(k.0)).max().unwrap_or(0);
                 match keys.get(row) {
                     Some((key, about)) => {
-                        line.push(Span::styled(pad(key, names), bold(theme::SAN)));
+                        line.push(Span::styled(pad(key, names), bold(theme::XANH)));
                         line.push(Span::styled(
                             format!("  {}", pad(about, column.saturating_sub(names + 2))),
                             fg(theme::TX3),

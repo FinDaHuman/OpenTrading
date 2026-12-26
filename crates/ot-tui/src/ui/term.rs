@@ -1,6 +1,7 @@
 //! The real terminal: raw mode, the alternate screen, colours it can show, links, and a way back out that
 //! also works after a panic.
 
+use super::glyph::Glyphs;
 use super::links;
 use super::theme::Depth;
 use crossterm::cursor::{Hide, MoveTo, SetCursorStyle, Show};
@@ -108,6 +109,7 @@ pub struct Screen<W: Write> {
     frame: Vec<u8>,
     depth: Depth,
     links: bool,
+    pub glyphs: Glyphs,
 }
 
 impl<W: Write> Screen<W> {
@@ -117,6 +119,7 @@ impl<W: Write> Screen<W> {
             frame: Vec::new(),
             depth,
             links,
+            glyphs: Glyphs::Full,
         }
     }
 
@@ -202,7 +205,8 @@ impl<W: Write> Backend for Screen<W> {
             if cell.symbol().chars().any(char::is_control) {
                 self.frame.push(b' ');
             } else {
-                self.frame.extend_from_slice(cell.symbol().as_bytes());
+                self.frame
+                    .extend_from_slice(self.glyphs.show(cell.symbol()).as_bytes());
             }
             let wide = super::text::cells(cell.symbol()).max(1) as u16;
             at = Some((x + wide, y));

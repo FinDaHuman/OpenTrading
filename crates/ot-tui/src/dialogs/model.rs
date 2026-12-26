@@ -94,7 +94,7 @@ impl App {
                     model: m.id.clone(),
                 };
                 let (mark, color) = if Some(&value) == chosen {
-                    ("●", theme::TANG)
+                    ("●", theme::XANH)
                 } else if prefs.favorite.contains(&value) {
                     ("★", theme::THAM)
                 } else {
