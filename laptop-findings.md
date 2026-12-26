@@ -19,6 +19,12 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
+### W-9. CI on Ubuntu is red from a race in a test server (medium: makes CI unreliable)
+
+- **Commit:** `9921417d`, run 51975845375: macOS, Windows and lint pass; Ubuntu fails in `answers_in_every_format` for `perplexity`, "kết nối bị ngắt giữa chừng", then connection refused.
+- **Where:** `serve()` in `crates/opentrading/tests/print.rs`. **Cause, by reading (not reproduced here):** it calls `read` once, answers and closes. When the request arrives in two parts, closing with unread bytes resets the connection. The listener is gone by then, so the retry is refused.
+- **Suggestion:** read up to the end of `content-length` before answering, as `ot-golden/src/mock.rs` already does, or use that mock here.
+
 ### W-7. The Windows binary needs the Visual C++ runtime (high, blocks the release)
 
 - **Commit:** `9921417d`. **Steps:** `dumpbin /dependents opentrading.exe`. **Actual:** it needs `VCRUNTIME140.dll`, which a clean Windows does not have, so the app would not start there. CI runners and developer PCs have it, so no test would notice.
