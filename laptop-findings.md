@@ -10,13 +10,19 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | L1-2 Windows commands | `8fb632cd` | Pass (two notes: W-3, W-4) |
 | L1-3 WSL sandbox, `OT_REQUIRE_SANDBOX=1` | `8fb632cd` | Pass: sandbox tests ran, none skipped |
 | L1-4 real models | `8fb632cd` | Partly: 6 vendors pass. Claude, GPT and Gemini not testable from here (W-2) |
-| L1-5 financial pages | | To do, on `9921417d` |
-| Windows test suite | `8fb632cd` | 1 failure (W-1) |
-| WSL test suite | `8fb632cd` | 1 failure (W-1), 425 pass |
+| L1-5 financial pages | `9921417d` | Pass (one note: W-5) |
+| Windows test suite | `9921417d` | All pass (432 lines `ok`, 3 of them my own local tests) |
+| WSL test suite, sandbox required | `9921417d` | All pass (438) |
+| Live MCP server, 176 tools | `9921417d` | Pass: same FPT price and growth as 0.7.0; token never written to disk |
 
 ## Findings
 
-### W-1. A golden test depends on the clock (medium: keeps CI red)
+### W-5. A link with brackets is only half escaped (low)
+
+- **Commit:** `9921417d`. **Where:** `crates/ot-core/src/tools/web/markdown.rs`.
+- **Steps:** convert `<a href="https://a.vn/a(b)_c">x</a>`. **Actual:** `https://a.vn/a(b%29_c`: the open bracket stays, so the markdown link has unbalanced brackets. **Expected:** both or neither (0.7.0: `a\(b\)_c`).
+
+### W-1. A golden test depends on the clock (fixed in `9921417d`)
 
 - **Commit:** `8fb632cd`. **Where:** `crates/ot-core/src/notices.rs`, `notices::tests::as_before`; `tests/golden/calls/core__subagents__notification.json`.
 - **Steps:** `cargo test -p ot-core --lib notices`. Fails on Windows and in WSL.
@@ -47,6 +53,26 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 - **Commands (Windows PowerShell 5.1):** Vietnamese and emoji intact from PowerShell, cmd, Python and Node. `Get-Content` without `-Encoding` garbles UTF-8 files, as that shell does by default. Nested children ended after a timeout and after a cancelled call, `Start-Process` children after a timeout. Deny rules held for `/`, other letter case, `..`, `\\?\`, `\\localhost\C$`, a trailing dot and `::$DATA`.
 - **Models, each reading a file and most also computing with the shell:** DeepSeek V4.1 Flash 1214, Qwen 3.7 Flash, GLM 5.3 Flash, Kimi K3.2 Flash, MiniMax M3.1 Flash, Mistral 5 Flash. All called the tools without `tool_choice` and answered correctly. 0.7.0 gave the same figure for the first two.
 
+- **Pages:** three CafeF/Vietstock data pages, one Vietstock company page and three articles, in both versions: no word or figure lost. These sites load most tables by script, so I also converted 11 made-up tables. Row headers, two-row headers, row and column spans, nested tables and captions keep their labels, better than 0.7.0 on two-row headers and spans.
+
+## Reference for the terminal UI: Codex CLI
+
+The user suggests using the Codex CLI source for ideas: `github.com/openai/codex`, tag `rust-v0.180.0`, folder `codex-rs/tui/src`. It is Apache-2.0. Copied code needs its notice kept in `NOTICE` / `THIRD_PARTY_NOTICES.md`; ideas do not. The look must stay our own (decision 0007). It uses ratatui 0.30.2, crossterm 0.29, vt100 0.16 and insta. By reading, not by running it:
+
+| Need | File |
+| --- | --- |
+| Tests on an emulated terminal, not only on a buffer | `test_backend.rs` (`CrosstermBackend` over `vt100::Parser`) |
+| Markdown tables while they stream, without redrawing stale rows | `streaming/table_holdback.rs`, `table_detect.rs` |
+| Windows console input mode, saved and restored | `tui/windows_console.rs` |
+| Shift+Enter in Windows Terminal arriving as separate keys (`ESC[13;2u`) | `tui/windows_key_sequence.rs` |
+| Image paste, with a WSL fallback | `clipboard_paste.rs` |
+| Dark or light background, colour blending and distance | `terminal_palette.rs`, `color.rs` |
+| Frame limits and redraw requests | `tui/frame_rate_limiter.rs`, `tui/frame_requester.rs` |
+
+- `insert_history.rs` and `transcript_reflow.rs` serve Codex's inline mode, which writes to the terminal's own scrollback. Our UI is full screen with its own scroll, so skip them.
+- Codex patches crossterm with a fork (`Cargo.toml`, `[patch.crates-io]`). Stay on the released crate unless a real problem shows up.
+- On Windows, crossterm reports key release events too: act only on press and repeat, or every key counts twice.
+
 ## Spending (OpenRouter, limit $15)
 
-About $0.004 so far.
+About $0.02 so far.
