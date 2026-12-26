@@ -38,6 +38,13 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
+### W-15. The Package workflow fails on Windows (medium: blocks a green release)
+
+- **Commit:** `7d802441`, run 51985783396, job `install (windows-latest)`, step "ot update to a newer build": `failed to remove file target\debug\xtask.exe: Access is denied`.
+- **Cause:** `cargo xtask serve` from the earlier step still runs in the background. `OPENTRADING_BUILD_VERSION=9.9.9 cargo xtask build` changes `ot-base`, so cargo rebuilds `xtask` itself, and Windows cannot replace a running program. The updater is not at fault: it passed here with the real archive.
+- **Suggestion:** serve from a copy (`cp target/debug/xtask* "$RUNNER_TEMP/"`, then run that), or stop the server before the second build. The second `serve` has the same problem for any later build.
+- The two macOS jobs of that run never got a runner.
+
 ### W-14. Boxes with a question mark in the old Windows console (medium)
 
 - See part A of `terminal-design.md` on this branch, which also has the fix. Windows Terminal is not affected.
