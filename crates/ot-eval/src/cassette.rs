@@ -94,6 +94,13 @@ impl Cassette {
     }
 }
 
+impl Cassette {
+    /// How many requests it can answer.
+    pub fn known(&self) -> usize {
+        self.known.lock().unwrap_or_else(PoisonError::into_inner).len()
+    }
+}
+
 impl Tape for Cassette {
     fn answer(&self, server: &str, method: &str, params: &Value) -> Option<Result<Value, Error>> {
         let known = self
@@ -121,7 +128,10 @@ impl Tape for Cassette {
         if !is_worth_keeping(method, result) || known.contains_key(&key) {
             return;
         }
-        let line = json!({ "server": server, "method": method, "params": essence(method, params), "result": result, "at": jiff::Timestamp::now().to_string() });
+        let mut line = json!({ "server": server, "method": method, "params": essence(method, params), "result": result, "at": jiff::Timestamp::now().to_string() });
+        if let Some(line) = line.as_object_mut().filter(|l| l["params"].is_null()) {
+            line.shift_remove("params");
+        }
         let written = fs::OpenOptions::new()
             .create(true)
             .append(true)

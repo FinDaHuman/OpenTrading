@@ -18,7 +18,7 @@
 {"args":[["add","gh","https://x.test/mcp"]],"result":{"positional":["add","gh","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[]}}},
 {"args":[["add","n","-e","K=V","--","uvx","pkg"]],"result":{"positional":["add","n"],"rest":["uvx","pkg"],"flags":{"$":"map","v":[["env",["K=V"]]]}}},
 {"args":[["add","n","https://x.test/mcp","--no-oauth"]],"result":{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["no-oauth",["true"]]]}}},
-{"args":[["secret","set","GITHUB_PAT","ghp_1234567890abcdef"]],"result":{"positional":["secret","set","GITHUB_PAT","ghp_1234567890abcdef"],"rest":[],"flags":{"$":"map","v":[]}}},
+{"args":[["secret","set","GITHUB_PAT","ghp‹›_1234567890abcdef"]],"result":{"positional":["secret","set","GITHUB_PAT","ghp‹›_1234567890abcdef"],"rest":[],"flags":{"$":"map","v":[]}}},
 {"args":[["add","n","https://x.test/mcp","-H","Authorization:"]],"result":{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["header",["Authorization:"]]]}}},
 {"args":[["add","api","http://127.0.0.1:36309/mcp","-s","project"]],"result":{"positional":["add","api","http://127.0.0.1:36309/mcp"],"rest":[],"flags":{"$":"map","v":[["scope",["project"]]]}}},
 {"args":[["add","n","https://x.test/mcp","-H","Authorization: Bearer "]],"result":{"positional":["add","n","https://x.test/mcp"],"rest":[],"flags":{"$":"map","v":[["header",["Authorization: Bearer "]]]}}},

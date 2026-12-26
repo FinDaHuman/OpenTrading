@@ -485,7 +485,8 @@ impl Painter<'_, '_> {
             hanging(&format!("{glyph} "), color, &spans, cells)
         } else {
             let shown = truncate(label, cells.saturating_sub(width(&after) + 3).max(10));
-            let at = at.min(shown.find('(').unwrap_or(shown.len()));
+            // Of the cut text: a place in the whole one may stand inside the "…".
+            let at = shown.find('(').unwrap_or(shown.len());
             vec![one(
                 &format!("{glyph} "),
                 color,

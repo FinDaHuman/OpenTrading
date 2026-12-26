@@ -48,6 +48,8 @@ pub enum Failure {
     Model(ModelError),
     Stall(Duration),
     ToolChoice(String),
+    /// Called tools in a step that offers none, and wrote nothing.
+    ToolsOff,
 }
 
 impl Failure {
@@ -55,7 +57,7 @@ impl Failure {
         match self {
             Self::Model(error) => ErrorKind::Model(retry::classify(error).kind),
             Self::Stall(_) => ErrorKind::Stall,
-            Self::ToolChoice(_) => ErrorKind::ToolChoice,
+            Self::ToolChoice(_) | Self::ToolsOff => ErrorKind::ToolChoice,
         }
     }
 
@@ -67,6 +69,7 @@ impl Failure {
                 window.as_secs_f64().round()
             ),
             Self::ToolChoice(tool) => format!("Model không gọi tool {tool} như yêu cầu."),
+            Self::ToolsOff => "Model vẫn gọi tool ở bước đã tắt tool, nên lượt dừng khi chưa có câu trả lời. Các lời gọi đó không chạy. Hỏi lại, hoặc đổi model.".into(),
         }
     }
 
@@ -102,6 +105,8 @@ pub struct Step {
     pub messages: Vec<Message>,
     pub text: String,
     pub tools: Vec<String>,
+    /// Calls came although tools are off: none of them ran.
+    pub refused: bool,
     pub finish: Option<ot_llm::FinishReason>,
     /// As the provider said it (STOP, UNEXPECTED_TOOL_CALL…).
     pub raw_finish: Option<String>,
@@ -363,6 +368,11 @@ impl Running<'_> {
     }
 
     fn call(&mut self, id: String, name: &str, input: &str, meta: Options) {
+        // Some models and gateways ignore the choice: a call must not run then, nor keep the turn going.
+        if self.request.choice == Some(ToolChoice::None) {
+            self.out.refused = true;
+            return;
+        }
         // Results are matched by id: one a provider left out or used twice gets its own.
         let id = if id.is_empty() || self.calls.iter().any(|c| c.id == id) {
             format!("call_{}", ot_base::unique_id())

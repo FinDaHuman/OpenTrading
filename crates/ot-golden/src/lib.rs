@@ -17,6 +17,8 @@ pub fn path(rel: &str) -> PathBuf {
 pub fn json(rel: &str) -> Value {
     let file = path(rel);
     let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+    // Made-up keys are kept in two parts, or GitHub's scanner takes them for real ones.
+    let text = text.replace("‹›", "");
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", file.display()))
 }
 

@@ -3,6 +3,7 @@
 //! caller gets the error and holds the turn.
 
 use std::io;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 pub const DEADLINE: Duration = Duration::from_millis(2000);
@@ -26,7 +27,11 @@ impl Default for Limits {
 }
 
 /// Short Vietnamese reason of a disk error; never the file's content.
-pub fn disk_reason(error: &io::Error) -> String {
+pub fn disk_reason(error: &io::Error, file: &Path) -> String {
+    // Windows answers "access denied" when a folder is opened as a file.
+    if error.kind() == io::ErrorKind::PermissionDenied && file.is_dir() {
+        return "đường dẫn là thư mục, không phải file".into();
+    }
     use io::ErrorKind::{IsADirectory, PermissionDenied, ResourceBusy, TimedOut, WouldBlock};
     match error.kind() {
         PermissionDenied => "không có quyền đọc file".into(),

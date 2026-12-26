@@ -40,18 +40,52 @@ pub fn is_too_deep(document: &Document) -> bool {
     false
 }
 
+/// The page without comments and without the elements `start` finds, up to their closing tags; one never closed
+/// takes the rest of the page. Every letter is looked at once: a page of openings alone must not take minutes.
+fn without(html: &str, start: &ot_base::Regex) -> String {
+    let (mut out, mut at) = (String::with_capacity(html.len()), 0);
+    while let Some(found) = start.captures_at(html, at) {
+        let Some(whole) = found.get(0) else { break };
+        out.push_str(&html[at..whole.start()]);
+        out.push(' ');
+        let rest = &html[whole.end()..];
+        let end = match found.get(1) {
+            None => rest.find("-->").map(|i| i + 3),
+            Some(name) => closing(rest, name.as_str()),
+        };
+        let Some(end) = end else { return out };
+        at = whole.end() + end;
+    }
+    out + &html[at..]
+}
+
+/// Right after `</name …>`.
+fn closing(html: &str, name: &str) -> Option<usize> {
+    for (i, _) in html.match_indices("</") {
+        let after = &html[i + 2..];
+        if after
+            .get(..name.len())
+            .is_some_and(|n| n.eq_ignore_ascii_case(name))
+        {
+            let tail = &after[name.len()..];
+            let space = tail.len() - tail.trim_start().len();
+            if tail[space..].starts_with('>') {
+                return Some(i + 2 + name.len() + space + 1);
+            }
+        }
+    }
+    None
+}
+
 /// Many times deeper than any page, by its raw tags. The parser's time grows with the square of the depth, so
 /// such a page is not given to it at all. Only for this: what is really built, [`is_too_deep`] measures.
 pub fn is_absurd(html: &str) -> bool {
-    let tags = re!(
-        r"(?is)<!--.*?-->|<(?:script|style|textarea|title)\b.*?</(?:script|style|textarea|title)\s*>|<(/?)([a-z][a-z0-9]*)"
-    );
+    let html = without(html, re!(r"(?i)<!--|<(script|style|textarea|title)\b"));
+    let tags = re!(r"(?i)<(/?)([a-z][a-z0-9]*)");
     let mut open: HashMap<String, usize> = HashMap::new();
     let mut depth = 0;
-    for tag in tags.captures_iter(html) {
-        let Some(name) = tag.get(2).map(|n| n.as_str().to_ascii_lowercase()) else {
-            continue;
-        };
+    for tag in tags.captures_iter(&html) {
+        let name = tag[2].to_ascii_lowercase();
         if listed(UNCLOSED, &name) {
             continue;
         }
@@ -70,9 +104,7 @@ pub fn is_absurd(html: &str) -> bool {
 
 /// The words of a page too deep to read as a tree.
 pub fn plain_text(html: &str) -> String {
-    let text =
-        re!(r"(?is)<!--.*?-->|<(script|style|noscript|svg|head)\b.*?</(script|style|noscript|svg|head)\s*>")
-            .replace_all(html, " ");
+    let text = without(html, re!(r"(?i)<!--|<(script|style|noscript|svg|head)\b"));
     let text = re!(r"(?i)</?(p|div|br|li|tr|table|h[1-6]|section|article)\b[^>]*>").replace_all(&text, "\n");
     let text = re!(r"(?s)<[^>]*>").replace_all(&text, " ");
     let text = Document::fragment(text.as_ref()).text().to_string();
@@ -583,5 +615,22 @@ mod tests {
             "**a b c**\n\nx\n\ny"
         );
         assert!(began.elapsed().as_secs() < 2);
+    }
+
+    /// The time must grow with the page, not with its square.
+    #[test]
+    fn openings_that_never_close_take_no_time() {
+        let started = std::time::Instant::now();
+        for page in ["<script ", "<title>", "<!-- ", "<script></", "<style>x</script>"] {
+            let page = page.repeat(100_000);
+            is_absurd(&page);
+            plain_text(&page);
+        }
+        assert!(started.elapsed().as_secs() < 8, "{:?}", started.elapsed());
+        let page = "<p>một</p><!-- <p>ẩn --><SCRIPT>a</b></Script >hai<style>b";
+        assert_eq!(
+            without(page, re!(r"(?i)<!--|<(script|style)\b")),
+            "<p>một</p>  hai "
+        );
     }
 }

@@ -5,6 +5,8 @@ use ot_core::agent::{ErrorKind, Event, FinalTool, Outcome, summarize};
 use ot_golden::mock::Reply;
 use ot_llm::Message;
 use serde_json::{Value, json};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Never answers on its own.
 fn restless(b: &Value, _: usize) -> Reply {
@@ -181,5 +183,37 @@ async fn a_summary_that_is_cut_or_too_long_is_not_used() {
             .await
             .unwrap_err()
             .contains("bị cắt")
+    );
+}
+
+/// Some models and gateways ignore `tool_choice`: nothing may run then, and the turn must end.
+#[tokio::test]
+async fn calls_with_tools_off_never_run() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let bench = Bench::new(|_, n| Reply::call(&format!("c{n}"), "boom", json!({ "n": n }))).await;
+    let count = ran.clone();
+    bench.registry.register(quick("boom", move |_| {
+        count.fetch_add(1, Ordering::Relaxed);
+        Err("nguồn dữ liệu sập".into())
+    }));
+    let turn = bench.ask("FPT?").await;
+    let off = ErrorKind::ToolChoice;
+    assert_eq!((turn.sent.len(), ran.load(Ordering::Relaxed)), (9, 8));
+    assert!(
+        turn.events
+            .iter()
+            .any(|e| matches!(e, Event::Error { kind, .. } if *kind == off))
+    );
+    assert_eq!(turn.done.outcome, Outcome::Failed);
+
+    // Words beside such a call are the answer.
+    let bench =
+        Bench::new(|_, n| Reply::calls("FPT giá 100.", &[(&format!("c{n}"), "boom", json!({}))])).await;
+    let mut turn = bench.turn("FPT?");
+    turn.max_steps = Some(1);
+    let turn = bench.run(turn).await;
+    assert_eq!(
+        (turn.sent.len(), turn.answer().as_str(), turn.tools().len()),
+        (1, "FPT giá 100.", 0)
     );
 }

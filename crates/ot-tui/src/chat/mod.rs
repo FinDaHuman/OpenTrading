@@ -232,6 +232,9 @@ impl Chat {
     pub fn clear(&mut self) {
         self.entries.clear();
         (self.top, self.marked, self.seen) = Default::default();
+        // Rows of what is gone: a key may come before the next frame.
+        self.layout = Layout::default();
+        self.groups_open.clear();
     }
 
     pub fn entries(&self) -> &[Entry] {
@@ -279,7 +282,12 @@ impl Chat {
     }
 
     pub fn retain(&mut self, keep: impl Fn(u64, &Item) -> bool) {
+        let before = self.entries.len();
         self.entries.retain(|e| keep(e.id, &e.item));
+        if self.entries.len() != before {
+            // Its rows no longer match the entries; the next frame makes new ones.
+            self.layout = Layout::default();
+        }
         self.marked = None;
     }
 
@@ -565,13 +573,20 @@ impl Chat {
         (self.top != Top::End).then_some(self.layout.total > self.seen)
     }
 
+    /// The entry a row of the last frame belongs to, unless it is gone since; the row in it, and its rows.
+    fn place(&self, row: usize) -> Option<(u64, usize, usize)> {
+        let (i, row) = place_of(&self.layout, row)?;
+        Some((self.entries.get(i)?.id, row, self.layout.rows[i].len()))
+    }
+
     pub fn scroll(&mut self, rows: isize) {
         let end = self.layout.total.saturating_sub(self.layout.height);
         let top = self.layout.top.saturating_add_signed(rows).min(end);
         self.top = if top >= end {
             Top::End
         } else {
-            place_of(&self.layout, top).map_or(Top::End, |(i, row)| Top::At(self.entries[i].id, row))
+            self.place(top)
+                .map_or(Top::End, |(entry, row, _)| Top::At(entry, row))
         };
         // The next notch starts from here even when no frame came between.
         self.layout.top = top;
@@ -593,12 +608,11 @@ impl Chat {
 
     /// Before rows open or close everywhere: what stands at the top stays there.
     pub fn keep_place(&mut self) {
-        if let Some((i, row)) = place_of(&self.layout, self.layout.top) {
-            let id = self.entries[i].id;
+        if let Some((id, row, rows)) = self.place(self.layout.top) {
             self.top = if row == 0 {
                 Top::Hold(id, 1)
             } else {
-                Top::Keep(id, row, self.layout.rows[i].len())
+                Top::Keep(id, row, rows)
             };
         }
     }

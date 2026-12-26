@@ -80,7 +80,7 @@ impl StoredMemory {
         };
         match timed_read(once, passing, self.limits).await {
             None => Err(failure(timeout_reason(self.limits.deadline))),
-            Some(Err(Failed::Disk(e))) => Err(failure(disk_reason(&e))),
+            Some(Err(Failed::Disk(e))) => Err(failure(disk_reason(&e, &self.file))),
             Some(Err(Failed::Store(e))) => Err(SourceFailure {
                 lasting: is_lasting(e.kind),
                 newer_schema: e.kind == ErrorKind::NewerSchema,

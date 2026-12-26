@@ -98,7 +98,10 @@ async fn too_long_or_secret_is_refused() {
     assert!(stored(&bench).is_empty());
     bench.press("esc 1");
     bench
-        .run("/nho key của tôi là sk-abcdefghijklmnopqrstuvwxyz0123456789")
+        .run(&format!(
+            "/nho key của tôi là sk-{}",
+            "abcdefghijklmnopqrstuvwxyz0123456789"
+        ))
         .await;
     bench.press("tab 1");
     confirm(&mut bench);

@@ -11,7 +11,12 @@ use std::time::{Duration, Instant};
 /// A cell carries its link as the number of the address, in the underline colour, which nothing else uses.
 static URLS: LazyLock<Mutex<Vec<String>>> = LazyLock::new(Mutex::default);
 
+/// An address that holds a control character stays plain text: it is written to the terminal as it is, where
+/// such a character can end the link and start a code of its own (the clipboard's, for one).
 pub fn style(style: Style, url: &str) -> Style {
+    if url.chars().any(char::is_control) {
+        return style;
+    }
     let mut urls = URLS.lock().unwrap_or_else(PoisonError::into_inner);
     let at = urls.iter().position(|u| u == url).unwrap_or_else(|| {
         urls.push(url.to_owned());

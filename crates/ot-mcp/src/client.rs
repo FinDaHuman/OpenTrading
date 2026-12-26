@@ -174,6 +174,7 @@ struct Inner {
     next: AtomicU64,
     capabilities: Value,
     instructions: Option<String>,
+    server_info: Value,
     _stop: DropGuard,
     /// Recorded answers, and this server's name in them.
     tape: OnceLock<(String, Arc<dyn Tape>)>,
@@ -238,7 +239,10 @@ impl Client {
 
     /// Keeps the answers from here on, and asks the server only for new ones.
     pub fn record(&self, server: &str, tape: Arc<dyn Tape>) {
-        let hello = json!({ "protocolVersion": VERSION, "capabilities": self.0.capabilities, "instructions": self.0.instructions, "serverInfo": { "name": server, "version": "" } });
+        let mut hello = json!({ "protocolVersion": VERSION, "capabilities": self.0.capabilities, "serverInfo": self.0.server_info });
+        if let Some(text) = &self.0.instructions {
+            hello["instructions"] = text.as_str().into();
+        }
         tape.heard(server, "initialize", &Value::Null, &hello);
         let _ = self.0.tape.set((server.to_owned(), tape));
     }
@@ -289,6 +293,7 @@ impl Client {
             next: AtomicU64::new(0),
             capabilities: Value::Null,
             instructions: None,
+            server_info: Value::Null,
             _stop: stop,
             tape: tape.map(OnceLock::from).unwrap_or_default(),
         };
@@ -302,6 +307,7 @@ impl Client {
             )));
         }
         inner.capabilities = answer["capabilities"].take();
+        inner.server_info = answer["serverInfo"].take();
         inner.instructions = answer["instructions"].as_str().map(str::to_owned);
         inner.transport.ready(&version, &inner.link);
         let started = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });

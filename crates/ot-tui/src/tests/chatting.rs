@@ -273,3 +273,37 @@ async fn a_session_that_cannot_be_saved() {
     bench.ask("hai").await;
     bench.until("Đã lưu bù lượt 1").await;
 }
+
+/// The start screen draws no conversation: rows of the old one must not be asked for.
+#[tokio::test]
+async fn keys_after_a_new_session() {
+    let long = "dòng\n\n".repeat(80);
+    let mut bench = Bench::new(move |_, _| Reply::text(&long)).await;
+    bench.ask("dài").await;
+    bench.screen();
+    bench.press("pageup");
+    bench.run("/new").await;
+    for key in ["pageup", "ctrl+o", "ctrl+home", "pagedown", "ctrl+o"] {
+        bench.press(key);
+        bench.screen();
+    }
+}
+
+/// The "(" of a label right where the row is cut.
+#[tokio::test]
+async fn a_long_tool_label_is_cut_anywhere() {
+    let mut bench = Bench::new(|_, n| match n {
+        0 => Reply::call(
+            "a",
+            "glob_files",
+            json!({ "pattern": format!("{}(x)", "a".repeat(76)) }),
+        ),
+        _ => Reply::text("Xong."),
+    })
+    .await;
+    bench.ask("tìm").await;
+    for wide in 60..140 {
+        bench.size.0 = wide;
+        bench.screen();
+    }
+}

@@ -198,7 +198,12 @@ impl<W: Write> Backend for Screen<W> {
                 write!(self.frame, "\x1b]8;;{url}\x1b\\")?;
                 link = to;
             }
-            self.frame.extend_from_slice(cell.symbol().as_bytes());
+            // The last place before the terminal: nothing but the app moves its cursor or sets its modes.
+            if cell.symbol().chars().any(char::is_control) {
+                self.frame.push(b' ');
+            } else {
+                self.frame.extend_from_slice(cell.symbol().as_bytes());
+            }
             let wide = super::text::cells(cell.symbol()).max(1) as u16;
             at = Some((x + wide, y));
         }
@@ -284,6 +289,8 @@ mod tests {
             full.contains("\x1b]8;;file:///a.md\x1b\\a.\x1b]8;;\x1b\\"),
             "{full:?}"
         );
+        let hostile = links::style(Style::new(), "http://a.vn/\x1b\\\x1b]52;c;SEFDS0VE\x07z");
+        assert_eq!(hostile, Style::new());
         assert!(full.starts_with("\x1b[?2026h") && full.ends_with("\x1b[?2026l"));
         let poor = bytes(Depth::Basic, false);
         assert!(

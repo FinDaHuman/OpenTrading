@@ -177,10 +177,12 @@ fn thresholds(flags: &Flags) -> Result<(u32, u32), String> {
 }
 
 fn temp_home() -> Result<tempfile::TempDir, String> {
-    tempfile::Builder::new()
-        .prefix("ot-eval-")
-        .tempdir()
-        .map_err(|e| e.to_string())
+    let mut folder = tempfile::Builder::new();
+    folder.prefix("ot-eval-");
+    // It holds a copy of the keys.
+    #[cfg(unix)]
+    folder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    folder.tempdir().map_err(|e| e.to_string())
 }
 
 fn commit() -> Option<String> {
@@ -362,12 +364,17 @@ async fn run(args: Vec<String>) -> Result<bool, String> {
         "turn_requests": turn_requests,
         "investor_sha256": investor_sha256,
         "toolSearch": config.get("toolSearch"),
+        "maxSteps": config.get("maxSteps"),
+        // It decides which form of arithmetic runs unasked.
+        "shell": ot_core::tools::shell::Shell::here().kind.as_str(),
         "ablate": names,
         "profile": if machine { "machine" } else { "terminal" },
         "yolo": flags.has("--yolo"),
         "result_files": stated.result_files,
         "routing": (!routing.is_empty()).then_some(&routing),
         "mcp": record.map(|_| "record").or(replay.map(|_| "replay")).unwrap_or("live"),
+        "mcp_tape": record.or(replay),
+        "mcp_answers": tape.as_ref().map(|t| t.known()),
         "timeout_min": minutes,
         "platform": std::env::consts::OS,
     });
@@ -388,12 +395,7 @@ async fn run(args: Vec<String>) -> Result<bool, String> {
         turn_requests,
         failure_streak,
     };
-    let done = tokio::select! {
-        done = work.go() => done,
-        _ = tokio::signal::ctrl_c() => Err("Đã dừng.".into()),
-    };
-    // Requests already sent are spent quota.
-    ledger.save();
+    let done = work.go().await;
     runtime.set_memory(false);
     runtime.mcp.stop().await;
     println!("Trace: {}", out.display());
@@ -581,13 +583,7 @@ async fn desk_eval(args: Vec<String>) -> Result<bool, String> {
         ledger: ledger.clone(),
         judge: judge.clone(),
     };
-    let rows = tokio::select! {
-        rows = eval.go(&cases) => rows,
-        _ = tokio::signal::ctrl_c() => {
-            ledger.save();
-            return Err("Đã dừng.".into());
-        }
-    };
+    let rows = eval.go(&cases).await;
     ledger.save();
     print!("\n{}", desk::report(&rows));
     let open = cases
@@ -673,6 +669,9 @@ async fn routing_eval(args: Vec<String>) -> Result<bool, String> {
     Ok(true)
 }
 
+/// What the live choice of skills is asked by default, so that old and new results compare.
+const SKILL_CASES: [u32; 10] = [278, 279, 280, 282, 283, 284, 288, 289, 290, 291];
+
 /// The two that ask a model to pick, one request a question.
 async fn choice_eval(args: Vec<String>, agents: bool) -> Result<bool, String> {
     let (values, alone): (&[&str], &[&str]) = if agents {
@@ -696,7 +695,7 @@ async fn choice_eval(args: Vec<String>, agents: bool) -> Result<bool, String> {
                 let only = ids(&flags)?.unwrap_or_default();
                 cases.retain(|c| only.contains(&c.id));
             }
-            None => cases.retain(|c| (278..=291).contains(&c.id) && c.skills.is_some()),
+            None => cases.retain(|c| SKILL_CASES.contains(&c.id)),
         }
         let tier = |t: String| match t.as_str() {
             "A" => Ok(Tier::A),
@@ -764,9 +763,15 @@ fn main() -> ExitCode {
             .thread_stack_size(8 << 20)
             .enable_all()
             .build();
-        let result = runtime
-            .map_err(|e| e.to_string())
-            .and_then(|r| r.block_on(start(std::env::args().skip(1).collect())));
+        let result = runtime.map_err(|e| e.to_string()).and_then(|r| {
+            r.block_on(async {
+                // Dropped with all it holds: servers, and the folder with a copy of the keys.
+                tokio::select! {
+                    done = start(std::env::args().skip(1).collect()) => done,
+                    _ = tokio::signal::ctrl_c() => Err("Đã dừng.".into()),
+                }
+            })
+        });
         match result {
             Ok(true) => ExitCode::SUCCESS,
             Ok(false) => ExitCode::FAILURE,

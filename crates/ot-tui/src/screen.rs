@@ -65,13 +65,19 @@ async fn stopped() {
     #[cfg(unix)]
     {
         use tokio::signal::unix::{SignalKind, signal};
-        let (Ok(mut end), Ok(mut gone)) = (signal(SignalKind::terminate()), signal(SignalKind::hangup()))
-        else {
+        let of = |kind| signal(kind).ok();
+        let (Some(mut end), Some(mut gone), Some(mut cut)) = (
+            of(SignalKind::terminate()),
+            of(SignalKind::hangup()),
+            of(SignalKind::interrupt()),
+        ) else {
             return std::future::pending().await;
         };
         tokio::select! {
             _ = end.recv() => {}
             _ = gone.recv() => {}
+            // Not a key: the terminal is in raw mode. From `kill -INT`, or an editor that left it cooked.
+            _ = cut.recv() => {}
         }
     }
     #[cfg(windows)]

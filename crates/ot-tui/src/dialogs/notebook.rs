@@ -176,6 +176,8 @@ pub struct FormPane {
     kind: Kind,
     card: Option<(String, Option<String>)>,
     fields: Vec<Field>,
+    /// Taken out while the kind chosen has none.
+    sector: Option<Field>,
     at: usize,
     /// What it was opened with, to know whether something would be lost.
     opened: Vec<(String, String)>,
@@ -315,6 +317,7 @@ impl FormPane {
             kind: Kind::Export,
             card: None,
             fields: Vec::new(),
+            sector: None,
             at: 0,
             opened: Vec::new(),
             base: None,
@@ -459,6 +462,26 @@ impl FormPane {
             self.load(Draft::Thesis(thesis_draft(&thesis)), thesis.version);
         }
         Ok(())
+    }
+
+    /// Only a ticker belongs to a sector: the field goes for the other kinds, and comes back as it was.
+    fn sector_for_tickers(&mut self) {
+        let Some(ticker) = self.picked("skind").map(|kind| kind == 0) else {
+            return;
+        };
+        match self.fields.iter().position(|f| f.id == "sector") {
+            Some(at) if !ticker => self.sector = Some(self.fields.remove(at)),
+            None if ticker => {
+                let after = self
+                    .fields
+                    .iter()
+                    .position(|f| f.id == "skind")
+                    .map_or(0, |i| i + 1);
+                self.fields.extend(self.sector.take());
+                self.fields[after..].rotate_right(1);
+            }
+            _ => {}
+        }
     }
 
     fn decision(&mut self, memory: &Notebook, alias: String) -> Result<(), String> {
@@ -1518,6 +1541,7 @@ impl Pane for FormPane {
                                 }
                             }
                         }
+                        self.sector_for_tickers();
                     }
                 }
             }

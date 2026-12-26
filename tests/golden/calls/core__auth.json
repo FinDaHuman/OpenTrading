@@ -1,5 +1,5 @@
 {
 "maskKey": [
-{"args":["ghp_1234567890abcdef"],"result":"ghp_…cdef"}
+{"args":["ghp‹›_1234567890abcdef"],"result":"ghp_…cdef"}
 ]
 }

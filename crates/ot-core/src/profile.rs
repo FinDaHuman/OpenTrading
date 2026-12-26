@@ -41,7 +41,7 @@ pub async fn read_profile(home: &Home, limits: Limits) -> ProfileRead {
             Ok(text) => return profile_for_prompt(&text).map_or(ProfileRead::None, ProfileRead::Loaded),
             Err(_) => "nội dung không phải văn bản UTF-8".into(),
         },
-        Some(Err(error)) => disk_reason(&error),
+        Some(Err(error)) => disk_reason(&error, &file),
         None => timeout_reason(limits.deadline),
     };
     ProfileRead::Failed { file, reason }

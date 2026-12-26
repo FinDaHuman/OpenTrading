@@ -377,6 +377,10 @@ impl Loop<'_> {
                 self.kept.extend(step.messages);
                 break End::Failed(Failure::ToolChoice(tool));
             }
+            if step.refused && step.text.trim().is_empty() {
+                self.kept.extend(step.messages);
+                break End::Failed(Failure::ToolsOff);
+            }
             self.kept.extend(step.messages.iter().cloned());
             if self.goes_on(&step) {
                 continue;

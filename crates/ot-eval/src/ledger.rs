@@ -46,6 +46,13 @@ pub struct Ledger {
     spent: Mutex<Spent>,
 }
 
+/// However a run ends, what it sent is spent quota.
+impl Drop for Ledger {
+    fn drop(&mut self) {
+        self.save();
+    }
+}
+
 impl Ledger {
     pub fn open(home: &Home, model: &str, cap: u64, hard: Option<u64>) -> Arc<Self> {
         Arc::new(Self {
@@ -123,7 +130,13 @@ impl Ledger {
             on_request(move |request| ledger.note(request)),
             guard(move |_| {
                 let mut spent = own.spent();
-                let (sent, cap) = (spent.sent, own.hard.filter(|cap| spent.sent >= *cap)?);
+                let hard = own
+                    .hard
+                    .filter(|cap| spent.sent >= *cap)
+                    .map(|cap| (spent.sent, cap));
+                let today = own.today(&spent);
+                let day = (today >= own.cap).then_some((today, own.cap));
+                let (sent, cap) = hard.or(day)?;
                 spent.refused = true;
                 Some(format!(
                     "Eval request cap reached ({sent}/{cap}); the request was not sent."

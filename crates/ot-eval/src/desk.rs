@@ -347,6 +347,9 @@ impl Eval {
     pub async fn go(&self, cases: &[Case]) -> Vec<Row> {
         let mut rows = Vec::new();
         for case in cases {
+            if self.ledger.reached().is_some() {
+                break;
+            }
             let mut row = Row {
                 id: case.id,
                 playbook: case.playbook.clone(),
