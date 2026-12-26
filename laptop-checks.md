@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 5, `f042ccb8`: all high findings are fixed, and one medium one (R3-5) is open, so not ready to release yet.** L1-1 to L2-1 have passed, by the laptop's notes. **L3-1 to L3-3 can run now.** Please also re-run the two macOS jobs of this commit, which GitHub never started for lack of machines, and look at a tool call in a real answer after a failure: nothing may run once the app says that tools are off.
+**Round 6, `ffd15359`: not clean, do not release.** Open: R6-1 (your W-18) and R6-2, both high; R6-3 and R6-5, medium; your W-17, W-19 and W-20. CI on Ubuntu is red (R6-5). L1-1 to L2-1 have passed, by the laptop's notes. On the last commit, please also look at the right column with a stock under 1,000 dong and with an old date (R6-2), and check that `install (macos-latest)` really ran.
 
 ## L1-1. Settings lock on Windows
 

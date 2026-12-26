@@ -6,11 +6,18 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 6 | `ffd15359` (the redesign, the docs, fixes for round 5) | **Not clean, do not release:** 2 high, 2 medium, 1 low, and CI is red. R3-5, R5-1, R5-2 and R2-7 are fixed. W-17 to W-20 of the laptop's notes are open too |
 | 5 | `f042ccb8` (fixes for rounds 3 and 4) | **Not clean, but close:** R3-5 (medium) is still open, and there are 2 new low ones. All high findings are fixed |
 | 4 | `b02785b6` (adds the evals, the demos and the CI fixes) | **Not clean:** 1 new high, 5 new low. R3-1 to R3-7 are still open, so 4 high are open in all |
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 6, on Linux: 618 tests, clippy and formatting pass here. 680 random runs on `4119cf5c` of keys (the new letters among them), mouse and window sizes, 300 random answers and 15,000 random charts found no crash. The approval card now shows a long command whole and says "còn N dòng" in 80 x 12. `install.sh` from a local release: installs, installs again without a second PATH line, refuses a wrong checksum, removes and keeps the data. The released 0.7.0 updates itself to this build. Sessions written by either version still open in the other with the same next request. The test map names no file or function that is missing, and no document tells people to run Bun any more.
+
+CI for `ffd15359`: Ubuntu fails, see R6-5. For `3d89b91d` all tests passed on the three systems; `install (macos-latest)` was cancelled again there and here, so it has not finished on any commit since `7d80244`: let it finish on the last one.
+
+## Notes from round 5
 
 CI for `f042ccb8`: lint, secrets, Ubuntu and **Windows pass**, so W-16 is fixed. CI and Package still read "failure", only because GitHub had no macOS machine free: the jobs `test (macos-latest)` and `install (macos-latest)` never started. Run those again; the last macOS test that ran, on `b02785b6`, passed. `install (macos-latest)` has not run on the last two commits.
 
@@ -32,9 +39,61 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
+# Round 6
+
+## R6-1. Typing the next question can allow a command, even for good (W-18)
+
+- **Round:** 6, commit `ffd15359`. The laptop's notes found it too, as W-18
+- **Severity:** high (safety)
+- **Status:** open
+- **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `key()`: once the card is 0.8 seconds old, `y`, `a`, `l` and `m` act at once. `341faf9e` guards Enter and digits, but not letters.
+- **Reproduce:** Send a question whose answer is a shell command, and go on typing "cho toi xem bang gia hom nay" at an ordinary speed. The card comes up, the "a" of "bang" allows the command **for the whole session**, it runs, and the prompt keeps "ng gia hom nay". A word with "l" saves a permanent permission. 0.7.0 ignores letters here. An empty prompt does not help: the first letters go to the card.
+- **Expected:** Typing never answers a card. `CHANGELOG.md` and D-16 promise it.
+- **Suggested fix:** The laptop's rule is good: `Y`, `A`, `L`, `M` only move the choice, Enter confirms, and Enter does nothing within 0.8 seconds **of the last typed key**, not of the card's birth. Digits and `N` need the same rule, as a stray "n" throws the call away. Keep the sentence above as a test.
+
+## R6-2. The right column can show a wrong or an old price
+
+- **Round:** 6, commit `ffd15359`
+- **Severity:** high (a wrong figure, shown as fact)
+- **Status:** open
+- **Where:** `crates/ot-tui/src/rail.rs`, `thousands()`, `put()`, `quote_of()`, `day_of()`.
+- **Reproduce:** 168 columns, with a made-up server named `opentrading`.
+  - `vn_equity_quote_batch` gives prices in dong (`close_price: 56700` in your own fixture). A stock at 900 dong shows as **900,00** under "nghìn đồng": a thousand times too high. Stocks do trade below 1,000 dong.
+  - First today's bars (47.1 on 2026-12-25), then `vn_quote_history` for the end of 2020: the column changes to **59,20 31/12**, with no year, while the answer beside it says 47,1.
+  - Weekly bars show the change of a week, +10,00%, with nothing that says so.
+- **Expected:** No price rather than a wrong one.
+- **Suggested fix:** Take the unit from the tool (or from `units` in the result), never from the size of the number. Keep the newest day per ticker, whatever came last, and show a price only when its day is known and recent; write the year when it is another one. Show a change only for daily bars.
+
+## R6-3. A tool that sends or writes is called "Lấy dữ liệu"
+
+- **Round:** 6, commit `ffd15359`
+- **Severity:** medium
+- **Status:** open
+- **Where:** `crates/ot-tui/src/chat/steps.rs`, `phrase()`.
+- **Reproduce:** An MCP tool `send_note` without `readOnlyHint`. The card says "có thể thay đổi dữ liệu", but the step above it says "Đang lấy dữ liệu send note", and the folded line afterwards counts it as data fetched. The server's name is gone from the row as well.
+- **Expected:** What changed something outside stays visible as that, as the CHANGELOG says of approved steps.
+- **Suggested fix:** Only a tool marked read-only is "Lấy …". Others: "Chạy send note · server", and never folded into "Đã lấy N dữ liệu".
+
+## R6-4. A command's card says "0 dòng mới"
+
+- **Round:** 6, commit `ffd15359`
+- **Severity:** low
+- **Status:** open
+- **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `draw()`, the `(added, 0)` case.
+- **What:** The preview of a shell command has no added lines, so the title row reads "0 dòng mới · chạy trên máy của bạn". Leave the count out when both numbers are 0.
+
+## R6-5. A new test fails where there is no terminal, so CI is red
+
+- **Round:** 6, commit `ffd15359`
+- **Severity:** medium (it blocks the release)
+- **Status:** open
+- **Where:** `crates/ot-tui/src/tests/screens.rs:151`, `other_characters_do_not_empty_the_screen`; `crates/ot-tui/src/ui/term.rs`, `size()`.
+- **Reproduce:** `env -i PATH=/nonexist setsid -w <the test binary> other_characters < /dev/null`. `size()` asks the real terminal, and on the Ubuntu runner that gives "Resource temporarily unavailable". It passes on a machine with a terminal.
+- **Suggested fix:** Let the test's screen carry a fixed size, or fall back to 80 x 24 when the size cannot be read, which the app itself could do as well.
+
 # Round 5
 
-What still stands before the next round can be clean: **R3-5** below, then the two here, the two missing tests named in R2-7, and the macOS runs.
+What stood in the way of a clean round then: **R3-5** below, then the two here, the two missing tests named in R2-7, and the macOS runs.
 
 R3-5 has not changed: `approval.rs` is as it was. In 80 x 16 the command loses its last two lines and the line "… còn N dòng", with only "1–4/5" in the frame. In 80 x 12 no line of the command shows, and Enter approves it. If you decide to leave it, write why in the decision list.
 
@@ -42,7 +101,7 @@ R3-5 has not changed: `approval.rs` is as it was. In 80 x 16 the command loses i
 
 - **Round:** 5, commit `f042ccb8`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `ffd15359`
 - **Where:** `crates/ot-core/src/tools/web/markdown.rs`, `without()` as `plain_text()` uses it.
 - **Reproduce:** `<html><head><title>FPT</title><body><p>Giá FPT 73.000</p>` followed by 300 nested `<div>` and some text. The result is empty. With `</head>` written out, or in 0.7.0, the text is there. HTML allows leaving `</head>` out, and some minifiers do.
 - **Expected:** The words of the page.
@@ -52,7 +111,7 @@ R3-5 has not changed: `approval.rs` is as it was. In 80 x 16 the command loses i
 
 - **Round:** 5, commit `f042ccb8`
 - **Severity:** low
-- **Status:** open
+- **Status:** fixed in `ffd15359`
 - **Where:** `crates/ot-eval/src/main.rs`, `"mcp_tape"`.
 - **What:** 0.7.0 writes only the file's name. The full path holds the user's folder names, and traces get shared.
 - **Suggested fix:** Write the file name.
@@ -166,7 +225,7 @@ R3-5 has not changed: `approval.rs` is as it was. In 80 x 16 the command loses i
 
 - **Round:** 3, commit `7d80244`
 - **Severity:** medium
-- **Status:** open
+- **Status:** fixed in `4119cf5c` by the new approval card, checked in round 6
 - **Where:** `crates/ot-tui/src/dialogs/approval.rs` and `crates/ot-tui/src/dialogs/mod.rs`, `draw()`.
 - **Reproduce:** A shell command of five lines. In 80 × 16 only three lines show, and the line "… còn 4 dòng" is cut away with the rest. In 80 × 12 no line of the command shows at all, yet Enter approves it. 0.7.0 keeps the note in 80 × 16.
 - **Expected:** The user always sees that something is hidden, and never approves a command of which nothing shows.
