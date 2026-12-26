@@ -57,6 +57,12 @@
 - **Widths:** below 80 columns, right-hand notes go. 80 to 149, one column, text at most 120. From 150, a right column of 44: tickers named in the session with prices already fetched (no extra requests), runs, sources, changed files.
 - **Motion:** none outside the start screen except the working sign. One setting turns all of it off.
 
+### Reading the boards
+
+- Green is also used on them for finished work: the tick, a finished stage and added lines in a diff. That is intended. It stays out of the brand, selection, bullets and modes.
+- On `Working`, the line "Khi xong, cả khối này gập còn một dòng:" and the folded line under it only show the later state. They are not part of that screen.
+- Candles on the boards are drawn finer than a cell allows. Build them with half blocks and thin wicks, as the interface does now.
+
 ### Order of work
 
 1. A1 and A2. 2. Roles for colour, frame, folded steps with Vietnamese names. 3. Charts, start screen, approval. 4. Settings groups, ultradesk card. 5. Right column.
