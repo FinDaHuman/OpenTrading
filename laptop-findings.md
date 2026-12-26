@@ -33,6 +33,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | CI | `7d802441` | Linux, macOS, lint and secrets pass; Windows red from W-13 only |
 | 0.7.0 to 0.8.0 update on Windows | `7d802441` | Pass, with the archive of run 51985782313: the official 0.7.0 binary updated itself from a local server; `ot` and `opentrading` both say 0.8.0, `--self-check` passes. With a wrong checksum the update is refused and nothing changes. To repeat on the final archives |
 | Windows test suite | `125a498b` | All pass (572) |
+| WSL test suite, sandbox required | `125a498b` | All pass (583) |
 | W-10 web search, W-13 | `125a498b` | Fixed, checked: search returns results on this PC, and the `con.md` test passes |
 
 ## Findings
