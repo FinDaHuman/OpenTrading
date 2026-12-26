@@ -545,3 +545,45 @@ async fn a_batch_shares_the_room() {
         "{refused}"
     );
 }
+
+/// An agent of an ultradesk run may only read, also when it is taken up again after a restart.
+#[tokio::test]
+async fn a_desk_agent_stays_read_only_after_a_restart() {
+    let bench = Bench::new(|_, _| Reply::text("Ổn.")).await;
+    let mut writes = quick("writes", |_| Ok("đã ghi".into()));
+    writes.read_only = false;
+    bench.registry.register(writes);
+    let mut reads = quick("reads", |_| Ok("số".into()));
+    reads.read_only = true;
+    bench.registry.register(reads);
+    let (manager, _finished) = wire(&bench, vec![]);
+    manager.attach_session(Some(session(&bench)));
+    let mut ids = Vec::new();
+    for (what, desk) in [("thường", None), ("desk", Some("dk-1".to_owned()))] {
+        let started = manager
+            .start(StartSpec {
+                agent: Some(Arc::new(agent("name: moi\ntools: [\"*\"]"))),
+                kind: "moi".into(),
+                read_only: desk.is_some(),
+                desk_run: desk,
+                ..spec(what)
+            })
+            .unwrap();
+        ids.push(started.id);
+        started.done.await.unwrap();
+    }
+    let (manager, mut finished) = wire(&bench, vec![agent("name: moi\ntools: [\"*\"]")]);
+    manager.attach_session(Some(session(&bench)));
+    for id in &ids {
+        let def = bench.registry.get("send_message").unwrap();
+        let input = json!({ "to": id, "message": "tiếp" });
+        def.tool
+            .execute(input, ot_core::tools::ToolContext::new("c"))
+            .await
+            .unwrap();
+        finished.recv().await.unwrap();
+    }
+    let has = |n: usize, tool: &str| bench.mock.bodies()[n]["tools"].to_string().contains(tool);
+    assert_eq!([has(2, "writes"), has(3, "writes")], [true, false]);
+    assert!(has(0, "writes") && !has(1, "writes") && has(3, "reads"));
+}

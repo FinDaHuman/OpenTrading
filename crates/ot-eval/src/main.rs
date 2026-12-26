@@ -373,7 +373,8 @@ async fn run(args: Vec<String>) -> Result<bool, String> {
         "result_files": stated.result_files,
         "routing": (!routing.is_empty()).then_some(&routing),
         "mcp": record.map(|_| "record").or(replay.map(|_| "replay")).unwrap_or("live"),
-        "mcp_tape": record.or(replay),
+        // The name alone: a path tells the names of folders, and traces are shared.
+        "mcp_tape": record.or(replay).map(|p| Path::new(p).file_name().map(|n| n.to_string_lossy())),
         "mcp_answers": tape.as_ref().map(|t| t.known()),
         "timeout_min": minutes,
         "platform": std::env::consts::OS,

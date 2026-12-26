@@ -726,6 +726,10 @@ async fn the_tool_asks_before_it_runs() {
     assert!(said.contains("did not allow playbook sang-loc"));
     // ▸▸ asks once for each; then no card, unless the request did not allow runs.
     *mode.lock().unwrap() = Mode::Auto;
+    let saved = || std::fs::read_to_string(b.dir.path().join("config.json")).unwrap_or_default();
+    // A yes to a run the model came up with itself is for that run alone.
+    call(None, Some(yes), &input).await.unwrap();
+    assert!(!saved().contains("sang-loc"), "{}", saved());
     call(Some(OptIn::Command), Some(yes), &input).await.unwrap();
     assert!(
         std::fs::read_to_string(b.dir.path().join("config.json"))

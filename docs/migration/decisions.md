@@ -57,6 +57,20 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 | W-12, W-13, W-16 | Fixed |
 | W-14 boxes in the old console | Fixed: safe characters, `ui.glyphs` |
 
+### Review round 5 (`f042ccb`)
+
+| Finding | Result |
+| --- | --- |
+| R3-5 still open there | Fixed by the approval card of `4119cf5`: all of the content by pgdn, "còn N dòng", and no yes while none of it shows |
+| R5-1 a deep page without `</head>` | Fixed, with a test |
+| R5-2 the full path in a trace | Fixed: the file's name |
+| R2-7 two untested rules | Tested: a desk agent stays read-only after a restart; a yes without an opt-in is never remembered |
+| macOS jobs that never started | They ran and passed for `3d89b91` |
+
+### My own release checks
+
+A real 0.7.0 updated itself to this build on Linux and opened its old session. Found and fixed on the way: a blank screen after the set of characters changed. Every screen and chart is drawn at 216 window sizes in a test, down to 1 × 1.
+
 ### Smaller differences from 0.7.0, for the record
 
 Groq's plain usage field counts. TLS trusts the system's roots and Mozilla's. Pasted pictures survive `--resume`. Results of tools are stored in the order they were called. PDF text comes from another library, so spacing can differ. `web_fetch` connects only to the address it checked. MCP sign-ins carry the issuer they came from, refresh is shared between windows, and `mcp login` starts only that server. A second resume of a running ultradesk run says that it still runs.

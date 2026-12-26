@@ -40,10 +40,13 @@ pub fn is_too_deep(document: &Document) -> bool {
     false
 }
 
-/// The page without comments and without the elements `start` finds, up to their closing tags; one never closed
-/// takes the rest of the page. Every letter is looked at once: a page of openings alone must not take minutes.
+/// The page without comments and without the elements `start` finds, up to their closing tags. Never closed, a
+/// comment or a script takes the rest of the page, as in a browser; a head ends where the body starts, as HTML
+/// lets it, and of any other only the tag goes. Every letter is looked at once per kind: a page of openings alone
+/// must not take minutes.
 fn without(html: &str, start: &ot_base::Regex) -> String {
     let (mut out, mut at) = (String::with_capacity(html.len()), 0);
+    let mut unclosed: Vec<String> = Vec::new();
     while let Some(found) = start.captures_at(html, at) {
         let Some(whole) = found.get(0) else { break };
         out.push_str(&html[at..whole.start()]);
@@ -51,7 +54,20 @@ fn without(html: &str, start: &ot_base::Regex) -> String {
         let rest = &html[whole.end()..];
         let end = match found.get(1) {
             None => rest.find("-->").map(|i| i + 3),
-            Some(name) => closing(rest, name.as_str()),
+            Some(name) => {
+                let name = name.as_str().to_ascii_lowercase();
+                let end = (!unclosed.contains(&name))
+                    .then(|| closing(rest, &name))
+                    .flatten();
+                if end.is_none() && !matches!(name.as_str(), "script" | "style" | "textarea" | "title") {
+                    // To the end of its tag, or of a head's content.
+                    let body = (name == "head").then(|| re!(r"(?i)<body\b").find(rest)).flatten();
+                    unclosed.push(name);
+                    body.map(|b| b.start()).or_else(|| rest.find('>').map(|i| i + 1))
+                } else {
+                    end
+                }
+            }
         };
         let Some(end) = end else { return out };
         at = whole.end() + end;
@@ -632,5 +648,14 @@ mod tests {
             without(page, re!(r"(?i)<!--|<(script|style)\b")),
             "<p>một</p>  hai "
         );
+        // HTML lets a head go unclosed; only its tag goes when no body says where it ends.
+        let deep = "<div>".repeat(300);
+        for page in [
+            format!("<html><head><title>FPT</title><body><p>Giá FPT 73.000</p>{deep}"),
+            format!("<html><head><p>Giá FPT 73.000</p><svg><noscript>{deep}cuối"),
+        ] {
+            assert!(plain_text(&page).contains("Giá FPT 73.000"), "{page}");
+        }
+        assert!(plain_text(&format!("<svg>{deep}cuối")).contains("cuối"));
     }
 }
