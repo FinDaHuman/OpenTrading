@@ -4,6 +4,10 @@
 //! Every later request resends the history, so a file attached again unchanged sends one line instead of the
 //! content, and old attachments are cleared in batches (compaction).
 
+mod attach;
+
+pub use attach::{Attachments, attach};
+
 use crate::messages::parts;
 use ot_base::{look, re};
 use ot_llm::message::{Content, Message, Part, Role};

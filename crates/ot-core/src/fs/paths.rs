@@ -1,6 +1,8 @@
 //! Paths as text, by the rules of one system. Windows rules also run elsewhere: a check must not change with
 //! the machine its tests run on.
 
+use std::path::{Path, PathBuf};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {
     Windows,
@@ -91,6 +93,30 @@ impl Platform {
         root + &parts.join(&self.sep().to_string())
     }
 
+    pub fn basename(self, path: &str) -> &str {
+        let path = path.trim_end_matches(|c| self.is_sep(c));
+        path.rsplit(|c| self.is_sep(c)).next().unwrap_or_default()
+    }
+
+    /// The folder holding an absolute path; a root holds itself.
+    pub fn dirname(self, path: &str) -> String {
+        self.resolve(path, "..")
+    }
+
+    /// The names of a path's folders and file, without the root.
+    pub fn segments(self, path: &str) -> Vec<String> {
+        let rest = self.split_root(path).map_or(path, |(_, rest)| rest);
+        rest.split(|c| self.is_sep(c))
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// `/`, `C:\` or a network share's root.
+    pub fn is_root(self, path: &str) -> bool {
+        self.split_root(path).is_some_and(|(_, rest)| rest.is_empty())
+    }
+
     /// For comparing paths the way the system does: case-insensitive on Windows and macOS.
     pub fn key(self, path: &str) -> String {
         let cwd = std::env::current_dir().unwrap_or_default();
@@ -114,8 +140,25 @@ impl Platform {
     }
 }
 
+/// The real path of `path`, or of its nearest existing ancestor plus the missing tail (links resolved).
+pub fn realish(path: &Path) -> PathBuf {
+    let whole = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
+    let mut tail = Vec::new();
+    let mut current = whole.as_path();
+    loop {
+        if let Ok(real) = dunce::canonicalize(current) {
+            return tail.iter().rev().fold(real, |path, name| path.join(name));
+        }
+        let (Some(parent), Some(name)) = (current.parent(), current.file_name()) else {
+            return whole;
+        };
+        tail.push(name);
+        current = parent;
+    }
+}
+
 /// Compares paths the way this system does.
-pub fn path_key(path: &std::path::Path) -> String {
+pub fn path_key(path: &Path) -> String {
     Platform::HERE.key(&path.to_string_lossy())
 }
 

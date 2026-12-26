@@ -22,6 +22,7 @@ use crate::tools::errors::clean_tool_errors;
 use crate::tools::loaded::loaded_tools;
 use crate::tools::loop_guard::LoopGuard;
 use crate::tools::registry::{Defer, MAX_TOOLS_PER_REQUEST};
+use crate::tools::shell::is_math_here;
 use crate::tools::todos::{retire_left_todos, retired_note};
 use crate::turn::failures::{
     FAILURE_STREAK_NUDGE, FAILURE_STREAK_STOP, failure_nudge, failure_streak_final, gaps_answer,
@@ -49,6 +50,11 @@ const STREAM_CUT: &str = "Tool interrupted: the connection to the model dropped 
 const TURN_CUT: &str = "Tool interrupted because the turn was stopped midway.";
 /// Times a turn goes on after the stream broke midway; a provider that keeps dropping fails it.
 const STREAM_RESUMES: u32 = 2;
+
+/// A command whose numbers should come from what was read.
+fn is_arithmetic(command: &str) -> bool {
+    is_math_here(command) || python_computation(command)
+}
 
 /// What the user is told when the stop gate sends the model back.
 fn rescue_notice(kind: RecoveryKind) -> &'static str {
@@ -515,7 +521,7 @@ impl Loop<'_> {
                     &self.prepared.assembled.context,
                 ];
                 let sources: Vec<&str> = sources.into_iter().flatten().map(String::as_str).collect();
-                let odd = untraced_operands(&messages, python_computation, &sources.join("\n"));
+                let odd = untraced_operands(&messages, is_arithmetic, &sources.join("\n"));
                 tail.extend((!odd.is_empty()).then(|| operand_note(&odd)));
             }
         }

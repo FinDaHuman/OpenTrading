@@ -8,7 +8,7 @@
 //! - a subagent cannot ask the user: it reports the block in its result.
 
 /// A classifier verdict carried to the denial.
-#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(default)]
 pub struct AutoBlock {
     /// The rule's label, in Vietnamese.

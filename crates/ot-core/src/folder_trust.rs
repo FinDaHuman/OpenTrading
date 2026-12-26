@@ -25,8 +25,8 @@ pub struct ProjectExtras {
 /// data folder (opened in the home folder).
 pub fn project_extras(home: &Home, cwd: &Path) -> Option<ProjectExtras> {
     let dir = cwd.join(".opentrading");
-    let real = fs::canonicalize(&dir).ok()?;
-    let own = fs::canonicalize(home.dir()).unwrap_or_else(|_| home.dir().to_owned());
+    let real = dunce::canonicalize(&dir).ok()?;
+    let own = dunce::canonicalize(home.dir()).unwrap_or_else(|_| home.dir().to_owned());
     if path_key(&real) == path_key(&own) {
         return None;
     }
@@ -51,7 +51,7 @@ pub struct FolderTrust {
 }
 
 fn key(cwd: &Path) -> String {
-    path_key(&fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_owned()))
+    path_key(&dunce::canonicalize(cwd).unwrap_or_else(|_| cwd.to_owned()))
 }
 
 impl FolderTrust {

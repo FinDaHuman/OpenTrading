@@ -17,18 +17,27 @@ ot-memory = { path = "crates/ot-memory" }
 ot-llm = { path = "crates/ot-llm" }
 async-trait = "0.1"
 base64 = "0.22"
+dom_query = "0.30"
+dom_smoothie = "0.20"
+dunce = "1"
+encoding_rs = "0.8"
 fancy-regex = "0.16"
 futures = "0.3"
 httpdate = "1"
+htmd = "0.8"
 icu_collator = "2"
+globset = "0.4"
 include_dir = "0.7"
 indexmap = { version = "2", features = ["serde"] }
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 libc = "0.2"
+pdf-extract = "0.9"
 rand = "0.9"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["charset", "http2", "gzip", "json", "rustls-tls-native-roots", "rustls-tls-webpki-roots", "stream"] }
 ryu-js = "1"
+roxmltree = "0.21"
+rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 # preserve_order: files the user edits keep their key order; float_roundtrip: figures survive a rewrite.
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
@@ -43,6 +52,7 @@ unicode-normalization = "0.1"
 unicode-segmentation = "1"
 url = "2"
 uuid = { version = "1.30", features = ["v4"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
 
 [workspace.lints.clippy]

@@ -1,9 +1,10 @@
 //! Every tool the model can call: native ones plus whatever MCP servers expose.
 
-use super::def::{AgentOrigin, Reply, ToolDef};
+use super::def::{AgentOrigin, Effect, Reply, ToolDef};
 use super::results::Results;
 use super::run::Gate;
 use super::sanitize::{Flavor, close_objects, sanitize_schema};
+use crate::fs::workspace::Workspace;
 use crate::permission::mode::Mode;
 use indexmap::{IndexMap, IndexSet};
 use ot_base::js::{self, locale_compare};
@@ -30,6 +31,8 @@ pub struct ToolRegistry {
     pub lock: Arc<tokio::sync::RwLock<()>>,
     /// Results by ref; a subagent shares its parent's.
     pub results: Results,
+    /// Where the file tools work; a subagent shares its parent's.
+    pub workspace: Option<Arc<Workspace>>,
     /// The subagent this registry belongs to; its tool calls carry it.
     pub origin: Option<AgentOrigin>,
     /// Asks the user before tools with side effects run; unset = run everything (tests).
@@ -88,6 +91,7 @@ impl ToolRegistry {
         Self {
             lock: self.lock.clone(),
             results: self.results.clone(),
+            workspace: self.workspace.clone(),
             origin: Some(origin),
             gate: RwLock::new(self.gate()),
             ..Self::default()
@@ -106,9 +110,30 @@ impl ToolRegistry {
         self.gate().map_or(Mode::ReadOnly, |g| g.mode())
     }
 
-    /// The `<quyen_tep>` reminder for the tools a request offers, when one of them reaches files.
-    pub fn file_access_note(&self, _offered: &[String], _machine: bool) -> Option<String> {
-        None
+    /// The `<quyen_tep>` reminder for the tools a request offers, when one of them reaches files. A read-only
+    /// agent's arithmetic-only shell reaches none.
+    pub fn file_access_note(&self, offered: &[String], machine: bool) -> Option<String> {
+        let reaches = |name: &String| match name.as_str() {
+            "read_file" | "write_file" => true,
+            "shell" => self.get(name).is_some_and(|d| d.effect == Some(Effect::Shell)),
+            _ => false,
+        };
+        let workspace = self.workspace.as_ref().filter(|_| offered.iter().any(reaches))?;
+        let present = self.names();
+        let mut lines = vec![workspace.describe(&present)];
+        // Data results are also files a script can read, so the model never types numbers again.
+        if let Some(dir) = self.results.export_dir() {
+            let dir = dir.to_string_lossy();
+            let at_root = dir == workspace.primary.as_str();
+            let shown = if at_root {
+                ".".into()
+            } else {
+                workspace.display(&dir)
+            };
+            lines.push(format!("Data results labelled [ref rN] have the full JSON at {shown}/rN.json: for calculations on a series, have a script read that file; do not copy numbers by hand."));
+        }
+        lines.push(self.mode().note(Some(&present), machine));
+        Some(lines.join("\n"))
     }
 
     fn change(&self, change: impl FnOnce(&mut HashMap<String, Arc<ToolDef>>) -> bool) {

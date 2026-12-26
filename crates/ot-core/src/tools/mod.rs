@@ -4,6 +4,7 @@ pub mod builtin;
 pub mod def;
 pub mod envelope;
 pub mod errors;
+pub mod fs;
 pub mod input;
 pub mod label;
 pub mod loaded;
@@ -18,8 +19,10 @@ pub mod results;
 pub mod run;
 pub mod sanitize;
 pub mod search;
+pub mod shell;
 pub mod table_cap;
 pub mod todos;
+pub mod web;
 
 pub use def::{ApprovalPreview, Reply, Tool, ToolContext, ToolDef};
 pub use registry::ToolRegistry;
