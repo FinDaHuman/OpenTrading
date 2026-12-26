@@ -1,6 +1,10 @@
 //! The whole interface against a model provider of our own: what the user types, what they see.
 #![allow(clippy::unwrap_used)]
 
+mod agents;
+mod chatting;
+mod memory;
+mod panels;
 mod prompting;
 mod shot;
 mod shots;
@@ -208,6 +212,42 @@ impl Bench {
         self.type_in(text);
         self.press("enter");
         self.rest().await;
+    }
+
+    /// Runs a command and waits for what it started.
+    pub async fn run(&mut self, line: &str) {
+        self.app.close();
+        self.app.prompt.set(&plain(line));
+        self.app.prompt.dismiss();
+        self.press("enter");
+        self.rest().await;
+    }
+
+    /// The row the cursor of an open list is on.
+    pub fn picked(&mut self) -> String {
+        let screen = self.screen();
+        let row = screen.lines().find(|l| l.contains('❯')).unwrap_or_default();
+        row.split('❯')
+            .nth(1)
+            .unwrap_or_default()
+            .trim_matches([' ', '│'])
+            .to_owned()
+    }
+
+    /// Down until that row is chosen.
+    #[track_caller]
+    pub fn pick(&mut self, text: &str) {
+        for _ in 0..80 {
+            if self.picked().contains(text) {
+                return;
+            }
+            self.press("down");
+        }
+        panic!("no row \"{text}\" in:\n{}", self.screen());
+    }
+
+    pub fn config(&self) -> Value {
+        ot_base::js::parse(&std::fs::read_to_string(self.home.path().join("config.json")).unwrap()).unwrap()
     }
 
     pub fn typed(&self) -> String {

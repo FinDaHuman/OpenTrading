@@ -1,0 +1,3 @@
+# A Windows program that needs no Visual C++ runtime: a clean Windows does not have it.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

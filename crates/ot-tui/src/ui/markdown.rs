@@ -296,7 +296,7 @@ impl Renderer<'_> {
                     *n += 1;
                     format!("{}. ", *n - 1)
                 } else {
-                    ["● ", "◦ ", "▪ "][(deep.max(1) - 1).min(2)].to_owned()
+                    ["• ", "◦ ", "▪ "][(deep.max(1) - 1).min(2)].to_owned()
                 };
                 if std::mem::take(&mut self.gap) && deep == 1 {
                     self.gap = true;
@@ -670,7 +670,7 @@ mod tests {
                 .map(|r| (r.line.to_string(), r.gutter, r.joins))
                 .collect::<Vec<_>>(),
             [
-                ("● biên lãi gộp".into(), 0, None),
+                ("• biên lãi gộp".into(), 0, None),
                 ("  tăng nhẹ".into(), 2, Some(" "))
             ]
         );

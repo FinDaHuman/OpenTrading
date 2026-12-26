@@ -69,6 +69,15 @@ impl Reply {
         )
     }
 
+    /// The start of this reply, and then the other one, as one.
+    pub fn then(self, rest: Self) -> Self {
+        let first = self.body.split_inclusive("\n\n").next().unwrap_or_default();
+        Self {
+            body: format!("{first}{}", rest.body),
+            ..rest
+        }
+    }
+
     /// The connection drops after these words.
     pub fn dropped(text: &str) -> Self {
         let body = chunk(json!({ "role": "assistant", "content": text }), None);

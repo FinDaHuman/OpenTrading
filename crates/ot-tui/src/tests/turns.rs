@@ -185,3 +185,85 @@ async fn the_mode_goes_round_and_auto_asks_first() {
     bench.press("shift+tab shift+tab shift+tab");
     assert_eq!(mode(&bench), Mode::Auto);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn yolo_warns_first() {
+    let mut bench = Bench::unstarted(json!({}), |_, _| Reply::text("")).await;
+    bench.app.start(None, true);
+    let mode = |b: &Bench| ot_core::tools::run::Gate::mode(b.app.rt.permissions.as_ref());
+    bench.sees(&["CẢNH BÁO", "Không, thoát", "(chờ xác nhận)"]);
+    assert_eq!(mode(&bench), Mode::ReadOnly);
+    bench.press("2");
+    assert_eq!(mode(&bench), Mode::Bypass);
+    bench.sees(&["▸▸▸"]);
+    bench.press("shift+tab");
+    assert_eq!(mode(&bench), Mode::ReadOnly);
+    // Enter alone never switches it on: it leaves.
+    let mut bench = Bench::unstarted(json!({}), |_, _| Reply::text("")).await;
+    bench.app.start(None, true);
+    bench.press("enter");
+    assert!(bench.app.leaving && mode(&bench) == Mode::ReadOnly);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_busy_provider_is_waited_for_on_the_working_row() {
+    let mut bench = Bench::new(|_, n| {
+        if n == 0 {
+            Reply::rate_limited()
+        } else {
+            Reply::text("Đã thông.")
+        }
+    })
+    .await;
+    bench.type_in("Chào");
+    bench.press("enter");
+    bench.until("thử lại").await;
+    bench.sees(&["esc dừng", "(lần 1/"]);
+    bench.rest().await;
+    bench.sees(&["Đã thông."]);
+    bench.lacks(&["thử lại"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_subagent_asks_through_the_main_window() {
+    let mut bench = Bench::new(|body, _| {
+        let all = body["messages"].to_string();
+        let child = all.contains("mức kỹ");
+        match (child, all.contains("\"role\":\"tool\"")) {
+            (true, false) => Reply::call("w", "write_file", json!({ "path": "con.md", "content": "x" })),
+            (true, true) => Reply::text("Đã ghi con.md."),
+            (false, false) => Reply::call("a", "spawn_subagent", json!({ "description": "Ghi file", "task": "Ghi", "purpose": "p", "questions": ["q"], "output": "o" })),
+            _ => Reply::text("Xong cả."),
+        }
+    })
+    .await;
+    bench.type_in("Ghi đi");
+    bench.press("enter");
+    bench.when(crate::app::App::is_asked).await;
+    bench.sees(&["nghien-cuu", "con.md"]);
+    // It came by itself: an Enter right away was meant for the prompt.
+    bench.press("enter");
+    bench.press("1");
+    assert!(bench.app.is_asked());
+    tokio::time::sleep(Duration::from_millis(450)).await;
+    bench.press("enter");
+    bench.rest().await;
+    bench.sees(&["Xong cả."]);
+    assert!(bench.work.path().join("con.md").exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_folders_own_skills_after_a_yes() {
+    let mut bench = Bench::unstarted(json!({}), |_, _| Reply::text("")).await;
+    write(
+        bench.work.path(),
+        ".opentrading/skills/rieng/SKILL.md",
+        "---\nname: rieng\ndescription: Của dự án\n---\nCHỈ DẪN RIÊNG",
+    );
+    bench.app.start(None, false);
+    bench.sees(&["1 skill"]);
+    assert!(!bench.app.rt.skills().iter().any(|s| s.name == "rieng"));
+    bench.press("enter");
+    assert!(bench.app.rt.skills().iter().any(|s| s.name == "rieng"));
+    bench.sees(&["Đã nạp skill/agent của thư mục"]);
+}

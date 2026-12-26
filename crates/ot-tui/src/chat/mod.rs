@@ -168,6 +168,9 @@ enum Top {
     At(u64, usize),
     /// Something opens or closes: this entry stays on this row of the screen.
     Hold(u64, usize),
+    /// The same from the middle of an entry: a row of it, and how many there were. If they are still as many,
+    /// it did not change.
+    Keep(u64, usize, usize),
 }
 
 /// A letter of the conversation: the entry, its row, the cell.
@@ -491,8 +494,15 @@ impl Chat {
         }
         let end = layout.total.saturating_sub(layout.height);
         let index = |id: u64| self.entries.binary_search_by_key(&id, |e| e.id).ok();
-        let top = match self.top {
-            Top::End => end,
+        let now = match self.top {
+            Top::Keep(id, row, rows) if index(id).is_some_and(|i| layout.rows[i].len() == rows) => {
+                Top::At(id, row)
+            }
+            Top::Keep(id, ..) => Top::Hold(id, 0),
+            other => other,
+        };
+        let top = match now {
+            Top::Keep(..) | Top::End => end,
             Top::At(id, row) => index(id).map_or(end, |i| {
                 layout.starts[i] + row.min(layout.rows[i].len().saturating_sub(1))
             }),
@@ -583,9 +593,13 @@ impl Chat {
 
     /// Before rows open or close everywhere: what stands at the top stays there.
     pub fn keep_place(&mut self) {
-        if let Some((i, _)) = place_of(&self.layout, self.layout.top) {
-            let y = (self.layout.starts[i] + 1).saturating_sub(self.layout.top);
-            self.top = Top::Hold(self.entries[i].id, y.min(1));
+        if let Some((i, row)) = place_of(&self.layout, self.layout.top) {
+            let id = self.entries[i].id;
+            self.top = if row == 0 {
+                Top::Hold(id, 1)
+            } else {
+                Top::Keep(id, row, self.layout.rows[i].len())
+            };
         }
     }
 

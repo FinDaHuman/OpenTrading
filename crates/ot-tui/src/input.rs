@@ -69,6 +69,7 @@ impl App {
         let Some((ask, mut card)) = self.asks.pop_first() else {
             return;
         };
+        card.refresh(self);
         if card.key(self, key) == Flow::Stay {
             self.asks.entry(ask).or_insert(card);
         } else {
@@ -83,6 +84,8 @@ impl App {
         let Some(mut pane) = self.pane.take() else {
             return;
         };
+        // Keys can come faster than frames.
+        pane.refresh(self);
         let flow = pane.key(self, key);
         // A panel it opened itself takes its place.
         if flow == Flow::Stay && self.pane.is_none() {

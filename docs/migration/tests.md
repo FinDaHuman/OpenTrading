@@ -5,34 +5,34 @@ its cases exist in Rust, or the reason they do not apply is given here.
 
 | Old file | Tests | Status | Rust |
 | --- | --- | --- | --- |
-| `activity.test.tsx` | 8 | pending | |
-| `agent-panel.test.tsx` | 4 | pending | |
+| `activity.test.tsx` | 8 | done | `ot-tui` `work`, `tests::turns`, `tests::chatting` |
+| `agent-panel.test.tsx` | 4 | done | `ot-tui` `panel`, `tests::agents` |
 | `agent-tools.test.ts` | 2 | pending | |
 | `agent.test.ts` | 128 | partly | `ot-core/tests/agent`, `agent::*`, `ot-core/tests/runtime.rs`. Left: eval thresholds (phase 8). Dropped: hooks (nothing registered one), the finance-policy cases (no product code used it) |
 | `agents.test.ts` | 5 | done | `subagents::types` (recorded calls, the shipped files), `ot-core/tests/agent/subagents.rs` |
 | `anthropic-cache.test.ts` | 9 | done | `agent::shape` (recorded calls), `ot-llm/tests/providers.rs` |
-| `approval-web.test.tsx` | 2 | pending | |
+| `approval-web.test.tsx` | 2 | done | `ot-tui` `dialogs::approval`, `ot-core` `permission::gate` (labels, scopes, no "always" for key files) |
 | `ask.test.ts` | 6 | done | `ask`, `tools::builtin`; answers reach the reviewer's log in `runtime` |
-| `attention.test.ts` | 6 | pending | |
+| `attention.test.ts` | 6 | done | `ot-tui` `attention` |
 | `auto-mode.test.ts` | 34 | partly | `permission::auto::*` (recorded calls), `ot-core/tests/auto`, `permission::gate`, `ot-core/tests/mcp.rs`. Left: the labelled eval set (phase 8) |
 | `bundle.test.ts` | 6 | done | `bundle` |
-| `bypass.test.ts` | 5 | partly | `permission::gate`, `ot-core/tests/runtime.rs`; the prompt on screen with phase 7 |
-| `cache-expiry.test.tsx` | 4 | pending | |
-| `card-autosave.test.ts` | 4 | pending | |
+| `bypass.test.ts` | 5 | done | `permission::gate`, `ot-core/tests/runtime.rs`, `ot-tui` `tests::turns` |
+| `cache-expiry.test.tsx` | 4 | done | `ot-tui` `cache` |
+| `card-autosave.test.ts` | 4 | done | `ot-tui` `session::take_card`, `save_card_now`; `ot-core` `memory::cards` |
 | `catalog-cache.test.ts` | 2 | done | `ot-llm` `catalog` |
 | `catalog-refresh.test.ts` | 7 | done | `ot-llm` `catalog` |
 | `chart-refs.test.ts` | 16 | done | `tools::chart::{extract,render}`, `tools::results` |
-| `chart-ui.test.tsx` | 17 | pending | |
+| `chart-ui.test.tsx` | 17 | done | `ot-tui` `ui::chart`; the text drawings beside the coloured charts are gone |
 | `chart-units.test.ts` | 14 | done | `tools::units`, `tools::chart::render` |
 | `chart.test.ts` | 16 | done | `tools::chart::{render,summary}`. Dropped: the plain-text drawings, which only tests used |
 | `chat-cli.test.ts` | 2 | pending | |
 | `cli-args.test.ts` | 11 | partly | `opentrading` `args`, `tests/print.rs`; self-check with phase 8. Bun shim, bunfig and Solid cases dropped: no Bun |
-| `clipboard.test.ts` | 5 | pending | |
+| `clipboard.test.ts` | 5 | done | `ot-tui` `clipboard`, `tests::prompting` |
 | `clock.test.ts` | 3 | done | `prompt::clock` (recorded calls) |
-| `command-aliases.test.ts` | 5 | pending | |
+| `command-aliases.test.ts` | 5 | done | `ot-tui` `commands`, `tests::prompting` |
 | `compact.test.ts` | 28 | done | `compact`, `compact_marker` (recorded calls), `tests/agent/limits.rs` |
 | `config-save.test.ts` | 3 | done | `ot-base/tests/files.rs` |
-| `context-dialog.test.tsx` | 11 | pending | |
+| `context-dialog.test.tsx` | 11 | done | `ot-tui` `ui::bar`, `tests::panels`; `ot-core` `context_report` |
 | `context-report.test.ts` | 15 | done | `context_report` (recorded calls), `tests/agent/tools.rs` |
 | `denial.test.ts` | 15 | done | `permission::denial` (recorded calls), `permission::gate`, `ot-core/tests/auto` |
 | `describe-error.test.ts` | 4 | done | `ot-core` `chat` |
@@ -45,7 +45,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `dev-launch.test.ts` | 4 | pending | |
 | `effort.test.ts` | 29 | done | `ot-llm` `effort`, `tests/providers.rs`, `subagents::{types, pick}`, `desk::settings` |
 | `empty-answer.test.ts` | 2 | done | `agent::turn`, `tests/agent/recovery.rs` |
-| `enter-grace.test.ts` | 1 | pending | |
+| `enter-grace.test.ts` | 1 | done | `ot-tui` `tests::turns`, `tests::memory` |
 | `envelope.test.ts` | 7 | done | `tools::envelope`, `tools::outcome` (recorded calls) |
 | `estimate-request.test.ts` | 2 | done | `compact` token counts (recorded calls), `tests/agent/loop_basics.rs` |
 | `eval-approvals.test.ts` | 4 | pending | |
@@ -58,7 +58,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `evidence.test.ts` | 16 | done | `tools::results`, `tools::chart`, `ot-core/tests/desk.rs` |
 | `figures-decimals.test.ts` | 2 | done | `turn::figures` (recorded calls) |
 | `file-index.test.ts` | 6 | done | `fs::index` |
-| `file-links.test.tsx` | 9 | pending | |
+| `file-links.test.tsx` | 9 | done | `ot-tui` `ui::links`, `ui::term`, `tests::chatting`; OpenTUI's own capability cases dropped |
 | `file-lock.test.ts` | 17 | partly | `ot-base/tests/lock.rs`. Missing: a lock unreadable for a moment (R25), a failed lock write (R26), a refresh between check and removal (review 2 #6), and the Windows cases; they need a way to make one disk call fail |
 | `file-tool-hints.test.ts` | 8 | done | `tools::shell`, `permission::mode`, `opentrading/tests/print.rs` |
 | `finance-v46-update.test.ts` | 5 | dropped | as above |
@@ -69,14 +69,14 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `handbook-links.test.ts` | 1 | pending | |
 | `harness-marks.test.ts` | 3 | done | `turn::shape`, `tools::todos` (recorded calls), `ot-llm/tests/providers.rs` |
 | `history-shape.test.ts` | 6 | done | `turn::shape` (recorded calls), `tests/agent/answers.rs` |
-| `idle-compact.test.ts` | 2 | partly | `compact` (recorded calls); the timer with phase 7 |
+| `idle-compact.test.ts` | 2 | done | `compact` (recorded calls), `ot-tui` `tests::chatting` |
 | `image-routing.test.ts` | 2 | done | `agent::offer`, `tools::registry` (recorded calls), `ot-llm/tests/providers.rs` |
 | `install-script.test.ts` | 5 | pending | |
 | `install-scripts.test.ts` | 4 | pending | |
 | `loop-failures.test.ts` | 21 | done | `turn::failures` (recorded calls) |
 | `loop-guard.test.ts` | 3 | done | `tools::loop_guard` (recorded calls), `tools::run` |
 | `machine-profile.test.ts` | 6 | done | whole prompts in `prompt::assemble`, `opentrading/tests/print.rs`, `args` |
-| `markdown.test.tsx` | 2 | pending | |
+| `markdown.test.tsx` | 2 | done | `ot-tui` `ui::markdown`, `ui::stream` |
 | `markup.test.ts` | 13 | done | `turn::markup` (recorded calls) |
 | `mcp-breaker.test.ts` | 12 | done | `ot-mcp` `breaker`, `tools::watchlist::quotes`. The event list for evals comes with phase 8 |
 | `mcp-client-version.test.ts` | 1 | done | the version is `CARGO_PKG_VERSION` everywhere |
@@ -96,14 +96,14 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `memory-notebook-agent.test.ts` | 8 | done | `ot-core/tests/memory.rs`, `ot-memory` `gate`, `opentrading/tests/print.rs`, `ot-core/tests/agent/subagents.rs` |
 | `memory-notebook-commands.test.ts` | 4 | done | `memory::notebook::commands` (recorded calls) |
 | `memory-notebook-form-model.test.ts` | 26 | done | `memory::notebook::drafts`, `memory::notebook::warnings` (recorded calls) |
-| `memory-notebook-forms-tui.test.tsx` | 66 | pending | |
+| `memory-notebook-forms-tui.test.tsx` | 66 | done | `ot-tui` `tests::memory`; what the store refuses, warns about and counts: `ot-core` `memory::notebook` |
 | `memory-notebook-lifecycle.test.ts` | 13 | done | `ot-core/tests/memory.rs`. Dropped: who imports the admin handle; the model-facing trait and tool have no write |
 | `memory-notebook-pack-tier.test.ts` | 2 | done | `memory::notebook::pack` (recorded calls) |
 | `memory-notebook-read-tool.test.ts` | 19 | done | `ot-core/tests/memory.rs` |
 | `memory-notebook-recall.test.ts` | 50 | done | `ot-core/tests/memory.rs`, `memory::notebook::{ledger, pack}` |
 | `memory-notebook-render.test.ts` | 23 | done | `memory::render` (recorded calls) |
 | `memory-notebook-topics.test.ts` | 10 | done | `memory::notebook::topics` (recorded calls) |
-| `memory-notebook-tui.test.tsx` | 29 | pending | |
+| `memory-notebook-tui.test.tsx` | 29 | done | `ot-tui` `tests::memory`; `ot-core` `memory::notebook`, `tests/memory.rs` |
 | `memory-policy.test.ts` | 15 | done | the policy table became the return types of `ot-memory` `Gate`: no read of a decision exists to be denied; `ot-core/tests/memory.rs` |
 | `memory-redaction-agent.test.ts` | 23 | done | `ot-core/tests/memory.rs`, `ot-core/tests/agent`, `memory::redaction` (recorded calls) |
 | `memory-redaction.test.ts` | 27 | done | `memory::redaction` (recorded calls), `ot-core/tests/memory.rs` |
@@ -120,10 +120,10 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `mentions.test.ts` | 14 | done | `mentions` (recorded calls), `mentions::attach` |
 | `model-filter.test.ts` | 4 | done | `ot-llm` `providers` |
 | `model-pick.test.ts` | 6 | pending | |
-| `model-picker.test.tsx` | 18 | pending | |
+| `model-picker.test.tsx` | 18 | done | `ot-tui` `tests::panels`; `ot-core` `model_prefs` |
 | `native-deferral.test.ts` | 8 | done | `tools::native_deferral`, `agent::offer`, `agent::call`, `ot-llm/tests/providers.rs` |
 | `net-dates.test.ts` | 4 | done | `tools::net_dates` (recorded calls) |
-| `notify.test.ts` | 8 | pending | |
+| `notify.test.ts` | 8 | done | `ot-tui` `notify`; `low` and `medium` priorities dropped: nothing used them |
 | `npm-registry.test.ts` | 5 | pending | |
 | `npm.test.ts` | 2 | pending | |
 | `office.test.ts` | 10 | done | `fs::office`, `tools::fs::read` |
@@ -138,9 +138,9 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `print.test.ts` | 9 | done | `opentrading/tests/print.rs` |
 | `profile-read.test.ts` | 17 | done | `profile`, `timed` |
 | `prompt-gate.test.ts` | 14 | done | `prompt::gate` (recorded calls) |
-| `prompt-history.test.ts` | 4 | pending | |
-| `prompt-parts.test.ts` | 4 | pending | |
-| `prompt-pills.test.tsx` | 6 | pending | |
+| `prompt-history.test.ts` | 4 | done | `ot-tui` `prompt::history` |
+| `prompt-parts.test.ts` | 4 | done | `ot-tui` `prompt` |
+| `prompt-pills.test.tsx` | 6 | done | `ot-tui` `prompt`, `ui::editor`, `prompt::burst`: a pill is one letter, so it is never cut |
 | `prompt.test.ts` | 22 | done | `prompt::*`: whole prompts equal 0.7.0 |
 | `provider-requests.test.ts` | 2 | pending | |
 | `public-scrub.test.ts` | 1 | pending | |
@@ -150,14 +150,14 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `renamed-tools.test.ts` | 5 | done | `tools::renamed`, `agent::call`, `subagents::types` |
 | `request-cap.test.ts` | 2 | done | `agent::budget`, `tests/agent/limits.rs` |
 | `result-files.test.ts` | 6 | done | `tools::results`, `ot-core/tests/runtime.rs` |
-| `resume-gaps.test.tsx` | 3 | partly | `session::load`; the screen with phase 7 |
+| `resume-gaps.test.tsx` | 3 | done | `session::load`, `ot-tui` `chat::rows` |
 | `retry-google.test.ts` | 3 | partly | `ot-llm` `retry`; through a whole turn with phase 3 |
 | `retry.test.ts` | 12 | done | `ot-llm` `retry` |
 | `routing-eval.test.ts` | 3 | pending | |
 | `safe-write.test.ts` | 5 | partly | `ot-base/tests/files.rs`. Missing: MCP secrets and trust, folder trust, model prefs, permission rules (their modules come later) |
 | `scratch-size.test.ts` | 6 | partly | `fs::scratch`; when the warning is said, with phase 7 |
 | `scratch.test.ts` | 11 | done | `fs::{scratch,safety}`, `ot-core/tests/runtime.rs` |
-| `scroll.test.tsx` | 8 | pending | |
+| `scroll.test.tsx` | 8 | done | `ot-tui` `tests::prompting`, `tests::panels`; the renderer's idle cases dropped with OpenTUI |
 | `session-export.test.ts` | 7 | done | `session::export` |
 | `session-images.test.ts` | 6 | done | `session::images`, `session::load`. New: pictures sent as `file` parts are kept too |
 | `session-redact.test.ts` | 18 | done | `session::load`, `session::write`, `memory::redaction` |
@@ -175,7 +175,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `skills.test.ts` | 23 | done | `skills::*`, `tools::builtin` |
 | `spawn-console.test.ts` | 1 | done | `ot-base` `process` starts every program without a console window |
 | `stop-gate.test.ts` | 49 | done | `turn::stop_gate` (recorded calls), `tests/agent/recovery.rs` |
-| `stream-view.test.ts` | 8 | pending | |
+| `stream-view.test.ts` | 8 | done | `ot-tui` `ui::stream` |
 | `structured-output.test.ts` | 16 | pending | |
 | `subagent-brief.test.ts` | 3 | done | `subagents::brief` (recorded calls) |
 | `subagent-limiter.test.ts` | 6 | done | `subagents::limiter`, `subagents::result`, `notices` (recorded calls) |
@@ -184,7 +184,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `table-cap.test.ts` | 8 | done | `tools::table_cap` (recorded calls) |
 | `temp-helper.test.ts` | 2 | pending | |
 | `title.test.ts` | 4 | done | `session::title`; `ot-llm` `effort` covers the room for reasoning |
-| `toast.test.tsx` | 1 | pending | |
+| `toast.test.tsx` | 1 | done | `ot-tui` `notify`, `tests::panels` |
 | `todos.test.ts` | 9 | done | `tools::todos`, `tools::builtin`, `tests/agent/answers.rs` |
 | `tool-desc-lint.test.ts` | 5 | pending | |
 | `tool-errors.test.ts` | 4 | done | `tools::errors`, `tools::input`, `tests/agent/loop_basics.rs` |
@@ -195,24 +195,24 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `tool-search-defaults.test.ts` | 2 | partly | `agent::offer`; the built-in tool set with phase 4 |
 | `tool-search.test.ts` | 20 | done | `tools::search`, `tools::builtin`, `tests/agent/tools.rs` |
 | `tools.test.ts` | 14 | done | `tools::run`, `tools::registry`, `tools::builtin` |
-| `transcript-view.test.ts` | 5 | pending | |
-| `tui-approval.test.tsx` | 3 | pending | |
-| `tui-ask.test.tsx` | 9 | pending | |
-| `tui-compact.test.tsx` | 9 | pending | |
-| `tui-config.test.tsx` | 11 | pending | |
-| `tui-desk.test.tsx` | 9 | pending | |
-| `tui-keep-place.test.tsx` | 12 | pending | |
-| `tui-layout.test.tsx` | 4 | pending | |
-| `tui-mcp.test.tsx` | 9 | pending | |
-| `tui-prompt-paste.test.tsx` | 11 | pending | |
-| `tui-prompt.test.tsx` | 11 | pending | |
-| `tui-sessions.test.tsx` | 8 | pending | |
-| `tui-start.test.tsx` | 17 | pending | |
-| `tui-subagents.test.tsx` | 8 | pending | |
-| `tui-thinking.test.tsx` | 10 | pending | |
-| `tui-turns.test.tsx` | 24 | pending | |
-| `turn-hold-tui.test.tsx` | 15 | pending | |
-| `ui-text.test.ts` | 3 | pending | |
+| `transcript-view.test.ts` | 5 | done | `ot-tui` `chat`, `tests::chatting` |
+| `tui-approval.test.tsx` | 3 | done | `ot-tui` `tests::turns` |
+| `tui-ask.test.tsx` | 9 | done | `ot-tui` `tests::chatting`, `tests::prompting` |
+| `tui-compact.test.tsx` | 9 | done | `ot-tui` `tests::chatting`; `ot-core` `compact` |
+| `tui-config.test.tsx` | 11 | done | `ot-tui` `tests::panels` |
+| `tui-desk.test.tsx` | 9 | done | `ot-tui` `tests::agents`; `ot-core` `tests/desk.rs` |
+| `tui-keep-place.test.tsx` | 12 | done | `ot-tui` `tests::chatting` |
+| `tui-layout.test.tsx` | 4 | done | `ot-tui` `tests::prompting` |
+| `tui-mcp.test.tsx` | 9 | done | `ot-tui` `tests::panels`, `commands` |
+| `tui-prompt-paste.test.tsx` | 11 | done | `ot-tui` `tests::prompting`, `external`, `prompt::image` |
+| `tui-prompt.test.tsx` | 11 | done | `ot-tui` `tests::prompting`, `ui::editor` |
+| `tui-sessions.test.tsx` | 8 | done | `ot-tui` `tests::panels`, `tests::turns` |
+| `tui-start.test.tsx` | 17 | done | `ot-tui` `tests::prompting`, `tests::panels`, `tests::turns`; `scripts/dev/tui-start.py` |
+| `tui-subagents.test.tsx` | 8 | done | `ot-tui` `tests::agents`, `tests::turns` |
+| `tui-thinking.test.tsx` | 10 | done | `ot-tui` `tests::chatting` |
+| `tui-turns.test.tsx` | 24 | done | `ot-tui` `tests::turns`, `tests::chatting`; `ot-core` `tests/agent` |
+| `turn-hold-tui.test.tsx` | 15 | done | `ot-tui` `tests::chatting`; `ot-core` `memory::binding` |
+| `ui-text.test.ts` | 3 | done | `ot-tui` `ui::text` |
 | `update.test.ts` | 12 | pending | |
 | `watchlist-create.test.ts` | 1 | done | `tools::watchlist` |
 | `watchlist-local.test.ts` | 8 | done | `tools::watchlist::store`; locks between processes in `ot-base/tests/lock.rs` |

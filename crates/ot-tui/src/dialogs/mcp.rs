@@ -714,7 +714,7 @@ impl Pane for McpPane {
             }
             return Flow::Stay;
         }
-        if self.busy.is_some() {
+        if self.busy.is_some() && !matches!(key.name.as_str(), "up" | "down") {
             return Flow::Stay;
         }
         match &mut self.screen {

@@ -2,6 +2,59 @@
 
 Finn asked for every decision made without them to be listed: what was chosen, why, what else was possible, and how to undo it. Newest first.
 
+## Phase 7: the terminal interface
+
+What the user can do is the same as in 0.7.0; how it looks is new. Pictures: `OT_SHOTS=<folder> cargo test -p ot-tui shots`.
+
+### D-10. The look
+
+- **Chosen:** Our own design: a header with the session's name and what the exchange is doing, a rounded prompt whose frame carries the permission mode's colour and runs with light while the model works, gradient bars, a context gauge, candles in half blocks, cards at the top right. Text is centred when the window is wider than 148 columns.
+- **Why:** Finn wants it to look much better than Codex, and allowed the layout to change.
+- **To undo:** `crates/ot-tui/src/view.rs` and `ui/theme.rs`.
+
+### D-9. Parts of the interface that behave differently
+
+| What | 0.7.0 | Now |
+| --- | --- | --- |
+| A paste that a terminal types key by key | Recognised only with `ui.pasteBurst` | Always recognised |
+| A pasted text or picture in the prompt | A label that editing could cut in half | One character, so it is never cut |
+| `compare` charts | Small charts one above the other | One chart, the lines over each other |
+| Charts as plain text beside the coloured ones | Yes | No |
+| The wheel over an open panel | Scrolled the panel | Moves its cursor |
+| "×2 to stop an agent" | 800 ms | 1.6 s |
+
+### D-8. The header says what HOSE is doing, from the calendar the model also gets
+
+- **Chosen:** Shown only for dates the calendar covers. Its times are marked unverified in `market/`, as before.
+- **To undo:** `App::market` in `crates/ot-tui/src/view.rs`.
+
+## Review round 2 and the Windows checks (`9921417`)
+
+| Finding | Result |
+| --- | --- |
+| R2-1 nested pages, R2-3 scripts | Fixed: depth is measured on what the parser built. A page thousands deep by its tags is not parsed at all, as the parser's time grows with the square of the depth |
+| R2-2 bold in bold | Fixed: each element is rendered once |
+| R2-4 titles inside tables | Fixed: a title under the header is a row of its own |
+| R2-5 JSON more than 128 deep | Fixed up to 1,000 levels |
+| R2-6, W-9 a test that failed by chance | Fixed |
+| R2-7 missing tests | Two added |
+| W-2 region refusals | Fixed, see D-7 |
+| W-5, W-6, W-4 (path, warnings) | Fixed |
+| W-7 Visual C++ runtime | Built in, `.cargo/config.toml` |
+| W-3 deny rules and other names of a file | Left as in 0.7.0: a rule matches the path as written |
+| W-4 a save killed half way leaves its temporary file | Left as in 0.7.0 |
+
+### D-7. Model requests try IPv4 first
+
+- **Chosen:** IPv4 first, IPv6 as the fallback, and a 403 about the region says that the key is fine.
+- **Why:** The notes from the Windows laptop say that IPv6 there reaches OpenRouter through Hong Kong, where Claude, GPT and Gemini are refused, and that Finn wants this solved in 0.8.0.
+- **Alternative:** Keep the system's order.
+- **To undo:** Remove `dns_resolver` in `crates/ot-llm/src/client.rs`.
+
+### D-6. A key in an environment variable counts as connected everywhere
+
+- **Chosen:** With no provider in the settings, the first connected one is used, also when its key is only in a variable. As in 0.7.0; the Rust build had missed it.
+
 ## Review round 1 (`df50902`)
 
 All fifteen findings of the review were checked against the code and held. Where they went:
