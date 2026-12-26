@@ -19,6 +19,16 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
+### W-7. The Windows binary needs the Visual C++ runtime (high, blocks the release)
+
+- **Commit:** `9921417d`. **Steps:** `dumpbin /dependents opentrading.exe`. **Actual:** it needs `VCRUNTIME140.dll`, which a clean Windows does not have, so the app would not start there. CI runners and developer PCs have it, so no test would notice.
+- **Suggestion:** build the Windows targets with `-C target-feature=+crt-static` (a target section in `.cargo/config.toml`, so the bundled SQLite follows it), and let the release job fail when `dumpbin /dependents` still lists `VCRUNTIME` or `api-ms-win-crt`.
+
+### W-8. A Linux binary built on a new Ubuntu does not run on older systems (high, blocks the release)
+
+- **Steps:** build in WSL (Ubuntu 26.04), then `objdump -T` on the binary. **Actual:** it needs `GLIBC_2.39`. `ubuntu-latest` sets a similar floor: Debian 12 and Ubuntu 22.04 would be left out.
+- **Suggestion:** static musl targets, or `cargo-zigbuild` with an old glibc such as 2.17, plus a run of the release binary in an old container (`debian:11`). Asset names stay `linux-x64` and so on.
+
 ### W-6. Subagents without a saved default model name the wrong cause (low)
 
 - **Commit:** `9921417d`. **Steps:** a data folder with no `config.json`, the key in `OPENROUTER_API_KEY`, then `-p "Dùng 1 subagent …" --model openrouter/…`.
@@ -62,6 +72,19 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 - **Models, each reading a file and most also computing with the shell:** DeepSeek V4.1 Flash 1214, Qwen 3.7 Flash, GLM 5.3 Flash, Kimi K3.2 Flash, MiniMax M3.1 Flash, Mistral 5 Flash. All called the tools without `tool_choice` and answered correctly. 0.7.0 gave the same figure for the first two.
 
 - **Pages:** three CafeF/Vietstock data pages, one Vietstock company page and three articles, in both versions: no word or figure lost. These sites load most tables by script, so I also converted 11 made-up tables. Row headers, two-row headers, row and column spans, nested tables and captions keep their labels, better than 0.7.0 on two-row headers and spans.
+
+## What 0.7.0 needs from the 0.8.0 release
+
+Read from 0.7.0's `src/core/update.ts`, `install.ps1`, `scripts/npm*` and the published 0.7.0 release. Users' `ot update` runs this code, so 0.8.0 has to fit it:
+
+- **Archives,** all nine under the same names: `opentrading-{windows,darwin}-{x64,x64-baseline,arm64}.zip` and `opentrading-linux-{x64,x64-baseline,arm64}.tar.gz`. The plain and baseline ones may hold the same Rust binary, but both must exist. The Windows updater unpacks with the system `tar.exe`: use plain deflate.
+- **Inside:** `opentrading.exe` or `opentrading` at the root of the archive, not in a folder.
+- **`SHA256SUMS`:** lines of `<hex>  <archive name>`.
+- **`--version`:** exit 0, and the first line contains `0.8.0`. The updater runs it from a temporary folder inside the install folder, before the swap.
+- **Release:** tag `v0.8.0`, published as latest only after npm serves the version (the current draft, npm, publish order).
+- **npm:** `@findahuman/opentrading` plus the nine `opentrading-<target>` packages, with the same `bin/opentrading.cjs` launcher. Trusted publishing is tied to the repository and to the workflow file name `release.yml`: do not rename or split that file.
+- `release.yml` on the branch still calls the deleted Bun scripts (`build.ts`, `package.ts`, `checksums.ts`, `npm.ts`), so a tag would fail today. `verify-release.yml` and `docs/release.md` need the same pass.
+- Useful for my test: `OPENTRADING_RELEASE_BASE` points 0.7.0's updater at a local server. Once archives can be built, I will update a real 0.7.0 install to 0.8.0 that way, before any tag.
 
 ## Reference for the terminal UI: Codex CLI
 
