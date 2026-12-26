@@ -61,7 +61,10 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 - Over IPv6 this connection reaches OpenRouter through Cloudflare Hong Kong, and all three vendors answer 403 `This model is not available in your region.` Over IPv4 it goes through Singapore and all three work. OpenRouter sees Vietnam (`loc=VN`) both times.
 - Windows tries IPv6 first, so on this PC both 0.7.0 and the Rust build fail with these vendors at the moment. WSL here has only IPv4, and there the Rust build works. Not a regression.
 - **Actual:** both versions say `API key không hợp lệ hoặc không có quyền (403). Gõ /connect để nhập lại.` **Expected:** say that the model is refused for this region or route, and that the key is fine.
-- **Suggestion:** when a 403 body mentions the region, show that message instead. A deliberate change from 0.7.0, so log it in the decision list. Whether the app should also retry over IPv4 is the owner's decision; do not add it now.
+- **Owner's decision (26/12): 0.8.0 must solve this.** It is now part of the release, both parts below.
+  1. **Try IPv4 first for model requests,** with IPv6 as the fallback. `ipv4-first.patch` on this branch does it, against `9921417d`: a DNS resolver on the shared client in `crates/ot-llm/src/client.rs`, plus a unit test for the order. Checked here: clippy and the `ot-llm` tests pass. On Windows, with IPv6 still going through Hong Kong, Claude Haiku 5.5, Gemini 3.5 Flash Lite, GPT 5.4 Nano and DeepSeek all answer; the first three were refused before the patch. An IPv6-only network was not tested.
+  2. **Fix the message:** when a 403 body mentions the region, say that the model is refused for this region or route and that the key is fine.
+- Both differ from 0.7.0 on purpose: log them in the decision list and the 0.8.0 changelog.
 
 ### W-3. Deny rules can be walked around by another name for the same file (already in 0.7.0)
 
