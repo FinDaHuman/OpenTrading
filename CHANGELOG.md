@@ -23,7 +23,7 @@ notebook: 0.7.0 and 0.8.0 read the same files, also side by side. Update with `o
 - `/config` is in groups, and ←→ changes a value both ways. Only the chosen setting explains itself.
 - Approval asks a question ("Tạo file fpt.md?"), shows all of the content (pgdn for more). The letters Y, A, L, M, N and
   S move the choice and enter confirms. So do the numbers, which used to answer at once: a next question typed while the
-  card comes up must not answer it, and enter does not count within 0.8 seconds of typing. In a window too low to show
+  card comes up must not answer it, and the first enter after typing only asks for another. In a window too low to show
   the content nothing can be approved.
 - Charts use the whole width: last price on the axis, change against the session before, high and low marked, volume,
   days as `25/12` and decimals with a comma. Comparisons are one chart with a line per ticker.

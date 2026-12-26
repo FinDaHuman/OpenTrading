@@ -726,6 +726,10 @@ impl Chat {
     /// A drag past the edge scrolls.
     pub fn mark_to(&mut self, x: u16, y: u16) {
         let area = self.layout.area;
+        // A panel can have taken all of its rows while the button is down.
+        if area.height == 0 {
+            return;
+        }
         if y < area.y {
             self.scroll(-1);
         } else if y >= area.bottom() {

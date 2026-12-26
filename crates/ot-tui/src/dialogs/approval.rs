@@ -20,6 +20,8 @@ use std::cell::Cell;
 pub struct Approval {
     request: ApprovalRequest,
     at: usize,
+    /// Where the choice stood before a letter moved it.
+    base: usize,
     /// "No, because …".
     note: Option<Editor>,
     shown: i64,
@@ -198,6 +200,7 @@ impl Approval {
         Self {
             request,
             at: 0,
+            base: 0,
             note: None,
             shown: now,
             scroll: Scroll::default(),
@@ -392,14 +395,18 @@ impl Pane for Approval {
         }
         let sudden = self.request.agent.is_some() || !app.prompt.is_empty();
         let age = app.now() - self.shown;
-        // Letters and digits only move the choice: a sentence for the prompt may start with any of them.
-        let letters = self.request.choices.iter().map(|c| letter(*c)).chain(["s"]);
-        let named = letters.into_iter().position(|l| key.is(l));
-        if let Some(at) = named.or(key.digit().map(|d| d - 1).filter(|at| *at < count)) {
-            self.at = at;
-            // Pressed on purpose, not as part of a word: enter may follow at once.
-            if age >= TYPING && app.now() - app.typed.0 >= TYPING {
-                app.typed.1 = 0;
+        // Letters and digits only move the choice, and only one by itself: a sentence for the prompt may start
+        // with any of them.
+        if key.name.chars().count() == 1 || key.is("space") || key.is("backspace") {
+            let letters = self.request.choices.iter().map(|c| letter(*c)).chain(["s"]);
+            let named = letters.into_iter().position(|l| key.is(l));
+            let at = named.or(key.digit().map(|d| d - 1).filter(|at| *at < count));
+            match at.filter(|_| age >= TYPING) {
+                Some(at) => {
+                    (self.base, self.at) = (self.at, at);
+                    (app.typing, app.alone) = (false, true);
+                }
+                None => self.at = self.base,
             }
             return Flow::Stay;
         }
@@ -417,7 +424,12 @@ impl Pane for Approval {
             }
             _ => {}
         }
+        self.base = self.at;
         Flow::Stay
+    }
+
+    fn typed_over(&mut self) {
+        self.at = self.base;
     }
 
     fn writes(&self) -> bool {

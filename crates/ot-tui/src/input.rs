@@ -33,6 +33,11 @@ pub struct Wheel {
 /// How long "đang đọc ảnh" may stay.
 const READING: i64 = 15_000;
 
+/// Something typed, a digit among it.
+fn is_letter(key: &Key) -> bool {
+    key.name.chars().count() == 1 || key.is("space") || key.is("backspace")
+}
+
 impl App {
     /// Keys that arrived together: a paste, when nobody types that fast.
     pub fn keys(&mut self, keys: &[Key]) {
@@ -48,9 +53,9 @@ impl App {
     pub fn key(&mut self, key: &Key) {
         // Typing is not being away.
         self.idle_since = self.now();
-        let letter = key.name.chars().count() == 1 || key.is("space") || key.is("backspace");
-        if letter {
+        if is_letter(key) {
             self.typed = (self.typed.1, self.now());
+            (self.typing, self.alone) = (true, false);
         }
         if key.is("ctrl+c") || key.is("ctrl+d") {
             self.quit_key(key);
@@ -75,18 +80,26 @@ impl App {
             return;
         };
         card.refresh(self);
-        // Typing the next question must never answer what comes up over it. Enter counts once the hands have
-        // rested, a digit when no letter came just before it.
-        let last = if key.is("enter") {
-            self.typed.1
-        } else {
-            self.typed.0
-        };
-        let answers = key.is("enter") || key.digit().is_some();
-        if answers && !card.writes() && self.now() - last < TYPING {
-            if key.is("enter") {
+        // Typing the next question must never answer what comes up over it: the first enter after it only says so,
+        // however long the hands have rested. A digit counts when no letter came just before it.
+        let now = self.now();
+        let close = |at: i64| now - at < TYPING;
+        let mut held = false;
+        if !card.writes() {
+            if key.is("enter") && !self.alone && (self.typing || close(self.typed.1)) {
+                if std::mem::take(&mut self.typing) {
+                    self.typed.1 = now;
+                }
                 self.warn("Vừa gõ chữ nên enter chưa tính. Bấm lại để xác nhận.");
+                held = true;
+            } else if is_letter(key) && close(self.typed.0) {
+                card.typed_over();
+                held = true;
+            } else if ["up", "down", "left", "right", "tab"].iter().any(|k| key.is(k)) {
+                (self.typing, self.alone) = (false, true);
             }
+        }
+        if held {
             self.asks.entry(ask).or_insert(card);
             return;
         }
@@ -265,6 +278,8 @@ impl App {
     }
 
     fn prompt_key(&mut self, key: &Key) {
+        // What was typed is on its way.
+        self.typing &= !key.is("enter");
         if self.home_key(key) {
             return;
         }
@@ -564,7 +579,7 @@ impl App {
 
     fn under(&self, at: Position) -> usize {
         let area = self.areas.prompt;
-        let y = at.y.clamp(area.y, area.bottom().saturating_sub(1)) - area.y;
+        let y = at.y.clamp(area.y, area.bottom().saturating_sub(1).max(area.y)) - area.y;
         self.prompt
             .editor
             .under(usize::from(at.x.saturating_sub(area.x)), usize::from(y))

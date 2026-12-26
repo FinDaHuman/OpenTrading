@@ -62,6 +62,9 @@ pub trait Pane: Any {
 
     fn paste(&mut self, _app: &mut App, _text: &str) {}
 
+    /// A second letter shows that the first was part of a word: what it did is taken back.
+    fn typed_over(&mut self) {}
+
     /// The keys go into a field of its own now.
     fn writes(&self) -> bool {
         false

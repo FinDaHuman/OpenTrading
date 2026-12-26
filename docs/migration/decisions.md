@@ -8,7 +8,7 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 
 - **Chosen:** The design Finn picked on 27/12/2026 ("just use that old design"), built whole for 0.8.0: flat fills instead of frames, steps folded into one line, colour kept for the market, a start screen with the last sessions, grouped settings, a right column from 150 columns. It replaces D-8 to D-10. The second, richer design was not built: Finn found it bloated.
 - **Details I decided while building:**
-  - No letter or number answers an approval: they move the choice, enter confirms, and enter does not count within 0.8 seconds of typing. In 0.7.0 the numbers answered at once. My first version let the letters act, and a reviewer allowed a command for a whole session by typing the next question. Nothing can be approved while a window is too low to show the content.
+  - No letter or number answers an approval: one pressed by itself moves the choice, a second one shows that you are typing and takes that back, and the first enter after typing only says so. In 0.7.0 the numbers answered at once. My first version let the letters act, and a reviewer allowed a command for a whole session by typing the next question. Nothing can be approved while a window is too low to show the content.
   - Every character is mapped one cell for one cell at the terminal, so ASCII shows `v` and `x` for done and failed instead of `ok` and `loi`. Every test that draws a screen also checks that the old Windows console has each character.
   - `ui.toolCalls` keeps its key. `grouped`, and no setting, fold; `list` is one row per step; `full` adds results. Someone who had chosen `full` in 0.7.0 keeps seeing everything.
   - An example question is put into the prompt, not sent: sending costs a request.
@@ -81,6 +81,15 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 | W-19 nothing about a source that connects | Fixed |
 | W-20 "↓ Về cuối" over the text | Fixed: it stands on the empty row below |
 | W-21 a weekly bar's price dated by its Monday | Fixed: no price from bars longer than a day |
+
+### Review round 7 (`505b856`)
+
+| Finding | Result |
+| --- | --- |
+| R7-1 a rest, then enter, could allow a whole session | Fixed as suggested: a letter inside a word never moves the choice, and the first enter after typing never answers, on any card |
+| R7-2 a crash when dragging under a panel | Fixed, with a test; the prompt's place is guarded the same way |
+
+CI, Package and Release passed on all three systems for that commit.
 
 ### My own release checks
 

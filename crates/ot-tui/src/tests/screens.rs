@@ -97,23 +97,25 @@ async fn typing_never_answers_a_card() {
     bench.type_in("Chạy");
     bench.press("enter");
     bench.when(App::is_asked).await;
-    let before = bench.app.typed;
     for text in [
         "cho toi xem bang gia hom nay",
         "là gì?",
         "lấy 10 mã",
         "nên mua y",
-        "so sánh 1",
+        "xem them bang gia bat dong san nua",
+        "xem thêm l",
+        "a1",
+        "l a",
     ] {
-        // As on a card that has stood there for long, too.
-        bench.app.typed = before;
-        for wait in [0, 900] {
-            tokio::time::sleep(Duration::from_millis(wait)).await;
+        // On a card that has stood there for long, with enter at once or after a rest.
+        for rest in [0, 1100] {
+            tokio::time::sleep(Duration::from_millis(900)).await;
             bench.type_in(text);
+            tokio::time::sleep(Duration::from_millis(rest)).await;
             bench.app.key(&Key::named("enter"));
             assert!(bench.app.is_asked(), "{text}");
+            bench.sees(&["Chạy lệnh này?", "Vừa gõ chữ", "Chỉ lần này"]);
         }
-        bench.sees(&["Chạy lệnh này?", "Vừa gõ chữ"]);
     }
     assert!(!bench.work.path().join("b.txt").exists());
     assert!(
@@ -291,4 +293,35 @@ async fn every_screen_at_every_size() {
     all(&mut bench);
     bench.press("pagedown pagedown end");
     all(&mut bench);
+}
+
+/// The button is held while a panel takes all rows of the conversation.
+#[tokio::test(flavor = "multi_thread")]
+async fn dragging_under_a_panel() {
+    use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    let mut bench = Bench::new(|_, _| Reply::text("một hai ba")).await;
+    bench.ask("Chào").await;
+    let mouse = |b: &mut Bench, kind, row| {
+        b.app.mouse(MouseEvent {
+            kind,
+            column: 5,
+            row,
+            modifiers: KeyModifiers::NONE,
+        });
+    };
+    for size in [(100, 30), (100, 20), (100, 16), (100, 8), (40, 5), (3, 2)] {
+        for command in ["/help", "/mcp", "/config"] {
+            bench.size = (100, 30);
+            bench.frame();
+            mouse(&mut bench, MouseEventKind::Down(MouseButton::Left), 6);
+            bench.run(command).await;
+            bench.size = size;
+            bench.frame();
+            for row in [0, 2, 7, 29] {
+                mouse(&mut bench, MouseEventKind::Drag(MouseButton::Left), row);
+            }
+            mouse(&mut bench, MouseEventKind::Up(MouseButton::Left), 3);
+            bench.app.close();
+        }
+    }
 }

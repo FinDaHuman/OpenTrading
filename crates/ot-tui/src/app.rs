@@ -164,6 +164,10 @@ pub struct App {
     pub started: i64,
     /// When the last two letters were typed, wherever they went.
     pub typed: (i64, i64),
+    /// Something was typed since the last enter.
+    pub typing: bool,
+    /// The last key was pressed on purpose for a card: an arrow, or one letter by itself.
+    pub alone: bool,
     pub home: crate::home::Home,
     pub rail: crate::rail::Rail,
     pub time: fn() -> i64,
@@ -251,6 +255,8 @@ impl App {
             leaving: false,
             started: now,
             typed: (0, 0),
+            typing: false,
+            alone: false,
             home: Default::default(),
             rail: Default::default(),
             time: clock::now,
