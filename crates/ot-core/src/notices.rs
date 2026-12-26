@@ -1,7 +1,9 @@
 //! A background subagent's result, or a finished desk run, reaches the main agent as a user-role message:
 //! queued while an answer runs, sent on its own when idle, or put in front of the user's next message.
 
+use crate::subagents::{Status, View};
 use ot_base::re;
+use ot_llm::retry::group_digits;
 
 pub const AGENT_TAG: &str = "thong_bao_subagent";
 pub const DESK_TAG: &str = "thong_bao_desk";
@@ -18,6 +20,38 @@ pub struct Notice {
     pub description: String,
     pub status: String,
     pub stats: String,
+}
+
+/// A finished background subagent.
+pub fn agent_notice(view: &View) -> String {
+    let empty = |text: &str, instead: &str| {
+        if text.is_empty() {
+            instead.to_owned()
+        } else {
+            text.to_owned()
+        }
+    };
+    let result = if view.status == Status::Completed {
+        empty(&view.text, "(the subagent gave no answer)")
+    } else {
+        let error = view.error.as_ref().map(|e| format!("Error: {e}"));
+        let parts: Vec<String> = error
+            .into_iter()
+            .chain(Some(view.text.clone()).filter(|t| !t.is_empty()))
+            .collect();
+        empty(&parts.join("\n\n"), "(no result)")
+    };
+    let millis = view.ended_at.unwrap_or_default() - view.started_at.unwrap_or(view.created_at);
+    format!(
+        "<{AGENT_TAG}>\nagent_id: {} · type: {} · description: {} · status: {}\n<ket_qua>\n{result}\n</ket_qua>\n{} tool · {} token · {}s\n</{AGENT_TAG}>",
+        view.id,
+        view.kind,
+        view.description,
+        view.status.as_str(),
+        view.tool_count,
+        group_digits(view.tokens.total() as f64),
+        (millis as f64 / 1000.0).round()
+    )
 }
 
 /// Several notifications (and the note once) as one message.
@@ -84,6 +118,28 @@ mod tests {
     #[test]
     fn as_before() {
         let module = "core/subagents/notification";
+        check_plain(module, "notificationText", |a| {
+            let v = &a[0];
+            let text = |key: &str| v[key].as_str().unwrap_or_default().to_owned();
+            agent_notice(&View {
+                id: text("id"),
+                kind: text("type"),
+                description: text("description"),
+                status: Status::parse(&text("status")).unwrap(),
+                created_at: v["createdAt"].as_i64().unwrap(),
+                started_at: v["startedAt"].as_i64(),
+                ended_at: v["endedAt"].as_i64(),
+                tool_count: v["toolCount"].as_u64().unwrap() as u32,
+                tokens: crate::subagents::Tokens {
+                    input: v["usage"]["input"].as_u64().unwrap(),
+                    output: v["usage"]["output"].as_u64().unwrap(),
+                },
+                text: text("text"),
+                error: v["error"].as_str().map(str::to_owned),
+                ..View::default()
+            })
+            .into()
+        });
         check_plain(module, "noticesMessage", |a| {
             notices_message(&serde_json::from_value::<Vec<String>>(a[0].clone()).unwrap()).into()
         });

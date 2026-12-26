@@ -41,10 +41,10 @@ impl Effort {
         }
     }
 
+    pub const ALL: [Self; 6] = [Off, Low, Medium, High, Xhigh, Max];
+
     pub fn parse(name: &str) -> Option<Self> {
-        [Off, Low, Medium, High, Xhigh, Max]
-            .into_iter()
-            .find(|e| e.as_str() == name)
+        Self::ALL.into_iter().find(|e| e.as_str() == name)
     }
 
     /// Claude Code's glyphs, shown next to the level.

@@ -352,6 +352,7 @@ impl Loop<'_> {
                 number: self.started + 1,
                 repeats: self.repeats.clone(),
                 cancel: &self.turn.cancel,
+                caller: self.turn.caller(),
                 stall: self.stall,
                 retry: self.turn.harness.retry(),
                 clean: self.markup.is_some(),

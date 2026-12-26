@@ -32,6 +32,21 @@ pub trait Gate: Send + Sync {
 
     /// A turn starts: the auto-mode classifier reads the user's words (or, for a subagent, its task).
     fn turn(&self, _input: &str, _agent: Option<&super::def::AgentOrigin>) {}
+
+    /// Whether this subagent waits for the user's answer.
+    fn is_asking(&self, _agent: &str) -> bool {
+        false
+    }
+
+    /// A subagent ended: its refusals and approvals no longer count. The warning goes in front of its result.
+    async fn agent_done(
+        &self,
+        _agent: &super::def::AgentOrigin,
+        _completed: bool,
+        _cancel: &tokio_util::sync::CancellationToken,
+    ) -> Option<String> {
+        None
+    }
 }
 
 const CANCELLED: &str = "Cancelled.";

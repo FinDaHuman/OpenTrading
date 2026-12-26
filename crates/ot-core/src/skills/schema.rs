@@ -119,6 +119,28 @@ impl Fields {
         self.0.get(name).map(|v| Self::list_of(name, v)).transpose()
     }
 
+    /// A whole number between `min` and `max`.
+    pub fn whole(&self, name: &str, value: &Value, min: u32, max: u32) -> Result<u32, String> {
+        let fail = |why: String| Err(format!("trường \"{name}\": {why}"));
+        let Some(n) = value.as_f64() else {
+            return fail(expected("number", Some(value)));
+        };
+        if n.fract() != 0.0 {
+            return fail("Invalid input: expected int, received number".into());
+        }
+        match n {
+            n if n < f64::from(min) => fail(format!("Too small: expected number to be >={min}")),
+            n if n > f64::from(max) => fail(format!("Too big: expected number to be <={max}")),
+            n => Ok(n as u32),
+        }
+    }
+
+    pub fn flag(&self, name: &str, value: &Value) -> Result<bool, String> {
+        value
+            .as_bool()
+            .ok_or_else(|| format!("trường \"{name}\": {}", expected("boolean", Some(value))))
+    }
+
     pub fn get(&self, name: &str) -> Option<&Value> {
         self.0.get(name)
     }

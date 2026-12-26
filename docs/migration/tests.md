@@ -9,7 +9,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `agent-panel.test.tsx` | 4 | pending | |
 | `agent-tools.test.ts` | 2 | pending | |
 | `agent.test.ts` | 128 | partly | `ot-core/tests/agent`, `agent::*`, `ot-core/tests/runtime.rs`. Left: eval thresholds (phase 8). Dropped: hooks (nothing registered one), the finance-policy cases (no product code used it) |
-| `agents.test.ts` | 5 | pending | |
+| `agents.test.ts` | 5 | done | `subagents::types` (recorded calls, the shipped files), `ot-core/tests/agent/subagents.rs` |
 | `anthropic-cache.test.ts` | 9 | done | `agent::shape` (recorded calls), `ot-llm/tests/providers.rs` |
 | `approval-web.test.tsx` | 2 | pending | |
 | `ask.test.ts` | 6 | done | `ask`, `tools::builtin`; answers reach the reviewer's log in `runtime` |
@@ -36,14 +36,14 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `context-report.test.ts` | 15 | done | `context_report` (recorded calls), `tests/agent/tools.rs` |
 | `denial.test.ts` | 15 | done | `permission::denial` (recorded calls), `permission::gate`, `ot-core/tests/auto` |
 | `describe-error.test.ts` | 4 | done | `ot-core` `chat` |
-| `desk-engine.test.ts` | 39 | pending | |
+| `desk-engine.test.ts` | 39 | done | `ot-core/tests/desk.rs`, `desk::journal`, `desk::settings`, `desk::sanitize` (recorded calls). Dropped: a schema with a transform (schemas are plain JSON now) |
 | `desk-eval.test.ts` | 9 | pending | |
-| `desk-mcp-recovery.test.ts` | 4 | pending | |
-| `desk-playbooks.test.ts` | 20 | pending | |
-| `desk-tool.test.ts` | 9 | pending | |
-| `desk-wire.test.ts` | 1 | pending | |
+| `desk-mcp-recovery.test.ts` | 4 | done | the parts: one reconnect shared by waiting calls and the breaker in `ot-core/tests/mcp.rs`, gaps told to the main agent in `ot-core/tests/agent/subagents.rs` and `ot-core/tests/desk.rs` |
+| `desk-playbooks.test.ts` | 20 | done | `ot-core/tests/desk.rs` (`tests/golden/desk.json`: fourteen runs recorded from 0.7.0), `desk::playbooks::*` (recorded calls) |
+| `desk-tool.test.ts` | 9 | done | `ot-core/tests/desk.rs`, `desk::keyword`, `notices` |
+| `desk-wire.test.ts` | 1 | done | the declared schema is the recorded one (`tools/schemas/desk_run.json`) |
 | `dev-launch.test.ts` | 4 | pending | |
-| `effort.test.ts` | 29 | partly | `ot-llm` `effort`, `tests/providers.rs`; frontmatter, subagent and desk effort with phase 6 |
+| `effort.test.ts` | 29 | done | `ot-llm` `effort`, `tests/providers.rs`, `subagents::{types, pick}`, `desk::settings` |
 | `empty-answer.test.ts` | 2 | done | `agent::turn`, `tests/agent/recovery.rs` |
 | `enter-grace.test.ts` | 1 | pending | |
 | `envelope.test.ts` | 7 | done | `tools::envelope`, `tools::outcome` (recorded calls) |
@@ -55,7 +55,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `eval-runner.test.ts` | 27 | pending | |
 | `eval-score.test.ts` | 26 | pending | |
 | `eval-shell-metrics.test.ts` | 13 | pending | |
-| `evidence.test.ts` | 16 | partly | `tools::results`, `tools::chart`; the desk case with phase 6 |
+| `evidence.test.ts` | 16 | done | `tools::results`, `tools::chart`, `ot-core/tests/desk.rs` |
 | `figures-decimals.test.ts` | 2 | done | `turn::figures` (recorded calls) |
 | `file-index.test.ts` | 6 | done | `fs::index` |
 | `file-links.test.tsx` | 9 | pending | |
@@ -86,14 +86,14 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `mcp-remote.test.ts` | 44 | done | `ot-mcp`, `ot-core/tests/mcp.rs`, `opentrading` `mcp`, `opentrading/tests/print.rs` |
 | `mcp-schema.test.ts` | 8 | done | `tools::sanitize` (recorded calls) |
 | `mcp.test.ts` | 15 | done | `ot-mcp`, `ot-core/tests/mcp.rs` |
-| `memory-binding-agent.test.ts` | 25 | partly | `memory::binding`, `ot-core/tests/agent`, `ot-core/tests/memory.rs`, `opentrading/tests/print.rs`. Left: the subagent cases (phase 6) |
+| `memory-binding-agent.test.ts` | 25 | done | `memory::binding`, `ot-core/tests/agent`, `ot-core/tests/memory.rs`, `opentrading/tests/print.rs`, `ot-core/tests/agent/subagents.rs` |
 | `memory-binding.test.ts` | 39 | done | `memory::binding` (recorded calls), `ot-core/tests/memory.rs` |
 | `memory-cards-agent.test.ts` | 4 | done | `ot-core/tests/agent`, `memory::cards` (recorded calls), `ot-core/tests/memory.rs` |
 | `memory-cards-block.test.ts` | 15 | done | `memory::cards` (recorded calls) |
 | `memory-cards-session.test.ts` | 3 | done | `session::load`, `session::write` |
 | `memory-history-blocks.test.ts` | 15 | done | `memory::history` (recorded calls) |
 | `memory-notebook-admin-write.test.ts` | 43 | done | `ot-core/tests/memory.rs`, `memory::notebook::export` (recorded calls). Dropped: the partial saves; a save is now one transaction, so a refused one leaves nothing behind |
-| `memory-notebook-agent.test.ts` | 8 | partly | `ot-core/tests/memory.rs`, `ot-memory` `gate`, `opentrading/tests/print.rs`. Left: a subagent has no memory_read (phase 6) |
+| `memory-notebook-agent.test.ts` | 8 | done | `ot-core/tests/memory.rs`, `ot-memory` `gate`, `opentrading/tests/print.rs`, `ot-core/tests/agent/subagents.rs` |
 | `memory-notebook-commands.test.ts` | 4 | done | `memory::notebook::commands` (recorded calls) |
 | `memory-notebook-form-model.test.ts` | 26 | done | `memory::notebook::drafts`, `memory::notebook::warnings` (recorded calls) |
 | `memory-notebook-forms-tui.test.tsx` | 66 | pending | |
@@ -147,7 +147,7 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `read-result-on-mention.test.ts` | 4 | done | `agent::offer`, `tools::builtin` |
 | `refs-byte-cap.test.ts` | 2 | done | `tools::results` |
 | `release.test.ts` | 5 | pending | |
-| `renamed-tools.test.ts` | 5 | partly | `tools::renamed`, `agent::call`; agent definitions with phase 6 |
+| `renamed-tools.test.ts` | 5 | done | `tools::renamed`, `agent::call`, `subagents::types` |
 | `request-cap.test.ts` | 2 | done | `agent::budget`, `tests/agent/limits.rs` |
 | `result-files.test.ts` | 6 | done | `tools::results`, `ot-core/tests/runtime.rs` |
 | `resume-gaps.test.tsx` | 3 | partly | `session::load`; the screen with phase 7 |
@@ -166,21 +166,21 @@ its cases exist in Rust, or the reason they do not apply is given here.
 | `session.test.ts` | 18 | done | `session::*`; a 0.7.0 session reads the same |
 | `shell-compute-intent.test.ts` | 8 | done | `tools::shell::math` (recorded calls) |
 | `shell-listing.test.ts` | 15 | done | `tools::shell::listing`, `ot-core/tests/runtime.rs` |
-| `shell-math-agents.test.ts` | 2 | partly | `tools::shell`; the subagent with phase 6 |
+| `shell-math-agents.test.ts` | 2 | done | `tools::shell`, `subagents::types` |
 | `shell-math-labels.test.ts` | 9 | done | `tools::shell::math` (recorded calls) |
 | `shell-math.test.ts` | 14 | done | `tools::shell::{math,run}` (recorded calls), `ot-core/tests/runtime.rs` |
 | `shell-sandbox.test.ts` | 18 | done | `tools::shell::sandbox`, `args`, `ot-core/tests/runtime.rs` |
 | `shell.test.ts` | 12 | done | `tools::shell::{command,run}`, `ot-core/tests/runtime.rs` (Windows runs PowerShell in CI) |
 | `skill-lint.test.ts` | 10 | done | `skills::loader` |
 | `skills.test.ts` | 23 | done | `skills::*`, `tools::builtin` |
-| `spawn-console.test.ts` | 1 | pending | |
+| `spawn-console.test.ts` | 1 | done | `ot-base` `process` starts every program without a console window |
 | `stop-gate.test.ts` | 49 | done | `turn::stop_gate` (recorded calls), `tests/agent/recovery.rs` |
 | `stream-view.test.ts` | 8 | pending | |
 | `structured-output.test.ts` | 16 | pending | |
-| `subagent-brief.test.ts` | 3 | pending | |
-| `subagent-limiter.test.ts` | 6 | pending | |
-| `subagent-session-tools.test.ts` | 3 | pending | |
-| `subagent.test.ts` | 33 | pending | |
+| `subagent-brief.test.ts` | 3 | done | `subagents::brief` (recorded calls) |
+| `subagent-limiter.test.ts` | 6 | done | `subagents::limiter`, `subagents::result`, `notices` (recorded calls) |
+| `subagent-session-tools.test.ts` | 3 | done | `ot-core/tests/agent/subagents.rs` |
+| `subagent.test.ts` | 33 | done | `ot-core/tests/agent/subagents.rs`, `subagents::{pick, result}` (recorded calls), `ot-core/tests/auto` (the handoff review) |
 | `table-cap.test.ts` | 8 | done | `tools::table_cap` (recorded calls) |
 | `temp-helper.test.ts` | 2 | pending | |
 | `title.test.ts` | 4 | done | `session::title`; `ot-llm` `effort` covers the room for reasoning |

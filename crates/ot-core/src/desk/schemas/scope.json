@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "nganh": {
+      "type": "string",
+      "description": "The standard sector name"
+    },
+    "doanh_nghiep": {
+      "maxItems": 15,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ma": {
+            "type": "string"
+          },
+          "ly_do": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ma"
+        ]
+      },
+      "description": "Sector-leading companies, largest market cap first"
+    },
+    "dong_luc": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The sector's main drivers (input prices, policy, demand…)"
+    },
+    "chi_tieu_nganh": {
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "2–4 sector-specific metrics for scoring companies, e.g. NIM, CASA, NPL for banks"
+    }
+  },
+  "required": [
+    "nganh",
+    "doanh_nghiep",
+    "dong_luc",
+    "chi_tieu_nganh"
+  ]
+}

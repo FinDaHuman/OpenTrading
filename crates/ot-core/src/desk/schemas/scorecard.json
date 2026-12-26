@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "ticker": {
+      "type": "string"
+    },
+    "nganh": {
+      "description": "The ticker's sector",
+      "type": "string"
+    },
+    "data_time": {
+      "type": "string",
+      "description": "Time of the latest figures, e.g. Q2/2026 or the price date"
+    },
+    "chi_so": {
+      "type": "object",
+      "properties": {
+        "pe": {
+          "description": "P/E (times)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pb": {
+          "description": "P/B (times)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "roe": {
+          "description": "ROE (%)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tang_truong_lnst": {
+          "description": "Net profit growth year on year (%)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bien_gop": {
+          "description": "Gross margin (%)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "no_vay_von_chu": {
+          "description": "Borrowings / equity (times)",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ocf_lnst": {
+          "description": "Operating cash flow / net profit, last 4 quarters (times)",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "diem": {
+      "type": "object",
+      "properties": {
+        "chat_luong": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "dinh_gia": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "tang_truong": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "suc_khoe": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "chat_luong",
+        "dinh_gia",
+        "tang_truong",
+        "suc_khoe"
+      ]
+    },
+    "diem_manh": {
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rui_ro": {
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "thieu_du_lieu": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "nguon": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Tools or sources used"
+    }
+  },
+  "required": [
+    "ticker",
+    "data_time",
+    "chi_so",
+    "diem",
+    "diem_manh",
+    "rui_ro",
+    "thieu_du_lieu",
+    "nguon"
+  ]
+}

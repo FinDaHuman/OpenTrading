@@ -6,6 +6,7 @@ use super::shape::{last_reminder, mark_cache, system_message, with_context};
 use crate::ablation::Ablations;
 use crate::chat::{self, Override, describe_error, resolve_target};
 use crate::compact::tokens_of;
+use crate::desk::keyword::OptIn;
 use crate::memory::binding::{Bound, ConstraintReader, Hold, Sources, bind_lenient};
 use crate::memory::redaction::{RedactionCheck, labels_only};
 use crate::memory::{CardOutcome, MAX_CHARS, MAX_RECALLED, MemoryContext, MemoryItem, MemoryProvider};
@@ -15,7 +16,7 @@ use crate::prompt::clock::{Calendar, ClockSnapshot};
 use crate::reminder::REMINDER_CAP_MARK;
 use crate::skills::schema::Skill;
 use crate::tools::ToolRegistry;
-use crate::tools::def::Image;
+use crate::tools::def::{Caller, Image};
 use crate::tools::loaded::loaded_tools;
 use crate::tools::native_deferral::{carry_reasoning_signatures, native_tool_results};
 use crate::tools::registry::{BuiltToolSet, Defer, ToolSetOptions, strip_images};
@@ -116,6 +117,8 @@ pub struct Turn {
     pub preload: Vec<String>,
     /// The ultradesk reminder.
     pub desk: Option<String>,
+    /// Why this request may run playbooks.
+    pub desk_opt_in: Option<OptIn>,
     pub constraints: Option<Arc<dyn ConstraintReader>>,
     /// The user's choice for this turn: run without the sources that failed to read.
     pub waive: Sources,
@@ -160,11 +163,24 @@ impl Turn {
             final_tool: None,
             preload: Vec::new(),
             desk: None,
+            desk_opt_in: None,
             constraints: None,
             waive: Sources::default(),
             redaction: None,
             off: Ablations::default(),
         }
+    }
+
+    /// What a call of this turn hands to the work it starts.
+    pub(super) fn caller(&self) -> Arc<Caller> {
+        Arc::new(Caller {
+            waive: self.waive,
+            machine: self.machine,
+            conversation: self.conversation.clone(),
+            now: self.now,
+            off: self.off.clone(),
+            desk: self.desk_opt_in,
+        })
     }
 
     pub(super) async fn resolve(&self) -> Result<chat::Resolved, TurnError> {

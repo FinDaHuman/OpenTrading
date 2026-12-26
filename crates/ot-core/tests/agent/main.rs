@@ -6,4 +6,5 @@ mod bench;
 mod limits;
 mod loop_basics;
 mod recovery;
+mod subagents;
 mod tools;

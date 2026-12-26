@@ -6,7 +6,7 @@ use super::prepare::Prepared;
 use crate::chat::describe_error;
 use crate::memory::cards::CardFilter;
 use crate::tools::ToolRegistry;
-use crate::tools::def::{Reply, ToolContext, ToolDef};
+use crate::tools::def::{Caller, Reply, ToolContext, ToolDef};
 use crate::tools::errors::tool_error_text;
 use crate::tools::label::label;
 use crate::tools::loop_guard::LoopGuard;
@@ -87,6 +87,7 @@ pub struct StepRequest<'a> {
     pub number: u32,
     pub repeats: Arc<Mutex<LoopGuard>>,
     pub cancel: &'a CancellationToken,
+    pub caller: Arc<Caller>,
     pub stall: Duration,
     pub retry: RetryOptions,
     /// Harness markup leaves the text shown.
@@ -415,6 +416,7 @@ impl Running<'_> {
             agent: registry.origin.clone(),
             repeats: Some(self.request.repeats.clone()),
             messages: self.messages.clone(),
+            caller: self.request.caller.clone(),
             ..ToolContext::new(&call_id)
         };
         self.tasks.spawn(async move {

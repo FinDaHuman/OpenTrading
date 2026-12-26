@@ -2,8 +2,12 @@
 //! loop never needs to know where a tool came from.
 
 use super::loop_guard::LoopGuard;
+use crate::ablation::Ablations;
+use crate::desk::keyword::OptIn;
+use crate::memory::binding::Sources;
 use crate::permission::mode::Mode;
 use async_trait::async_trait;
+use jiff::Timestamp;
 use ot_llm::Message;
 use serde_json::Value;
 use std::any::Any;
@@ -14,6 +18,20 @@ use tokio_util::sync::CancellationToken;
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 pub const DEFAULT_MAX_OUTPUT: usize = 30_000;
+
+/// The turn a tool call belongs to, for what the call starts to go on under the same terms.
+#[derive(Clone, Debug, Default)]
+pub struct Caller {
+    /// Sources the user chose to run this turn without.
+    pub waive: Sources,
+    /// The caller is a program that sets its own output format.
+    pub machine: bool,
+    pub conversation: Option<String>,
+    pub now: Option<Timestamp>,
+    pub off: Ablations,
+    /// The request may run ultradesk playbooks.
+    pub desk: Option<OptIn>,
+}
 
 /// The subagent behind a tool call.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +53,7 @@ pub struct ToolContext {
     pub repeats: Option<Arc<Mutex<LoopGuard>>>,
     /// The messages the model was sent at this step.
     pub messages: Arc<Vec<Message>>,
+    pub caller: Arc<Caller>,
 }
 
 impl ToolContext {
@@ -47,6 +66,7 @@ impl ToolContext {
             agent: None,
             repeats: None,
             messages: Arc::default(),
+            caller: Arc::default(),
         }
     }
 }

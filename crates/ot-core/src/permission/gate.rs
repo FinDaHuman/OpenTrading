@@ -520,6 +520,28 @@ impl Gate for PermissionGate {
         }
     }
 
+    fn is_asking(&self, agent: &str) -> bool {
+        self.pending()
+            .iter()
+            .any(|r| r.agent.as_ref().is_some_and(|a| a.id == agent))
+    }
+
+    async fn agent_done(
+        &self,
+        agent: &AgentOrigin,
+        completed: bool,
+        cancel: &tokio_util::sync::CancellationToken,
+    ) -> Option<String> {
+        let auto = self.auto.as_ref()?;
+        let warning = if completed && self.mode() == Mode::Auto {
+            auto.handoff(agent, cancel).await
+        } else {
+            None
+        };
+        auto.log().agent_done(agent);
+        warning
+    }
+
     async fn check(
         &self,
         def: &ToolDef,

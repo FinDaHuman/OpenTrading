@@ -1,6 +1,6 @@
 //! Checks a call's arguments against the tool's own schema, for the keywords our schemas use.
 
-use super::errors::{invalid_arguments, not_json};
+use super::errors::{describe_issue, invalid_arguments, not_json};
 use ot_base::js;
 use serde_json::{Map, Value, json};
 
@@ -17,6 +17,13 @@ pub fn read_input(tool: &str, text: &str, schema: Option<&Value>) -> Result<Valu
     } else {
         Err(invalid_arguments(tool, &issues))
     }
+}
+
+/// What is wrong with a value, a line each.
+pub fn problems(schema: &Value, value: &Value) -> Vec<String> {
+    let mut issues = Vec::new();
+    check(schema, value, &mut Vec::new(), &mut issues);
+    issues.iter().map(describe_issue).collect()
 }
 
 fn is_type(value: &Value, name: &str) -> bool {

@@ -29,7 +29,7 @@ impl Resolved {
 }
 
 /// A model asked for over the configured one (a subagent's, `--model`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Override {
     pub provider: Option<String>,
     pub model: Option<String>,

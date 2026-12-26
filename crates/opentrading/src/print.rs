@@ -129,7 +129,7 @@ async fn answer(runtime: &Runtime, options: &Print, prompt: &str) -> ExitCode {
     } else if let Some(line) = recommendation().filter(|_| options.yolo) {
         eprintln!("{line}");
     }
-    runtime.reload_skills();
+    runtime.reload();
     let session = Session::create(home);
     runtime
         .registry

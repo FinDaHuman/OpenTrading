@@ -3,6 +3,9 @@
 use crate::agent::{Harness, Turn};
 use crate::ask::{AskBroker, AskQuestion};
 use crate::bundle::Bundle;
+use crate::desk::approval::Approvals;
+use crate::desk::tool::{Deps, desk_run};
+use crate::desk::{Engine, playbooks};
 use crate::folder_trust::{FolderTrust, project_extras};
 use crate::fs::history::{FileHistory, prune};
 use crate::fs::scratch::Scratchpad;
@@ -20,6 +23,9 @@ use crate::prompt::assemble::Prompts;
 use crate::prompt::clock::Calendar;
 use crate::skills::loader::{Problem, load_skills, roots};
 use crate::skills::schema::Skill;
+use crate::subagents::tools::{message_tools, spawn_subagent};
+use crate::subagents::types::load_agents;
+use crate::subagents::{AgentSource, Manager, SessionRef, Setup};
 use crate::tools::ToolRegistry;
 use crate::tools::builtin::{
     SkillSource, ask_user, current_time, load_skill, read_result, todo_write, tool_search,
@@ -69,7 +75,12 @@ pub struct Runtime {
     pub sandbox: bool,
     pub trust: FolderTrust,
     pub cwd: PathBuf,
+    pub subagents: Arc<Manager>,
+    pub desk: Arc<Engine>,
+    /// The card before an ultradesk run.
+    pub desk_approvals: Arc<Approvals>,
     skills: SkillSource,
+    agents: AgentSource,
     bundle: Bundle,
 }
 
@@ -102,7 +113,7 @@ fn export_dir(
 }
 
 impl Runtime {
-    /// Loads nothing of the folder's own until [`Runtime::reload_skills`].
+    /// Loads nothing of the folder's own until [`Runtime::reload`].
     pub fn open(home: Home, cwd: PathBuf, options: Options) -> Result<Self, String> {
         let bundle = Bundle::open(&home).map_err(|e| format!("Không mở được dữ liệu kèm theo: {e}"))?;
         let harness = Arc::new(Harness {
@@ -202,7 +213,35 @@ impl Runtime {
         ] {
             registry.register(def);
         }
+        let agents = AgentSource::default();
+        let servers = Arc::downgrade(&mcp);
+        let subagents = Manager::new(Setup {
+            harness: harness.clone(),
+            registry: Arc::downgrade(&registry),
+            skills: skills.clone(),
+            agents: agents.clone(),
+            instructions: Arc::new(move || servers.upgrade().map(|m| m.instructions()).unwrap_or_default()),
+            constraints: Some(stored.clone()),
+        });
+        registry.register(spawn_subagent(subagents.clone()));
+        message_tools(subagents.clone())
+            .into_iter()
+            .for_each(|def| registry.register(def));
+        let desk = Engine::new(subagents.clone(), agents.clone(), playbooks(), home.clone());
+        let desk_approvals = Arc::new(Approvals::default());
+        let gate = permissions.clone();
+        registry.register(desk_run(Deps {
+            engine: desk.clone(),
+            approvals: desk_approvals.clone(),
+            home: home.clone(),
+            catalog: harness.catalog.clone(),
+            mode: Arc::new(move || gate.mode()),
+        }));
         let runtime = Self {
+            subagents,
+            desk,
+            desk_approvals,
+            agents,
             memory: Mutex::default(),
             stored,
             trust: FolderTrust::new(&home),
@@ -222,6 +261,12 @@ impl Runtime {
         };
         runtime.set_memory(notebook_on(&config));
         Ok(runtime)
+    }
+
+    /// Where subagents and desk runs keep their transcripts: a new or resumed session.
+    pub fn attach_session(&self, session: Option<SessionRef>) {
+        self.subagents.attach_session(session.clone());
+        self.desk.attach_session(session);
     }
 
     pub fn memory(&self) -> Option<Arc<Notebook>> {
@@ -252,10 +297,15 @@ impl Runtime {
         project_extras(&self.harness.home, &self.cwd).is_none() || self.trust.is_trusted(&self.cwd)
     }
 
-    pub fn reload_skills(&self) -> Vec<Problem> {
+    /// Skills and agent types; spawn_subagent's description lists the types.
+    pub fn reload(&self) -> Vec<Problem> {
         let project = self.folder_trusted().then_some(self.cwd.as_path());
-        let loaded = load_skills(&roots("skills", &self.harness.home, &self.bundle, project));
+        let (agents, problems) = load_agents(&roots("agents", &self.harness.home, &self.bundle, project));
+        *self.agents.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(agents);
+        self.registry.register(spawn_subagent(self.subagents.clone()));
+        let mut loaded = load_skills(&roots("skills", &self.harness.home, &self.bundle, project));
         *self.skills.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(loaded.skills);
+        loaded.problems.extend(problems);
         loaded.problems
     }
 

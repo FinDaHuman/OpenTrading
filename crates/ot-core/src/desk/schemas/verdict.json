@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "giu_nguyen": {
+      "type": "boolean",
+      "description": "true only when the figures that decide the rank match and the scores are reasonable"
+    },
+    "dieu_chinh": {
+      "type": "integer",
+      "minimum": -3,
+      "maximum": 3,
+      "description": "Plus/minus to the 0–10 total score"
+    },
+    "so_lieu_sai": {
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Wrong or mismatched-period figures: the correct value, source, time"
+    },
+    "ly_do": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "giu_nguyen",
+    "dieu_chinh",
+    "so_lieu_sai",
+    "ly_do"
+  ]
+}
