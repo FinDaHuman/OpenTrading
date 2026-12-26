@@ -28,6 +28,11 @@ impl Config {
     }
 
     /// The value at a dotted path (`ui.scrollSpeed`).
+    /// The whole file.
+    pub fn raw(&self) -> &Object {
+        &self.0
+    }
+
     pub fn get(&self, path: &str) -> Option<&Value> {
         let mut keys = path.split('.');
         let first = self.0.get(keys.next()?)?;

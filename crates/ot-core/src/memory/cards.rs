@@ -34,6 +34,14 @@ pub enum CardKind {
     Lesson,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CardState {
+    Pending,
+    Saved,
+    Dismissed,
+}
+
 /// A card's content, checked here; the UI gives it an id and the turn it belongs to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CardDraft {

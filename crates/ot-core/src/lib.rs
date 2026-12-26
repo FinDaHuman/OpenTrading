@@ -1,6 +1,8 @@
 //! The agent, without any user interface: this crate never imports one.
 
 pub mod ablation;
+pub mod agent;
+pub mod ask;
 pub mod bundle;
 pub mod chat;
 pub mod compact;

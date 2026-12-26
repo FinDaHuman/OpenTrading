@@ -106,6 +106,11 @@ impl ToolRegistry {
         self.gate().map_or(Mode::ReadOnly, |g| g.mode())
     }
 
+    /// The `<quyen_tep>` reminder for the tools a request offers, when one of them reaches files.
+    pub fn file_access_note(&self, _offered: &[String], _machine: bool) -> Option<String> {
+        None
+    }
+
     fn change(&self, change: impl FnOnce(&mut HashMap<String, Arc<ToolDef>>) -> bool) {
         let changed = change(&mut self.tools.write().unwrap_or_else(PoisonError::into_inner));
         if changed {
@@ -366,12 +371,77 @@ pub fn strip_images(messages: &[Message], tool: bool, user: bool) -> Vec<Message
     out
 }
 
+/// For the tests of the tools.
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+pub mod golden {
+    use super::*;
+    use crate::tools::def::{Tool, ToolContext};
+
+    struct Nothing;
+
+    #[async_trait::async_trait]
+    impl Tool for Nothing {
+        async fn execute(&self, _: Value, _: ToolContext) -> Result<Reply, String> {
+            Ok("".into())
+        }
+    }
+
+    pub fn def(name: &str) -> ToolDef {
+        ToolDef::new(name, name, json!({ "type": "object", "properties": {} }), Nothing)
+    }
+
+    /// Each tool is declared exactly as 0.7.0 declared it, with all of its tools present.
+    pub fn check_defs(defs: Vec<ToolDef>) {
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/golden/tools/notebook.json"
+        );
+        let old: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let present = old
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_owned())
+            .collect();
+        for def in defs {
+            let old = old.iter().find(|t| t["name"] == def.name.as_str()).unwrap();
+            let own = def.tool.description(&present, Mode::ReadOnly);
+            assert_eq!(
+                own.as_ref().unwrap_or(&def.description),
+                old["description"].as_str().unwrap()
+            );
+            let flag = |key: &str| old[key] == true;
+            let of = |key: &str| old[key].as_str().map(str::to_owned);
+            let timeout = old["timeoutMs"].as_u64().unwrap_or(60_000);
+            assert_eq!(
+                (
+                    def.read_only,
+                    def.timeout.as_millis() as u64,
+                    def.source.clone(),
+                    def.priority
+                ),
+                (flag("readOnly"), timeout, of("source"), old["priority"].as_i64()),
+                "{}",
+                def.name
+            );
+            assert_eq!(
+                (def.deferrable, def.defer_by_default, def.on_demand),
+                (flag("deferrable"), flag("deferByDefault"), flag("onDemand")),
+                "{}",
+                def.name
+            );
+            let mut schema = old["schema"].clone();
+            schema.as_object_mut().unwrap().shift_remove("$schema");
+            assert_eq!(def.schema, schema, "{}", def.name);
+        }
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use super::golden::def;
     use super::*;
-    use crate::tools::def::{Image, Tool, ToolContext};
-    use async_trait::async_trait;
+    use crate::tools::def::Image;
     use ot_golden::check_plain;
 
     #[test]
@@ -399,19 +469,6 @@ mod tests {
                 on("user")
             ))
         });
-    }
-
-    struct Nothing;
-
-    #[async_trait]
-    impl Tool for Nothing {
-        async fn execute(&self, _: Value, _: ToolContext) -> Result<Reply, String> {
-            Ok("".into())
-        }
-    }
-
-    pub fn def(name: &str) -> ToolDef {
-        ToolDef::new(name, name, json!({ "type": "object", "properties": {} }), Nothing)
     }
 
     fn server(name: &str, priority: i64) -> ToolDef {

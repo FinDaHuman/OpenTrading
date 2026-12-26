@@ -231,12 +231,17 @@ pub fn backoff_ms(attempt: u32, random: f64) -> f64 {
 }
 
 /// Tests set OPENTRADING_RETRY_SCALE=0 so retries do not sleep.
-fn scale() -> f64 {
+pub fn scale() -> f64 {
     std::env::var("OPENTRADING_RETRY_SCALE")
         .ok()
         .and_then(|v| v.trim().parse::<f64>().ok())
         .filter(|v| v.is_finite() && *v >= 0.0)
         .unwrap_or(1.0)
+}
+
+/// The random share of a wait, so that clients do not come back all at once.
+pub fn jitter() -> f64 {
+    rand::random()
 }
 
 #[derive(Clone, Default)]
@@ -280,7 +285,7 @@ pub async fn with_retries<T, F: Future<Output = Result<T, ModelError>>>(
         let asked = failure
             .delay_ms
             .filter(|_| failure.kind == FailureKind::RateLimit);
-        let delay_ms = asked.unwrap_or_else(|| backoff_ms(attempt, rand::random()));
+        let delay_ms = asked.unwrap_or_else(|| backoff_ms(attempt, jitter()));
         if delay_ms > MAX_WAIT.as_millis() as f64 {
             return Err(error);
         }

@@ -29,6 +29,9 @@ pub trait Gate: Send + Sync {
     ) -> Result<(), DenyInfo>;
 
     fn mode(&self) -> crate::permission::mode::Mode;
+
+    /// A turn starts: the auto-mode classifier reads the user's words (or, for a subagent, its task).
+    fn turn(&self, _input: &str, _agent: Option<&super::def::AgentOrigin>) {}
 }
 
 const CANCELLED: &str = "Cancelled.";

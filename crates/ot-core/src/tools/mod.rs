@@ -1,5 +1,6 @@
 //! The tools the model can call, and what their results mean to the harness.
 
+pub mod builtin;
 pub mod def;
 pub mod envelope;
 pub mod errors;

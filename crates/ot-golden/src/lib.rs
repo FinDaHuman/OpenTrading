@@ -1,5 +1,7 @@
 //! Reads `tests/golden`: what the TypeScript build (0.7.0) answered. Test support only.
 
+pub mod mock;
+
 use serde_json::Value;
 use std::path::PathBuf;
 
