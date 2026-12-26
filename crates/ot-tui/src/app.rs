@@ -953,7 +953,7 @@ impl App {
     pub fn next_change(&self) -> i64 {
         let now = self.now();
         let live = |id: &View| id.status.is_active();
-        if self.chat.is_empty() && self.pane.is_none() && !self.is_asked() {
+        if self.home_moves() && self.chat.is_empty() && self.pane.is_none() && !self.is_asked() {
             return 40;
         }
         if self.stream.has_text() {

@@ -43,6 +43,12 @@ async fn nothing_moves_when_told_so() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     let after = bench.screen();
     assert_eq!(before, after);
+    // Nothing to redraw, so nothing wakes up.
+    assert!(!bench.app.home_moves() && bench.app.next_change() > 500);
+    bench.app.save("ui.motion", None);
+    assert!(bench.app.home_moves() && bench.app.next_change() < 100);
+    bench.press("down");
+    assert!(!bench.app.home_moves() && bench.app.next_change() > 500);
 }
 
 #[tokio::test(flavor = "multi_thread")]

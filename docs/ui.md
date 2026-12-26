@@ -17,7 +17,7 @@ Giao diện của bản 0.8.0 (Rust, ratatui): nền phẳng, không khung, mỗ
 
 ## Màn hình mở
 
-Ba phiên gần nhất của thư mục, ba câu hỏi mẫu, và việc còn thiếu (chưa kết nối model, chưa có nguồn dữ liệu). `↑↓` chọn, `enter` mở; câu mẫu chỉ được điền vào ô nhập, chưa gửi. `↑` ở dòng đầu vẫn gọi lại câu cũ. Đường kẻ phía trên là trang trí, không phải số liệu; nó dừng ở phím đầu tiên và tắt hẳn bằng `/config` → **Chuyển động**.
+Ba phiên gần nhất của thư mục, ba câu hỏi mẫu, và việc còn thiếu (chưa kết nối model, chưa có nguồn dữ liệu). `↑↓` chọn, `enter` mở; câu mẫu chỉ được điền vào ô nhập, chưa gửi. `↑` ở dòng đầu vẫn gọi lại câu cũ. Đường kẻ phía trên là trang trí, không phải số liệu; nó dừng ở phím đầu tiên hoặc sau một phút, và tắt hẳn bằng `/config` → **Chuyển động**.
 
 ## Thông báo
 
@@ -88,7 +88,7 @@ Thẻ duyệt là một câu hỏi ("Tạo file fpt.md?") kèm nội dung. `ente
 
 ## Panel subagent
 
-- **↓** ở cuối ô nhập mở danh sách subagent của phiên: đang chạy, đang chờ slot, và vừa xong.
+- Danh sách subagent của phiên: đang chạy, đang chờ slot, và vừa xong.
 - Mỗi dòng gồm loại, mô tả, việc đang làm; bên phải là thời gian và token, hoặc `chờ slot`, hoặc đếm ngược thử lại.
 - **Phím:**
   - **↓** ở cuối ô nhập (đã qua câu mới nhất trong lịch sử, con trỏ ở dòng cuối) để mở;

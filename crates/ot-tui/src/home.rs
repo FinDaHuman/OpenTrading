@@ -20,6 +20,8 @@ const EXAMPLES: [&str; 3] = [
 ];
 /// Sessions offered.
 const LAST: usize = 3;
+/// The line stops by itself after this many ms: a window left open must not cost anything.
+const MOVES: i64 = 60_000;
 /// The text's column.
 const WIDE: usize = 78;
 
@@ -85,6 +87,19 @@ impl App {
     /// A model answers: without one there is nothing to go on with yet.
     fn is_ready(&self) -> bool {
         self.provider.is_some() && self.model.is_some()
+    }
+
+    /// How long the line has been moving, in ms.
+    fn home_moved(&self) -> i64 {
+        if self.config.flag("ui.motion") == Some(false) {
+            return 0;
+        }
+        (self.home.still.unwrap_or(self.now()) - self.started).clamp(0, MOVES)
+    }
+
+    /// The screen changes by itself.
+    pub fn home_moves(&self) -> bool {
+        self.home.still.is_none() && self.config.flag("ui.motion") != Some(false) && self.home_moved() < MOVES
     }
 
     /// Arrows and Enter while nothing is typed. True when the key was for this screen.
@@ -235,13 +250,8 @@ pub fn draw(app: &App, area: Rect, buffer: &mut Buffer) {
     let free = rows.saturating_sub(lines.len() + hint + 1);
     let mut y = area.y + 1;
     if free >= 5 {
-        let moves = app.config.flag("ui.motion") != Some(false);
-        let t = home.still.unwrap_or(now) - app.started;
-        wave(
-            Rect { y, height: 4, ..area },
-            buffer,
-            if moves { t as f64 / 1000.0 } else { 0.0 },
-        );
+        let t = app.home_moved();
+        wave(Rect { y, height: 4, ..area }, buffer, t as f64 / 1000.0);
         y += 5;
     }
     for line in lines.iter().take(rows.saturating_sub(1 + hint)) {
