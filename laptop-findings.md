@@ -51,7 +51,18 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 | Interface and program tests on Windows | `babd89ed` | All pass (129). Idle CPU after the first key: 3.5% of a core before, 0% now (debug build). `b9f5c248` changes only the changelog |
 
-W-17 to W-20 are still open on `b9f5c248`, and so are R6-1 to R6-5 of the review.
+| Windows test suite | `bd895c6e` | All pass (608) |
+| W-18, R6-1 typing over a card | `bd895c6e` | Fixed, checked live with a real `shell` request: "là gì? cho tôi xem bảng giá hôm nay lấy từ mây" and Enter typed over the card. Nothing ran, no file, nothing saved; Enter was refused with a reason; Esc declined |
+| W-19 source still connecting | `bd895c6e` | Fixed, checked with a slow server: said on the start screen and in the status row. The model then said that it had no prices |
+| R6-2 prices in the right column | `bd895c6e` | Checked with the real server: TTF at 960 đồng shows 0,96, HQC 1,58, HAG 13,65, FPT 47,10 with 25/12. Weekly bars show no change. One leftover, W-21 |
+| W-17 wicks, W-20 label | `bd895c6e` | Fixed, photographed in Windows Terminal and the old console |
+
+Open on `bd895c6e`: W-21 only.
+
+### W-21. A price from weekly bars carries the week's first day (low)
+
+- **Steps:** ask for weekly bars of HPG at 168 columns. **Actual:** `HPG 18,35 21/12`. 18,35 is the close of 25/12; the bar is only dated by its Monday.
+- **Suggestion:** take no price from bars longer than a day, as the change already is left out.
 
 ## Findings
 
@@ -220,4 +231,4 @@ The user suggests using the Codex CLI source for ideas: `github.com/openai/codex
 
 ## Spending (OpenRouter, limit $15)
 
-about $0.30 so far.
+about $0.34 so far.
