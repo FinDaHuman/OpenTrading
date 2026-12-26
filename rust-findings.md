@@ -15,7 +15,7 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 What was checked in round 6, on Linux: 618 tests, clippy and formatting pass here. 680 random runs on `4119cf5c` of keys (the new letters among them), mouse and window sizes, 300 random answers and 15,000 random charts found no crash. The approval card now shows a long command whole and says "còn N dòng" in 80 x 12. `install.sh` from a local release: installs, installs again without a second PATH line, refuses a wrong checksum, removes and keeps the data. The released 0.7.0 updates itself to this build. Sessions written by either version still open in the other with the same next request. The test map names no file or function that is missing, and no document tells people to run Bun any more.
 
-CI for `ffd15359`: Ubuntu fails, see R6-5. For `3d89b91d` all tests passed on the three systems; `install (macos-latest)` was cancelled again there and here, so it has not finished on any commit since `7d80244`: let it finish on the last one.
+CI for `ffd15359`: Ubuntu fails, see R6-5. For `3d89b91d` all tests passed on the three systems; `install (macos-latest)` passed on `4119cf5c` and was cancelled on the commits after it: let it finish on the last one. `babd89ed` and `b9f5c248` came while this round ran: I only read them, and found no problem. R6-1 to R6-5 are untouched there.
 
 ## Notes from round 5
 
