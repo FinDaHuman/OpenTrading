@@ -38,7 +38,38 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 | Windows test suite | `b02785b6` | 1 failure (W-16), 586 pass |
 
+| Windows test suite | `3d89b91d` | All pass (603) |
+| Redesign in Windows Terminal and the old console | `3d89b91d` | Matches the boards; no boxes in the old console (W-14 fixed). Four findings: W-17 to W-20 |
+| `/new`, then PageUp, Ctrl+O, Ctrl+Home (R3-1) | `3d89b91d` | Pass: no crash |
+| Live turns: table answer, file written from the card, ultradesk at 168 columns | `3d89b91d` | Pass, apart from the findings |
+
 ## Findings
+
+### W-18. A letter typed for the prompt answers an approval, even with "always" (high, safety)
+
+- **Commit:** `3d89b91d`. **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `key()`: after `LETTER_GRACE` (0.8 s) every letter acts at once.
+- **Steps, seen live:** an ultradesk agent asked to read `uptrend.vn` and the card stood there. I typed the next question, "Room ngoại là gì? …". The card went away at the first letter that is one of its keys (`n`), and the rest was lost.
+- **By reading:** a sentence that starts with "là", "lấy" or "lợi nhuận" would press `L`, "Luôn cho phép", and save a permanent permission. `A` allows the whole session. Digits are already refused on a card that comes from a subagent (`!sudden`); letters are not.
+- **The design is at fault here (mine, part B), not the build.** Changed rule: `N` and `S` may act at once. `Y`, `A`, `L` and `M` only move the choice, and Enter confirms. Enter does nothing within 0.8 s of any other typed key, so a typed sentence ending in Enter cannot confirm either. The card says `enter xác nhận` as now.
+- **Test:** type "là gì?" and Enter over a subagent's card: nothing is allowed and nothing is saved.
+
+### W-19. Nothing says that the data source is still connecting (medium)
+
+- **Steps, seen live:** ask for FPT's last close while the MCP server is waking up (the free host needs about 30 s), or with a server that answers late. **Actual:** neither the start screen nor the status row mentions it. The model searches for tools again and again, then turns to web pages; an ultradesk agent reported "no FPT data was retrieved". With the server awake the same question is answered from it.
+- **Also mine:** the boards dropped the old `MCP 1/1` mark. **Add:** while a server connects, `Đang nối nguồn dữ liệu…` in quiet text, on the start screen where the "Chưa có nguồn dữ liệu" line goes and on the right of the status row. When it fails, the same places in yellow with `/mcp`. Nothing when all is well.
+- **To consider:** let the first turn wait a few seconds for a server that is connecting, as `-p` does, if 0.7.0 did so.
+
+### W-17. Candles lose their wicks (medium: the chart misleads)
+
+- **Steps:** the FPT chart of 30 sessions at 120 columns. **Actual:** the candle of 23/11, which made the low of 43,06, has no lower wick, and "đáy 43,06" reads as if it belonged to another candle. Other wicks are short or float away from the body.
+- **Cause:** at 3 cells a candle the body is 2 wide, and for even widths `candles()` draws no half-cell wicks.
+- **Fix, tried here:** `chart-wicks.patch` on this branch uses widths of 1 or 3 only. Photographed: the low has its wick and the label stands beside it.
+- **Small, same chart:** the mark says `47,1` where the title says `47,10`.
+
+### W-20. "↓ Về cuối" covers part of the text (medium)
+
+- **Where:** `draw_chat()` in `view.rs`: it lies on the last row of the conversation. At 120 columns it hid "hìn đ (25/12), tức −3," in "47,1 nghìn đ (25/12), tức −3,82%".
+- **Suggestion:** put it on the empty row between the conversation and the prompt, or at the right end of the status row.
 
 ### W-16. A new test cannot pass on Windows (blocks CI)
 
@@ -179,4 +210,4 @@ The user suggests using the Codex CLI source for ideas: `github.com/openai/codex
 
 ## Spending (OpenRouter, limit $15)
 
-about $0.23 so far.
+about $0.30 so far.
