@@ -9,7 +9,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | L1-1 settings lock on Windows | `8fb632cd` | Pass |
 | L1-2 Windows commands | `8fb632cd` | Pass (two notes: W-3, W-4) |
 | L1-3 WSL sandbox, `OT_REQUIRE_SANDBOX=1` | `8fb632cd` | Pass: sandbox tests ran, none skipped |
-| L1-4 real models | `8fb632cd` | Partly: 6 vendors pass. Claude, GPT and Gemini not testable from here (W-2) |
+| L1-4 real models | `8fb632cd`, `9921417d` | Pass: Claude (Haiku 5.5, Sonnet 5.6), GPT 5.4 Nano, Gemini 3.5 Flash Lite and six other vendors call tools and answer correctly |
 | L1-5 financial pages | `9921417d` | Pass (one note: W-5) |
 | Windows test suite | `9921417d` | All pass (432 lines `ok`, 3 of them my own local tests) |
 | WSL test suite, sandbox required | `9921417d` | All pass (438) |
@@ -54,11 +54,14 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 - **Cause:** that recorded view has no `endedAt`, and the recording shows the wall clock of the day it was made. The product always sets `ended_at` before a notice, so only the fixture looks wrong.
 - **Suggestion:** give that one case a fixed `endedAt` in the fixture, with a line on why it was changed by hand. Do not loosen the comparison for the other cases.
 
-### W-2. Claude, GPT and Gemini cannot be checked from this machine (open, for the user)
+### W-2. A region refusal is reported as a bad API key (medium for the user, also in 0.7.0)
 
-- OpenRouter answers 403 `This model is not available in your region.` for `anthropic/*`, `openai/*` and `google/*`. A bare HTTP request gets the same answer, so it is not the Rust client.
-- Still unproven with real models: the Claude Messages wire, Claude's cached tokens on a second request, and the GPT and Gemini routes.
-- **Suggestion (low):** the app reports this as `API key không hợp lệ hoặc không có quyền (403). Gõ /connect…`, which sends the user after a key that is fine. If 0.7.0 says the same, leave it until after the release.
+**Correction:** I first wrote that Claude, GPT and Gemini cannot be tested from this machine. That was wrong: it depends on the route.
+
+- Over IPv6 this connection reaches OpenRouter through Cloudflare Hong Kong, and all three vendors answer 403 `This model is not available in your region.` Over IPv4 it goes through Singapore and all three work. OpenRouter sees Vietnam (`loc=VN`) both times.
+- Windows tries IPv6 first, so on this PC both 0.7.0 and the Rust build fail with these vendors at the moment. WSL here has only IPv4, and there the Rust build works. Not a regression.
+- **Actual:** both versions say `API key không hợp lệ hoặc không có quyền (403). Gõ /connect để nhập lại.` **Expected:** say that the model is refused for this region or route, and that the key is fine.
+- **Suggestion:** when a 403 body mentions the region, show that message instead. A deliberate change from 0.7.0, so log it in the decision list. Whether the app should also retry over IPv4 is the owner's decision; do not add it now.
 
 ### W-3. Deny rules can be walked around by another name for the same file (already in 0.7.0)
 
@@ -112,4 +115,4 @@ The user suggests using the Codex CLI source for ideas: `github.com/openai/codex
 
 ## Spending (OpenRouter, limit $15)
 
-$0.05 so far.
+about $0.12 so far.
