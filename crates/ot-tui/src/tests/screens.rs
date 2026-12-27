@@ -127,6 +127,38 @@ async fn typing_never_answers_a_card() {
         assert!(bench.app.is_asked(), "{first} {rest}");
         bench.sees(&["Vừa gõ chữ", "Chỉ lần này"]);
     }
+    // The card offers what these letters stand for, or the test would prove nothing.
+    bench.sees(&["A  Cho phép cả phiên"]);
+    // Half a sentence, a rest, and its next letter with enter at once.
+    for pasted in [false, true] {
+        for letter in ["a", "l", "y", "m", "2"] {
+            tokio::time::sleep(Duration::from_millis(900)).await;
+            if pasted {
+                bench.app.paste("xem gia HPG ");
+            } else {
+                bench.type_in("xem gia HPG ");
+            }
+            tokio::time::sleep(Duration::from_millis(1100)).await;
+            bench.type_in(letter);
+            bench.app.key(&Key::named("enter"));
+            assert!(bench.app.is_asked(), "{pasted} {letter}");
+            bench.sees(&["Vừa gõ chữ", "Chỉ lần này"]);
+        }
+    }
+    // Arrows in the middle of it, and letters a second apart.
+    for keys in [
+        ["x", "right", "left", "a"],
+        ["l", "a", "l", "a"],
+        ["x", "x", "right", "left"],
+    ] {
+        for key in keys {
+            tokio::time::sleep(Duration::from_millis(900)).await;
+            bench.app.key(&Key::named(key));
+        }
+        bench.app.key(&Key::named("enter"));
+        assert!(bench.app.is_asked(), "{keys:?}");
+        bench.sees(&["Vừa gõ chữ", "Chỉ lần này"]);
+    }
     assert!(!bench.work.path().join("b.txt").exists());
     assert!(
         !std::fs::read_to_string(bench.home.path().join("config.json"))

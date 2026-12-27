@@ -92,6 +92,13 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 
 CI, Package and Release passed on all three systems for that commit.
 
+### Review round 8 (`2ac816f`)
+
+| Finding | Result |
+| --- | --- |
+| R8-1 half a sentence, a rest, then one letter and enter | Fixed as suggested: while typed or pasted text is not sent, a letter belongs to it |
+| Found here on the same path: arrows in the middle of a sentence, letters a second apart | Fixed: only the first letter after something was sent can be an answer, and only with enter right after it |
+
 ### My own release checks
 
 A real 0.7.0 updated itself to this build on Linux and opened its old session. Found and fixed on the way: a blank screen after the set of characters changed. Every screen and chart is drawn at 216 window sizes in a test, down to 1 × 1.

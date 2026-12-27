@@ -164,7 +164,7 @@ pub struct App {
     pub started: i64,
     /// When the last two letters were typed, wherever they went.
     pub typed: (i64, i64),
-    /// Something was typed since the last enter.
+    /// Something was typed or pasted since the last enter: every further letter belongs to it.
     pub typing: bool,
     /// The last key was pressed on purpose for a card: an arrow, or one letter by itself.
     pub alone: bool,

@@ -404,7 +404,8 @@ impl Pane for Approval {
             match at.filter(|_| age >= TYPING) {
                 Some(at) => {
                     (self.base, self.at) = (self.at, at);
-                    (app.typing, app.alone) = (false, true);
+                    // It may still be the first of a word: only enter right after it is an answer.
+                    app.alone = true;
                 }
                 None => self.at = self.base,
             }

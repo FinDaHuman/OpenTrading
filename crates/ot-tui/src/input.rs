@@ -54,7 +54,9 @@ impl App {
         // Typing is not being away.
         self.idle_since = self.now();
         if is_letter(key) {
-            self.typed = (self.typed.1, self.now());
+            // While something typed or pasted is not sent, a letter is part of it, however long the rest before it.
+            let last = if self.typing { self.now() } else { self.typed.1 };
+            self.typed = (last, self.now());
             (self.typing, self.alone) = (true, false);
         }
         if key.is("ctrl+c") || key.is("ctrl+d") {
@@ -95,9 +97,13 @@ impl App {
             } else if is_letter(key) && close(self.typed.0) {
                 card.typed_over();
                 held = true;
-            } else if ["up", "down", "left", "right", "tab"].iter().any(|k| key.is(k)) {
-                (self.typing, self.alone) = (false, true);
+            } else if !self.typing && ["up", "down", "left", "right", "tab"].iter().any(|k| key.is(k)) {
+                // Not when they may be moving through text that is not sent.
+                self.alone = true;
             }
+        }
+        if key.is("enter") && !held {
+            self.typing = false;
         }
         if held {
             self.asks.entry(ask).or_insert(card);
