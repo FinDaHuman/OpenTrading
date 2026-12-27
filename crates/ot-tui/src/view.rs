@@ -556,21 +556,18 @@ impl App {
         if let Some(effort) = self.target().and_then(|t| effective_effort(&t, self.effort())) {
             left.push(quiet(format!(" {}", effort.as_str())));
         }
-        if !self.mcp.is_empty() && cells >= 76 {
-            let ready = self
-                .mcp
-                .iter()
-                .filter(|s| s.state == ServerState::Connected)
-                .count();
-            let color = if ready == self.mcp.len() || self.is_connecting() {
+        // Those the user switched off are not missing.
+        let used = self.mcp.iter().filter(|s| s.state != ServerState::Disabled);
+        let (ready, all) = used.fold((0, 0), |(ready, all), s| {
+            (ready + usize::from(s.state == ServerState::Connected), all + 1)
+        });
+        if all > 0 && cells >= 76 {
+            let color = if ready == all || self.is_connecting() {
                 theme::TX3
             } else {
                 theme::THAM
             };
-            left.push(Span::styled(
-                format!("   MCP {ready}/{}", self.mcp.len()),
-                fg(color),
-            ));
+            left.push(Span::styled(format!("   MCP {ready}/{all}"), fg(color)));
         }
         let memory = self.memory();
         // At the right while nothing else is there; what needs a hand stays.

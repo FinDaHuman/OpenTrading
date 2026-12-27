@@ -296,6 +296,7 @@ async fn data_servers() {
     bench
         .when(|app| app.mcp.iter().any(|s| s.name == "ot" && !s.tools.is_empty()))
         .await;
+    bench.sees(&["MCP 1/2"]);
     bench.run("/mcp").await;
     bench.sees(&[
         "Của bạn",
@@ -315,6 +316,8 @@ async fn data_servers() {
     bench.type_in(" ");
     bench.until("○ ot").await;
     bench.rest().await;
+    // Switched off is not missing.
+    bench.sees(&["MCP 0/1"]);
     let saved = || {
         ot_base::js::parse::<Value>(&std::fs::read_to_string(bench.home.path().join("mcp.json")).unwrap())
             .unwrap()
