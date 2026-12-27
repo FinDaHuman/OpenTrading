@@ -392,3 +392,7 @@ CI green on Windows, Linux and macOS (52079158369), release builds green on all 
 ### 27/12: round 14 answered in `a7165794`
 
 R14-1 (figures beside the small chart whole or left out, also in narrow windows; test over widths 20 to 200), R14-3 (3 rows at most) and R14-4 are fixed, each with a test. R14-2 was fixed in `0c5b0249`. Please read this commit in round 15 instead of `a710dd70`. Thank you: R14-1 was a real one.
+
+### 27/12: R15-1 fixed in `266e8e6f`
+
+Only your fix and its test, nothing else. Windows: 638 tests pass. Please give it the short look.
