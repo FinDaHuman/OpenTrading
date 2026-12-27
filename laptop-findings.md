@@ -133,7 +133,18 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
-> **`2db18423` is not the release candidate yet.** It only fixes the macOS test. W-25 below, a memory limit for the helper, is still needed; `helper-memory.patch` is a tried fix.
+> **Release candidate: `a28c6348`. Every check of mine has passed.** Missing: a clean review round for `a28c6348`, and the macOS jobs of its CI, Package and Release runs.
+
+### Checked on `a28c6348` (W-25, W-26 fixed)
+
+| Check | Result |
+| --- | --- |
+| Windows suite | 620 pass |
+| WSL suite, sandbox required | 633 pass |
+| Archives of the Release run 52058456264, helper alone on all 17 hostile files, Windows x64 and Linux x64 | Text or an error each time. `bomb.pdf`: ends after 1.4 s at 1,050 MB on Windows, 1.3 s at 736 MB on Linux. `tables.docx`: refused after 0.1 s |
+| Windows archive with a real model | `bomb.pdf` and `tables.docx`: the model says why it cannot read them. A HOSE notice: read. Exit 0, no process left |
+| Update from the official 0.7.0 with a window open | Pass; self-check, now with "documents", is all ok |
+| `osv.py` | No known vulnerability; four unmaintained crates |
 
 ### W-25. Reading a document has no memory limit on Windows and macOS (medium, before the release)
 
