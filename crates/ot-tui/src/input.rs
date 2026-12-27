@@ -93,7 +93,7 @@ impl App {
                 if std::mem::take(&mut self.typing) {
                     self.typed.1 = now;
                 }
-                self.warn("Vừa gõ chữ nên enter chưa tính. Bấm lại để xác nhận.");
+                self.warn("Nhấn enter lần nữa để xác nhận.");
                 held = true;
             } else if is_letter(key) && close(self.typed.0) {
                 card.typed_over();

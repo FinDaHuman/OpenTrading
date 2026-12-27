@@ -120,7 +120,7 @@ async fn typing_never_answers_a_card() {
             tokio::time::sleep(Duration::from_millis(rest)).await;
             bench.app.key(&Key::named("enter"));
             assert!(bench.app.is_asked(), "{text}");
-            bench.sees(&["Chạy lệnh này?", "Vừa gõ chữ", "Chỉ lần này"]);
+            bench.sees(&["Chạy lệnh này?", "Nhấn enter lần nữa để xác nhận", "Chỉ lần này"]);
         }
     }
     // Pasted over it, also after a letter by itself had moved the choice.
@@ -131,7 +131,7 @@ async fn typing_never_answers_a_card() {
         tokio::time::sleep(Duration::from_millis(rest)).await;
         bench.app.key(&Key::named("enter"));
         assert!(bench.app.is_asked(), "{first} {rest}");
-        bench.sees(&["Vừa gõ chữ", "Chỉ lần này"]);
+        bench.sees(&["Nhấn enter lần nữa để xác nhận", "Chỉ lần này"]);
     }
     // The card offers what these letters stand for, or the test would prove nothing.
     bench.sees(&["A  Cho phép cả phiên"]);
@@ -148,7 +148,7 @@ async fn typing_never_answers_a_card() {
             bench.type_in(letter);
             bench.app.key(&Key::named("enter"));
             assert!(bench.app.is_asked(), "{pasted} {letter}");
-            bench.sees(&["Vừa gõ chữ", "Chỉ lần này"]);
+            bench.sees(&["Nhấn enter lần nữa để xác nhận", "Chỉ lần này"]);
         }
     }
     // Arrows in the middle of it, and letters a second apart.
@@ -163,7 +163,7 @@ async fn typing_never_answers_a_card() {
         }
         bench.app.key(&Key::named("enter"));
         assert!(bench.app.is_asked(), "{keys:?}");
-        bench.sees(&["Vừa gõ chữ", "Chỉ lần này"]);
+        bench.sees(&["Nhấn enter lần nữa để xác nhận", "Chỉ lần này"]);
     }
     assert!(!bench.work.path().join("b.txt").exists());
     assert!(
