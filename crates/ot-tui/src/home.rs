@@ -20,8 +20,6 @@ const EXAMPLES: [&str; 3] = [
 ];
 /// Sessions offered.
 const LAST: usize = 3;
-/// The lines stop by themselves after this many ms: a window left open must not cost anything.
-const MOVES: i64 = 60_000;
 /// The text's column.
 const WIDE: usize = 78;
 /// Rows of the greeting with the empty one under it.
@@ -33,8 +31,6 @@ pub struct Home {
     sessions: Vec<Summary>,
     total: usize,
     pub at: usize,
-    /// The lines stand still from this moment on.
-    still: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -91,22 +87,8 @@ impl App {
         self.provider.is_some() && self.model.is_some()
     }
 
-    /// How long the line has been moving, in ms.
-    fn home_moved(&self) -> i64 {
-        if self.config.flag("ui.motion") == Some(false) {
-            return 0;
-        }
-        (self.home.still.unwrap_or(self.now()) - self.started).clamp(0, MOVES)
-    }
-
-    /// The screen changes by itself.
-    pub fn home_moves(&self) -> bool {
-        self.home.still.is_none() && self.config.flag("ui.motion") != Some(false) && self.home_moved() < MOVES
-    }
-
     /// Arrows and Enter while nothing is typed. True when the key was for this screen.
     pub fn home_key(&mut self, key: &Key) -> bool {
-        self.home.still.get_or_insert(self.now());
         if !self.chat.is_empty() || !self.prompt.is_empty() || self.is_busy() {
             return false;
         }

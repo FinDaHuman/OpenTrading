@@ -1471,7 +1471,17 @@ pub fn small(data: &ChartData, cells: usize) -> Option<Vec<Line<'static>>> {
     let quiet = |text: String| vec![Span::styled(truncate(&text, BESIDE), fg(theme::TX3))];
     let unit = data.unit.clone().unwrap_or_default();
     let wide = cells >= 56;
-    let plot = if wide { (cells - BESIDE - 2).min(64) } else { cells };
+    // Two cells for a candle; a line takes what there is.
+    let most = if gist.candles {
+        (gist.bars.len() * 2).max(40)
+    } else {
+        cells
+    };
+    let plot = if wide {
+        (cells - BESIDE - 2).min(most)
+    } else {
+        cells
+    };
     let mut words = vec![
         head,
         quiet(format!("cao nhất {}", number(hi, 2))),

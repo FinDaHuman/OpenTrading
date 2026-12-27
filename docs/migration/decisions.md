@@ -9,6 +9,7 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 - **Chosen:** The design Finn approved on 27/12/2026 ("go with this design, full implement it"), before 0.8.0 was published. The conversation has the window; work in progress is a line at its end, or a list above the input box when there is more than one kind; menus are one tray from edge to edge; cards that wait stand at the input box. It replaces the look of D-16. The rules for answering a card did not change.
 - **Why:** Finn found the look of D-16 boring, and two richer ones childish or like a trading terminal: this is a harness that knows finance, and nothing may take over the conversation.
 - **Went:** The column of windows from 150 columns, with prices: it is what made the app look like a trading terminal. Sources are on the line of the steps instead.
+- **After trying it (27/12):** Finn wanted the lines to keep moving, the state of the data sources and the token count back in the status row, the cache's bar back in `/context`, and the reasoning shown in full by default.
 - **Not built:** A suggested next question in the empty box. It would cost a request after every answer.
 - **To undo:** The merge commit of this change; the start is `view.rs` in `crates/ot-tui`.
 

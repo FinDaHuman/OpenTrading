@@ -1,5 +1,5 @@
 //! Thin dotted lines beside the conversation, never behind it. They have the shape of a market and carry no number;
-//! they move only while something works.
+//! they move slowly, and faster while something works.
 
 use super::theme::{self, mix};
 use ratatui::buffer::Buffer;
@@ -69,13 +69,15 @@ pub fn draw(area: Rect, clear: Rect, at: f64, buffer: &mut Buffer) {
                 }
                 before = y;
             }
+            let plain = !super::glyph::has_dots();
             for (row, bits) in cells.into_iter().filter(|c| c.0 < area.height) {
                 let (x, y) = (area.x + x, area.y + row);
                 let light = light(clear, x, y);
                 if light <= 0.02 {
                     continue;
                 }
-                if let Some(symbol) = char::from_u32(0x2800 + bits) {
+                // Without braille every one is the same small dot.
+                if let Some(symbol) = char::from_u32(0x2800 + bits).map(|c| if plain { '·' } else { c }) {
                     buffer[(x, y)]
                         .set_char(symbol)
                         .set_fg(mix(theme::BG, color, strength * light));

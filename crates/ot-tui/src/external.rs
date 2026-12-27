@@ -142,7 +142,7 @@ mod tests {
         ] {
             std::fs::write(dir.path().join(name), "").unwrap();
         }
-        let on_windows = |name: &str| find(name, &path, Some(".COM;.EXE;.BAT;.CMD"));
+        let on_windows = |name: &str| find(name, &path, Some(".com;.exe;.bat;.cmd"));
         assert_eq!(on_windows("code").file_stem().unwrap(), "code");
         // In the order of the folders; a file without an ending is no program there.
         assert!(on_windows("code").starts_with(one.path()) && on_windows("code").extension().is_some());

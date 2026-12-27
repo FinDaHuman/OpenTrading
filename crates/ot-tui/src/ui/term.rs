@@ -103,6 +103,15 @@ pub fn guard_panics() {
     }));
 }
 
+/// The environment, with what Windows Terminal leaves out when it takes over a console that something else opened.
+pub fn env(name: &str) -> Option<String> {
+    let value = std::env::var(name).ok();
+    if name == "WT_SESSION" && value.is_none() && ot_base::console::is_drawn_by_terminal() {
+        return Some("taken over".into());
+    }
+    value
+}
+
 /// Writes ratatui's cells: colours at the terminal's depth, links as OSC 8, each frame in one piece.
 pub struct Screen<W: Write> {
     out: W,

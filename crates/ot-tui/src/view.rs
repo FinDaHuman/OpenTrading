@@ -32,9 +32,10 @@ pub struct Areas {
     pub down: Rect,
 }
 
-/// The column of the conversation with its margins. In a wider window it stands in the middle: long lines are
-/// hard to read.
-pub const WIDEST: u16 = 88;
+/// The column of the conversation takes the window but for this much at each side, where the lines are. In a window
+/// that has no room for both it takes it all.
+const SIDE: u16 = 16;
+const NARROW: u16 = 88;
 /// The status bar warns when this much is left before a compaction.
 const CONTEXT_WARN: f64 = 0.15;
 
@@ -106,7 +107,9 @@ impl App {
         let widest = self
             .config
             .number("ui.width")
-            .map_or(WIDEST, |n| n.clamp(60.0, 400.0) as u16);
+            .map_or(area.width.saturating_sub(2 * SIDE).max(NARROW), |n| {
+                n.clamp(60.0, 400.0) as u16
+            });
         let wide = area.width.min(widest);
         let column = Rect {
             width: wide,
@@ -374,6 +377,7 @@ impl App {
             width: column.width - 4,
             height: column.height - 2,
         };
+        self.margin = usize::from(place.x.saturating_sub(rest.x + 2));
         self.draw_chat(place, buffer);
     }
 
@@ -494,7 +498,13 @@ impl App {
         };
         let share = (tokens / limits.window).min(1.0) * 100.0;
         let left = (limits.threshold - tokens) / limits.threshold;
-        let text = format!("bộ nhớ {}%", share.round());
+        let short = |n: f64| crate::ui::bar::short(n).replace('.', ",");
+        let text = format!(
+            "bộ nhớ {}% · {}/{}",
+            share.round(),
+            short(tokens),
+            short(limits.window)
+        );
         // Nothing compacts by itself: only the user can.
         let manual = !self.compacts_itself()
             || self.context.failures >= MAX_AUTO_FAILURES
@@ -545,6 +555,22 @@ impl App {
         left.push(Span::styled(format!("   {who}"), fg(theme::TX2)));
         if let Some(effort) = self.target().and_then(|t| effective_effort(&t, self.effort())) {
             left.push(quiet(format!(" {}", effort.as_str())));
+        }
+        if !self.mcp.is_empty() && cells >= 76 {
+            let ready = self
+                .mcp
+                .iter()
+                .filter(|s| s.state == ServerState::Connected)
+                .count();
+            let color = if ready == self.mcp.len() || self.is_connecting() {
+                theme::TX3
+            } else {
+                theme::THAM
+            };
+            left.push(Span::styled(
+                format!("   MCP {ready}/{}", self.mcp.len()),
+                fg(color),
+            ));
         }
         let memory = self.memory();
         // At the right while nothing else is there; what needs a hand stays.

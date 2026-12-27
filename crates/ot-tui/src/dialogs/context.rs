@@ -252,18 +252,29 @@ fn overview(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
             let uncached = r
                 .uncached
                 .map_or_else(|| (input - read - written).max(0.0), |u| u as f64);
-            let kept = if written > 0.0 {
-                format!(" · ghi vào cache {}", group_digits(written))
-            } else {
-                String::new()
-            };
-            let text = format!(
-                "Lần gửi trước: đọc từ cache {} ({}){kept} · tính đủ giá {}",
-                group_digits(read),
-                percent(read, input),
-                group_digits(uncached)
+            title(
+                panel,
+                "Cache của lần gửi trước",
+                format!("{} token vào, provider đếm", group_digits(input)),
+                cells,
             );
-            panel.text(&text, cells, fg(theme::TX2));
+            let kinds = [
+                ("đọc từ cache", read, theme::ACCENT),
+                ("ghi vào cache", written, theme::BLUE),
+                ("tính đủ giá", uncached, theme::THAM),
+            ];
+            panel.line(stacked(&kinds.map(|k| (k.1, k.2)), cells));
+            let mut legend = Vec::new();
+            for (name, value, color) in kinds.into_iter().filter(|k| k.1 > 0.0 || k.0 == "đọc từ cache")
+            {
+                legend.push(Span::styled("■ ", fg(color)));
+                legend.push(Span::styled(
+                    format!("{name} {}", group_digits(value)),
+                    fg(theme::TX2),
+                ));
+                legend.push(Span::styled(format!(" · {}   ", percent(value, input)), small));
+            }
+            panel.line(crate::ui::chart::clip(legend, cells));
             if let Some(turn) = app.context.turn {
                 let rest = turn.uncached.map_or_else(String::new, |u| {
                     format!(

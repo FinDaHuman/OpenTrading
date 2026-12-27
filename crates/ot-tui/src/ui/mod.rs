@@ -28,6 +28,8 @@ pub struct Row {
     pub joins: Option<&'static str>,
     /// The whole row on this ground, past the text's edges.
     pub ground: Option<ratatui::style::Color>,
+    /// Wider than the column: it begins this many cells before it.
+    pub shift: usize,
 }
 
 impl From<Line<'static>> for Row {

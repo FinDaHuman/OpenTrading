@@ -307,7 +307,7 @@ impl ConfigPane {
             }
             Setting::AskEffort => flip(app, "ui.askEffort", true),
             Setting::Thinking => {
-                let to = next(app.config.str("ui.thinking"), &["collapsed", "full", "hidden"]);
+                let to = next(app.config.str("ui.thinking"), &["full", "collapsed", "hidden"]);
                 app.chat.keep_place();
                 app.save("ui.thinking", Some(to.into()));
             }
@@ -354,14 +354,11 @@ impl ConfigPane {
                 crate::ui::clock::set_motion(app.config.flag("ui.motion") != Some(false));
             }
             Setting::Width => {
-                let now = app
-                    .config
-                    .number("ui.width")
-                    .unwrap_or(crate::view::WIDEST.into());
-                let order = [88.0, 104.0, 120.0];
+                let order = [None, Some(88), Some(104), Some(120)];
+                let now = app.config.number("ui.width").map(|n| n as u64);
                 let at = order.iter().position(|o| *o == now).unwrap_or(0);
-                let to = order[(at + if back { 2 } else { 1 }) % 3];
-                app.save("ui.width", Some(json!(to as u64)));
+                let to = order[(at + if back { 3 } else { 1 }) % 4];
+                app.save("ui.width", to.map(|n| json!(n)));
             }
             Setting::Tips => flip(app, "ui.tips", true),
             Setting::Updates => flip(app, "update.check", true),
@@ -480,7 +477,7 @@ fn items(app: &App) -> Vec<Item<Setting>> {
         .map(|(s, _)| format!("Chậm ({s} giây) · "))
         .unwrap_or_default();
     let (speed, fast) = scroll_of(app);
-    let thinking = app.config.str("ui.thinking").unwrap_or("collapsed");
+    let thinking = app.config.str("ui.thinking").unwrap_or("full");
     vec![
         item(
             "Memory",
@@ -597,9 +594,9 @@ fn items(app: &App) -> Vec<Item<Setting>> {
             "Độ rộng nội dung",
             Setting::Width,
             true,
-            format!(
-                "Tối đa {} cột · Cửa sổ rộng hơn thì cuộc trò chuyện nằm giữa.",
-                app.config.number("ui.width").unwrap_or(crate::view::WIDEST.into())
+            app.config.number("ui.width").map_or_else(
+                || "Theo cửa sổ · Cuộc trò chuyện rộng theo cửa sổ, chừa hai lề hẹp.".to_owned(),
+                |n| format!("Tối đa {n} cột · Cửa sổ rộng hơn thì cuộc trò chuyện nằm giữa."),
             ),
         ),
         item(
@@ -608,7 +605,7 @@ fn items(app: &App) -> Vec<Item<Setting>> {
             flag("ui.motion", true),
             either(
                 flag("ui.motion", true),
-                "Khi đang làm việc · Đường kẻ hai bên và dấu cho biết đang làm việc; xong thì đứng yên.",
+                "Bật · Đường kẻ hai bên trôi chậm, nhanh hơn khi đang làm việc.",
                 "Tắt · Không có gì trên màn hình tự chuyển động.",
             ),
         ),

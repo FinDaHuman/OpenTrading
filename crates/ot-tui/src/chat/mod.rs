@@ -137,8 +137,8 @@ impl Item {
 /// Config `ui.thinking`. Only the screen: the effort decides whether the model thinks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Thinking {
-    #[default]
     Collapsed,
+    #[default]
     Full,
     Hidden,
 }
@@ -146,9 +146,9 @@ pub enum Thinking {
 impl Thinking {
     pub fn parse(value: Option<&str>) -> Self {
         match value {
-            Some("full") => Self::Full,
+            Some("collapsed") => Self::Collapsed,
             Some("hidden") => Self::Hidden,
-            _ => Self::Collapsed,
+            _ => Self::Full,
         }
     }
 }
@@ -179,6 +179,8 @@ impl Show {
 pub struct Look<'a> {
     pub now: i64,
     pub width: usize,
+    /// Cells free at each side of the column.
+    pub margin: usize,
     /// Ctrl+O.
     pub expand: bool,
     pub thinking: Thinking,
@@ -208,7 +210,7 @@ pub struct Entry {
     cache: Option<Drawn>,
 }
 
-type Drawn = ((usize, bool, bool), Rc<Vec<Row>>);
+type Drawn = ((usize, usize, bool, bool), Rc<Vec<Row>>);
 
 /// Where the view stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -496,6 +498,7 @@ impl Chat {
         };
         let key = (
             look.width,
+            look.margin,
             open || (matches!(entry.item, Item::Thought { .. }) && look.thinking == Thinking::Full),
             past,
         );
@@ -658,7 +661,16 @@ impl Chat {
                     buffer[(x, area.y + y)].set_bg(ground);
                 }
             }
-            buffer.set_line(area.x, area.y + y, &row.line, area.width);
+            let left = area.x.saturating_sub(row.shift as u16);
+            if row.shift > 0 {
+                // Over the lines beside the column.
+                for x in left..(left + row.line.width() as u16).min(buffer.area.right()) {
+                    buffer[(x, area.y + y)].reset();
+                    buffer[(x, area.y + y)].set_bg(theme::BG);
+                }
+            }
+            let room = area.width + 2 * row.shift as u16;
+            buffer.set_line(left, area.y + y, &row.line, room.min(buffer.area.right() - left));
             let Some((from, to)) = marked.filter(|(a, b)| (a.0, a.1) <= (i, r) && (i, r) <= (b.0, b.1))
             else {
                 continue;
@@ -670,8 +682,11 @@ impl Chat {
                 usize::MAX
             }
             .min(row.line.width());
-            for x in start..end.min(usize::from(area.width)) {
-                buffer[(area.x + x as u16, area.y + y)].set_style(Style::new().bg(theme::mix(
+            for x in start..end.min(usize::from(room)) {
+                if left + x as u16 >= buffer.area.right() {
+                    break;
+                }
+                buffer[(left + x as u16, area.y + y)].set_style(Style::new().bg(theme::mix(
                     theme::BG,
                     theme::ACCENT,
                     0.4,
@@ -720,7 +735,9 @@ impl Chat {
             Line::styled("─".repeat(cells), fg(theme::RULE)),
         ];
         for (y, line) in (area.y..).zip(rows) {
-            for x in area.x..area.right() {
+            let under = place_of(&self.layout, self.layout.top + usize::from(y - area.y));
+            let shift = under.map_or(0, |(i, r)| self.layout.rows[i][r].shift) as u16;
+            for x in area.x.saturating_sub(shift)..(area.right() + shift).min(buffer.area.right()) {
                 buffer[(x, y)].reset();
                 buffer[(x, y)].set_bg(theme::BG);
             }
@@ -810,7 +827,8 @@ impl Chat {
         let area = self.layout.area;
         let y = usize::from(y.checked_sub(area.y)?);
         let (i, row) = place_of(&self.layout, self.layout.top + y)?;
-        Some((i, row, usize::from(x.saturating_sub(area.x))))
+        let left = area.x.saturating_sub(self.layout.rows[i][row].shift as u16);
+        Some((i, row, usize::from(x.saturating_sub(left))))
     }
 
     /// A click opens or closes what it hits: a call, a group, reasoning, a block of agents.

@@ -40,7 +40,9 @@ fn thinking(first: &str, answer: &str) -> Reply {
 async fn reasoning_folds() {
     let mut bench = Bench::new(|_, _| thinking("Nghĩ về FPT.\nRồi nghĩ thêm.", "Giá ổn.")).await;
     bench.ask("FPT?").await;
-    bench.sees(&["Giá ổn."]);
+    // In full unless told otherwise.
+    bench.sees(&["Giá ổn.", "Rồi nghĩ thêm."]);
+    bench.app.save("ui.thinking", Some("collapsed".into()));
     bench.lacks(&["Rồi nghĩ thêm."]);
     bench.press("ctrl+o");
     bench.sees(&["Rồi nghĩ thêm."]);

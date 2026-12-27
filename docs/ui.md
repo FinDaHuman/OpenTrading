@@ -14,7 +14,7 @@ Giao diện của bản 0.8.0 (Rust, ratatui). **Cuộc trò chuyện là chính
 ▲ OpenTrading   Chỉ đọc   GPT OSS 120B high              bộ nhớ 33%
 ```
 
-- Cửa sổ rộng hơn thì cuộc trò chuyện nằm giữa. Các đường chấm hai bên là trang trí, không phải số liệu: chúng chỉ chạy khi đang làm việc. Tắt bằng `/config` → **Chuyển động**.
+- Cuộc trò chuyện rộng theo cửa sổ. Các đường chấm hai bên là trang trí, không phải số liệu: chúng trôi chậm, nhanh hơn khi đang làm việc, và đứng yên khi cửa sổ không được chọn hoặc không ai bấm phím trong 10 phút. Tắt bằng `/config` → **Chuyển động**.
 - Khi câu trả lời dài, câu hỏi của nó ghim ở dòng đầu. `ctrl+↑` / `ctrl+↓` đi tới câu hỏi trước / sau.
 
 ## Màn hình mở
@@ -67,7 +67,7 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
 
 ## Dòng dưới ô nhập
 
-- **Bên trái:** chế độ quyền (Chỉ đọc, Sửa có hỏi, Tự động, Bỏ qua quyền) · model và effort đang gửi · `bộ nhớ N%`, phần cửa sổ của model đã dùng. Bấm shift+tab đổi chế độ, `ctrl+t` đổi effort (xem [effort.md](effort.md)).
+- **Bên trái:** chế độ quyền (Chỉ đọc, Sửa có hỏi, Tự động, Bỏ qua quyền) · model và effort đang gửi · `MCP 1/1`, số nguồn dữ liệu đã nối (vàng khi có nguồn lỗi) · `bộ nhớ 1% · 12,2k/1M`, phần cửa sổ của model đã dùng. Bấm shift+tab đổi chế độ, `ctrl+t` đổi effort (xem [effort.md](effort.md)).
   - Cửa sổ là `limit.input` của model (không có thì `limit.context`), hoặc trần `compactWindow` nếu thấp hơn. Số đã dùng là token của request gần nhất theo provider. Con số đổi màu khi gần tới ngưỡng tự nén, và nằm bên phải khi ở đó không có gì khác; `/context` có mọi chi tiết.
 - **Bên phải:** thứ đang chạy (`2 subagent`, `Ultradesk 3/6`) với `↓ mở`, `esc dừng` khi agent làm, `Đang nối nguồn dữ liệu` khi nguồn chưa sẵn sàng, hoặc `? phím tắt` ở màn hình mở. Thông báo ngắn cũng hiện ở đây.
 - **Lần đầu Shift+Tab tới Tự động**, một hộp xác nhận giải thích chế độ Tự động, với 3 lựa chọn: Bật / Bật và đặt làm mặc định / Không, quay lại.
@@ -77,7 +77,7 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
 ## Suy luận của model
 
 - Suy luận tính là một bước làm việc, mở bằng **ctrl+o** hoặc bấm chuột. Mở lúc model đang nghĩ thì chữ chạy trực tiếp.
-- `/config` → **Suy luận của model** (`ui.thinking`): `collapsed` (mặc định), `full` (luôn in đủ), `hidden` (không hiện, kể cả khi bấm ctrl+o). Mục này chỉ đổi màn hình; model có suy luận hay không là do [effort](effort.md).
+- `/config` → **Suy luận của model** (`ui.thinking`): `full` (mặc định, in đủ), `collapsed` (gập), `hidden` (không hiện, kể cả khi bấm ctrl+o). Mục này chỉ đổi màn hình; model có suy luận hay không là do [effort](effort.md).
 - Claude 5 chỉ gửi bản tóm tắt suy luận khi được yêu cầu: OpenTrading yêu cầu trừ khi đặt `hidden`. Việc này không đổi chi phí hay prompt cache, nhưng câu trả lời bắt đầu chậm hơn một chút. Áp dụng khi gọi Anthropic trực tiếp hoặc qua OpenRouter, effort khác `off`.
 - Có provider không gửi chữ (OpenAI). Khi đó dòng chỉ có số giây, và chỉ hiện khi lâu từ 1 giây.
 - Mở lại phiên vẫn xem được, nhưng không có số giây. `/save` và `/export` không ghi phần suy luận.
@@ -170,7 +170,7 @@ Gõ `@` trong ô nhập để chọn file hoặc thư mục trong thư mục là
 `/config` chia theo nhóm: `tab` đổi nhóm, `↑↓` chọn, `←→` đổi giá trị (lưu ngay), gõ để lọc trong mọi nhóm.
 
 - **Biểu tượng** (`ui.glyphs`): `auto`, `full`, `safe` (chỉ ký tự mà font của console Windows cũ có) hoặc `ascii`. `auto` chọn `safe` khi chạy trong console Windows cũ. Thấy ô vuông có dấu hỏi thì chọn **An toàn**.
-- **Độ rộng nội dung** (`ui.width`): 88 (mặc định), 104 hoặc 120 cột.
+- **Độ rộng nội dung** (`ui.width`): theo cửa sổ (mặc định, chừa hai lề hẹp), hoặc 88, 104, 120 cột. Bảng rộng hơn cột thì lấn ra hai lề.
 - **Chuyển động** (`ui.motion`): tắt thì không có gì trên màn hình tự chuyển động.
 
 ## Phím tắt

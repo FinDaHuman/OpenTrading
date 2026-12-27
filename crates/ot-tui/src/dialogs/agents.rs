@@ -387,6 +387,7 @@ impl TasksPane {
             let look = crate::ui::markdown::Look {
                 muted: false,
                 links: false,
+                margin: 0,
             };
             let rows = crate::ui::markdown::render(
                 &view.text,

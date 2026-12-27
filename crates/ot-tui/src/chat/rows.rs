@@ -64,6 +64,7 @@ pub(super) fn hanging(glyph: &str, color: Color, spans: &[Span<'static>], width:
                 gutter: cells,
                 joins: wrapped.joins,
                 ground: None,
+                shift: 0,
             }
         })
         .collect()
@@ -75,6 +76,7 @@ fn one(gutter: &str, color: Color, spans: Vec<Span<'static>>) -> Row {
         gutter: width(gutter),
         joins: None,
         ground: None,
+        shift: 0,
     }
 }
 
@@ -138,6 +140,7 @@ pub(super) fn bubble(
             gutter: left + 2,
             joins: line.joins,
             ground: None,
+            shift: 0,
         });
     }
     rows.push(Row {
@@ -329,6 +332,7 @@ impl Painter<'_, '_> {
             gutter: width(glyph),
             joins: None,
             ground: None,
+            shift: 0,
         }
     }
 
@@ -378,6 +382,7 @@ impl Painter<'_, '_> {
         let look = markdown::Look {
             muted,
             links: self.links.on,
+            margin: if muted { 0 } else { self.look.margin },
         };
         let cells = width(before.0);
         let rows = markdown::render(source, self.width().saturating_sub(cells), look, self.highlighter);
@@ -395,6 +400,7 @@ impl Painter<'_, '_> {
                     gutter: cells + row.gutter,
                     joins: row.joins,
                     ground: None,
+                    shift: row.shift,
                 }
             })
             .collect()
@@ -459,6 +465,7 @@ impl Painter<'_, '_> {
             gutter: cells,
             joins: None,
             ground: None,
+            shift: 0,
         }];
         if open {
             let shown = stream::view(text, done).markdown;

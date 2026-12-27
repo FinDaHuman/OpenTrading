@@ -20,11 +20,11 @@ async fn settings_apply_at_once() {
     let rows = [
         ("Tìm tool", "toolSearch", json!("on")),
         ("Tự nén hội thoại", "autoCompact", json!("off")),
-        ("Suy luận của model", "ui", json!("full")),
+        ("Suy luận của model", "ui", json!("collapsed")),
         ("Các bước làm việc", "ui", json!("list")),
         ("Biểu tượng", "ui", json!("full")),
         ("Chuyển động", "ui", json!(false)),
-        ("Độ rộng", "ui", json!(104)),
+        ("Độ rộng", "ui", json!(88)),
         ("Tìm web qua Exa", "webSearchHostedMcp", json!(true)),
         ("Hỏi effort khi chọn model", "ui", json!(false)),
         ("Tốc độ lăn chuột", "ui", json!(8)),
@@ -199,6 +199,8 @@ async fn sessions_are_listed_and_opened() {
 async fn folders_and_rules() {
     let other = tempfile::tempdir().unwrap();
     let mut bench = Bench::with(json!({ "permissions": { "deny": [{ "tool": "read_file", "pattern": "*rieng*" }], "allow": ["web_fetch"] } }), quiet()).await;
+    // The folder's path is long on some systems.
+    bench.size = (160, 40);
     bench.run("/add-dir").await;
     bench.sees(&["Workspace: ", "Thêm thư mục: /add-dir"]);
     bench

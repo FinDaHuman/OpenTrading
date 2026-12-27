@@ -163,7 +163,6 @@ pub struct App {
     pub exit_armed: Option<(&'static str, i64)>,
     pub esc_armed: i64,
     pub leaving: bool,
-    pub started: i64,
     /// When the last two letters were typed, wherever they went.
     pub typed: (i64, i64),
     /// Something was typed or pasted since the last enter: every further letter belongs to it.
@@ -173,6 +172,8 @@ pub struct App {
     pub home: crate::home::Home,
     /// Seconds the lines beside the conversation have moved, and when that was counted.
     pub drifted: (f64, i64),
+    /// Cells free at each side of the conversation.
+    pub margin: usize,
     /// When the first question left the start screen.
     pub parted: Option<i64>,
     pub time: fn() -> i64,
@@ -188,6 +189,8 @@ pub struct App {
 pub const LINGER: i64 = 5000;
 /// How long the lines of the start screen take to make room for the conversation.
 pub const PARTS: i64 = 900;
+/// Without a key for this long the lines stand still.
+const RESTS: i64 = 10 * 60_000;
 /// Two presses this close mean it.
 pub const DOUBLE: i64 = 800;
 
@@ -207,7 +210,7 @@ impl App {
             aliases: &[],
         });
         let commands = commands::with_playbooks(commands::commands(), playbooks.collect());
-        let env = |name: &str| std::env::var(name).ok();
+        let env = crate::ui::term::env;
         let mut chat = Chat::default();
         chat.links.on = crate::ui::links::supported(env);
         let now = clock::now();
@@ -261,13 +264,13 @@ impl App {
             exit_armed: None,
             esc_armed: 0,
             leaving: false,
-            started: now,
             typed: (0, 0),
             typing: false,
             alone: false,
             home: Default::default(),
             drifted: (0.0, now),
             parted: None,
+            margin: 0,
             time: clock::now,
             areas: Areas::default(),
             drag: None,
@@ -426,6 +429,7 @@ impl App {
         LookParts {
             now: self.now(),
             width,
+            margin: self.margin,
             expand: self.expand,
             thinking: self.thinking(),
             steps: Show::parse(self.config.str("ui.toolCalls")),
@@ -977,16 +981,22 @@ impl App {
         self.compact_when_idle();
     }
 
-    /// The lines move while something works, and on the start screen until the first key.
+    /// The lines beside the conversation move: not where nobody looks, nor in a window left open for long.
+    pub fn is_moving(&self) -> bool {
+        self.config.flag("ui.motion") != Some(false)
+            && self.attention.is_seen()
+            && (self.is_busy() || self.now() - self.idle_since < RESTS)
+    }
+
+    /// Slowly while nothing works.
     fn drift(&mut self, now: i64) {
-        let works = self.is_busy() && !self.is_asked();
-        let moves = if self.chat.is_empty() {
-            self.home_moves()
+        let speed = if self.is_busy() && !self.is_asked() {
+            1.0
         } else {
-            works
+            0.45
         };
-        if moves && clock::moves() {
-            self.drifted.0 += (now - self.drifted.1).clamp(0, 200) as f64 / 1000.0;
+        if self.is_moving() {
+            self.drifted.0 += (now - self.drifted.1).clamp(0, 200) as f64 / 1000.0 * speed;
         }
         self.drifted.1 = now;
         if self.chat.is_empty() {
@@ -1000,9 +1010,6 @@ impl App {
     pub fn next_change(&self) -> i64 {
         let now = self.now();
         let live = |id: &View| id.status.is_active();
-        if self.home_moves() && self.chat.is_empty() && self.pane.is_none() && !self.is_asked() {
-            return 40;
-        }
         if self.stream.has_text() || self.parted.is_some_and(|at| now - at < PARTS) {
             return 30;
         }
@@ -1011,6 +1018,9 @@ impl App {
         }
         if self.agents.values().any(live) {
             return 90;
+        }
+        if self.is_moving() {
+            return 100;
         }
         let leaves = |v: &View| v.ended_at.map(|end| end + LINGER - now).filter(|ms| *ms > 0);
         let notes = self.notes.wake().map(|at| (at - now).max(10));
@@ -1031,6 +1041,7 @@ impl App {
 pub struct LookParts {
     pub now: i64,
     pub width: usize,
+    pub margin: usize,
     pub expand: bool,
     pub thinking: Thinking,
     pub steps: Show,
@@ -1047,6 +1058,7 @@ impl LookParts {
         Look {
             now: self.now,
             width: self.width,
+            margin: self.margin,
             expand: self.expand,
             thinking: self.thinking,
             steps: self.steps,

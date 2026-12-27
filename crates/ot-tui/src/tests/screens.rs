@@ -44,11 +44,17 @@ async fn nothing_moves_when_told_so() {
     let after = bench.screen();
     assert_eq!(before, after);
     // Nothing to redraw, so nothing wakes up.
-    assert!(!bench.app.home_moves() && bench.app.next_change() > 500);
+    assert!(!bench.app.is_moving() && bench.app.next_change() > 500);
     bench.app.save("ui.motion", None);
-    assert!(bench.app.home_moves() && bench.app.next_change() < 100);
+    assert!(bench.app.is_moving() && bench.app.next_change() <= 100);
+    // Not for nobody: in the background, or left alone for long.
+    bench.app.attention.focus(false);
+    assert!(!bench.app.is_moving() && bench.app.next_change() > 500);
+    bench.app.attention.focus(true);
+    bench.app.idle_since = bench.app.now() - 11 * 60_000;
+    assert!(!bench.app.is_moving() && bench.app.next_change() > 500);
     bench.press("down");
-    assert!(!bench.app.home_moves() && bench.app.next_change() > 500);
+    assert!(bench.app.is_moving());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -209,7 +215,8 @@ async fn the_conversation_has_the_window() {
         "{screen}"
     );
     let left = row("▲ FPT đóng cửa").chars().position(|c| c == '▲').unwrap();
-    assert_eq!(left, (168 - 88) / 2 + 2);
+    // It grows with the window; only the margins stay as they are.
+    assert_eq!(left, 16 + 2);
     // The lines have made room by now.
     bench.app.parted = Some(0);
     // Dots only outside its column, and none at all where there is no margin.
@@ -225,7 +232,7 @@ async fn the_conversation_has_the_window() {
         .filter(|p| dotted(p.x, p.y))
         .map(|p| p.x)
         .collect();
-    let odd: Vec<&u16> = found.iter().filter(|x| (39..=129).contains(*x)).collect();
+    let odd: Vec<&u16> = found.iter().filter(|x| (15..=152).contains(*x)).collect();
     assert!(
         found.len() > 40 && odd.is_empty(),
         "{} {odd:?}\n{screen}",
@@ -241,20 +248,24 @@ async fn the_conversation_has_the_window() {
     );
 }
 
-/// The lines move while something works and stand still after it.
+/// The lines drift all the time, and faster while something works.
 #[tokio::test(flavor = "multi_thread")]
-async fn lines_move_only_while_it_works() {
-    let mut bench = Bench::new(|_, _| Reply::text("Vâng.").after(Duration::from_millis(300))).await;
+async fn lines_move_faster_while_it_works() {
+    let mut bench = Bench::new(|_, _| Reply::text("Vâng.").after(Duration::from_secs(20))).await;
+    let moved = |bench: &mut Bench| {
+        let before = bench.app.drifted.0;
+        // As if 100 ms had passed since the last frame.
+        bench.app.drifted.1 = bench.app.now() - 100;
+        bench.app.tick();
+        bench.app.drifted.0 - before
+    };
+    let idle = moved(&mut bench);
     bench.type_in("Chào");
     bench.press("enter");
     bench.until("Đang").await;
-    let before = bench.app.drifted.0;
-    bench.rest().await;
-    let after = bench.app.drifted.0;
-    assert!(after > before);
-    tokio::time::sleep(Duration::from_millis(60)).await;
-    bench.screen();
-    assert_eq!(bench.app.drifted.0, after);
+    let busy = moved(&mut bench);
+    assert!(idle > 0.03 && busy > idle * 1.6, "{idle} {busy}");
+    bench.app.stop();
 }
 
 /// A chart is part of its answer; once the talk goes on it is one line, and opens again.

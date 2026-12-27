@@ -26,7 +26,9 @@ notebook: 0.7.0 and 0.8.0 read the same files, also side by side. Update with `o
   took all waiting messages back into the box.
 - The question that a long answer belongs to stays at the top of the window. ctrl+↑ and ctrl+↓ go from question to
   question.
-- Thin dotted lines beside the conversation move while something works and stand still otherwise. They carry no data.
+- Thin dotted lines drift beside the conversation, faster while something works. They carry no data.
+- The model's reasoning is shown in full; `/config` → "Suy luận của model" folds or hides it. Who had chosen keeps it.
+- Opened by a double click, Windows Terminal is recognised too: finer characters, clickable paths.
 - The start screen greets you, with the input box in the middle: under it the last three sessions of the folder, three
   example questions and whatever is still missing.
 - `/config` is in groups, and ←→ changes a value both ways. Only the chosen setting explains itself.
