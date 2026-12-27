@@ -181,6 +181,7 @@ impl App {
         self.remember();
         self.prompt.history.reset();
         self.prompt.clear();
+        self.amend_off();
     }
 
     /// The arguments of a notebook command (a private thesis, a pasted key) never reach the history's file.
@@ -332,6 +333,10 @@ impl App {
             "shift+tab" | "alt+m" => self.next_mode(),
             "alt+v" | "ctrl+v" => self.paste_picture(),
             "ctrl+t" => self.next_effort(),
+            // Another text in the box would take the place of the message that is being changed.
+            "ctrl+r" | "ctrl+s" if self.amended.is_some() => {
+                self.warn("Đang sửa tin chờ gửi · enter để lưu, esc để giữ như cũ");
+            }
             "ctrl+r" => self.prompt.start_search(),
             "ctrl+s" => {
                 if self.prompt.toggle_aside() {
@@ -367,6 +372,8 @@ impl App {
         } else if list {
             self.prompt.dismiss();
         } else if self.amended.is_some() {
+            self.prompt.clear();
+            self.prompt.bring_back();
             self.amend_off();
         } else if self.is_busy() {
             self.stop();
@@ -386,7 +393,10 @@ impl App {
         if !down && self.amend() {
             return;
         }
-        if self.prompt.editor.vertical(down, false) || self.prompt.recall(down) {
+        if self.prompt.editor.vertical(down, false) {
+            return;
+        }
+        if self.amended.is_none() && self.prompt.recall(down) {
             return;
         }
         if down && !self.panel_rows().is_empty() {

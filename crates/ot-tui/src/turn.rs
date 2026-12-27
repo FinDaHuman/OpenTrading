@@ -378,14 +378,6 @@ impl App {
 
     /// Sends a message now, or after what runs.
     pub fn send(&mut self, mut msg: Outgoing) {
-        if let Some(at) = self.amended.take().filter(|_| !msg.notice) {
-            // In its old place, not behind the others.
-            if let Some(old) = self.queue.get_mut(at) {
-                *old = msg;
-                self.send_waiting();
-                return;
-            }
-        }
         if self.is_busy() {
             self.queue.push(msg);
             return;
@@ -542,12 +534,22 @@ impl App {
         true
     }
 
-    /// Back to what it was.
+    /// In its old place, not behind the others.
+    pub fn amend_to(&mut self, msg: Outgoing) {
+        match self.amended.take().and_then(|at| self.queue.get_mut(at)) {
+            Some(old) => {
+                *old = msg;
+                self.send_waiting();
+            }
+            None => self.send(msg),
+        }
+    }
+
+    /// The box is wanted for something else: the message stays as it was, and goes if it is its turn.
     pub fn amend_off(&mut self) {
-        self.amended = None;
-        self.prompt.clear();
-        self.prompt.bring_back();
-        self.send_waiting();
+        if self.amended.take().is_some() {
+            self.send_waiting();
+        }
     }
 
     /// The turn may have ended while a message was being changed.

@@ -320,3 +320,63 @@ async fn a_waiting_message_can_be_left_or_dropped() {
     bench.rest().await;
     assert_eq!(bench.typed(), "ba thêm");
 }
+
+/// Whatever takes the box while a waiting message is in it, the message itself is never lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_waiting_message_is_never_lost() {
+    let mut bench = Bench::new(|_, _| Reply::text("Vâng.").after(Duration::from_millis(500))).await;
+    let left = |b: &Bench| b.app.queue.iter().map(|m| m.display.clone()).collect::<Vec<_>>();
+    bench.type_in("đầu");
+    bench.press("enter");
+    bench.type_in("câu A");
+    bench.press("enter");
+    // Cleared, and something new typed.
+    bench.press("up ctrl+c");
+    assert!(bench.app.amended.is_none() && bench.typed().is_empty());
+    bench.type_in("câu B");
+    bench.press("enter");
+    assert_eq!(left(&bench), ["câu A", "câu B"]);
+    // Nor do keys that would bring another text into the box.
+    bench.press("up");
+    bench.press("ctrl+s ctrl+r down");
+    assert_eq!((bench.typed().as_str(), bench.app.amended), ("câu B", Some(1)));
+    // A command in its place: typed whole, or taken from the list.
+    for keys in ["enter", "esc enter"] {
+        if bench.app.amended.is_none() {
+            bench.press("up");
+        }
+        bench.app.prompt.set(&plain("/help"));
+        bench.press(keys);
+        assert!(bench.app.pane.is_some() && bench.app.amended.is_none(), "{keys}");
+        assert_eq!(left(&bench), ["câu A", "câu B"]);
+        bench.press("esc");
+    }
+    bench.when(|app| app.queue.is_empty()).await;
+    bench.rest().await;
+    let asked: Vec<String> = bench
+        .mock
+        .bodies()
+        .iter()
+        .filter(|b| !b["tools"].is_null())
+        .map(last_user)
+        .collect();
+    let has = |text: &str| asked.iter().filter(|a| a.contains(text)).count();
+    assert_eq!((has("câu A"), has("câu B")), (1, 1), "{asked:?}");
+}
+
+/// The turn ends while a command replaces the message: it goes at once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_whose_turn_came_goes_when_the_box_is_left() {
+    for keys in ["ctrl+c", "esc"] {
+        let mut bench = Bench::new(|_, _| Reply::text("Vâng.").after(Duration::from_millis(100))).await;
+        bench.type_in("đầu");
+        bench.press("enter");
+        bench.type_in("câu A");
+        bench.press("enter up");
+        bench.when(|app| !app.is_busy()).await;
+        assert_eq!(bench.app.queue.len(), 1);
+        bench.press(keys);
+        assert!(bench.app.is_busy() && bench.app.queue.is_empty(), "{keys}");
+        bench.rest().await;
+    }
+}

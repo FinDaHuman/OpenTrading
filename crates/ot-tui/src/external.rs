@@ -2,7 +2,8 @@
 
 use crate::app::App;
 use crate::notify::Level;
-use std::path::Path;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Words of $EDITOR, with quoted ones whole. No shell reads it.
@@ -19,6 +20,28 @@ fn command(env: impl Fn(&str) -> Option<String>, windows: bool) -> Vec<String> {
         || vec![if windows { "notepad" } else { "vi" }.into()],
         |v| words(&v),
     )
+}
+
+/// The program's file. `kinds`: what Windows takes for a program, from PATHEXT. `code` is a `.cmd` there, which does
+/// not start by its bare name.
+fn find(name: &str, path: &OsStr, kinds: Option<&str>) -> PathBuf {
+    if name.contains(['/', '\\']) {
+        return name.into();
+    }
+    let ends: Vec<&str> = match kinds {
+        Some(kinds) if Path::new(name).extension().is_none() => kinds.split(';').collect(),
+        _ => vec![""],
+    };
+    // Never from the folder that is open.
+    std::env::split_paths(path)
+        .filter(|dir| dir.is_absolute())
+        .flat_map(|dir| {
+            ends.iter()
+                .map(move |end| dir.join(format!("{name}{end}")))
+                .collect::<Vec<_>>()
+        })
+        .find(|file| file.is_file())
+        .unwrap_or_else(|| name.into())
 }
 
 /// The text as saved, and whether the editor came back at once without a change: Windows 11's Notepad can hand
@@ -49,8 +72,9 @@ async fn open(text: &str, program: &[String], file: &Path) -> Result<(String, bo
         .and_then(|mut f| std::io::Write::write_all(&mut f, text.as_bytes()))
         .map_err(failed)?;
     let started = Instant::now();
-    let found =
-        ot_core::tools::shell::which(name).map_or_else(|| name.into(), |p| p.to_string_lossy().into_owned());
+    let kinds = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let found = find(name, &path, cfg!(windows).then_some(&kinds));
     let mut run = tokio::process::Command::new(&found);
     run.args(&program[1..]).arg(file).kill_on_drop(false);
     let status = run.status().await.map_err(failed)?;
@@ -104,6 +128,42 @@ mod tests {
         );
         assert_eq!(command(env(&[]), true), ["notepad"]);
         assert_eq!(command(env(&[]), false), ["vi"]);
+    }
+
+    #[test]
+    fn editors_that_are_scripts() {
+        let (one, two) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let path = std::env::join_paths([Path::new("."), one.path(), two.path()]).unwrap();
+        for (dir, name) in [
+            (&one, "code"),
+            (&one, "code.cmd"),
+            (&two, "code.exe"),
+            (&two, "nano"),
+        ] {
+            std::fs::write(dir.path().join(name), "").unwrap();
+        }
+        let on_windows = |name: &str| find(name, &path, Some(".COM;.EXE;.BAT;.CMD"));
+        assert_eq!(on_windows("code").file_stem().unwrap(), "code");
+        // In the order of the folders; a file without an ending is no program there.
+        assert!(on_windows("code").starts_with(one.path()) && on_windows("code").extension().is_some());
+        assert_eq!(on_windows("code.exe"), two.path().join("code.exe"));
+        assert_eq!(on_windows("vim"), Path::new("vim"));
+        assert_eq!(on_windows("C:\\x\\code.cmd"), Path::new("C:\\x\\code.cmd"));
+        assert_eq!(find("nano", &path, None), two.path().join("nano"));
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_script_edits_the_draft() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("sua.cmd");
+        std::fs::write(
+            &script,
+            "@echo off\r\nif not \"%~1\"==\"--wait\" exit /b 4\r\n>\"%~2\" echo da sua\r\n",
+        )
+        .unwrap();
+        let program = [script.to_string_lossy().into_owned(), "--wait".into()];
+        assert_eq!(edit("một", &program).await.unwrap(), ("da sua".into(), false));
     }
 
     #[cfg(unix)]
