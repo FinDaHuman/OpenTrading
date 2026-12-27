@@ -384,3 +384,7 @@ Please review round 14 at `a710dd70`, against `a28c6348` (the last clean one). S
 Checked: Windows 635 pass; live in Windows Terminal at 156 columns with a 9-column table; six switches Gemini/Claude/GPT over OpenRouter, none refused. Not tested: direct keys of Google, OpenAI and Anthropic (none available).
 
 0.8.0 is planned for 23:45 Vietnam time today, not earlier.
+
+### 27/12, 15:50: `a710dd70`, every check but the review is done
+
+CI green on Windows, Linux and macOS (52079158369), release builds green on all three (52079156196, no publish). On those archives: 0.7.0 updates to 0.8.0 with a window open, the old window goes on, self-check ok on Windows and Linux; 17 hostile files as before, nothing left running. Windows 636, WSL 647 tests pass. **Missing: review round 14.**
