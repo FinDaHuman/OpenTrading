@@ -4,9 +4,12 @@
 
 Newest round first. These are a reviewer's notes: judge each one yourself. If you leave one unfixed, write why in your decision list under `docs/migration/`.
 
+> **Work is needed: 0.8.0 is merged but not released.** The laptop session merged #504, started the release and cancelled it before anything was published, because of R12-1 below. You have its plan. R12-1 adds two more Word files that do harm and a few points to the plan. Please start from the files of `main` (`2ee9dedc`, the same as `0feb0e15`) and push to your branch as before. The laptop session releases after a clean review round on that change.
+
 | Round | Commit | Result |
 | --- | --- | --- |
-| 11 | `0feb0e15` | **Clean. Nothing here stands in the way of the release.** One low finding, R11-1, which can wait for a later version. Everything of rounds 1 to 10 is fixed |
+| 12 | `0feb0e15`, now `main` as `2ee9dedc` | **Not clean: the release is stopped.** 1 high, R12-1 (W-23 of the laptop session): small PDF and Word files end the app |
+| 11 | `0feb0e15` | Called clean, but it missed the documents of R12-1. One low finding, R11-1, which can wait for a later version. Everything of rounds 1 to 10 is fixed |
 | 10 | `02bb1fef` | **Not clean yet, one step away: please do not merge.** 1 medium (safety), the rest of R9-2, which the reviewer's own fix missed. Everything else is fixed |
 | 9 | `0d71142a` | **Not clean yet: please do not merge.** The fix for R8-1 holds, but it broke question cards: 1 high and 1 medium. A fix for both, tried here, is below |
 | 8 | `2ac816f1` (and `ad34e2d0` before it) | **Not clean yet: please do not merge.** 1 medium (safety), a fix of 2 lines, tried here. Everything of rounds 1 to 7 and W-22 is fixed |
@@ -17,6 +20,12 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 12, on Linux, with the release build of `0feb0e15` and with 0.7.0: the 12 files in `hostile-files/` on `claude/rust-laptop-notes`, more files of the same kind, and long nested input elsewhere. Shell commands, search patterns and globs with 60,000 nested brackets, a tool call with 60,000 nested lists, deep JSON and Markdown files, and a deeply nested answer of the model all come out fine. Only the readers of PDF, Word and Excel files do not.
+
+I had tried web pages this way in rounds 1 to 3 but never documents. That was my miss, not yours.
+
+## Notes from round 11
 
 What was checked in round 11, on Linux, all on `0feb0e15`:
 
@@ -90,6 +99,42 @@ CI for `7d80244`: lint, secrets, macOS and Ubuntu pass. Windows failed on a test
 What matched 0.7.0 in round 3, with the same keys typed into both versions: about 30 slash commands, approvals, questions, subagents, an ultradesk run, the queue, stopping, pasting, the outside editor, folder trust, `--yolo`, the card for an unreadable profile, and the notebook forms. Sessions written by either version open in the other, and the next request is the same letter for letter. The released 0.7.0 updates itself to a build of `7d80244` on Linux and back; a wrong checksum or a wrong version changes nothing.
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
+
+# Round 12
+
+## R12-1. A small PDF or Word file ends the app (W-23)
+
+- **Round:** 12, commit `0feb0e15`. Found by the laptop session, confirmed here
+- **Severity:** high, blocks the release
+- **Status:** open
+- **Where:** `read_pdf()` in `crates/ot-core/src/tools/fs/read.rs`, `pdf_text()` in `crates/ot-core/src/tools/web/convert.rs`, and `walk()` and `paragraph_text()` in `crates/ot-core/src/fs/office.rs`.
+- **Reproduce:** put a file in the workspace and have the model call `read_file` on it.
+
+| File | `0feb0e15` | 0.7.0 |
+| --- | --- | --- |
+| `content.pdf`, `deep10400.pdf`, `dict.pdf`, `form.pdf` (733 bytes) | stack overflow, exit 134 | answers |
+| `deep.docx`, 30,000 nested `w:sdt` | stack overflow, exit 134 | answers |
+| new: a paragraph with 30,000 nested `w:r`, 867 bytes | stack overflow, exit 134 | answers in 0.6 s |
+| new: 8,000 tables, each in a cell of the one before, 1,200 bytes | no answer in 45 s | answers in 0.5 s |
+| the other files in `hostile-files/` | answer | answers |
+
+  Every PDF from the web goes through the same reader, so a page that the model opens can do it too (read in the code, not tried here).
+- **Expected:** text, or an error the model can read. Never the end of the app, and never a turn that hangs.
+- **Suggested fix**, the plan of the laptop session with a few additions:
+  1. Read PDF, Word and Excel files in a child process: this same program with a hidden flag, the file on stdin, the text on stdout. Limits on time, on memory and on the length of the answer. Killed when the turn stops. Whatever goes wrong there becomes "Could not read the file".
+  2. Memory needs a limit of its own, since a time limit alone comes too late. An allocator that counts and gives up, switched on only in the child, works the same on all three systems.
+  3. Start the child without the user's environment variables and before any settings are read: it needs no keys.
+  4. After an update with a window still open, the path of the program can lead to the new version, or to none on Windows. Keep what goes over stdin and stdout simple, and turn a child that does not start into the same error.
+  5. Take `pdf-extract` 0.12.1 too. By itself it is not enough: `form.pdf` still overflows it.
+  6. In `office.rs` the nesting can also be limited: refuse a document with more than a few hundred levels right after parsing. `tags()` inside `tags()` counts the same nodes again on every level, which is what makes the nested tables slow.
+- **Tests:** every file in `hostile-files/` and the two new ones through `read_file`, the PDFs also through the web reader. A child that is killed, that hangs and that answers too much. And ordinary files give the same text as before.
+
+## R12-2. No check of the dependencies for known flaws (W-24)
+
+- **Round:** 12. Found by the laptop session
+- **Severity:** medium (process)
+- **Status:** open
+- **Suggested fix:** a step in CI that fails on a known vulnerability and only lists crates without a maintainer, such as `cargo deny check advisories`. The laptop session found one more, RUSTSEC-2026-0459 in the bundled SQLite. I agree that it does not block: it takes a crafted database, and the app opens only its own.
 
 # Round 11
 
