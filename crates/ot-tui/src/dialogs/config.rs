@@ -354,9 +354,12 @@ impl ConfigPane {
                 crate::ui::clock::set_motion(app.config.flag("ui.motion") != Some(false));
             }
             Setting::Width => {
-                let now = app.config.number("ui.width").unwrap_or(120.0);
-                let order = [100.0, 120.0, 140.0];
-                let at = order.iter().position(|o| *o == now).unwrap_or(1);
+                let now = app
+                    .config
+                    .number("ui.width")
+                    .unwrap_or(crate::view::WIDEST.into());
+                let order = [88.0, 104.0, 120.0];
+                let at = order.iter().position(|o| *o == now).unwrap_or(0);
                 let to = order[(at + if back { 2 } else { 1 }) % 3];
                 app.save("ui.width", Some(json!(to as u64)));
             }
@@ -595,8 +598,8 @@ fn items(app: &App) -> Vec<Item<Setting>> {
             Setting::Width,
             true,
             format!(
-                "Tối đa {} cột · Cửa sổ rộng hơn thì nội dung nằm giữa, và từ 150 cột có thêm cột bên phải.",
-                app.config.number("ui.width").unwrap_or(120.0)
+                "Tối đa {} cột · Cửa sổ rộng hơn thì cuộc trò chuyện nằm giữa.",
+                app.config.number("ui.width").unwrap_or(crate::view::WIDEST.into())
             ),
         ),
         item(
@@ -605,7 +608,7 @@ fn items(app: &App) -> Vec<Item<Setting>> {
             flag("ui.motion", true),
             either(
                 flag("ui.motion", true),
-                "Chỉ ở màn hình mở · Đường kẻ ở màn hình mở, và dấu cho biết đang làm việc.",
+                "Khi đang làm việc · Đường kẻ hai bên và dấu cho biết đang làm việc; xong thì đứng yên.",
                 "Tắt · Không có gì trên màn hình tự chuyển động.",
             ),
         ),
@@ -849,13 +852,13 @@ impl Pane for ConfigPane {
                         let on = row == self.at;
                         let value = item.hint.split(" · ").next().unwrap_or_default();
                         let value = truncate(value, cells.saturating_sub(indent + labels + 8));
-                        line.push(Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)));
+                        line.push(Span::styled(if on { "› " } else { "  " }, bold(theme::ACCENT)));
                         line.push(Span::styled(
                             pad(&item.label, labels + 2),
                             if on { bold(theme::TX) } else { fg(theme::TX) },
                         ));
                         line.push(if on {
-                            Span::styled(format!("◂ {value} ▸"), bold(theme::XANH))
+                            Span::styled(format!("◂ {value} ▸"), bold(theme::ACCENT))
                         } else {
                             Span::styled(value, fg(theme::TX2))
                         });

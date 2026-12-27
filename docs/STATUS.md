@@ -35,7 +35,7 @@ Contract cho đồng nghiệp: [docs/contracts.md](contracts.md).
 
 | Hạng mục | Trạng thái |
 | --- | --- |
-| Giao diện terminal: màn hình mở, hội thoại, các bước gập một dòng, biểu đồ, cài đặt theo nhóm, cột bên phải | Xong, xem [ui.md](ui.md) |
+| Giao diện terminal: màn hình mở, hội thoại, các bước gập một dòng, việc đang chạy, biểu đồ, menu | Xong, xem [ui.md](ui.md) |
 | ↳ phần `/` | Enter chạy, Tab điền, Esc đóng tới khi gõ thêm |
 | **Tool hỏi người dùng** `ask_user` (`crates/ot-core/src/ask.rs`) | Xong. 1–4 câu trắc nghiệm, chọn nhiều, tự nhập, xem lại trước khi gửi; chờ trả lời không tính timeout |
 | `/connect`: 204 provider (models.dev), `/model` gộp model của mọi provider | Xong. `/model` và `/config` chỉ liệt kê model chat gọi được tool (ẩn embedding, TTS, ảnh/video/nhạc, live/realtime, rerank, guard, deep-research, computer-use, bản deprecated/alpha); model đang cấu hình luôn hiện |

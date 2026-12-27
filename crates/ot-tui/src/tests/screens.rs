@@ -1,4 +1,4 @@
-//! The start screen, the approval card and the right column.
+//! The start screen, the approval card, and what stands around the conversation.
 
 use super::*;
 
@@ -7,19 +7,19 @@ async fn the_start_screen_opens_what_is_chosen() {
     let mut bench = Bench::new(|_, _| Reply::text("Vâng.")).await;
     // Enter puts an example into the box; it does not spend a request.
     bench.press("down enter");
-    assert_eq!(bench.typed(), "Lọc cổ phiếu ngân hàng P/B dưới 1, ROE trên 15%");
+    assert_eq!(bench.typed(), "Phân tích FPT, vẽ biểu đồ giá");
     assert!(bench.mock.bodies().is_empty());
     bench.press("esc esc");
     // From the first one ↑ is history, as ever.
     bench.press("up up");
-    assert_eq!(bench.typed(), "Lọc cổ phiếu ngân hàng P/B dưới 1, ROE trên 15%");
+    assert_eq!(bench.typed(), "Phân tích FPT, vẽ biểu đồ giá");
     bench.press("ctrl+c");
     for i in 0..5 {
         bench.ask(&format!("Câu {i}")).await;
         bench.run("/new").await;
     }
-    bench.until("Tiếp tục").await;
-    bench.sees(&["hôm nay ", "1 lượt", "Xem cả 5 phiên", "Hỏi thử"]);
+    bench.until("Đang dở").await;
+    bench.sees(&["hôm nay ", "1 lượt", "Xem cả 5 phiên", "Thử hỏi"]);
     bench.app.home.at = 0;
     bench.press("enter");
     bench.until("Câu 4").await;
@@ -31,7 +31,7 @@ async fn the_start_screen_opens_what_is_chosen() {
     bench.press("esc");
     for size in [(120, 34), (70, 24), (60, 16), (40, 10), (168, 40)] {
         bench.size = size;
-        bench.sees(&["OpenTrading"]);
+        bench.sees(&["▲ ", "› "]);
     }
 }
 
@@ -176,57 +176,218 @@ async fn typing_never_answers_a_card() {
     bench.when(|_| file.exists()).await;
 }
 
+/// Whatever the window, the conversation is the widest thing on it: in the middle, with only thin lines beside it.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_wide_window_has_a_column_of_its_own() {
-    let today = crate::ui::clock::vietnam(jiff::Timestamp::now().as_millisecond()).date();
-    let yesterday = today.yesterday().unwrap();
+async fn the_conversation_has_the_window() {
     let mut bench = Bench::new(|_, n| match n {
         0 => Reply::call(
             "p",
             "mcp__opentrading__vn_quote_history",
             json!({ "symbol": "FPT" }),
         ),
-        1 => Reply::text("FPT đóng cửa 47,1 [1].\n\nNguồn: opentrading · nến ngày tới 25/12"),
-        2 => Reply::call(
-            "w",
-            "write_file",
-            json!({ "path": "ghi-chu/fpt.md", "content": "x" }),
-        ),
-        _ => Reply::text("Đã ghi."),
+        _ => Reply::text("FPT đóng cửa 47,1."),
     })
     .await;
     bench.app.rt.registry.register(tool(
         "mcp__opentrading__vn_quote_history",
-        &format!(
-            r#"{{"symbol":"FPT","candles":[{{"t":"{yesterday}","c":45.5}},{{"t":"{today}","c":47.1}}]}}"#
-        ),
+        r#"{"symbol":"FPT","candles":[],"provenance":{"source":"vnstock"}}"#,
     ));
     bench.size = (168, 40);
     bench.ask("Giá FPT?").await;
-    bench.sees(&[
-        "Mã trong phiên này",
-        "47,10",
-        "25/12",
-        "+3,52%",
-        "Nguồn của câu trả lời",
-    ]);
-    bench.type_in("Ghi lại");
+    let screen = bench.screen();
+    let row = |text: &str| screen.lines().find(|l| l.contains(text)).unwrap().to_owned();
+    // The question at the right, the source of the data at the end of the steps' row.
+    let end = |text: &str| {
+        row(text)
+            .chars()
+            .take_while(|c| !"⠀".contains(*c))
+            .collect::<String>()
+    };
+    let (asked, steps) = (end("Giá FPT?"), end("Đã lấy 1 dữ liệu"));
+    assert!(
+        asked.find("Giá FPT?") > Some(100) && steps.contains("vnstock"),
+        "{screen}"
+    );
+    let left = row("▲ FPT đóng cửa").chars().position(|c| c == '▲').unwrap();
+    assert_eq!(left, (168 - 88) / 2 + 2);
+    // The lines have made room by now.
+    bench.app.parted = Some(0);
+    // Dots only outside its column, and none at all where there is no margin.
+    let frame = bench.frame();
+    let dotted = |x: u16, y: u16| {
+        frame[(x, y)]
+            .symbol()
+            .starts_with(|c| ('\u{2800}'..'\u{2900}').contains(&c))
+    };
+    let found: Vec<u16> = frame
+        .area
+        .positions()
+        .filter(|p| dotted(p.x, p.y))
+        .map(|p| p.x)
+        .collect();
+    let odd: Vec<&u16> = found.iter().filter(|x| (39..=129).contains(*x)).collect();
+    assert!(
+        found.len() > 40 && odd.is_empty(),
+        "{} {odd:?}\n{screen}",
+        found.len()
+    );
+    bench.size = (80, 24);
+    let frame = bench.frame();
+    assert!(
+        !frame
+            .content
+            .iter()
+            .any(|c| c.symbol().starts_with(|c| ('\u{2800}'..'\u{2900}').contains(&c)))
+    );
+}
+
+/// The lines move while something works and stand still after it.
+#[tokio::test(flavor = "multi_thread")]
+async fn lines_move_only_while_it_works() {
+    let mut bench = Bench::new(|_, _| Reply::text("Vâng.").after(Duration::from_millis(300))).await;
+    bench.type_in("Chào");
     bench.press("enter");
-    bench.when(App::is_asked).await;
-    bench.screen();
-    bench.press("1 enter");
+    bench.until("Đang").await;
+    let before = bench.app.drifted.0;
     bench.rest().await;
-    bench.sees(&["File đã đổi", "ghi-chu/fpt.md"]);
-    bench.size = (149, 40);
-    bench.lacks(&["Mã trong phiên này"]);
-    // Opened again it has the same.
-    let id = bench.app.session.id.clone();
-    bench.size = (168, 40);
-    bench.run("/new").await;
-    bench.lacks(&["Mã trong phiên này"]);
-    bench.app.resume(id);
-    bench.until("File đã đổi").await;
-    bench.sees(&["47,10"]);
+    let after = bench.app.drifted.0;
+    assert!(after > before);
+    tokio::time::sleep(Duration::from_millis(60)).await;
+    bench.screen();
+    assert_eq!(bench.app.drifted.0, after);
+}
+
+/// A chart is part of its answer; once the talk goes on it is one line, and opens again.
+#[tokio::test(flavor = "multi_thread")]
+async fn charts_make_room() {
+    let mut bench = Bench::new(|_, _| Reply::text("Vâng.")).await;
+    bench.ask("Vẽ FPT").await;
+    let bar = |i: i64| json!({ "o": 40 + i % 5, "h": 46, "l": 39, "c": 41 + i % 4, "v": 5 });
+    let bars: Vec<Value> = (0..30).map(bar).collect();
+    bench
+        .app
+        .push_chart(&json!({ "kind": "candlestick", "symbol": "FPT", "bars": bars, "unit": "nghìn đồng" }));
+    bench.sees(&["cao nhất 46", "thấp nhất 39", "30 phiên", "ctrl+o xem to"]);
+    let tall = |b: &mut Bench| {
+        b.screen()
+            .lines()
+            .filter(|l| l.contains("nhất") || l.contains("Biểu đồ"))
+            .count()
+    };
+    assert_eq!(tall(&mut bench), 2);
+    bench.ask("Cảm ơn").await;
+    bench.sees(&["▸ Biểu đồ FPT", "ctrl+o mở lại"]);
+    bench.lacks(&["cao nhất"]);
+    bench.press("ctrl+o");
+    bench.lacks(&["▸ Biểu đồ FPT"]);
+}
+
+/// Far down in a long answer its question is still there to read.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_question_stays_in_view() {
+    let long: String = (0..60).map(|i| format!("- ý {i}\n")).collect();
+    let mut bench = Bench::new(move |_, _| Reply::text(&long)).await;
+    bench.ask("Câu đầu").await;
+    bench.ask("Câu sau").await;
+    let top = |b: &mut Bench| b.screen().lines().nth(1).unwrap().to_owned();
+    assert!(top(&mut bench).contains("› Câu sau") && top(&mut bench).contains("ctrl+↑ lên"));
+    bench.press("ctrl+up");
+    bench.sees(&["Câu sau", "▲ • ý 0"]);
+    assert!(!top(&mut bench).contains("› Câu sau"));
+    bench.press("ctrl+up");
+    bench.sees(&["Câu đầu"]);
+    bench.press("ctrl+down ctrl+down");
+    bench.sees(&["› Câu sau"]);
+    assert!(bench.app.chat.away().is_none());
+}
+
+/// More than one kind of work at once goes into a list above the box, a third of the window at most.
+#[tokio::test(flavor = "multi_thread")]
+async fn work_of_every_kind_at_once() {
+    use ot_core::subagents::{Status, View};
+    let mut bench = Bench::new(|_, _| Reply::text("Vâng.").after(Duration::from_secs(30))).await;
+    bench.size = (120, 36);
+    bench.type_in("So sánh");
+    bench.press("enter");
+    bench.until("Đang").await;
+    bench.app.live_todos = Some(
+        serde_json::from_value(json!([
+            { "content": "Lấy giá", "status": "completed" },
+            { "content": "Đọc báo cáo", "status": "in_progress" },
+            { "content": "Viết bảng", "status": "pending" }]))
+        .unwrap(),
+    );
+    bench.sees(&["Đọc báo cáo  việc 2/3", "○  Viết bảng"]);
+    bench.lacks(&["▸ Việc"]);
+    let now = bench.app.now();
+    for i in 0..9 {
+        let view = View {
+            id: format!("a{i}"),
+            description: format!("Ngân hàng {i}"),
+            status: if i == 0 {
+                Status::Completed
+            } else {
+                Status::Running
+            },
+            created_at: now + i,
+            started_at: Some(now),
+            ended_at: (i == 0).then_some(now),
+            text: "P/E thấp nhất nhóm ngân hàng.".into(),
+            ..View::default()
+        };
+        bench.app.agents.insert(view.id.clone(), view);
+    }
+    bench.sees(&[
+        "▾ Subagent",
+        "1/9 xong",
+        "P/E thấp nhất nhóm",
+        "▸ Việc",
+        "tiếp theo: Viết bảng",
+        "còn 1 việc",
+    ]);
+    let screen = bench.screen();
+    assert_eq!(screen.matches("Đọc báo cáo").count(), 1, "{screen}");
+    let edge = screen.lines().position(|l| l.contains("Đọc báo cáo")).unwrap();
+    assert!(edge >= 18, "{screen}");
+    bench.press("down down");
+    assert_eq!(bench.app.panel, Some(1));
+    bench.app.stop();
+}
+
+/// Every menu is the same tray: from edge to edge, over the lower part of the window.
+#[tokio::test(flavor = "multi_thread")]
+async fn menus_open_from_edge_to_edge() {
+    let mut bench = Bench::new(|_, _| Reply::text("Vâng, đây là câu trả lời.")).await;
+    bench.size = (130, 40);
+    bench.ask("Chào").await;
+    let check = |bench: &mut Bench, what: &str| {
+        let frame = bench.frame();
+        let row = |y: u16| (0..130).map(|x| frame[(x, y)].symbol()).collect::<String>();
+        let edge = (0..40).find(|y| row(*y) == "─".repeat(130));
+        assert!(edge.is_some_and(|y| y > 4), "{what}:\n{}", bench.screen());
+        let bottom = (0..130)
+            .map(|x| frame[(x, 39)].bg)
+            .all(|c| c == crate::ui::theme::PANEL);
+        assert!(bottom, "{what}");
+        bench.sees(&["▲ OpenTrading"]);
+    };
+    for command in [
+        "/context",
+        "/config",
+        "/model",
+        "/sessions",
+        "/help",
+        "/tools",
+        "/mcp",
+        "/effort",
+    ] {
+        bench.run(command).await;
+        check(&mut bench, command);
+    }
+    bench.app.close();
+    bench.type_in("/");
+    check(&mut bench, "/");
+    bench.sees(&["Vâng, đây là câu trả lời.", "↑↓ chọn · enter chạy"]);
 }
 
 #[derive(Clone, Default)]

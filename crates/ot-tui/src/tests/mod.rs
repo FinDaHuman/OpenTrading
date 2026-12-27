@@ -240,7 +240,8 @@ impl Bench {
     /// The row the cursor of an open list is on.
     pub fn picked(&mut self) -> String {
         let screen = self.screen();
-        let row = screen.lines().find(|l| l.contains('›')).unwrap_or_default();
+        // Menus are at the bottom: under the question above them and what is typed.
+        let row = screen.lines().rfind(|l| l.contains('›')).unwrap_or_default();
         row.split('›')
             .nth(1)
             .unwrap_or_default()

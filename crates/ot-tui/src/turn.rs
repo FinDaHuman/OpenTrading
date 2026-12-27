@@ -378,6 +378,14 @@ impl App {
 
     /// Sends a message now, or after what runs.
     pub fn send(&mut self, mut msg: Outgoing) {
+        if let Some(at) = self.amended.take().filter(|_| !msg.notice) {
+            // In its old place, not behind the others.
+            if let Some(old) = self.queue.get_mut(at) {
+                *old = msg;
+                self.send_waiting();
+                return;
+            }
+        }
         if self.is_busy() {
             self.queue.push(msg);
             return;
@@ -482,6 +490,8 @@ impl App {
         }
         if self.queue.is_empty() {
             self.deliver_results();
+        } else if ok && self.amended.is_some() {
+            // What is being changed goes once that is done.
         } else if ok {
             let next = self.queue.remove(0);
             self.send(next);
@@ -491,11 +501,61 @@ impl App {
         }
     }
 
+    /// What is being changed in the box goes back among those that wait.
+    fn stow(&mut self) {
+        if let Some(at) = self.amended.take()
+            && let Some(msg) = self.queue.get_mut(at)
+        {
+            msg.draft = self.prompt.draft();
+            self.prompt.clear();
+        }
+    }
+
     /// The waiting messages go into the box, before what is typed there.
     pub fn take_back_queue(&mut self) {
+        self.stow();
         let waiting = std::mem::take(&mut self.queue).into_iter().map(|m| m.draft);
         let all = Draft::join(waiting.chain([self.prompt.draft()]));
         self.prompt.set(&all);
+    }
+
+    /// A waiting message into the box: the last one first, and with it unchanged the one before.
+    pub fn amend(&mut self) -> bool {
+        let at = match self.amended {
+            None if self.prompt.is_empty() => self.queue.len().checked_sub(1),
+            Some(at)
+                if self
+                    .queue
+                    .get(at)
+                    .is_some_and(|m| m.draft.sent() == self.prompt.draft().sent()) =>
+            {
+                at.checked_sub(1)
+            }
+            _ => None,
+        };
+        let Some(draft) = at.and_then(|at| self.queue.get(at)).map(|m| m.draft.clone()) else {
+            return false;
+        };
+        self.amended = at;
+        self.prompt.set(&draft);
+        self.chat.go_to_end();
+        true
+    }
+
+    /// Back to what it was.
+    pub fn amend_off(&mut self) {
+        self.amended = None;
+        self.prompt.clear();
+        self.prompt.bring_back();
+        self.send_waiting();
+    }
+
+    /// The turn may have ended while a message was being changed.
+    pub fn send_waiting(&mut self) {
+        if !self.is_busy() && self.amended.is_none() && !self.queue.is_empty() {
+            let next = self.queue.remove(0);
+            self.send(next);
+        }
     }
 
     /// Background results go to the model by themselves when nothing else is going on.
@@ -531,6 +591,7 @@ impl App {
                 .map(|e| e.id);
             self.chat
                 .retain(|id, item| Some(id) != line && !(matches!(item, Item::Steps) && Some(id) > line));
+            self.stow();
             let waiting = std::mem::take(&mut self.queue).into_iter().map(|m| m.draft);
             let draft = if msg.draft.is_blank() {
                 Draft::plain(&msg.display)
@@ -775,6 +836,7 @@ impl App {
                     title,
                     state: CallState::Running,
                     output: String::new(),
+                    source: None,
                     millis: None,
                     decision: None,
                     step: Some(step),
@@ -789,11 +851,9 @@ impl App {
             } => {
                 self.chat.edit_call(&call_id, |call| {
                     call.state = if ok { CallState::Ok } else { CallState::Failed };
+                    call.source = crate::chat::source_of(&output);
                     (call.output, call.millis) = (output, Some(millis));
                 });
-                if let Some(call) = self.chat.call(&call_id) {
-                    self.rail.heard(call);
-                }
                 if let Some(chart) = chart.filter(|_| ok) {
                     self.note_chart(&call_id, &chart);
                     self.push_chart(&chart);
@@ -802,6 +862,8 @@ impl App {
                     self.live_todos = Some(todos);
                 }
             }
+            // How many tools wait to be loaded is for /context, not for the conversation.
+            Event::Notice(text) if text.starts_with("Đang hoãn") => {}
             Event::Notice(text) => self.info(text),
             Event::Retract(steps) => self.retract(steps),
             Event::Card(card) => self.stream.card = Some(card),

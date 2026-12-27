@@ -282,5 +282,5 @@ Nguồn: [1] số liệu ví dụ, nến ngày tới 25/12";
     bench.rest().await;
     save(&mut bench, "readme-answer");
     // The question, its steps, the chart and the whole answer, on one screen.
-    bench.sees(&["Vẽ biểu đồ giá FPT", "ctrl+o xem 2 bước", "đỉnh", "Nguồn"]);
+    bench.sees(&["Vẽ biểu đồ giá FPT", "ctrl+o xem 2 bước", "cao nhất", "Nguồn"]);
 }

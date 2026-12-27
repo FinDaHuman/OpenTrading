@@ -54,6 +54,7 @@ pub(crate) fn draw<W: io::Write>(terminal: &mut Terminal<Screen<W>>, app: &mut A
     let glyphs = Glyphs::of(setting, |name| std::env::var(name).ok(), cfg!(windows));
     if terminal.backend().glyphs != glyphs {
         terminal.backend_mut().glyphs = glyphs;
+        crate::ui::glyph::set(glyphs);
         terminal.clear()?;
     }
     terminal.draw(|frame| {

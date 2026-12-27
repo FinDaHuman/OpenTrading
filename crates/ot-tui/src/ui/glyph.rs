@@ -81,6 +81,26 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("↔", "↔", "="),
 ];
 
+/// Whether the font draws braille, for what looks like nothing without it.
+static DOTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// What widgets that would look like nothing without a character have to know.
+pub fn set(glyphs: Glyphs) {
+    DOTS.store(glyphs == Glyphs::Full, std::sync::atomic::Ordering::Relaxed);
+    HALVES.store(glyphs != Glyphs::Ascii, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn has_dots() -> bool {
+    DOTS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether it has half blocks.
+static HALVES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn has_halves() -> bool {
+    HALVES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl Glyphs {
     /// `setting`: config `ui.glyphs`, where anything but a set means "find out".
     pub fn of(setting: Option<&str>, env: impl Fn(&str) -> Option<String>, windows: bool) -> Self {

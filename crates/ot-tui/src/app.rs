@@ -4,7 +4,7 @@
 use crate::attention::{Attention, Busy, Kind};
 use crate::cache;
 use crate::chat::steps::Live;
-use crate::chat::{Chat, Item, Look, Show, Thinking};
+use crate::chat::{Chat, Item, Look, Show, Thinking, Waiting};
 use crate::commands::{self, Command};
 use crate::dialogs::{Ask, Pane, approval, choice, desk_ask, question};
 use crate::input::{Drag, Wheel};
@@ -143,6 +143,8 @@ pub struct App {
     /// Another conversation began: whatever still runs for the old one says nothing here.
     pub epoch: u64,
     pub queue: Vec<Outgoing>,
+    /// The one of them that is in the input box, to be changed.
+    pub amended: Option<usize>,
     /// Background results the model has not had yet.
     pub results: Vec<String>,
     /// After a failed turn they wait until the user writes: a quota error must not loop.
@@ -169,7 +171,10 @@ pub struct App {
     /// The last key was pressed on purpose for a card: an arrow, or one letter by itself.
     pub alone: bool,
     pub home: crate::home::Home,
-    pub rail: crate::rail::Rail,
+    /// Seconds the lines beside the conversation have moved, and when that was counted.
+    pub drifted: (f64, i64),
+    /// When the first question left the start screen.
+    pub parted: Option<i64>,
     pub time: fn() -> i64,
 
     pub areas: Areas,
@@ -181,6 +186,8 @@ pub struct App {
 
 /// How long a finished agent stays on the panel.
 pub const LINGER: i64 = 5000;
+/// How long the lines of the start screen take to make room for the conversation.
+pub const PARTS: i64 = 900;
 /// Two presses this close mean it.
 pub const DOUBLE: i64 = 800;
 
@@ -241,6 +248,7 @@ impl App {
             stream: Stream::default(),
             epoch: 0,
             queue: Vec::new(),
+            amended: None,
             results: Vec::new(),
             results_wait: false,
             live_todos: None,
@@ -258,7 +266,8 @@ impl App {
             typing: false,
             alone: false,
             home: Default::default(),
-            rail: Default::default(),
+            drifted: (0.0, now),
+            parted: None,
             time: clock::now,
             areas: Areas::default(),
             drag: None,
@@ -429,11 +438,21 @@ impl App {
                 .map(|a| a.id.clone())
                 .collect(),
             slots: self.slots(),
+            docked: self.is_docked(),
+            queue: self
+                .queue
+                .iter()
+                .enumerate()
+                .map(|(i, m)| Waiting {
+                    text: m.display.clone(),
+                    edited: self.amended == Some(i),
+                })
+                .collect(),
         }
     }
 
     /// What the head of the running turn's steps says.
-    fn live(&self) -> Option<Live> {
+    pub fn live(&self) -> Option<Live> {
         let tips = self.config.flag("ui.tips") != Some(false);
         let work = self.work.as_ref().filter(|w| !w.compacting)?;
         Some(work.live(self.todos(), tips, self.now()))
@@ -742,7 +761,6 @@ impl App {
 
     pub fn push_chart(&mut self, data: &Value) {
         if let Ok(data) = serde_json::from_value(data.clone()) {
-            self.rail.drew(&data);
             self.push(Item::Chart(Box::new(data)));
         }
     }
@@ -934,6 +952,7 @@ impl App {
     pub fn tick(&mut self) {
         let now = self.now();
         self.notes.tick(now);
+        self.drift(now);
         self.flow_text();
         if self.exit_armed.is_some_and(|(_, at)| now - at > DOUBLE) {
             self.exit_armed = None;
@@ -958,6 +977,25 @@ impl App {
         self.compact_when_idle();
     }
 
+    /// The lines move while something works, and on the start screen until the first key.
+    fn drift(&mut self, now: i64) {
+        let works = self.is_busy() && !self.is_asked();
+        let moves = if self.chat.is_empty() {
+            self.home_moves()
+        } else {
+            works
+        };
+        if moves && clock::moves() {
+            self.drifted.0 += (now - self.drifted.1).clamp(0, 200) as f64 / 1000.0;
+        }
+        self.drifted.1 = now;
+        if self.chat.is_empty() {
+            self.parted = None;
+        } else {
+            self.parted.get_or_insert(now);
+        }
+    }
+
     /// When the screen changes by itself next, in ms from now.
     pub fn next_change(&self) -> i64 {
         let now = self.now();
@@ -965,7 +1003,7 @@ impl App {
         if self.home_moves() && self.chat.is_empty() && self.pane.is_none() && !self.is_asked() {
             return 40;
         }
-        if self.stream.has_text() {
+        if self.stream.has_text() || self.parted.is_some_and(|at| now - at < PARTS) {
             return 30;
         }
         if self.is_busy() || self.runs.values().any(|r| r.status.is_live()) {
@@ -1000,6 +1038,8 @@ pub struct LookParts {
     pub waiting: HashMap<String, &'static str>,
     pub asking: HashSet<String>,
     pub slots: (usize, usize),
+    pub docked: bool,
+    pub queue: Vec<Waiting>,
 }
 
 impl LookParts {
@@ -1017,6 +1057,8 @@ impl LookParts {
             agents: &app.agents,
             runs: &app.runs,
             playbooks: app.rt.desk.playbooks(),
+            docked: self.docked,
+            queue: self.queue,
         }
     }
 }

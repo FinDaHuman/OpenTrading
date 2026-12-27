@@ -16,7 +16,7 @@ async fn the_place_stays_when_rows_open() {
     bench.ask("Chạy").await;
     bench.press("pageup");
     bench.screen();
-    let top = |b: &mut Bench| b.screen().lines().nth(2).unwrap().to_owned();
+    let top = |b: &mut Bench| b.screen().lines().nth(4).unwrap().to_owned();
     let before = top(&mut bench);
     assert!(before.contains("mục"), "{before}");
     bench.press("ctrl+o");

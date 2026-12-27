@@ -24,7 +24,7 @@ async fn settings_apply_at_once() {
         ("Các bước làm việc", "ui", json!("list")),
         ("Biểu tượng", "ui", json!("full")),
         ("Chuyển động", "ui", json!(false)),
-        ("Độ rộng", "ui", json!(140)),
+        ("Độ rộng", "ui", json!(104)),
         ("Tìm web qua Exa", "webSearchHostedMcp", json!(true)),
         ("Hỏi effort khi chọn model", "ui", json!(false)),
         ("Tốc độ lăn chuột", "ui", json!(8)),
@@ -174,7 +174,7 @@ async fn sessions_are_listed_and_opened() {
     bench.sees(&["Chưa có lượt nào để lưu."]);
     bench.ask("Câu của phiên cũ").await;
     bench.run("/new").await;
-    bench.until("Hỏi thử").await;
+    bench.until("Thử hỏi").await;
     bench.run("/sessions").await;
     bench.until("Định giá FPT").await;
     bench.press("enter");
@@ -236,26 +236,27 @@ async fn what_the_next_request_carries() {
     bench.size = (110, 40);
     bench.ask("Chào").await;
     bench.run("/context").await;
-    bench.until("Lượt tới gồm").await;
+    bench.until("Lượt tới gửi gì").await;
     bench.sees(&[
-        "Cửa sổ",
+        "/context",
+        "Cửa sổ của model",
         "131.072 token",
-        "■ System prompt",
-        "■ Tool",
-        "■ Lịch sử",
+        "■  System prompt",
+        "■  Tool",
+        "■  Lịch sử",
     ]);
     bench.press("right");
     bench.sees(&[
-        "① SYSTEM PROMPT",
-        "② ĐỊNH NGHĨA TOOL",
-        "③ TIN NHẮN",
-        "Danh tính & bất biến",
+        "①  System prompt",
+        "②  Định nghĩa tool",
+        "③  Tin nhắn",
+        "Danh tính và nguyên tắc",
     ]);
     bench.press("enter");
     bench.sees(&["đúng văn bản sẽ gửi"]);
     bench.press("esc up");
     bench.sees(&["Tin nhắn bạn gõ"]);
-    bench.pick("Lịch sử hội thoại");
+    bench.pick("Lịch sử trò chuyện");
     bench.press("enter");
     bench.sees(&["1 lượt", "Bạn gõ", "Model trả lời"]);
     bench.size = (80, 16);

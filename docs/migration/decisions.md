@@ -4,6 +4,14 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 
 ## Phase 8: shipping
 
+### D-19. The interface puts the conversation first
+
+- **Chosen:** The design Finn approved on 27/12/2026 ("go with this design, full implement it"), before 0.8.0 was published. The conversation has the window; work in progress is a line at its end, or a list above the input box when there is more than one kind; menus are one tray from edge to edge; cards that wait stand at the input box. It replaces the look of D-16. The rules for answering a card did not change.
+- **Why:** Finn found the look of D-16 boring, and two richer ones childish or like a trading terminal: this is a harness that knows finance, and nothing may take over the conversation.
+- **Went:** The column of windows from 150 columns, with prices: it is what made the app look like a trading terminal. Sources are on the line of the steps instead.
+- **Not built:** A suggested next question in the empty box. It would cost a request after every answer.
+- **To undo:** The merge commit of this change; the start is `view.rs` in `crates/ot-tui`.
+
 ### D-17. Documents are read in a process of their own (W-23)
 
 - **Chosen:** PDF, Excel and Word files, from the disk, from the web and attached with @, are read by this same program started with a flag nobody types. It gets the file, answers with text, and is ended after 60 seconds, at 64 MB of text, or when the turn stops. It has at most 1 GB of memory on every system (W-25), by the small `cap` crate as the allocator, which only counts in the app itself. It is not given the environment, so no keys.
@@ -16,7 +24,7 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 
 - **Chosen:** `cargo audit` in `ci.yml`. A vulnerability fails the job, an unmaintained crate is only listed (four are now: bincode, ttf-parser, unsafe-libyaml, yaml-rust).
 
-### D-16. The first redesign, as approved
+### D-16. The first redesign, as approved (its look replaced by D-19)
 
 - **Chosen:** The design Finn picked on 27/12/2026 ("just use that old design"), built whole for 0.8.0: flat fills instead of frames, steps folded into one line, colour kept for the market, a start screen with the last sessions, grouped settings, a right column from 150 columns. It replaces D-8 to D-10. The second, richer design was not built: Finn found it bloated.
 - **Details I decided while building:**

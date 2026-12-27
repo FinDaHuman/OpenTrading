@@ -89,10 +89,10 @@ fn sources(spans: Vec<Span<'static>>) -> Vec<Span<'static>> {
         // Code keeps its own colours, and so do links.
         let found = mark
             .find_iter(&span.content)
-            .filter(|_| span.style.bg.is_none() && span.style.fg != Some(theme::XANH));
+            .filter(|_| span.style.bg.is_none() && span.style.fg != Some(theme::ACCENT));
         for m in found {
             out.push(Span::styled(span.content[from..m.start()].to_owned(), span.style));
-            out.push(Span::styled(m.as_str().to_owned(), span.style.fg(theme::XANH)));
+            out.push(Span::styled(m.as_str().to_owned(), span.style.fg(theme::ACCENT)));
             from = m.end();
         }
         if from == 0 {
@@ -363,7 +363,7 @@ impl Renderer<'_> {
                 let muted = self.look.muted;
                 let opens = self.look.links && address.contains("://");
                 self.push_style(|s| {
-                    let s = if muted { s } else { s.fg(theme::XANH) };
+                    let s = if muted { s } else { s.fg(theme::ACCENT) };
                     if opens {
                         links::style(s, &address)
                     } else {
@@ -617,7 +617,10 @@ mod tests {
     #[test]
     fn marks_of_sources_look_like_links() {
         let drawn = sources(["Giá tăng ", "[", "1", "]", ". `[2]`"].map(Span::raw).to_vec());
-        let blue: Vec<_> = drawn.iter().filter(|s| s.style.fg == Some(theme::XANH)).collect();
+        let blue: Vec<_> = drawn
+            .iter()
+            .filter(|s| s.style.fg == Some(theme::ACCENT))
+            .collect();
         assert_eq!(
             blue.iter().map(|s| s.content.as_ref()).collect::<Vec<_>>(),
             ["[1]", "[2]"]

@@ -6,7 +6,7 @@ use crate::dialogs::agents::TasksPane;
 use crate::dialogs::desk::DeskPane;
 use crate::dialogs::{Ask, Flow, choice, help};
 use crate::notify::Level;
-use crate::panel::{self, is_run};
+use crate::panel::is_run;
 use crate::prompt::{self, Part};
 use crate::ui::clock::TYPING;
 use crate::ui::key::Key;
@@ -341,6 +341,8 @@ impl App {
             "ctrl+g" => self.editing = true,
             "pageup" => self.chat.page(false),
             "pagedown" => self.chat.page(true),
+            "ctrl+up" => self.chat.next_question(false),
+            "ctrl+down" => self.chat.next_question(true),
             "ctrl+home" => self.chat.go_to_start(),
             "ctrl+end" => self.chat.go_to_end(),
             "up" | "ctrl+p" => self.past(false),
@@ -364,6 +366,8 @@ impl App {
             self.prompt.editor.unselect();
         } else if list {
             self.prompt.dismiss();
+        } else if self.amended.is_some() {
+            self.amend_off();
         } else if self.is_busy() {
             self.stop();
         } else if self.prompt.is_empty() {
@@ -379,8 +383,7 @@ impl App {
 
     /// ↑ goes up a row first, then to earlier prompts; ↓ past the newest goes on to the agents.
     fn past(&mut self, down: bool) {
-        if !down && self.prompt.is_empty() && !self.queue.is_empty() {
-            self.take_back_queue();
+        if !down && self.amend() {
             return;
         }
         if self.prompt.editor.vertical(down, false) || self.prompt.recall(down) {
@@ -555,11 +558,11 @@ impl App {
                     self.panel = None;
                     self.drag = Some(Drag::Prompt);
                 } else if inside(self.areas.agents) {
-                    let rows = self.panel_rows();
-                    let row = usize::from(at.y - self.areas.agents.y);
-                    let room = usize::from(self.areas.agents.height);
-                    if let Some(i) = panel::agent_at(self, rows.len(), row, room) {
-                        self.open_row(&rows[i].id.clone());
+                    let (rows, area) = (self.panel_rows(), self.areas.agents);
+                    let dock = self.dock(usize::from(area.height), usize::from(area.width));
+                    let hit = dock.get(usize::from(at.y - area.y)).and_then(|line| line.1);
+                    if let Some(view) = hit.and_then(|i| rows.get(i)) {
+                        self.open_row(&view.id.clone());
                     }
                 }
             }

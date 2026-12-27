@@ -330,33 +330,26 @@ impl Approval {
     fn choices(&self, cells: usize) -> Vec<Line<'static>> {
         let r = &self.request;
         let yes = asks(r).1;
+        let accent = if destructive(r) { theme::GIAM } else { theme::THAM };
         let one = |i: usize, c: Choice| {
             let text = if c == Choice::Once { yes } else { label(c) };
             let text = format!(" {}  {text} ", letter(c).to_uppercase());
-            let style = if i == self.at {
-                bold(theme::TX).bg(theme::RAISED)
-            } else {
-                fg(theme::TX2)
-            };
-            Span::styled(text, style)
+            chip(&text, i == self.at, accent)
         };
-        let mut all: Vec<Span<'static>> = r.choices.iter().enumerate().map(|(i, c)| one(i, *c)).collect();
-        let own = if self.at == r.choices.len() {
-            bold(theme::TX).bg(theme::RAISED)
-        } else {
-            fg(theme::TX2)
-        };
-        all.push(Span::styled(" S  Không, và nói lý do ", own));
+        let mut all: Vec<Vec<Span<'static>>> =
+            r.choices.iter().enumerate().map(|(i, c)| one(i, *c)).collect();
+        all.push(chip(" S  Không, nói lý do ", self.at == r.choices.len(), accent));
         let mut lines = vec![Vec::new()];
         let mut used = 0;
-        for span in all {
-            let wide = span.width() + 1;
+        for chip in all {
+            let wide = chip.iter().map(Span::width).sum::<usize>() + 1;
             if used + wide > cells && used > 0 {
                 lines.push(Vec::new());
                 used = 0;
             }
             if let Some(line) = lines.last_mut() {
-                line.extend([span, Span::raw(" ")]);
+                line.extend(chip);
+                line.push(Span::raw(" "));
             }
             used += wide;
         }
@@ -371,6 +364,18 @@ impl Approval {
         ));
         lines
     }
+}
+
+/// " Y  Chạy một lần ": filled when chosen, else only its letter stands out.
+fn chip(text: &str, on: bool, accent: ratatui::style::Color) -> Vec<Span<'static>> {
+    if on {
+        return vec![Span::styled(text.to_owned(), bold(theme::BG).bg(accent))];
+    }
+    let (letter, rest) = text.split_at(2);
+    vec![
+        Span::styled(letter.to_owned(), bold(accent)),
+        Span::styled(rest.to_owned(), fg(theme::TX2)),
+    ]
 }
 
 impl Pane for Approval {

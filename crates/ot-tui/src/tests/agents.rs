@@ -32,13 +32,32 @@ async fn agents_side_by_side() {
     bench.type_in("So sánh");
     bench.press("enter");
     bench.when(|app| app.agents.len() == 2).await;
-    bench.until("2 subagent").await;
+    // At the end of the conversation, one line each.
+    bench.until("0 / 2 subagent xong").await;
+    bench.sees(&["Định giá FPT", "Định giá HPG"]);
+    bench.lacks(&["▾ Subagent"]);
     bench.press("down");
-    bench.sees(&["main", "nghien-cuu", "Định giá FPT", "Định giá HPG"]);
-    bench.sees(&["↑↓ chọn · enter xem · x ×2 dừng"]);
+    bench.sees(&["▾ Subagent", "0/2 xong", "↑↓ chọn · enter xem · x x dừng"]);
     bench.press("enter");
-    bench.sees(&["Subagent · nghien-cuu", "Yêu cầu"]);
-    bench.press("esc esc");
+    // A conversation of its own, and the other one beside it.
+    bench.sees(&[
+        "/  Subagent Định giá",
+        "● ",
+        "← → đổi subagent",
+        "esc về cuộc trò chuyện",
+    ]);
+    let head = |b: &mut Bench| {
+        b.screen().lines().find(|l| l.contains('‹')).unwrap()[..]
+            .split(" giá ")
+            .nth(1)
+            .unwrap()[..3]
+            .to_owned()
+    };
+    let first = head(&mut bench);
+    bench.press("right");
+    assert_ne!(first, head(&mut bench));
+    bench.press("esc");
+    assert!(bench.app.pane.is_none());
     bench.press("down");
     bench.type_in("xyz");
     // One x only asks; the next letter goes to the prompt.
@@ -58,7 +77,7 @@ async fn agents_side_by_side() {
     bench.run("/tasks").await;
     bench.until("Định giá HPG").await;
     bench.press("enter");
-    bench.sees(&["Kết quả", "BÁO CÁO: P/E 20 lần."]);
+    bench.sees(&["▲ BÁO CÁO: P/E 20 lần."]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -118,6 +137,7 @@ async fn the_types_there_are() {
     // The folder's own waits for a yes.
     bench.sees(&["Thư mục này có skill/agent riêng", "1 agent"]);
     bench.press("2");
+    bench.size = (100, 44);
     bench.run("/agents").await;
     bench.sees(&["Có sẵn", "nghien-cuu", "chưa nạp", "Lỗi file (1):"]);
     bench.lacks(&["rieng "]);

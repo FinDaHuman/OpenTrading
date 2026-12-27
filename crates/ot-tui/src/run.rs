@@ -49,6 +49,11 @@ impl App {
         self.prompt.history.reset();
         if text.is_empty() && images.is_empty() {
             self.prompt.clear();
+            // Nothing left of it: it is not sent at all.
+            if let Some(at) = self.amended.take().filter(|at| *at < self.queue.len()) {
+                self.queue.remove(at);
+                self.send_waiting();
+            }
             return;
         }
         let Some((name, args)) = commands::parse(&text) else {

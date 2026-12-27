@@ -8,14 +8,14 @@ use ot_core::permission::mode::Mode;
 async fn a_question_and_its_answer() {
     let mut bench = Bench::new(|_, _| Reply::text("Xin **chào** bạn.").usage(1200, 30)).await;
     bench.sees(&[
-        "Phân tích chứng khoán Việt Nam cùng AI",
-        "Hỏi về một mã",
+        "▲ OpenTrading",
+        "Mình giúp gì được cho bạn?",
+        "Hỏi bất cứ điều gì",
         "GPT OSS 120B",
-        "bộ nhớ trống",
     ]);
     bench.ask("Chào").await;
-    bench.sees(&["Chào", "Xin chào bạn.", "bộ nhớ 1%", "Định giá FPT"]);
-    bench.lacks(&["**", "Hỏi thử"]);
+    bench.sees(&["Chào", "▲ Xin chào bạn.", "bộ nhớ 1%"]);
+    bench.lacks(&["**", "Thử hỏi"]);
     assert_eq!(bench.typed(), "");
     assert_eq!(bench.app.history.len(), 2);
     // What is on screen is on disk, and opens again.
@@ -70,7 +70,7 @@ async fn escape_stops_and_gives_back_what_waited() {
     bench.asked(1).await;
     bench.type_in("câu hai");
     bench.press("enter");
-    bench.sees(&["câu hai", "tự gửi khi xong"]);
+    bench.sees(&["chờ gửi · ↑ để sửa   câu hai"]);
     bench.press("esc");
     bench.rest().await;
     bench.sees(&["Đã dừng.", "Tin đang chờ đã được trả về ô nhập"]);
@@ -95,14 +95,18 @@ async fn what_waits_goes_next_one_at_a_time() {
         bench.press("enter");
     }
     assert_eq!(bench.app.queue.len(), 2);
-    // ↑ takes them back, to be edited.
+    bench.until("Đang").await;
+    // ↑ changes the last one, and once more the one before; they keep their places.
     bench.press("up");
-    assert_eq!((bench.typed().as_str(), bench.app.queue.len()), ("hai\nba", 0));
-    bench.press("ctrl+c");
-    for text in ["bốn", "năm"] {
-        bench.type_in(text);
-        bench.press("enter");
-    }
+    assert_eq!((bench.typed().as_str(), bench.app.queue.len()), ("ba", 2));
+    bench.sees(&["đang sửa bên dưới", "enter lưu · esc giữ như cũ"]);
+    bench.press("up");
+    assert_eq!(bench.typed(), "hai");
+    bench.type_in(" rưỡi");
+    // What is being changed does not go out under the user's hands.
+    bench.when(|app| !app.is_busy()).await;
+    assert_eq!(bench.app.queue.len(), 2);
+    bench.press("enter");
     bench.when(|app| app.queue.is_empty()).await;
     bench.rest().await;
     let asked: Vec<String> = bench
@@ -118,7 +122,7 @@ async fn what_waits_goes_next_one_at_a_time() {
             }
         })
         .collect();
-    assert_eq!(asked, ["một", "bốn", "năm"]);
+    assert_eq!(asked, ["một", "hai rưỡi", "ba"]);
     bench.sees(&["Đáp:"]);
 }
 
@@ -180,7 +184,7 @@ async fn approving_a_write() {
 async fn the_mode_goes_round_and_auto_asks_first() {
     let mut bench = Bench::new(|_, _| Reply::text("")).await;
     let mode = |b: &Bench| ot_core::tools::run::Gate::mode(b.app.rt.permissions.as_ref());
-    bench.sees(&["Chỉ đọc shift+tab"]);
+    bench.sees(&["Chỉ đọc"]);
     bench.press("shift+tab");
     assert_eq!(mode(&bench), Mode::Ask);
     bench.press("alt+m");
@@ -291,4 +295,28 @@ async fn the_folders_own_skills_after_a_yes() {
     bench.press("enter");
     assert!(bench.app.rt.skills().iter().any(|s| s.name == "rieng"));
     bench.sees(&["Đã nạp skill/agent của thư mục"]);
+}
+
+/// Esc leaves a waiting message as it was; an empty one is not sent at all.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_waiting_message_can_be_left_or_dropped() {
+    let mut bench = Bench::new(|_, _| Reply::text("Vâng.").after(Duration::from_millis(400))).await;
+    for text in ["một", "hai", "ba"] {
+        bench.type_in(text);
+        bench.press("enter");
+    }
+    bench.press("up");
+    bench.type_in(" nữa");
+    bench.press("esc");
+    assert!(bench.app.is_busy() && bench.app.amended.is_none() && bench.typed().is_empty());
+    assert_eq!(bench.app.queue[1].display, "ba");
+    bench.press("up up backspace backspace backspace enter");
+    let left: Vec<&str> = bench.app.queue.iter().map(|m| m.display.as_str()).collect();
+    assert_eq!(left, ["ba"]);
+    // Stopped, what was typed over it comes back with it.
+    bench.press("up");
+    bench.type_in(" thêm");
+    bench.app.stop();
+    bench.rest().await;
+    assert_eq!(bench.typed(), "ba thêm");
 }

@@ -40,7 +40,7 @@ pub fn allocate(values: &[f64], cells: usize) -> Vec<usize> {
 /// Parts of a whole, each its colour.
 pub fn stacked(parts: &[(f64, Color)], cells: usize) -> Vec<Span<'static>> {
     let values: Vec<f64> = parts.iter().map(|p| p.0).collect();
-    let bar = |(n, (_, color)): (usize, &(f64, Color))| Span::styled("█".repeat(n), fg(*color));
+    let bar = |(n, (_, color)): (usize, &(f64, Color))| Span::styled("▄".repeat(n), fg(*color));
     allocate(&values, cells)
         .into_iter()
         .zip(parts)
@@ -79,17 +79,17 @@ pub fn gauge(g: &Gauge, cells: usize) -> Vec<Span<'static>> {
         } else if i < used {
             let color = if g.sure {
                 theme::along(
-                    &[theme::XANH, theme::XANH, theme::THAM, theme::GIAM],
+                    &[theme::ACCENT, theme::ACCENT, theme::THAM, theme::GIAM],
                     i as f64 / cells as f64,
                 )
             } else {
                 theme::TX2
             };
-            Span::styled("█", fg(color))
+            Span::styled("━", fg(color))
         } else if i >= reserve {
-            Span::styled("▒", fg(theme::TX3))
+            Span::styled("▒", fg(theme::RULE))
         } else {
-            Span::styled("░", fg(theme::RULE))
+            Span::styled("━", fg(theme::RULE))
         }
     };
     (0..cells).map(one).collect()
@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(allocate(&[5.0; 6], 3).iter().sum::<usize>(), 3);
         assert_eq!(
             text(&stacked(&[(1.0, theme::TANG), (1.0, theme::GIAM)], 4)),
-            "████"
+            "▄▄▄▄"
         );
         let g = Gauge {
             total: 100.0,
@@ -172,12 +172,12 @@ mod tests {
             reserve: 10.0,
             sure: true,
         };
-        assert_eq!(text(&gauge(&g, 10)), "█░░░░░░│░▒");
+        assert_eq!(text(&gauge(&g, 10)), "━━━━━━━│━▒");
         assert_eq!(
             (mini(1.0, 1000.0, 4), mini(500.0, 1000.0, 4), mini(1.0, 3.0, 1)),
             ("▏".into(), "██".into(), "▍".into())
         );
-        assert_eq!(text(&progress(1.0, 4.0, 6, theme::XANH)), "━╸────");
+        assert_eq!(text(&progress(1.0, 4.0, 6, theme::ACCENT)), "━╸────");
         assert_eq!(
             [0.0, 950.0, 1234.0, 41_036.0, 1e6, 1.27e6].map(short),
             ["0", "950", "1.2k", "41k", "1M", "1.3M"]

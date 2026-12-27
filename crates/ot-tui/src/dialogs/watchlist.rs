@@ -161,7 +161,7 @@ impl WatchlistPane {
             Span::raw("   "),
             Span::styled(
                 crate::ui::text::pad(&mini(quote.volume.unwrap_or(0.0), most, 12), 12),
-                fg(mix(theme::BG, theme::XANH, 0.6)),
+                fg(mix(theme::BG, theme::ACCENT, 0.6)),
             ),
             Span::styled(
                 quote

@@ -467,7 +467,7 @@ impl Pane for MemoryPane {
                     };
                     let kind = format!("{}{by} · ", crate::app::capitalized(card_kind_label(card.kind)));
                     let line = Line::from(vec![
-                        Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
+                        Span::styled(if on { "› " } else { "  " }, bold(theme::ACCENT)),
                         Span::styled(kind.clone(), fg(theme::TX3)),
                         Span::styled(
                             truncate(&card_text(card), cells.saturating_sub(width(&kind) + 3)),

@@ -7,7 +7,7 @@ use crate::ui::clock::{spinner, spoken};
 use crate::ui::text::{pad, truncate, width};
 use crate::ui::theme::{self, bold, fg};
 use indexmap::IndexMap;
-use ot_core::desk::{AgentStatus, Counters, Cut, DeskAgent, Playbook, RunStatus, RunView, Size};
+use ot_core::desk::{AgentStatus, Counters, Cut, DeskAgent, Playbook, RunStatus, RunView};
 use ot_core::subagents::View;
 use ot_core::subagents::result::short_tokens;
 use ot_llm::retry::group_digits;
@@ -65,6 +65,14 @@ pub fn run_summary(run: &RunView, now: i64) -> String {
     )
 }
 
+/// "Cơ bản HPG" for "co-ban HPG".
+fn label_of(agent: &DeskAgent) -> String {
+    match agent.label.strip_prefix(agent.kind.as_str()) {
+        Some(rest) => format!("{}{rest}", agent_name(&agent.kind)),
+        None => crate::app::capitalized(&agent.label),
+    }
+}
+
 fn is_over(agent: &DeskAgent) -> bool {
     !matches!(agent.status, AgentStatus::Queued | AgentStatus::Running)
 }
@@ -102,21 +110,17 @@ fn agent_name(kind: &str) -> &str {
         "tra-cuu" => "Tra cứu",
         "nghien-cuu" => "Nghiên cứu",
         "tong-hop" => "Tổng hợp",
+        "vi-mo" => "Vĩ mô",
+        "nganh" => "Ngành",
+        "phan-bien" => "Phản biện",
+        "bull" => "Lạc quan",
+        "bear" => "Thận trọng",
         other => other,
     }
 }
 
-fn size_name(size: Size) -> &'static str {
-    match size {
-        Size::Small => "cỡ nhỏ",
-        Size::Medium => "cỡ vừa",
-        Size::Large => "cỡ lớn",
-        Size::Unrestricted => "không giới hạn",
-    }
-}
-
 /// The first thing a report says: its first line that is neither a heading nor a table.
-fn finding(text: &str) -> Option<String> {
+pub(super) fn finding(text: &str) -> Option<String> {
     let plain = |l: &str| {
         l.trim()
             .trim_start_matches(['-', '*', '>', ' '])
@@ -167,7 +171,7 @@ impl Card<'_> {
     fn agent(&self, agent: &DeskAgent, names: usize, cells: usize) -> Row {
         let live = self.live(agent);
         let (sign, color) = match agent.status {
-            AgentStatus::Running => (spinner(self.now), theme::XANH),
+            AgentStatus::Running => (spinner(self.now), theme::ACCENT),
             AgentStatus::Queued | AgentStatus::Skipped => ("○", theme::TX3),
             AgentStatus::Failed => ("✘", theme::GIAM),
             AgentStatus::Cached => ("↺", theme::TX3),
@@ -215,7 +219,7 @@ impl Card<'_> {
         } else {
             requests.into_iter().chain(took).collect::<Vec<_>>().join(" · ")
         };
-        let name = truncate(&crate::app::capitalized(&agent.label), names);
+        let name = truncate(&label_of(agent), names);
         let style = match agent.status {
             AgentStatus::Running => bold(theme::TX),
             AgentStatus::Queued | AgentStatus::Skipped => fg(theme::TX3),
@@ -244,7 +248,7 @@ impl Card<'_> {
             let (word, color) = if phase.total == 0 {
                 ("chờ".to_owned(), theme::TX3)
             } else if over < phase.total {
-                (format!("{over}/{}", phase.total), theme::XANH)
+                (format!("{over}/{}", phase.total), theme::ACCENT)
             } else if phase.failed > 0 {
                 (
                     format!("{}/{}, {} lỗi", phase.done, phase.total, phase.failed),
@@ -276,17 +280,15 @@ impl Card<'_> {
         [heads, bars]
     }
 
+    /// "8 agent · 1 phút 7 giây"
     fn stats(&self) -> String {
-        let c = so_far(self.run, self.agents);
+        let (_, planned) = progress_of(self.run, self.playbooks);
         let took = spoken(self.run.ended_at.unwrap_or(self.now) - self.run.created_at);
-        format!(
-            "{took} · {} request · {} token",
-            group_digits(f64::from(c.requests)),
-            short_tokens(c.tokens.total())
-        )
+        format!("{planned} agent · {took}")
     }
 
-    fn title(&self) -> Spans {
+    /// "Tranh biện HPG"
+    fn name(&self) -> String {
         let run = self.run;
         let about = self
             .playbooks
@@ -294,34 +296,72 @@ impl Card<'_> {
             .find(|p| p.meta().name == run.playbook)
             .map(|p| p.summarize(&run.args))
             .unwrap_or_default();
-        let about = about.split(" · ").next().unwrap_or_default().to_owned();
-        let (_, planned) = progress_of(run, self.playbooks);
+        let about = about.split(" · ").next().unwrap_or_default();
+        format!("{} {about}", playbook_name(&run.playbook))
+            .trim()
+            .to_owned()
+    }
+
+    /// The run in one line: once it is over, or while it is listed above the input box.
+    pub fn line(&self, cells: usize) -> Row {
+        let run = self.run;
         let state = match run.status {
-            RunStatus::Running => String::new(),
+            RunStatus::Running => " đang chạy".into(),
+            RunStatus::Done => String::new(),
             other => format!(" · {}{}", status_text(other), cut_text(run)),
         };
-        let more = [about, size_name(run.size).to_owned(), format!("{planned} agent")];
-        let more: Vec<String> = more.into_iter().filter(|p| !p.is_empty()).collect();
-        vec![
-            Span::styled(playbook_name(&run.playbook).to_owned(), bold(theme::TX)),
-            Span::styled(format!("  {}{state}", more.join(" · ")), fg(theme::TX2)),
-        ]
-    }
-
-    /// The run in one line, once it is over.
-    pub fn line(&self, cells: usize) -> Row {
-        let (sign, color) = if self.run.status == RunStatus::Done {
-            ("✓ ", theme::TANG)
+        let color = if run.status == RunStatus::Done || run.status.is_live() {
+            theme::TX3
         } else {
-            ("△ ", theme::THAM)
+            theme::THAM
         };
-        let title = [vec![Span::styled(sign, fg(color))], self.title()].concat();
-        steps::ends(title, format!("{} · /desk xem lại", self.stats()), cells)
+        let text = format!(
+            "Ultradesk{} {}{state} · {}",
+            if run.status == RunStatus::Done {
+                " đã xong:"
+            } else {
+                ":"
+            },
+            self.name(),
+            self.stats()
+        );
+        let left = vec![
+            Span::styled("▸ ", fg(theme::TX3)),
+            Span::styled(truncate(&text, cells.saturating_sub(2)), fg(color)),
+        ];
+        Row {
+            gutter: 2,
+            ..steps::ends(left, "/desk xem từng báo cáo".into(), cells)
+        }
     }
 
+    /// Under the words of the answer, on no ground of its own.
     pub fn draw(&self, cells: usize) -> Vec<Row> {
+        self.inside(cells.saturating_sub(2))
+            .into_iter()
+            .map(|mut row| {
+                row.line.spans.insert(0, Span::raw("  "));
+                Row {
+                    gutter: 2,
+                    ground: None,
+                    ..row
+                }
+            })
+            .collect()
+    }
+
+    fn inside(&self, cells: usize) -> Vec<Row> {
         let run = self.run;
-        let mut out = vec![Row::default(), steps::ends(self.title(), self.stats(), cells)];
+        let state = match run.status {
+            RunStatus::Running => String::new(),
+            other => format!("  {}{}", status_text(other), cut_text(run)),
+        };
+        let head = vec![
+            Span::styled("Ultradesk  ", bold(theme::ACCENT)),
+            Span::styled(self.name(), bold(theme::TX)),
+            Span::styled(state, fg(theme::THAM)),
+        ];
+        let mut out = vec![steps::ends(head, self.stats(), cells)];
         if !run.phases.is_empty() {
             out.push(Row::default());
             out.extend(
@@ -334,7 +374,7 @@ impl Card<'_> {
             out.push(Row::default());
             let names = rows
                 .iter()
-                .map(|a| width(&a.label))
+                .map(|a| width(&label_of(a)))
                 .max()
                 .unwrap_or(8)
                 .clamp(8, (cells / 3).max(8));
@@ -356,18 +396,6 @@ impl Card<'_> {
                     .map(Row::from),
             );
         }
-        if run.status.is_live() {
-            out.push(Row::default());
-            out.push(Row::from(Line::styled(
-                truncate(
-                    "/desk để xem từng agent, tạm dừng, hoặc dừng và giữ phần đã xong",
-                    cells,
-                ),
-                fg(theme::TX3),
-            )));
-        }
-        out.push(Row::default());
-        out.iter_mut().for_each(|row| row.ground = Some(theme::PANEL));
         out
     }
 }
@@ -424,11 +452,14 @@ mod tests {
             };
             for cells in [40, 80, 116] {
                 let rows = card.draw(cells);
-                assert!(rows.iter().all(|r| r.line.width() <= cells && r.ground.is_some()));
+                assert!(rows.iter().all(|r| r.line.width() <= cells));
                 let text: Vec<String> = rows.iter().map(|r| r.line.to_string()).collect();
-                assert!(cells < 80 || text[1].contains("3 request"), "{text:#?}");
                 assert!(
-                    text[3].contains("Thu thập  0/1") && text[3].contains("Tổng hợp  chờ"),
+                    text[0].contains("Ultradesk  ") && (cells < 80 || text[0].contains(" agent · ")),
+                    "{text:#?}"
+                );
+                assert!(
+                    text[2].contains("Thu thập  0/1") && text[2].contains("Tổng hợp  chờ"),
                     "{text:#?}"
                 );
                 assert!(text.iter().any(|l| l.contains("Thẻ điểm FPT")));

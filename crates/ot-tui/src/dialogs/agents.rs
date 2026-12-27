@@ -2,17 +2,19 @@
 
 use super::{Flow, Pane, Panel, Scroll, label_value};
 use crate::app::App;
-use crate::ui::clock::elapsed;
+use crate::chat::steps::ends;
+use crate::ui::clock::{elapsed, spoken};
+use crate::ui::highlight::Highlighter;
 use crate::ui::key::Key;
 use crate::ui::picker::{Item, Picked, Picker};
-use crate::ui::text::truncate;
+use crate::ui::text::{truncate, width};
 use crate::ui::theme::{self, bold, fg};
 use ot_core::skills::loader::Problem;
 use ot_core::skills::schema::{Activation, Source};
 use ot_core::subagents::result::short_tokens;
 use ot_core::subagents::{AgentType, Status, View, child_tools};
 use ratatui::style::Color;
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 use std::collections::HashMap;
 
 fn source(source: Source) -> &'static str {
@@ -254,12 +256,15 @@ pub struct TasksPane {
     open: Option<(String, Scroll)>,
     /// Agents of an earlier run of this session, read from its folder.
     stored: Vec<View>,
+    colours: std::cell::RefCell<Highlighter>,
+    /// It was opened on one agent, not on the list.
+    direct: bool,
 }
 
 fn state(status: Status) -> (&'static str, Color) {
     match status {
         Status::Queued => ("chờ slot", theme::TX3),
-        Status::Running => ("đang chạy", theme::XANH),
+        Status::Running => ("đang chạy", theme::ACCENT),
         Status::Completed => ("xong", theme::TANG),
         Status::Failed => ("lỗi", theme::GIAM),
         Status::Stopped => ("đã dừng", theme::TX3),
@@ -280,10 +285,13 @@ fn stats(view: &View, now: i64) -> String {
 
 impl TasksPane {
     pub fn open(app: &mut App, agent: Option<String>) {
+        let direct = agent.is_some();
         app.open(Self {
             list: Picker::new(Vec::new()),
             open: agent.map(|id| (id, Scroll::default())),
             stored: Vec::new(),
+            colours: Default::default(),
+            direct,
         });
         let (dir, ui) = (app.session.dir(), app.ui.clone());
         tokio::task::spawn_blocking(move || {
@@ -305,6 +313,100 @@ impl TasksPane {
             .map(|v| (v.id.as_str(), v))
             .collect()
     }
+
+    /// Those that began in the same turn, in their order: the ones ←→ goes through.
+    fn beside<'a>(&'a self, app: &'a App, id: &str) -> Vec<&'a View> {
+        let views = self.views(app);
+        let turn = |v: &View| v.created_at / 10_000;
+        let Some(own) = views.get(id).map(|v| turn(v)) else {
+            return Vec::new();
+        };
+        let mut out: Vec<&View> = views
+            .into_values()
+            .filter(|v| (turn(v) - own).abs() <= 1)
+            .collect();
+        out.sort_by_key(|v| (v.created_at, v.id.clone()));
+        out
+    }
+
+    /// What it was asked, what it did, what it found: drawn as the conversation is.
+    fn talk(&self, view: &View, now: i64, cells: usize) -> Vec<Line<'static>> {
+        use crate::chat::steps::{doing, named, of_label};
+        let mut out: Vec<Line<'static>> = Vec::new();
+        let asked = if view.prompt.is_empty() {
+            &view.description
+        } else {
+            &view.prompt
+        };
+        out.extend(crate::chat::bubble(asked, cells).into_iter().map(|r| r.line));
+        for call in &view.tools {
+            let with = of_label(&call.label);
+            let took = call.millis.map(|ms| spoken(ms as i64)).unwrap_or_default();
+            out.push(Line::default());
+            if call.ok.is_none() && view.status.is_active() {
+                out.push(Line::from(vec![
+                    Span::styled(format!("  {}  ", crate::ui::wave(now)), fg(theme::ACCENT)),
+                    Span::styled(doing(&with), fg(theme::TX)),
+                ]));
+                continue;
+            }
+            let (sign, color) = if call.ok == Some(false) {
+                ("✘ ", theme::GIAM)
+            } else {
+                ("▸ ", theme::TX3)
+            };
+            let (what, about) = named(&with);
+            let decision = call
+                .decision
+                .as_ref()
+                .map(|d| format!(" · {d}"))
+                .unwrap_or_default();
+            let text = truncate(
+                &format!("{what}  {about}{decision}"),
+                cells.saturating_sub(width(&took) + 5),
+            );
+            out.push(
+                ends(
+                    vec![Span::styled(format!("{sign}{text}"), fg(color))],
+                    took,
+                    cells,
+                )
+                .line,
+            );
+        }
+        if let Some(error) = &view.error {
+            out.push(Line::default());
+            out.extend(crate::ui::text::paragraph(
+                &format!("✘ {error}"),
+                cells,
+                fg(theme::GIAM),
+            ));
+        }
+        if !view.text.is_empty() {
+            out.push(Line::default());
+            let look = crate::ui::markdown::Look {
+                muted: false,
+                links: false,
+            };
+            let rows = crate::ui::markdown::render(
+                &view.text,
+                cells.saturating_sub(2),
+                look,
+                &mut self.colours.borrow_mut(),
+            );
+            for (i, row) in rows.into_iter().enumerate() {
+                let sign = Span::styled(if i == 0 { "▲ " } else { "  " }, fg(theme::ACCENT));
+                out.push(Line::from([vec![sign], row.line.spans].concat()));
+            }
+        } else if view.status.is_active() && view.tools.iter().all(|t| t.ok.is_some()) {
+            out.push(Line::default());
+            out.push(Line::from(vec![
+                Span::styled(format!("  {}  ", crate::ui::wave(now)), fg(theme::ACCENT)),
+                Span::styled("Đang suy luận", fg(theme::TX)),
+            ]));
+        }
+        out
+    }
 }
 
 impl Pane for TasksPane {
@@ -315,8 +417,8 @@ impl Pane for TasksPane {
         sorted.sort_by_key(|v| (!v.status.is_active(), -v.created_at));
         let item = |v: &&View| {
             let (mark, color) = match v.status {
-                Status::Completed => ("●", theme::XANH),
-                s if s.is_active() => ("◆", theme::XANH),
+                Status::Completed => ("●", theme::ACCENT),
+                s if s.is_active() => ("◆", theme::ACCENT),
                 _ => ("✘", theme::GIAM),
             };
             let group = if v.status.is_active() {
@@ -348,9 +450,20 @@ impl Pane for TasksPane {
             }
             return Flow::Stay;
         }
-        if let Some((_, scroll)) = &self.open {
-            if !scroll.key(key) && key.is("esc") {
+        if let Some((id, scroll)) = &self.open {
+            if key.is("left") || key.is("right") {
+                let all = self.beside(app, id);
+                let at = all.iter().position(|v| v.id == *id).unwrap_or(0);
+                let next = (at + if key.is("left") { all.len().max(1) - 1 } else { 1 }) % all.len().max(1);
+                if let Some(view) = all.get(next) {
+                    self.open = Some((view.id.clone(), Scroll::default()));
+                }
+            } else if !scroll.key(key) && key.is("esc") {
                 self.open = None;
+                // Opened from the list above the input box: back to where the keys were.
+                if self.direct {
+                    return Flow::Close;
+                }
             }
             return Flow::Stay;
         }
@@ -367,6 +480,10 @@ impl Pane for TasksPane {
         self.list.paste(text);
     }
 
+    fn is_full(&self) -> bool {
+        self.open.is_some()
+    }
+
     fn draw(&self, app: &App, (cells, rows): (usize, usize)) -> Panel {
         let views = self.views(app);
         if let Some((view, scroll)) = self
@@ -374,28 +491,20 @@ impl Pane for TasksPane {
             .as_ref()
             .and_then(|(id, s)| Some((*views.get(id.as_str())?, s)))
         {
+            let now = app.now();
             let hint = if view.status.is_active() {
-                "↑↓ cuộn · ctrl+x dừng · esc quay lại"
+                "← → đổi subagent · ↑↓ cuộn · ctrl+x dừng · esc về cuộc trò chuyện"
             } else {
-                "↑↓ cuộn · esc quay lại"
+                "← → đổi subagent · ↑↓ cuộn · esc về cuộc trò chuyện"
             };
-            let mut panel =
-                Panel::new(format!("Subagent · {}", view.kind), hint).accent(state(view.status).1);
-            panel.text(&view.description, cells, bold(theme::TX));
-            let model = if view.model.is_empty() {
-                String::new()
-            } else {
-                format!(" · {}", view.model)
-            };
-            panel.text(
-                &format!("{}{model}", stats(view, app.now())),
-                cells,
-                fg(theme::TX3),
-            );
-            if let Some(error) = &view.error {
-                panel.text(&format!("Lỗi: {error}"), cells, fg(theme::GIAM));
-            }
-            view_body(&mut panel, view, cells);
+            let title = Some(app.session.title()).filter(|t| !t.is_empty());
+            let mut panel = Panel::new(title.unwrap_or_else(|| "Cuộc trò chuyện".into()), hint);
+            panel.tabs = Some((vec![format!("Subagent {}", view.description)], 0));
+            panel.right = stats(view, now)
+                .rsplit_once(" · ")
+                .map(|(all, _)| all.to_owned())
+                .unwrap_or_default();
+            panel.body = self.talk(view, now, cells);
             if view.prompt.is_empty() {
                 panel.blank();
                 panel.text(
@@ -406,6 +515,29 @@ impl Pane for TasksPane {
                     cells,
                     fg(theme::TX3),
                 );
+            }
+            let all = self.beside(app, &view.id);
+            if all.len() > 1 {
+                let mut line = vec![Span::styled("Subagent  ", fg(theme::TX3))];
+                for one in all {
+                    let name = format!(" {} ", truncate(&one.description, 22));
+                    let (sign, color) = state(one.status);
+                    let mark = if sign == "đang chạy" {
+                        crate::ui::pulse(now)
+                    } else {
+                        color
+                    };
+                    line.push(if one.id == view.id {
+                        Span::styled(name, bold(theme::BG).bg(theme::ACCENT))
+                    } else {
+                        Span::styled(name, fg(theme::TX2))
+                    });
+                    line.push(Span::styled(
+                        if one.status.is_active() { "● " } else { "✓ " },
+                        fg(mark),
+                    ));
+                }
+                panel.foot.push(Line::from(crate::ui::chart::clip(line, cells)));
             }
             scroll.apply(&mut panel, rows);
             return panel;
@@ -440,7 +572,7 @@ pub fn view_body(panel: &mut Panel, view: &View, cells: usize) {
         head(panel, format!("Tool ({})", view.tool_count));
         for call in view.tools.iter().rev().take(12).rev() {
             let (mark, color) = match call.ok {
-                None => ("…", theme::XANH),
+                None => ("…", theme::ACCENT),
                 Some(false) => ("✘", theme::GIAM),
                 Some(true) => ("●", theme::TX3),
             };

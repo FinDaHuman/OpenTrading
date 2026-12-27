@@ -29,9 +29,9 @@ pub struct DeskPane {
 fn state(status: AgentStatus) -> (&'static str, Color, &'static str) {
     match status {
         AgentStatus::Queued => ("◌", theme::TX3, "chờ"),
-        AgentStatus::Running => ("✻", theme::XANH, "đang chạy"),
+        AgentStatus::Running => ("✻", theme::ACCENT, "đang chạy"),
         AgentStatus::Done => ("✓", theme::TANG, "xong"),
-        AgentStatus::Cached => ("↺", theme::XANH, "từ journal"),
+        AgentStatus::Cached => ("↺", theme::ACCENT, "từ journal"),
         AgentStatus::Failed => ("✘", theme::GIAM, "lỗi"),
         AgentStatus::Skipped => ("○", theme::TX3, "bỏ qua"),
     }
@@ -170,8 +170,8 @@ impl Pane for DeskPane {
                 .map(|c| format!(" ({})", c.as_str()))
                 .unwrap_or_default();
             let (mark, color) = match run.status {
-                RunStatus::Done => ("●", theme::XANH),
-                _ if live => ("◆", theme::XANH),
+                RunStatus::Done => ("●", theme::ACCENT),
+                _ if live => ("◆", theme::ACCENT),
                 _ => ("△", theme::THAM),
             };
             let item = Item::new(
@@ -259,7 +259,7 @@ impl Pane for DeskPane {
                 "Ultradesk",
                 "enter xem · ctrl+p tạm dừng · ctrl+x dừng · ctrl+r chạy tiếp · esc đóng",
             )
-            .accent(theme::XANH);
+            .accent(theme::ACCENT);
             if self.runs.is_empty() {
                 panel.text(
                     "Chưa có run ultradesk nào trong phiên này. Gõ ultradesk trong câu hỏi, hoặc /desk on.",
@@ -276,7 +276,7 @@ impl Pane for DeskPane {
                 format!("Ultradesk · {id}"),
                 "ctrl+r chạy tiếp từ journal · esc quay lại",
             )
-            .accent(theme::XANH);
+            .accent(theme::ACCENT);
             if let Some(run) = self.recorded.iter().find(|r| r.id == *id) {
                 let text = format!(
                     "{} · {} · {} agent · {} request. Run của lần mở trước; ctrl+r để chạy tiếp từ journal.",
@@ -340,7 +340,7 @@ impl Pane for DeskPane {
             format!("{} · {id}", playbook_name(&run.playbook)),
             format!("↑↓ chọn agent · enter xem · {keys}esc"),
         )
-        .accent(theme::XANH);
+        .accent(theme::ACCENT);
         panel.right = stats(run, app);
         if let Some(log) = run.logs.last() {
             panel.text(log, cells, fg(theme::TX3));
