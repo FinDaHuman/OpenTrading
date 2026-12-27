@@ -4,10 +4,11 @@
 
 Newest round first. These are a reviewer's notes: judge each one yourself. If you leave one unfixed, write why in your decision list under `docs/migration/`.
 
-> **Nothing is needed before the release.** Review round 17 is clean for `9fd2e5f0`, so it can go out in place of `266e8e6f`. The low findings below can wait for a later version. `480826df`, which came in meanwhile, is being looked at now.
+> **Nothing is needed before the release.** Review round 18 is clean for `480826df`, and round 17 for `9fd2e5f0`. The low findings below can wait for a later version.
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 18 | `480826df` | **Clean.** The ten fixes of the second review hold. Nothing new; the 3 low findings of round 17 are still there |
 | 17 | `9fd2e5f0` | **Clean.** The new retry works. 3 low findings with one tried patch, all can wait |
 | 16 | `266e8e6f` | **Clean.** Nothing here stands in the way of the release. R15-1 is fixed |
 | 15 | `a7165794` (and `a710dd70` before it) | **Not clean yet, one step away:** 1 medium. All of round 14 and 6 of the 7 older flaws are fixed, no crash |
@@ -25,6 +26,17 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 18, on Linux, on `480826df` (`83299cbd` and a fix of its test):
+
+- The whole diff from `9fd2e5f0` was read, each of the ten fixes against the code it leans on. OpenRouter's default address counts as OpenRouter, so the vendor rule still holds there. The trust in a named source is the same one that the model gets.
+- 654 tests, clippy and formatting pass at the first run, and the release build is made.
+- 120 runs of 300 random keys and mouse events, 200 random runs with waiting messages, and the card tests (approve, refuse, questions, pastes, small windows): no crash, and no command runs unseen.
+- 39 headless scenarios send the same requests and end with the same exit codes as `a7165794`, apart from random ids.
+- The live test of round 17 with failing servers gives the same result.
+- One line for later: in `agent/turn.rs`, `DEFERRED` stands between `STREAM_CUT` and its doc comment, so that comment now describes the wrong constant.
+
+## Notes from round 17
 
 What was checked in round 17, on Linux, on `9fd2e5f0`:
 
