@@ -6,6 +6,7 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 9 | `0d71142a` | **Not clean yet: please do not merge.** The fix for R8-1 holds, but it broke question cards: 1 high and 1 medium. A fix for both, tried here, is below |
 | 8 | `2ac816f1` (and `ad34e2d0` before it) | **Not clean yet: please do not merge.** 1 medium (safety), a fix of 2 lines, tried here. Everything of rounds 1 to 7 and W-22 is fixed |
 | 7 | `505b856c` (the release candidate) | **Not clean yet:** 2 medium, both small to fix. No high finding is open. Everything of rounds 1 to 6 and W-17 to W-21 is fixed |
 | 6 | `ffd15359` (the redesign, the docs, fixes for round 5) | **Not clean, do not release:** 2 high, 2 medium, 1 low, and CI is red. R3-5, R5-1, R5-2 and R2-7 are fixed. W-17 to W-20 of the laptop's notes are open too |
@@ -14,6 +15,14 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 9, on Linux: 621 tests, clippy and formatting pass on `0d71142a`. All cases of R7-1, W-22 and R8-1 hold: nothing runs and nothing is saved, typed or pasted, with and without a rest. New in this round are the normal uses of the same keys, a second apart: answering questions with digits and space, and refusing with N. That is where both findings come from.
+
+CI and Release are green on all three systems for `0d71142a`, and so is Package for the push. In the run of the pull request `npm (macos-latest)` was cancelled before it ran to its end, so that run counts as failed.
+
+After R9-1 and R9-2 are fixed, the next round only has to look at that change, as long as nothing else comes with it.
+
+## Notes from round 8
 
 What was checked in round 8, on Linux: 621 tests, clippy and formatting pass on `2ac816f1`. The sentences of R7-1 and the pastes of W-22, with and without a rest before Enter, allow nothing and save nothing. The drag of R7-2 was tried under every panel and an approval card at heights from 6 to 30: no crash. 500 random runs of keys, mouse and window sizes: no crash. Since round 7 only the approval card and the mouse changed, so the other parts were not compared again.
 
@@ -57,13 +66,126 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
+# Round 9
+
+## R9-1. A question card ignores digits and space after the first one
+
+- **Round:** 9, commit `0d71142a`. `2ac816f1` did not have it
+- **Severity:** high (normal use of a card that models bring up often; it can still be answered with arrows and Enter)
+- **Status:** open
+- **Where:** `crates/ot-tui/src/input.rs`, `key()` and `ask_key()`. A digit or a space that answered a question sets `typing`, so every later digit or space counts as part of a text that is not sent. Only Enter ends that.
+- **Reproduce:** Let the model ask two questions, the second with several choices (`multiSelect`). Press "2", "1", "2", Right, Enter, a second apart. Or "2", space, Down, space, Right, Enter. The first question is answered. All later keys do nothing and nothing says why, although the card itself says "space bật/tắt". The review shows "Còn 1 câu chưa trả lời", and one more Enter sends the answers with that one missing. 0.7.0 gives "Thep, Bank" in both cases. A digit is also ignored when something was typed for the prompt before the card came up; two Enters then answer with the first option instead of the one pressed.
+- **Expected:** Digits and space answer, as in 0.7.0.
+- **Suggested fix:** Below, with R9-2.
+- **Test:** `questions_of_the_model` presses these very keys and still passes, because it looks for "Thép" and "Bank" in the whole request, and they are also in the question the model asked. Look at the answer alone.
+
+## R9-2. N, then Enter twice, runs the command
+
+- **Round:** 9, commit `0d71142a`
+- **Severity:** medium (safety)
+- **Status:** open
+- **Where:** `ask_key()`, where a letter that is not counted puts the choice back to the first one, "Chạy lệnh".
+- **Reproduce:** Type "gia HPG" for the prompt while the model works. The card of a shell command comes up. Press N, then Enter: "Vừa gõ chữ nên enter chưa tính. Bấm lại để xác nhận." Press Enter again: the command **runs**. The same with nothing typed before: A, then N a second later, Enter, Enter. The card shows "N  Không", so the user has said no.
+- **Expected:** The command is refused.
+- **Suggested fix:** N always moves the choice to "Không". That is safe in the middle of a sentence too, because the next letter puts it back and a wrong no harms nothing.
+
+**A fix for both, tried here on `0d71142a`:** Questions go back to the rule of `2ac816f1`, a key that answered a question is no text, and N always counts. With it all cases of R7-1, W-22, R8-1, R9-1 and R9-2 are right, also in the release build, digits 0.2 seconds apart count too, and the 121 tests of `ot-tui` pass. Please take it or something better, as one commit, with tests for the keys above.
+
+```diff
+diff --git a/crates/ot-tui/src/dialogs/approval.rs b/crates/ot-tui/src/dialogs/approval.rs
+index abf296f..a1d8487 100644
+--- a/crates/ot-tui/src/dialogs/approval.rs
++++ b/crates/ot-tui/src/dialogs/approval.rs
+@@ -433,6 +433,13 @@ impl Pane for Approval {
+         self.at = self.base;
+     }
+ 
++    fn refuse(&mut self, key: &Key) {
++        if key.is("n") {
++            let deny = self.request.choices.iter().position(|c| letter(*c) == "n");
++            self.at = deny.unwrap_or(self.at);
++        }
++    }
++
+     fn writes(&self) -> bool {
+         self.note.is_some()
+     }
+diff --git a/crates/ot-tui/src/dialogs/mod.rs b/crates/ot-tui/src/dialogs/mod.rs
+index 43c1fb1..2993ae2 100644
+--- a/crates/ot-tui/src/dialogs/mod.rs
++++ b/crates/ot-tui/src/dialogs/mod.rs
+@@ -65,6 +65,14 @@ pub trait Pane: Any {
+     /// A second letter shows that the first was part of a word: what it did is taken back.
+     fn typed_over(&mut self) {}
+ 
++    /// Unsent text makes every further letter part of it.
++    fn strict(&self) -> bool {
++        true
++    }
++
++    /// A letter that says no may always say so.
++    fn refuse(&mut self, _key: &Key) {}
++
+     /// The keys go into a field of its own now.
+     fn writes(&self) -> bool {
+         false
+diff --git a/crates/ot-tui/src/dialogs/question.rs b/crates/ot-tui/src/dialogs/question.rs
+index fbe3764..bc783f4 100644
+--- a/crates/ot-tui/src/dialogs/question.rs
++++ b/crates/ot-tui/src/dialogs/question.rs
+@@ -78,7 +78,9 @@ impl Question {
+         self.at = 0;
+     }
+ 
+-    fn pick(&mut self, app: &App, i: usize) -> Flow {
++    fn pick(&mut self, app: &mut App, i: usize) -> Flow {
++        // An answer, not text.
++        (app.typed, app.typing) = ((0, 0), false);
+         let Some(question) = self.current() else {
+             return Flow::Stay;
+         };
+@@ -230,6 +232,10 @@ impl Pane for Question {
+         self.typing.is_some()
+     }
+ 
++    fn strict(&self) -> bool {
++        false
++    }
++
+     fn paste(&mut self, _app: &mut App, text: &str) {
+         if let Some(typing) = &mut self.typing {
+             typing.insert(text);
+diff --git a/crates/ot-tui/src/input.rs b/crates/ot-tui/src/input.rs
+index 444880c..3eb3bfe 100644
+--- a/crates/ot-tui/src/input.rs
++++ b/crates/ot-tui/src/input.rs
+@@ -55,7 +55,8 @@ impl App {
+         self.idle_since = self.now();
+         if is_letter(key) {
+             // While something typed or pasted is not sent, a letter is part of it, however long the rest before it.
+-            let last = if self.typing { self.now() } else { self.typed.1 };
++            let part = self.typing && self.asks.values().next().is_some_and(|c| c.strict());
++            let last = if part { self.now() } else { self.typed.1 };
+             self.typed = (last, self.now());
+             (self.typing, self.alone) = (true, false);
+         }
+@@ -96,6 +97,7 @@ impl App {
+                 held = true;
+             } else if is_letter(key) && close(self.typed.0) {
+                 card.typed_over();
++                card.refuse(key);
+                 held = true;
+             } else if !self.typing && ["up", "down", "left", "right", "tab"].iter().any(|k| key.is(k)) {
+                 // Not when they may be moving through text that is not sent.
+```
+
 # Round 8
 
 ## R8-1. One letter after a rest is still taken as an answer, although a sentence is being typed
 
 - **Round:** 8, commit `2ac816f1`
 - **Severity:** medium (safety). It is rare, but what it allows can be for good
-- **Status:** open
+- **Status:** fixed in `0d71142a`, checked in round 9. The same change brought R9-1 and R9-2
 - **Where:** `crates/ot-tui/src/input.rs`, `key()`: a letter counts as pressed by itself when 0.8 seconds passed since the one before, also when a sentence or a paste is not sent yet.
 - **Reproduce:** With the card of a shell command up, type "xem gia HPG ", rest for a second, type "l", then Enter at once. The command runs and is **allowed for good**, saved in the settings. With "a" it is allowed for the whole session. The same after a paste, a rest, and "l" or "a". Seen in the release build. Someone who types slowly gets there with the last letter of any word. In 0.7.0 the same keys allow it once.
 - **Expected:** Nothing runs. The first Enter only says so.
