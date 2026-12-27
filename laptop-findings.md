@@ -91,7 +91,10 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | CI, Package, Release (build only) | `02bb1fef` | Green on Linux, Windows and macOS; all nine archives built (run 52036421944) |
 | Update with a window open, on the final archives | `02bb1fef` | Pass, as before |
 
-**Release candidate: `02bb1fef`. Every gate on my side has passed. The only thing missing is a clean review round 10** (what changed since round 9: this one commit).
+**Not releasing `02bb1fef`: R10-1 (medium, safety) of review round 10 is open.**
+
+- **Reproduced on Windows** with a real `shell` request: "a", a second later "s" or "3" ("Không" on that card), Enter, Enter. The command ran.
+- **The fix works here:** the diff in `rust-findings.md` does not apply as printed ("corrupt patch"), so I made the same change by hand; `round10.patch` on this branch applies to `02bb1fef`. With it S and "3" run nothing, N refuses, half a sentence and "a" allows nothing, question cards still take every digit. `ot-tui` tests (123) and clippy pass.
 
 **`0d71142a` was held for R9-1 (high) and R9-2 (medium) of review round 9.**
 
