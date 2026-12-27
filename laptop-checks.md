@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 7, `505b856c`: not clean yet, so please keep holding the release.** Two medium findings are open, R7-1 (safety) and R7-2 (a crash with the mouse), both small. Everything else is fixed. After the fix: one short review round on that change, the suites, and a green CI, Package and Release on the last commit.
+**Round 8, `2ac816f1`: not clean yet, so please do not merge or release it.** One medium finding is open, R8-1: a single letter after a rest still counts as an answer while a sentence is being typed, and Enter then allows the command for good. The fix is 2 lines and is in `rust-findings.md`. W-22, R7-1 and R7-2 are fixed. The red `Verify release` job on Windows is a 503 of GitHub's file server, not the code. After the fix: one short review round on that change, the suites, and a green CI, Package and Release on the last commit.
 
 ## L1-1. Settings lock on Windows
 

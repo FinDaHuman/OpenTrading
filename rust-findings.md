@@ -6,6 +6,7 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 8 | `2ac816f1` (and `ad34e2d0` before it) | **Not clean yet: please do not merge.** 1 medium (safety), a fix of 2 lines, tried here. Everything of rounds 1 to 7 and W-22 is fixed |
 | 7 | `505b856c` (the release candidate) | **Not clean yet:** 2 medium, both small to fix. No high finding is open. Everything of rounds 1 to 6 and W-17 to W-21 is fixed |
 | 6 | `ffd15359` (the redesign, the docs, fixes for round 5) | **Not clean, do not release:** 2 high, 2 medium, 1 low, and CI is red. R3-5, R5-1, R5-2 and R2-7 are fixed. W-17 to W-20 of the laptop's notes are open too |
 | 5 | `f042ccb8` (fixes for rounds 3 and 4) | **Not clean, but close:** R3-5 (medium) is still open, and there are 2 new low ones. All high findings are fixed |
@@ -13,6 +14,14 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 8, on Linux: 621 tests, clippy and formatting pass on `2ac816f1`. The sentences of R7-1 and the pastes of W-22, with and without a rest before Enter, allow nothing and save nothing. The drag of R7-2 was tried under every panel and an approval card at heights from 6 to 30: no crash. 500 random runs of keys, mouse and window sizes: no crash. Since round 7 only the approval card and the mouse changed, so the other parts were not compared again.
+
+CI, Package and Release (build only) are green on all three systems for `2ac816f1`. In the run of the pull request, `Verify release` failed on `windows-latest` only because GitHub's file server answered 503 while the installer was fetched. It has nothing to do with the code. A second run of that job should pass.
+
+After R8-1 is fixed, the next round only has to look at that change, as long as nothing else comes with it.
+
+## Notes from round 7
 
 What was checked in round 7, on Linux: 620 tests, clippy and formatting pass. The sentences of R6-1 no longer allow anything, and a quick Enter after them is refused with a reason. The price column is right for a stock under 1,000 dong, an old date and weekly bars. A tool that sends is called "Chạy … · server". The size test passes without a terminal. The released 0.7.0 updates itself to this build, and `--self-check` passes. Sessions open both ways with the same next request. 40 one-shot scenarios give the same output, exit code and requests as 0.7.0. 600 random runs of keys, mouse and window sizes found one crash, R7-2; random charts found none.
 
@@ -48,13 +57,38 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
+# Round 8
+
+## R8-1. One letter after a rest is still taken as an answer, although a sentence is being typed
+
+- **Round:** 8, commit `2ac816f1`
+- **Severity:** medium (safety). It is rare, but what it allows can be for good
+- **Status:** open
+- **Where:** `crates/ot-tui/src/input.rs`, `key()`: a letter counts as pressed by itself when 0.8 seconds passed since the one before, also when a sentence or a paste is not sent yet.
+- **Reproduce:** With the card of a shell command up, type "xem gia HPG ", rest for a second, type "l", then Enter at once. The command runs and is **allowed for good**, saved in the settings. With "a" it is allowed for the whole session. The same after a paste, a rest, and "l" or "a". Seen in the release build. Someone who types slowly gets there with the last letter of any word. In 0.7.0 the same keys allow it once.
+- **Expected:** Nothing runs. The first Enter only says so.
+- **Suggested fix:** While something typed or pasted has not been sent, a letter is part of it:
+
+  ```rust
+  let last = if self.typing { self.now() } else { self.typed.1 };
+  self.typed = (last, self.now());
+  ```
+
+  in place of `self.typed = (self.typed.1, self.now());`. Tried here on `2ac816f1`: all cases hold, a lone "a" or "l" with nothing typed before it still works, and the tests of `ot-tui` pass. A letter that is not counted could show the same warning as Enter does, so that it does not look broken.
+- **Tests to add:** the sentence, a rest, "l", Enter, and the paste, a rest, "l", Enter. Nothing runs and nothing is saved in each.
+
+## W-22. A pasted question answers an approval
+
+- **Round:** 8, commit `ad34e2d0`. Found by the laptop session, medium (safety)
+- **Status:** fixed in `2ac816f1`, checked in round 8. Paste and Enter at once, after a rest, and after a letter that came straight after the paste: nothing runs. The test asked for is there
+
 # Round 7
 
 ## R7-1. After a short rest, Enter can allow more than 0.7.0 would, even for good
 
 - **Round:** 7, commit `505b856c`
 - **Severity:** medium (safety)
-- **Status:** open
+- **Status:** fixed in `ad34e2d0`, checked in round 8. What is left of it is R8-1
 - **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `key()`: `self.at = at` happens for every letter, also in the middle of a word. Only the reset of `app.typed.1` below it asks whether the key was pressed on purpose.
 - **Reproduce:** The card for a shell command comes up while "xem them bang gia bat dong san nua" is typed. Rest for 1.1 seconds, then press Enter. The last "a" has moved the choice, so the command is allowed **for the whole session**. When the last such letter is an "l", it is **allowed for good** and saved in the settings. In 0.7.0 the same keys allow it once.
 - **Expected:** A sentence never moves the choice.
@@ -64,7 +98,7 @@ W-10 (free web search) was still open in this commit; the laptop's notes say tha
 
 - **Round:** 7, commit `505b856c`. The line itself is older
 - **Severity:** medium (a crash, but it needs the button held while the panel opens)
-- **Status:** open
+- **Status:** fixed in `ad34e2d0`, checked in round 8
 - **Where:** `crates/ot-tui/src/chat/mod.rs:734`, `mark_to()`: `y.clamp(area.y, area.bottom() - 1)` when the area is 0 rows high.
 - **Reproduce:** Get an answer. Press the left button on its text and keep it down, open `/help` (in 100 x 30 too), `/mcp` (up to 20 rows), `/config` (up to 16 rows), or let an approval card come up in 100 x 8, then move the mouse. "min > max. min = 2, max = 1", exit 1, in the release build.
 - **Expected:** Nothing happens.
