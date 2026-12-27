@@ -36,7 +36,7 @@ indexmap = { version = "2", features = ["serde"] }
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 libc = "0.2"
 pulldown-cmark = { version = "0.13", default-features = false }
-pdf-extract = "0.9"
+pdf-extract = "0.12"
 ratatui = { package = "ratatui-core", version = "0.1.2", default-features = false, features = ["std", "underline-color"] }
 rand = "0.9"
 regex = "1"
