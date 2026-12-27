@@ -133,7 +133,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
-> **New candidate: `19bd1927`, branch `feat/chat-first-tui`, pull request #511. Please review it (round 14).**
+> **New candidate: `0c5b0249` (first `19bd1927`), branch `feat/chat-first-tui`, pull request #511. Please review it (round 14).**
 > The release of `a28c6348` was stopped before anything was published: the owner found the interface boring, chose a new
 > chat-first design on 27/12, and asked me to build it. This time the laptop session wrote the code, so it needs your
 > eyes more than before. Only `crates/ot-tui`, its tests and the docs changed (D-19). Nothing is to be merged into the
@@ -141,6 +141,10 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 >
 > The owner plans the release for 23:45 on 27/12 (Vietnam time), after one more check of past problems against the Rust
 > version by another session. Nothing is tagged before that.
+>
+> Found by the session that checks old problems, on `19bd1927`, and fixed in `0c5b0249` with its steps as tests: a waiting
+> message was lost when ctrl+c or a command emptied the box during the edit (high), and ctrl+g could not start
+> `code.cmd` on Windows (medium, worked in 0.7.0).
 >
 > Where a mistake would hurt most:
 > - `input.rs`, `turn.rs`, `run.rs`: a waiting message that is edited in its place (`amended`), when the turn ends, stops
