@@ -3,7 +3,7 @@
 
 use super::admin::{Entry, Group};
 use jiff::tz::{TimeZone, offset};
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ZonedDateTime};
 use ot_base::{js, re};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -22,8 +22,8 @@ fn folder_of(group: Group) -> &'static str {
     }
 }
 
-fn vietnam(at: Timestamp) -> Zoned {
-    at.to_zoned(TimeZone::fixed(offset(7)))
+fn vietnam(at: Timestamp) -> ZonedDateTime {
+    at.to_zoned_datetime(TimeZone::fixed(offset(7)))
 }
 
 fn heading(e: &Entry) -> String {

@@ -164,7 +164,7 @@ impl Channel {
         };
         let wanted = sums.lines().filter_map(line).find(|l| l.1 == archive);
         let wanted = wanted.ok_or_else(|| format!("SHA256SUMS không có {archive}"))?.0;
-        let found = format!("{:x}", Sha256::digest(&data));
+        let found = ot_base::hex(Sha256::digest(&data));
         if found != wanted {
             return Err(format!("sai checksum {archive}: cần {wanted}, nhận {found}"));
         }
@@ -511,7 +511,11 @@ mod tests {
             .unwrap();
         assert!(made.success());
         let data = fs::read(file).unwrap();
-        let sums = format!("{:x}  {}\n", Sha256::digest(&data), archive_name(TARGET));
+        let sums = format!(
+            "{}  {}\n",
+            ot_base::hex(Sha256::digest(&data)),
+            archive_name(TARGET)
+        );
         let (channel, asked) = serve(vec![
             ("ARCHIVE", data.clone()),
             ("SHA256SUMS", sums.clone().into_bytes()),

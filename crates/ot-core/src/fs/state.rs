@@ -26,7 +26,7 @@ pub struct Observation {
 }
 
 pub fn hash_bytes(bytes: &[u8]) -> String {
-    format!("{:x}", Sha1::digest(bytes))
+    ot_base::hex(Sha1::digest(bytes))
 }
 
 #[derive(Default)]

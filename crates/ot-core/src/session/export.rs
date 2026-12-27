@@ -22,7 +22,7 @@ const LIMITS: &str = "> Bản xuất này: output tool là bản model đã nh�
 fn when(iso: &str) -> String {
     let at = iso
         .parse::<Timestamp>()
-        .map(|t| t.to_zoned(TimeZone::fixed(offset(7))));
+        .map(|t| t.to_zoned_datetime(TimeZone::fixed(offset(7))));
     at.map_or_else(
         |_| iso.to_owned(),
         |t| t.strftime("%H:%M:%S %-d/%-m/%Y").to_string(),

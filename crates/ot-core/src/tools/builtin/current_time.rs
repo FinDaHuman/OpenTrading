@@ -19,7 +19,7 @@ pub fn current_time(at: Option<Timestamp>) -> ToolDef {
 }
 
 fn text(now: Timestamp) -> String {
-    let at = now.to_zoned(TimeZone::fixed(offset(7)));
+    let at = now.to_zoned_datetime(TimeZone::fixed(offset(7)));
     at.strftime("%A, %d/%m/%Y %H:%M:%S (Vietnam time, UTC+7)\nISO: %Y-%m-%dT%H:%M:%S+07:00")
         .to_string()
 }

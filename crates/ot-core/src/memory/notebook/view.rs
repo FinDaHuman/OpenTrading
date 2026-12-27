@@ -131,7 +131,7 @@ pub fn compact_code(history: &[Message]) -> Option<String> {
         Some(parts) => serde_json::to_string(parts).unwrap_or_default(),
         None => "\"\"".into(),
     };
-    Some(format!("{:x}", Sha1::digest(text))[..6].to_owned())
+    Some(ot_base::hex(Sha1::digest(text))[..6].to_owned())
 }
 
 #[cfg(test)]

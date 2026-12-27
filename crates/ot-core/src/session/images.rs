@@ -56,7 +56,7 @@ fn file_of(dir: &Path, image: &ImageRef) -> PathBuf {
 }
 
 fn hash(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    ot_base::hex(Sha256::digest(bytes))
 }
 
 /// The user's images, in order. A picture by URL is not something we hold.

@@ -74,7 +74,7 @@ impl ClockState {
     pub fn at(now: Timestamp, calendar: &Calendar) -> Self {
         // The one zone this app needs, should a calendar name one that does not exist.
         let zone = TimeZone::get(&calendar.timezone).unwrap_or_else(|_| TimeZone::fixed(jiff::tz::offset(7)));
-        let local = now.to_zoned(zone);
+        let local = now.to_zoned_datetime(zone);
         let date = local.strftime("%Y-%m-%d").to_string();
         let time = local.strftime("%H:%M").to_string();
         let weekday = local.weekday();

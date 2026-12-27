@@ -34,11 +34,7 @@ fn folder_name(cwd: &str) -> String {
     if name.len() <= CWD_MAX {
         return name.into_owned();
     }
-    format!(
-        "{}-{}",
-        &name[..CWD_MAX],
-        &format!("{:x}", Sha256::digest(cwd))[..8]
-    )
+    format!("{}-{}", &name[..CWD_MAX], &ot_base::hex(Sha256::digest(cwd))[..8])
 }
 
 #[cfg(unix)]

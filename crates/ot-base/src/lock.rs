@@ -10,7 +10,7 @@
 //! with a permission error instead of "exists". A real permission problem gives the same code, so there
 //! both wait, and only one that outlasts `timeout` is reported.
 
-use rand::Rng;
+use rand::RngExt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
