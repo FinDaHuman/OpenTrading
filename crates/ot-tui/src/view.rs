@@ -600,9 +600,13 @@ impl App {
                 vec![(left, vec![Span::styled(text, fg(color))])]
             }
             Some((text, color)) => {
-                let rows = paragraph(&text, cells, fg(color))
-                    .into_iter()
-                    .map(|l| (l.spans, Vec::new()));
+                // A long error must not push a card that waits out of view.
+                let mut lines = paragraph(&text, cells, fg(color));
+                if lines.len() > 3 {
+                    lines.truncate(2);
+                    lines.push(Line::styled("… (còn nữa)", fg(color)));
+                }
+                let rows = lines.into_iter().map(|l| (l.spans, Vec::new()));
                 rows.chain([(left, Vec::new())]).collect()
             }
             None => vec![(left, right)],

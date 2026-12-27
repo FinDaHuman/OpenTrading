@@ -1468,9 +1468,18 @@ pub fn small(data: &ChartData, cells: usize) -> Option<Vec<Line<'static>>> {
         gist.change()
             .map(|(text, color)| Span::styled(format!("  {text}"), fg(color))),
     );
-    let quiet = |text: String| vec![Span::styled(truncate(&text, BESIDE), fg(theme::TX3))];
+    let total = |spans: &[Span]| spans.iter().map(Span::width).sum::<usize>();
+    // The change whole or not at all: cut off, "+0,23%" reads "+0".
+    while head.len() > 1 && total(&head) > cells {
+        head.pop();
+    }
+    let high = format!("cao nhất {}", number(hi, 2));
+    let low = format!("thấp nhất {}", number(lo, 2));
+    let beside = [BESIDE, total(&head), width(&high), width(&low)];
+    let beside = beside.into_iter().max().unwrap_or(BESIDE);
+    let quiet = |text: String| vec![Span::styled(truncate(&text, beside), fg(theme::TX3))];
     let unit = data.unit.clone().unwrap_or_default();
-    let wide = cells >= 56;
+    let wide = cells >= 56 && cells >= beside + 26;
     // Two cells for a candle; a line takes what there is.
     let most = if gist.candles {
         (gist.bars.len() * 2).max(40)
@@ -1478,14 +1487,14 @@ pub fn small(data: &ChartData, cells: usize) -> Option<Vec<Line<'static>>> {
         cells
     };
     let plot = if wide {
-        (cells - BESIDE - 2).min(most)
+        (cells - beside - 2).min(most)
     } else {
         cells
     };
     let mut words = vec![
         head,
-        quiet(format!("cao nhất {}", number(hi, 2))),
-        quiet(format!("thấp nhất {}", number(lo, 2))),
+        quiet(high),
+        quiet(low),
         quiet(unit),
         quiet(gist.span.clone()),
         quiet("ctrl+o xem to".into()),
@@ -1578,6 +1587,51 @@ mod tests {
             .collect();
         found.dedup();
         found
+    }
+
+    /// Review R14-1: beside the picture "+0,23%" was cut to "+0".
+    #[test]
+    fn a_small_chart_never_cuts_a_figure() {
+        let bars = |close: f64| -> Vec<Value> {
+            let before = close - 3.1;
+            vec![
+                json!({ "o": before, "h": close + 2.0, "l": before - 3.0, "c": before }),
+                json!({ "o": before, "h": close + 2.0, "l": before - 3.0, "c": close }),
+            ]
+        };
+        for (symbol, close) in [
+            ("VNINDEX", 1354.7),
+            ("VN30F1M", 1420.3),
+            ("FPT", 140_200.0),
+            ("BTCUSDT", 2_512_345_678.0),
+        ] {
+            for kind in ["candlestick", "line"] {
+                let mut data = json!({ "kind": kind, "symbol": symbol, "bars": bars(close) });
+                if kind == "line" {
+                    data["series"] = json!([close - 3.1, close]);
+                }
+                let data: ChartData = serde_json::from_value(data).unwrap();
+                let change = gist(&data).unwrap().change().unwrap().0;
+                for cells in 20..=200 {
+                    let rows = small(&data, cells).unwrap();
+                    assert!(
+                        rows.iter().all(|r| r.width() <= cells),
+                        "{symbol} {cells}\n{}",
+                        text(&rows)
+                    );
+                    let first = rows[0].to_string();
+                    let price = fixed(close, 2);
+                    // After the price stands the whole change or nothing.
+                    if let Some((_, after)) = first.split_once(&price) {
+                        assert!(
+                            after.trim().is_empty() || after.trim() == change,
+                            "{symbol} {cells}: {first}"
+                        );
+                    }
+                    assert!(cells < 40 || first.contains(&change), "{symbol} {cells}: {first}");
+                }
+            }
+        }
     }
 
     #[test]

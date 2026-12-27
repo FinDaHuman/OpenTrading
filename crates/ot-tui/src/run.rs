@@ -54,6 +54,7 @@ impl App {
             if let Some(at) = self.amended.take().filter(|at| *at < self.queue.len()) {
                 self.queue.remove(at);
                 self.send_waiting();
+                self.deliver_results();
             }
             return;
         }

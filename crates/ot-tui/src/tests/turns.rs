@@ -380,3 +380,48 @@ async fn a_message_whose_turn_came_goes_when_the_box_is_left() {
         bench.rest().await;
     }
 }
+
+/// Review R14-4: a result from the background waited for the next message once the only waiting one was removed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_background_result_goes_when_the_last_waiting_message_is_removed() {
+    let mut bench = Bench::new(|_, _| Reply::text("xong")).await;
+    bench.ask("đầu").await;
+    bench.app.work = Some(crate::turn::Work::new(bench.app.now()));
+    bench.type_in("hai");
+    bench.press("enter up");
+    assert_eq!((bench.typed().as_str(), bench.app.amended), ("hai", Some(0)));
+    bench.app.work = None;
+    bench.app.results.push("agent-1 đã xong: 42".into());
+    bench.press("ctrl+u enter");
+    bench.rest().await;
+    assert!(
+        bench.app.queue.is_empty(),
+        "queue, amended {:?} box {:?}",
+        bench.app.amended,
+        bench.typed()
+    );
+    assert!(
+        bench.app.results.is_empty(),
+        "results, waits {}",
+        bench.app.results_wait
+    );
+    let sent = bench.mock.bodies();
+    assert!(sent.iter().any(|b| b.to_string().contains("agent-1 đã xong: 42")));
+}
+
+/// Review R14-3: a long error pushed the command of an approval card out of view.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_long_error_leaves_room() {
+    let mut bench = Bench::new(|_, _| Reply::text("xong")).await;
+    bench.size = (80, 24);
+    bench
+        .app
+        .say(crate::notify::Level::Error, "lỗi rất dài ".repeat(80));
+    let rows = bench
+        .screen()
+        .lines()
+        .filter(|l| l.contains("lỗi rất dài"))
+        .count();
+    assert!((1..=2).contains(&rows), "{}", bench.screen());
+    bench.sees(&["(còn nữa)"]);
+}
