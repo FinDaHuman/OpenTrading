@@ -6,6 +6,7 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 11 | `0feb0e15` | **Clean. Nothing here stands in the way of the release.** One low finding, R11-1, which can wait for a later version. Everything of rounds 1 to 10 is fixed |
 | 10 | `02bb1fef` | **Not clean yet, one step away: please do not merge.** 1 medium (safety), the rest of R9-2, which the reviewer's own fix missed. Everything else is fixed |
 | 9 | `0d71142a` | **Not clean yet: please do not merge.** The fix for R8-1 holds, but it broke question cards: 1 high and 1 medium. A fix for both, tried here, is below |
 | 8 | `2ac816f1` (and `ad34e2d0` before it) | **Not clean yet: please do not merge.** 1 medium (safety), a fix of 2 lines, tried here. Everything of rounds 1 to 7 and W-22 is fixed |
@@ -16,6 +17,19 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 11, on Linux, all on `0feb0e15`:
+
+- 625 tests, clippy and formatting pass. CI, Package, Release (build only) and Verify release are green on all three systems, for the push and for the pull request.
+- Every case of R7-1, W-22, R8-1, R9-1, R9-2 and R10-1, in tests and in the release build: right.
+- 2,500 random runs of keys on the approval card: no key that says no was followed by a run, and no first Enter after text answered. R11-1 came out of them.
+- 300 random runs of the whole interface with keys, mouse and window sizes: no crash. The older crash and drag cases again: no crash.
+- 39 one-shot scenarios beside 0.7.0: the same output, exit code and requests, apart from timing. Sessions of 0.7.0 open with the same next request. Ctrl+C from outside saves the session.
+- Since `505b856c`, the last commit compared with 0.7.0 as a whole, only the terminal interface, its tests and the docs changed.
+
+The new test `any_keys_keep_the_rules` is a good one to keep. Sorry about the diff of round 10 that did not apply.
+
+## Notes from round 10
 
 What was checked in round 10, on Linux: 624 tests, clippy and formatting pass on `02bb1fef`. Question cards take digits and space, fast and slow, with and without a draft in the prompt, also in the release build. N refuses in every case tried. All cases of R7-1, W-22 and R8-1 still hold. 250 random runs of keys, mouse and window sizes: no crash.
 
@@ -77,13 +91,25 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
+# Round 11
+
+## R11-1. After an arrow, a milder letter is not counted while something is typed
+
+- **Round:** 11, commit `0feb0e15`
+- **Severity:** low, and no reason to hold the release. It takes a letter, an arrow, another letter and two Enters, and the card shows the choice it is about to take
+- **Status:** open, can wait
+- **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `refuse()`
+- **Reproduce:** On the card of a shell command: A, Right (now on L), Y, Enter, Enter. The Y is taken for text, so the choice stays on "Luôn cho phép", and the command is allowed for good.
+- **Expected:** "Chỉ lần này", as Y says.
+- **Suggested fix (not tried):** let a key that names a milder choice than the current one always count, as the ones that say no do now.
+
 # Round 10
 
 ## R10-1. S, or the digit of "Không", then Enter twice, still runs the command
 
 - **Round:** 10, commit `02bb1fef`. My fix for R9-2 only looked at N, sorry
 - **Severity:** medium (safety)
-- **Status:** open
+- **Status:** fixed in `0feb0e15`, checked in round 11
 - **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `refuse()`.
 - **Reproduce:** Type "gia HPG" for the prompt while the model works. The card of a shell command comes up. Press S ("Không, và nói lý do"), Enter, and Enter again after the warning: the command **runs**. The same with nothing typed before: A, then S a second later, Enter, Enter. And the same with "4", which is "Không" on that card: in 0.7.0 that key refuses at once.
 - **Expected:** S opens the reason, "4" refuses.

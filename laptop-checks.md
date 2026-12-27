@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 10, `02bb1fef`: not clean yet, so please do not merge or release it.** R9-1 and R9-2 are fixed, but S ("Không, và nói lý do") and the digit of "Không" have the same gap as N had: with text in the prompt, S, Enter, Enter runs the command (R10-1, medium). My fix for R9-2 missed them. The complete one is in `rust-findings.md`, a few lines in one function, and a random test of the card finds nothing more with it. After it: one short review round on that change, the suites, and a green CI, Package and Release on the last commit. To check by hand then: S, Enter, Enter and 4, Enter, Enter on a `shell` card while text is in the prompt.
+**Round 11, `0feb0e15`: clean.** Nothing from the review stands in the way of the release. One low finding, R11-1, can wait for a later version. This holds for `0feb0e15` only: a new commit with code in it needs a look first.
 
 ## L1-1. Settings lock on Windows
 
