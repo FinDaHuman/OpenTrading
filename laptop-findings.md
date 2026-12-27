@@ -98,7 +98,9 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | CI | `0feb0e15` | The pull request's run passes on all three systems. In the push run (52041584410) the macOS job was cancelled, not failed; rerun |
 | Update with a window open, on the final archives | `0feb0e15` | Pass, as before |
 
-**Released: review round 11 is clean for `0feb0e15`.** Merged as #504 (`2ee9dedc`, the same files), tag `v0.8.0` pushed on 27/12 at 10:05, release run 52048091498. Verification of the published release follows here.
+**Released: review round 11 is clean for `0feb0e15`.** Merged as #504 (`2ee9dedc`, the same files) and tagged on 27/12 at 10:05.
+
+**The release was then stopped before anything was published.** GitHub's Dependabot opened an alert the moment Rust reached `main`, and it holds: W-23. The run was cancelled during the builds, the tag removed. npm and GitHub Releases still serve 0.7.0; no draft exists. `main` holds the merged 0.8.0 code, unreleased.
 
 **`02bb1fef` was held for R10-1 (medium, safety) of review round 10.**
 
@@ -130,6 +132,27 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 - **Suggestion:** take no price from bars longer than a day, as the change already is left out.
 
 ## Findings
+
+### W-23. A small PDF or Word file kills the app (high, blocks the release)
+
+- **Commit:** `0feb0e15`, seen with the release archive. **Steps:** `opentrading -p "Dùng read_file đọc deep10400.pdf …"`. **Actual:** `thread 'tokio-rt-worker' has overflowed its stack`, the process ends at once, the turn is lost. A stack overflow cannot be caught. `web_fetch` hands any PDF from the web to the same reader, so a page the model opens can do it. 0.7.0 used another PDF reader.
+- **PDF** (`pdf-extract` 0.9.0 with `lopdf` 0.36, GHSA-6fj4-rcr3-r7rr). `pdf-extract` 0.12.1 uses the repaired `lopdf` 0.42, as Dependabot proposes in #505. **That is not enough:** `form.pdf`, 733 bytes, a form that draws itself, still overflows it.
+- **Office:** `deep.docx`, 30,000 nested `w:sdt`, overflows `read_file` too. `deep.xlsx` took 16 s in a debug build. An oversized part and entity tricks are refused properly.
+
+| File (in `hostile-files/`) | PDF reader now | With 0.12.1 |
+| --- | --- | --- |
+| `deep10400.pdf`, `dict.pdf` | crash | read |
+| `content.pdf` | crash | panic, caught |
+| `form.pdf` | crash | **crash** |
+| `loop.pdf`, `deeppages.pdf`, `fine.pdf` | read | read |
+
+- **Suggestion:** read PDF and Office files in a child process: this same program with a hidden flag, the file on stdin, text on stdout, a time limit, a limit on the output, killed when the turn stops. A crash, a hang or a panic there becomes "Could not read the file". Take `pdf-extract` 0.12.1 as well. A HOSE notice (2 pages, 1,568 characters) reads the same in both versions.
+- **Tests:** every file in `hostile-files/` through `read_file`, and the PDFs through `web_fetch`: an answer or an error, never the end of the process.
+
+### W-24. Nobody checked the dependencies for known flaws (medium, process)
+
+- `osv.py` on this branch asks osv.dev about every crate in `Cargo.lock`. On `0feb0e15`: the `lopdf` one above, and RUSTSEC-2026-0459 in the bundled SQLite (`libsqlite3-sys` 0.35, fixed in 0.39 with `rusqlite` 0.41). The SQLite one needs a crafted database and `-wal` file; the app opens only its own `memory.db`, so it does not block. Take it when convenient. Four others are only "unmaintained".
+- **Suggestion:** a CI step (`cargo deny check advisories` or `cargo audit`) that fails on vulnerabilities and only lists unmaintained crates.
 
 ### W-18. A letter typed for the prompt answers an approval, even with "always" (high, safety)
 
