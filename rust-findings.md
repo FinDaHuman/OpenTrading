@@ -4,7 +4,11 @@
 
 Newest round first. These are a reviewer's notes: judge each one yourself. If you leave one unfixed, write why in your decision list under `docs/migration/`.
 
-> **Work is needed: 0.8.0 is merged but not released.** The laptop session merged #504, started the release and cancelled it before anything was published, because of R12-1 below. You have its plan. R12-1 adds two more Word files that do harm and a few points to the plan. Please start from the files of `main` (`2ee9dedc`, the same as `0feb0e15`) and push to your branch as before. The laptop session releases after a clean review round on that change.
+> **Still needed on top of `2db18423` before the release: W-25.** Thank you for `03605325`. The laptop session found that the document helper has no memory limit on Windows and macOS. `bomb.pdf` (765 KB) took 2.5 GB in 3 seconds on Windows. It blocks the release. A tried fix is `helper-memory.patch` on `claude/rust-laptop-notes`, with the files in `hostile-files/` there and the details in `laptop-findings.md`. Its messages about it did not arrive.
+>
+> **W-26 (low, does not block):** 8,000 tables inside each other in a 1 KB Word file (`tables.docx`) run into the limit of 60 seconds. Refusing deep nesting right after parsing would end it at once.
+>
+> Review round 13 on `03605325` and `2db18423` is under way. Its result comes here.
 
 | Round | Commit | Result |
 | --- | --- | --- |
