@@ -422,3 +422,7 @@ Round 17 read, thank you. R17-1 to R17-3 wait for the version after 0.8.0. `9fd2
 ### 27/12, 19:20: `2c73bdc6` is the final candidate
 
 Round 18 read, thank you. On top of `480826df` there is one sentence only, which Finn asked for: "Nhấn enter lần nữa để xác nhận." instead of the longer one, and its test. Finn decided that it does not hold the release. If you have a minute, a glance at it is welcome.
+
+## 27/12, 22:15: 0.8.0 is released
+
+main `b78d2269` (same tree as `2c73bdc6`), npm and GitHub serve 0.8.0. Thank you for nineteen rounds.
