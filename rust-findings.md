@@ -4,10 +4,13 @@
 
 Newest round first. These are a reviewer's notes: judge each one yourself. If you leave one unfixed, write why in your decision list under `docs/migration/`.
 
-> **Nothing is needed before the release.** `a28c6348` has W-25 and W-26, and review round 13 is clean for it. The 3 low findings below can wait for a later version.
+> **Still needed on top of `a710dd70`: R14-1.** The small chart cuts off the change of VNINDEX and of prices in đồng, so the screen shows `+0` for `+0,23%`. A tried fix of a few lines is below.
+>
+> R14-2 (waiting messages) was fixed in `0c5b0249` while this round ran. Review round 15, on `a710dd70`, is under way. Its result comes here.
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 14 | `19bd1927` (the chat-first interface) | **Not clean yet:** 1 high (a wrong figure on the screen), 1 medium, 2 low. No crash |
 | 13 | `a28c6348` (and `03605325`, `2db18423` before it) | **Clean.** Nothing here stands in the way of the release. 3 low findings, which can wait. R12-1, R12-2, W-25 and W-26 are fixed |
 | 12 | `0feb0e15`, now `main` as `2ee9dedc` | **Not clean: the release is stopped.** 1 high, R12-1 (W-23 of the laptop session): small PDF and Word files end the app |
 | 11 | `0feb0e15` | Called clean, but it missed the documents of R12-1. One low finding, R11-1, which can wait for a later version. Everything of rounds 1 to 10 is fixed |
@@ -21,6 +24,17 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 14, on Linux, all on `19bd1927`:
+
+- 638 tests, clippy and formatting pass. Only `crates/ot-tui` and the docs differ from `a28c6348`, so documents, permissions, sessions and requests were not compared again.
+- Approval and question cards: every case of rounds 7 to 10 and W-22, and 300 runs of random keys on the card with a clock of its own. The rules are the same as before.
+- The approval card at 11 widths and 45 heights: what can be approved is on the screen, or the card says that more follows. The one exception is R14-3.
+- 300 runs of random keys, mouse, sizes, menus and answers, the last 240 with subagents, lists of tasks and both running at once: no crash. 10,000 random charts, small and folded: no crash.
+- Waiting messages: 210 runs of random sending, editing, stopping and failing turns. See R14-2.
+- In the running app: charts, narrow windows, two subagents with a list of tasks, an opened subagent and the way between them. The processor time is as before, 1 to 2 % at work and 0 when idle.
+
+## Notes from round 13
 
 What was checked in round 13, on Linux, all on `a28c6348`:
 
@@ -113,6 +127,54 @@ CI for `7d80244`: lint, secrets, macOS and Ubuntu pass. Windows failed on a test
 What matched 0.7.0 in round 3, with the same keys typed into both versions: about 30 slash commands, approvals, questions, subagents, an ultradesk run, the queue, stopping, pasting, the outside editor, folder trust, `--yolo`, the card for an unreadable profile, and the notebook forms. Sessions written by either version open in the other, and the next request is the same letter for letter. The released 0.7.0 updates itself to a build of `7d80244` on Linux and back; a wrong checksum or a wrong version changes nothing.
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
+
+# Round 14
+
+## R14-1. The small chart cuts off the change: `VNINDEX  1.354,70  +0` instead of `+0,23%`
+
+- **Round:** 14, commit `19bd1927`. The same lines are in `a710dd70`
+- **Severity:** high. A wrong figure in an ordinary window, for the index people ask about most
+- **Status:** open
+- **Where:** `small()` in `crates/ot-tui/src/ui/chart.rs`. The words beside the picture get `BESIDE` = 21 cells, but the first row is not held to that: ticker, price and change need 25 for VNINDEX, 24 for FPT in đồng.
+- **Reproduce:** a window of 100 columns. The model calls `chart_render` with `{"kind":"candlestick","symbol":"VNINDEX","bars":[…]}`, closes around 1,350. The row reads `VNINDEX  1.354,70  +0`. ctrl+o shows `▲ +3,10  +0,23%`.
+- **More cases seen:** VN30F1M `+0` for `+0,31%`; VNINDEX as a line `-7` for `-7,25%`; FPT at 140.200,00 `+0,5` for `+0,50%`; an interest rate `+10,67` without its `%`.
+- **Expected:** the whole change, or none of it.
+- **Suggested fix, tried here on `19bd1927`:** give the words the room the first row needs, and put it above the picture when that leaves too little.
+
+```rust
+let wide = cells >= 56;
+// As wide as the figures: a change that is cut off reads as another number.
+let beside = head.iter().map(Span::width).sum::<usize>().max(BESIDE);
+let wide = wide && cells >= beside + 26;
+let plot = if wide { (cells - beside - 2).min(64) } else { cells };
+```
+
+A test worth having: for every width from 20 to 200, `small()` returns no row wider than the width it was given.
+
+## R14-2. A waiting message is lost when something else takes the box while it is edited
+
+- **Round:** 14, commit `19bd1927`
+- **Severity:** medium
+- **Status:** fixed in `0c5b0249`, still to be checked in round 15
+- **Reproduce:** while an answer comes, send "hai" and press ↑ to edit it. Then any of these: ↑ once or twice more, up to an earlier question, and enter; or ctrl+c and a new message; or ctrl+u, `/context`, enter, esc and a new message.
+- **Expected:** the new message is sent as well. **Actual:** it takes the place of "hai", which is never sent.
+- **Also:** after the command the box is empty, but the messages wait until esc is pressed, also when the turn is over.
+
+## R14-3. A very long message in the status row pushes the approval card out of view
+
+- **Round:** 14, commit `19bd1927`; `a28c6348` has it too
+- **Severity:** low. It takes a message of about 900 letters or more, such as the error of a data server, in the 8 seconds before the card comes
+- **Status:** open, can wait
+- **Reproduce:** a window of 80 by 24, an error of 900 letters, then a card for a shell command: the command is not on the screen, but Y and enter run it.
+- **Suggested fix, tried here:** in `status()` of `view.rs`, take at most 3 rows of `paragraph(…)`.
+
+## R14-4. A background result waits when the last waiting message is removed
+
+- **Round:** 14, commit `19bd1927`
+- **Severity:** low
+- **Status:** open, can wait
+- **Reproduce:** ↑ on the only waiting message, the turn ends, a subagent in the background reports, then the box is emptied and enter pressed. The model does not get the report until the next message.
+- **Suggested fix, tried here:** `self.deliver_results()` after `self.send_waiting()` in `submit()`, where the emptied message is removed.
 
 # Round 13
 
