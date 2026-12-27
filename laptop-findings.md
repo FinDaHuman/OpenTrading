@@ -416,3 +416,5 @@ Windows 639 pass; live through a gate that shows the page for 15 s: back by itse
 A second, independent cloud review of PR #511 found 3 conditional and 7 minor things, no crash. All ten are fixed in `83299cbd` (its message lists them), most with a test. Windows: 642 pass. The flaky test of round 16's Linux run is gone too: tests no longer share the character set. `266e8e6f` stays the fallback for 23:45.
 
 `480826df`: only a test of `external.rs` on top (its files need the execute bit on Unix). Please read that commit as the candidate.
+
+Round 17 read, thank you. R17-1 to R17-3 wait for the version after 0.8.0. `9fd2e5f0`: update test and self-checks pass on its archives, so it is the new fallback. Please look at `480826df`.
