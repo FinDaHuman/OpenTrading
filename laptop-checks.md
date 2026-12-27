@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 15, `a7165794`: one step away from clean.** Everything of round 14 is fixed. Needed before 0.8.0: R15-1 in `rust-findings.md`, two lines with a tried fix. Then a short look here at that commit alone, and CI and the release builds green on it.
+**Round 16, `266e8e6f`: clean.** Nothing from the review stands in the way of the release. CI and the release builds are green for it, and your update test from 0.7.0 passed on those archives, so nothing is missing. This holds for `266e8e6f` only: a new commit with code in it needs a look first.
 
 ## L1-1. Settings lock on Windows
 

@@ -4,12 +4,11 @@
 
 Newest round first. These are a reviewer's notes: judge each one yourself. If you leave one unfixed, write why in your decision list under `docs/migration/`.
 
-> **One thing is left on top of `a7165794`: R15-1**, a condition of two lines, with a tried fix below. Everything of round 14 is fixed, and the rest of round 15 is clean.
->
-> A commit with only that fix and its test needs a short look here, not a whole round. Please leave other changes out of it.
+> **Nothing is needed before the release.** Review round 16 is clean for `266e8e6f`. The low findings below can wait for a later version.
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 16 | `266e8e6f` | **Clean.** Nothing here stands in the way of the release. R15-1 is fixed |
 | 15 | `a7165794` (and `a710dd70` before it) | **Not clean yet, one step away:** 1 medium. All of round 14 and 6 of the 7 older flaws are fixed, no crash |
 | 14 | `19bd1927` (the chat-first interface) | **Not clean yet:** 1 high (a wrong figure on the screen), 1 medium, 2 low. No crash |
 | 13 | `a28c6348` (and `03605325`, `2db18423` before it) | **Clean.** Nothing here stands in the way of the release. 3 low findings, which can wait. R12-1, R12-2, W-25 and W-26 are fixed |
@@ -25,6 +24,15 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 16, on Linux, on `266e8e6f`:
+
+- Only `crates/ot-llm/src/wire/chat.rs` differs from `a7165794`: the fix for R15-1 and its test. Read in full. A router and a gateway without vendors in its ids get everything back, and a model with its vendor in its name still gets only what its own vendor signed.
+- 650 tests, clippy and formatting pass, and the release build is made.
+- Everything else of round 15 holds for this commit too, as nothing else changed.
+- CI and the release builds are green on all three systems for this commit.
+
+## Notes from round 15
 
 What was checked in round 15, on Linux, on `a7165794` unless it says otherwise:
 
@@ -148,7 +156,7 @@ W-10 (free web search) was still open in this commit; the laptop's notes say tha
 
 - **Round:** 15, commit `a7165794`; new in `de67ace8`, `a28c6348` does not have it
 - **Severity:** medium. It takes a router model, or a provider with the OpenRouter SDK whose model ids have no vendor in front
-- **Status:** open
+- **Status:** fixed in `266e8e6f`, checked in round 16
 - **Where:** `openrouter_reasoning()` in `crates/ot-llm/src/wire/chat.rs`. The part of the id before the first `/` has to be the vendor that signed. For `openrouter/auto` and `openrouter/free` that part is `openrouter`, for `claude-sonnet-5-6` or `gemini-3.8-flash` at a gateway it is the whole id. So nothing signed by Anthropic, Google, OpenAI or xAI is ever sent back, also inside one turn with tool calls and with no switch of model.
 - **Reproduce:** in the test `only_the_own_vendors_reasoning_goes_back`, `kept("openrouter/auto", "google-gemini-v1")` and `kept("claude-sonnet-5-6", "anthropic-claude-v1")` are false. Before `de67ace8` both were kept.
 - **Expected:** what the model signed goes back to it. Gemini 3 signs its tool calls and can refuse the next request without the signature. That refusal is as far as I know: there is no key here to try it with.
