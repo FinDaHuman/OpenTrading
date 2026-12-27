@@ -1,0 +1,9 @@
+{
+"drawsProgress": [
+{"args":[{}],"result":false},
+{"args":[{"ConEmuANSI":"ON"}],"result":true},
+{"args":[{"WT_SESSION":"abc"}],"result":true},
+{"args":[{"TERM_PROGRAM":"ghostty"}],"result":true},
+{"args":[{"TERM_PROGRAM":"iTerm.app"}],"result":false}
+]
+}

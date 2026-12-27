@@ -5,6 +5,52 @@ adopt Semantic Versioning when it exposes a stable public API.
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-27
+
+OpenTrading is rewritten in Rust and has a new look. What it can do stays, and so do your keys, settings, sessions and
+notebook: 0.7.0 and 0.8.0 read the same files, also side by side. Update with `ot update` (npm:
+`npm i -g @findahuman/opentrading@latest`).
+
+### Changed
+
+- The interface is redrawn. The answer stands out, and everything the agent did for it is one line
+  (`▸ Đã lấy 2 dữ liệu, vẽ biểu đồ · 11 giây`) that ctrl+o opens. Steps are named in Vietnamese instead of by tool name.
+  Errors and what you approved are never folded. `/config` → "Các bước làm việc" (`ui.toolCalls`) shows them as a list
+  or in full; who had chosen `full` keeps it.
+- Colours mean one thing each: green, red, purple and yellow belong to prices and states, blue to the cursor, links and
+  running work.
+- The start screen offers the last three sessions of the folder, three example questions and whatever is still missing.
+- `/config` is in groups, and ←→ changes a value both ways. Only the chosen setting explains itself.
+- Approval asks a question ("Tạo file fpt.md?"), shows all of the content (pgdn for more). The letters Y, A, L, M, N and
+  S move the choice and enter confirms. So do the numbers, which used to answer at once: a next question typed while the
+  card comes up must not answer it, and the first enter after typing only asks for another. In a window too low to show
+  the content nothing can be approved.
+- Charts use the whole width: last price on the axis, change against the session before, high and low marked, volume,
+  days as `25/12` and decimals with a comma. Comparisons are one chart with a line per ticker.
+- The download is about a fifth of the former size (11 MB instead of 58 MB on Linux), as Bun is no longer inside.
+- Tables of web pages are always Markdown, with merged cells and two-row headers resolved, so a figure keeps its labels.
+- Model requests try IPv4 first. A refusal because of the region now says that the key is fine.
+- A `deny` or `ask` rule with a mistake in it applies as widely as it can be read, and you are told; it used to stop the
+  app.
+
+### Added
+
+- Windows of 150 columns or more get a column at the right: tickers of the session with the prices already fetched, what
+  is running, the sources of the answer and changed files.
+- `/config` → "Biểu tượng" (`ui.glyphs`): characters that the old Windows console can draw, chosen by itself there.
+  "Độ rộng nội dung" (`ui.width`) and "Chuyển động" (`ui.motion`).
+- Pasting into a terminal that sends text key by key is recognised without a setting.
+
+### Fixed
+
+- A form of the notebook saves everything or nothing.
+- Several `ot mcp add` at the same time keep every server; some were lost before.
+
+### Removed
+
+- The `opentrading` command that ran a source checkout (`bun run install:global`); use
+  `cargo install --path crates/opentrading`.
+
 ## [0.7.0] — 2026-12-23
 
 The chat shows the model's reasoning, can fold tool calls into one line, and keeps your place when rows open. More

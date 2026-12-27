@@ -1,0 +1,17 @@
+{
+"realish": [
+{"args":["/"],"result":"/"},
+{"args":["/root"],"result":"/root"}
+],
+"unsafeRoot": [
+{"args":["/srv",{"home":"/home/ban","data":"/home/ban/.opentrading","platform":"linux"}],"result":"a top-level system folder"},
+{"args":["D:\\",{"home":"C:\\Users\\ban","data":"C:\\Users\\ban\\.opentrading","platform":"win32"}],"result":"a drive root"},
+{"args":["D:\\BCTC",{"home":"C:\\Users\\ban","data":"C:\\Users\\ban\\.opentrading","platform":"win32"}],"result":{"$":"undefined"}},
+{"args":["C:\\Users",{"home":"C:\\Users\\ban","data":"C:\\Users\\ban\\.opentrading","platform":"win32"}],"result":"a top-level system folder"},
+{"args":["D:\\Dau-tu",{"home":"C:\\Users\\ban","data":"C:\\Users\\ban\\.opentrading","platform":"win32"}],"result":{"$":"undefined"}},
+{"args":["C:\\Windows",{"home":"C:\\Users\\ban","data":"C:\\Users\\ban\\.opentrading","platform":"win32"}],"result":"a top-level system folder"},
+{"args":["c:\\users\\BAN",{"home":"C:\\Users\\ban","data":"C:\\Users\\ban\\.opentrading","platform":"win32"}],"result":"the home folder"},
+{"args":["c:\\program files",{"home":"C:\\Users\\ban","data":"C:\\Users\\ban\\.opentrading","platform":"win32"}],"result":"a top-level system folder"},
+{"args":["C:\\Users\\ban\\Documents\\Dau-tu",{"home":"C:\\Users\\ban","data":"C:\\Users\\ban\\.opentrading","platform":"win32"}],"result":{"$":"undefined"}}
+]
+}

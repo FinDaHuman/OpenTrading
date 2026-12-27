@@ -1,0 +1,61 @@
+// Preload for `bun test`: logs arguments and result of every plain exported function in src/**/*.ts.
+import { plugin } from "bun"
+import { appendFileSync, mkdirSync } from "node:fs"
+import path from "node:path"
+const OUT = process.env.GOLDEN_CALLS!
+mkdirSync(OUT, { recursive: true })
+const file = path.join(OUT, `${process.pid}-${Math.random().toString(36).slice(2)}.jsonl`)
+const MAX_CASES = 150, MAX_BYTES = 24_000
+const seen = new Map<string, Set<string>>()
+class Skip extends Error {}
+let nodes = 0
+function enc(v: any, depth = 0): any {
+  if (++nodes > 4000 || depth > 24) throw new Skip()
+  if (v === undefined) return { $: "undefined" }
+  if (v === null || typeof v === "string" || typeof v === "boolean") return v
+  if (typeof v === "number") return Number.isFinite(v) ? (Object.is(v, -0) ? { $: "-0" } : v) : { $: "number", v: String(v) }
+  if (typeof v !== "object") throw new Skip()
+  if (Array.isArray(v)) return v.map((x) => enc(x, depth + 1))
+  if (v instanceof Date) return { $: "date", v: v.getTime() }
+  if (v instanceof Set) return { $: "set", v: [...v].map((x) => enc(x, depth + 1)) }
+  if (v instanceof Map) return { $: "map", v: [...v].map((x) => enc(x, depth + 1)) }
+  if (v instanceof Error) return { $: "error", name: v.name, message: v.message, own: enc(Object.fromEntries(Object.entries(v)), depth + 1) }
+  const p = Object.getPrototypeOf(v)
+  if (p !== Object.prototype && p !== null) throw new Skip()
+  const o: any = {}
+  for (const [k, x] of Object.entries(v)) o[k] = enc(x, depth + 1)
+  return o
+}
+const pack = (v: any) => { nodes = 0; return JSON.stringify(enc(v)) }
+let busy = false
+;(globalThis as any).__goldenRec = (key: string, fn: Function, self: any, args: any[]) => {
+  const got = seen.get(key) ?? seen.set(key, new Set()).get(key)!
+  let a: string | undefined
+  if (!busy && got.size < MAX_CASES) {
+    busy = true
+    try { a = pack(args); if (a.length > MAX_BYTES || got.has(a)) a = undefined } catch { a = undefined } finally { busy = false }
+  }
+  if (a === undefined) return fn.apply(self, args)
+  got.add(a)
+  const put = (field: string, r: any) => {
+    try { const s = pack(r); if (s.length <= MAX_BYTES) appendFileSync(file, `{"fn":${JSON.stringify(key)},"args":${a},"${field}":${s}}\n`) } catch {}
+  }
+  let r: any
+  try { r = fn.apply(self, args) } catch (e) { put("throws", e instanceof Error ? e.message : String(e)); throw e }
+  put("result", r)
+  return r
+}
+const root = path.resolve(import.meta.dir, "../src")
+plugin({ name: "golden", setup(b) {
+  b.onLoad({ filter: /[\\/]src[\\/].*\.ts$/ }, async ({ path: p }) => {
+    let s = await Bun.file(p).text()
+    if (p.startsWith(root) && !p.endsWith("fs/office.ts")) {
+      const mod = path.relative(root, p).replace(/\.ts$/, "")
+      const names = new Set<string>()
+      s = s.replace(/^export function (\w+)(?=[<(])/gm, (_, n) => (names.add(n), `function ${n}__orig`))
+      s = s.replace(/^export const (\w+)(?= = (?:\([^()\n]*\)|\w+)(?:: [^=\n]+)? =>)/gm, (_, n) => (names.add(n), `const ${n}__orig`))
+      for (const n of names) s += `\nexport function ${n}(this: any, ...a: any[]): any { return (globalThis as any).__goldenRec(${JSON.stringify(mod + "." + n)}, ${n}__orig, this, a) }`
+    }
+    return { contents: s, loader: "ts" }
+  })
+} })

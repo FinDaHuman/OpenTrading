@@ -1,0 +1,508 @@
+{
+ "npm": "@ai-sdk/openai",
+ "model": "gpt-5.5",
+ "wire": "responses",
+ "requests": {
+  "plain": {
+   "url": "https://api.openai.com/v1/responses",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "gpt-5.5",
+    "input": [
+     {
+      "role": "developer",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "Xin chào"
+       }
+      ]
+     }
+    ],
+    "stream": true
+   }
+  },
+  "image": {
+   "url": "https://api.openai.com/v1/responses",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "gpt-5.5",
+    "input": [
+     {
+      "role": "developer",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "Ảnh gì?"
+       },
+       {
+        "type": "input_image",
+        "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+       }
+      ]
+     }
+    ],
+    "stream": true
+   }
+  },
+  "tools": {
+   "url": "https://api.openai.com/v1/responses",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "gpt-5.5",
+    "input": [
+     {
+      "role": "developer",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "Giá FPT?"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "name": "get_price",
+      "description": "Giá",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      },
+      "strict": false
+     }
+    ],
+    "tool_choice": "auto",
+    "stream": true
+   }
+  },
+  "tool-choice-none": {
+   "url": "https://api.openai.com/v1/responses",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "gpt-5.5",
+    "input": [
+     {
+      "role": "developer",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "Giá FPT?"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "name": "get_price",
+      "description": "Giá",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      },
+      "strict": false
+     }
+    ],
+    "tool_choice": "none",
+    "stream": true
+   }
+  },
+  "tool-result": {
+   "url": "https://api.openai.com/v1/responses",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "gpt-5.5",
+    "input": [
+     {
+      "role": "developer",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "Giá FPT?"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "Để tôi xem."
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "get_price",
+      "arguments": "{\"symbol\":\"FPT\"}"
+     },
+     {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "100.5"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "name": "get_price",
+      "description": "Giá",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      },
+      "strict": false
+     }
+    ],
+    "tool_choice": "auto",
+    "stream": true
+   }
+  },
+  "tool-error-then-user": {
+   "url": "https://api.openai.com/v1/responses",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "gpt-5.5",
+    "input": [
+     {
+      "role": "developer",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "Giá FPT?"
+       }
+      ]
+     },
+     {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "get_price",
+      "arguments": "{\"symbol\":\"FPT\"}"
+     },
+     {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "{\"error\":\"lỗi\"}"
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "Thử lại"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "name": "get_price",
+      "description": "Giá",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      },
+      "strict": false
+     }
+    ],
+    "tool_choice": "auto",
+    "stream": true
+   }
+  },
+  "max-output": {
+   "url": "https://api.openai.com/v1/responses",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "gpt-5.5",
+    "input": [
+     {
+      "role": "developer",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_text",
+        "text": "Ngắn thôi"
+       }
+      ]
+     }
+    ],
+    "max_output_tokens": 500,
+    "stream": true
+   }
+  }
+ },
+ "streams": {
+  "text": {
+   "sse": "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"r\",\"created_at\":1,\"model\":\"m\"}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"i\",\"role\":\"assistant\",\"content\":[]}}\n\nevent: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"item_id\":\"i\",\"output_index\":0,\"content_index\":0,\"delta\":\"Xin chào\"}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"message\",\"id\":\"i\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Xin chào\",\"annotations\":[]}]}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"output\":[],\"usage\":{\"input_tokens\":10,\"output_tokens\":5,\"total_tokens\":15,\"input_tokens_details\":{\"cached_tokens\":4},\"output_tokens_details\":{\"reasoning_tokens\":2}}}}\n\n",
+   "parts": [
+    {
+     "type": "text-start",
+     "id": "i",
+     "providerMetadata": {
+      "openai": {
+       "itemId": "i"
+      }
+     }
+    },
+    {
+     "type": "text-delta",
+     "id": "i",
+     "text": "Xin chào"
+    },
+    {
+     "type": "text-end",
+     "id": "i",
+     "providerMetadata": {
+      "openai": {
+       "itemId": "i"
+      }
+     }
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "stop",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 3,
+       "reasoningTokens": 2
+      },
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 10,
+       "output_tokens": 5,
+       "total_tokens": 15,
+       "input_tokens_details": {
+        "cached_tokens": 4
+       },
+       "output_tokens_details": {
+        "reasoning_tokens": 2
+       }
+      }
+     },
+     "providerMetadata": {
+      "openai": {
+       "responseId": "r"
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "stop",
+     "stoppedBy": "model",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 3,
+       "reasoningTokens": 2
+      },
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 10,
+       "output_tokens": 5,
+       "total_tokens": 15,
+       "input_tokens_details": {
+        "cached_tokens": 4
+       },
+       "output_tokens_details": {
+        "reasoning_tokens": 2
+       }
+      }
+     }
+    }
+   ]
+  },
+  "tool": {
+   "sse": "event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"r\",\"created_at\":1,\"model\":\"m\"}}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"i\",\"call_id\":\"call_9\",\"name\":\"get_price\",\"arguments\":\"\",\"status\":\"in_progress\"}}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"item_id\":\"i\",\"output_index\":0,\"delta\":\"{\\\"symbol\\\":\\\"FPT\\\"}\"}\n\nevent: response.function_call_arguments.done\ndata: {\"type\":\"response.function_call_arguments.done\",\"item_id\":\"i\",\"output_index\":0,\"arguments\":\"{\\\"symbol\\\":\\\"FPT\\\"}\"}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"i\",\"call_id\":\"call_9\",\"name\":\"get_price\",\"arguments\":\"{\\\"symbol\\\":\\\"FPT\\\"}\",\"status\":\"completed\"}}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r\",\"output\":[],\"usage\":{\"input_tokens\":10,\"output_tokens\":5,\"total_tokens\":15}}}\n\n",
+   "parts": [
+    {
+     "type": "tool-input-start",
+     "id": "call_9",
+     "toolName": "get_price",
+     "dynamic": false
+    },
+    {
+     "type": "tool-input-delta",
+     "id": "call_9",
+     "delta": "{\"symbol\":\"FPT\"}"
+    },
+    {
+     "type": "tool-input-end",
+     "id": "call_9"
+    },
+    {
+     "type": "tool-call",
+     "toolCallId": "call_9",
+     "toolName": "get_price",
+     "input": {
+      "symbol": "FPT"
+     },
+     "providerMetadata": {
+      "openai": {
+       "itemId": "i"
+      }
+     }
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "tool-calls",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10,
+       "cacheReadTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 10,
+       "output_tokens": 5,
+       "total_tokens": 15
+      }
+     },
+     "providerMetadata": {
+      "openai": {
+       "responseId": "r"
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "tool-calls",
+     "stoppedBy": "tool-without-execute",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10,
+       "cacheReadTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 10,
+       "output_tokens": 5,
+       "total_tokens": 15
+      }
+     }
+    }
+   ]
+  }
+ }
+}

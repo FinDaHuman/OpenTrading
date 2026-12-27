@@ -1,0 +1,8 @@
+{
+"redirectUrlFor": [
+{"args":[33081],"result":"http://127.0.0.1:33081/callback"},
+{"args":[33503],"result":"http://127.0.0.1:33503/callback"},
+{"args":[42431],"result":"http://127.0.0.1:42431/callback"},
+{"args":[45691],"result":"http://127.0.0.1:45691/callback"}
+]
+}

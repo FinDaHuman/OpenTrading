@@ -25,7 +25,7 @@ Không đặt gì (`auto`) thì harness không gửi effort, và provider dùng 
 
 - Trong `/effort`, `←→` đổi một dòng và lưu ngay. Dòng **Quy mô ultradesk** là quy mô mặc định trên thẻ duyệt.
 - `ctrl+t` ở ô nhập xoay vòng `auto` → các mức model nhận được → `auto`, và lưu cho model đó. Model không có mức effort thì báo và không đổi.
-- Thanh trạng thái hiện mức thật sự gửi đi, kèm ký hiệu của Claude Code: ○ low · ◐ medium · ● high · ◉ xhigh/max.
+- Dòng dưới ô nhập hiện mức thật sự gửi đi, sau tên model.
 - `/model`: chọn một model có hơn một mức effort thì bảng chọn effort hiện ngay; xem [ui.md](ui.md#model). Dòng tô sẵn là mức đã lưu cho model đó; Enter ngay trên nó (chưa di chuyển) không đổi gì. Chọn dòng khác thì lưu mức đó cho model đó.
 - `/config` có một dòng **Effort** tóm tắt mức của model đang dùng, của subagent và của ultradesk (enter mở `/effort`) và dòng **Hỏi effort khi chọn model** để tắt bước effort trong `/model` (`"ui": { "askEffort": false }`).
 
@@ -54,4 +54,4 @@ Không đặt gì (`auto`) thì harness không gửi effort, và provider dùng 
 - OpenRouter: một model id ở đó có thể do nhiều hãng phục vụ, nên mức effort lấy theo từng model trong catalog chứ không đoán theo tên. Model OpenRouter chỉ có công tắc bật/tắt suy luận, chỉ có ngân sách token, hoặc không ghi mức nào thì chưa có mức effort để chọn. Với Claude đời cũ và Gemini 2.5, OpenRouter tự đổi mức thành ngân sách token suy luận.
 - Gemini gói miễn phí tính quota theo request, không theo token suy luận. Mức cao chỉ làm chậm hơn và tốn token-mỗi-phút (TPM) hơn.
 
-Mã nguồn: `src/core/effort.ts`.
+Mã nguồn: `crates/ot-llm/src/effort.rs`.

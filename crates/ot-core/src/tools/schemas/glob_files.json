@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "pattern": {
+      "type": "string",
+      "minLength": 1
+    },
+    "path": {
+      "description": "Default: the workspace",
+      "type": "string"
+    }
+  },
+  "required": [
+    "pattern"
+  ]
+}

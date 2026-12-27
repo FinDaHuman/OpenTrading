@@ -1,0 +1,607 @@
+{
+ "npm": "@ai-sdk/google",
+ "model": "gemini-3-flash",
+ "wire": "gemini",
+ "requests": {
+  "plain": {
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "content-type": "application/json",
+    "x-goog-api-key": "KEY"
+   },
+   "body": {
+    "generationConfig": {},
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "Xin chào"
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "Bạn là trợ lý."
+      }
+     ]
+    }
+   }
+  },
+  "image": {
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "content-type": "application/json",
+    "x-goog-api-key": "KEY"
+   },
+   "body": {
+    "generationConfig": {},
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "Ảnh gì?"
+       },
+       {
+        "inlineData": {
+         "mimeType": "image/png",
+         "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        }
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "Bạn là trợ lý."
+      }
+     ]
+    }
+   }
+  },
+  "tools": {
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "content-type": "application/json",
+    "x-goog-api-key": "KEY"
+   },
+   "body": {
+    "generationConfig": {},
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "Giá FPT?"
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "Bạn là trợ lý."
+      }
+     ]
+    },
+    "tools": [
+     {
+      "functionDeclarations": [
+       {
+        "name": "get_price",
+        "description": "Giá",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "symbol": {
+           "type": "string",
+           "description": "Mã"
+          },
+          "days": {
+           "type": "integer",
+           "minimum": 1
+          }
+         },
+         "required": [
+          "symbol"
+         ],
+         "additionalProperties": false
+        }
+       }
+      ]
+     }
+    ],
+    "toolConfig": {
+     "functionCallingConfig": {
+      "mode": "AUTO"
+     }
+    }
+   }
+  },
+  "tool-choice-none": {
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "content-type": "application/json",
+    "x-goog-api-key": "KEY"
+   },
+   "body": {
+    "generationConfig": {},
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "Giá FPT?"
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "Bạn là trợ lý."
+      }
+     ]
+    },
+    "tools": [
+     {
+      "functionDeclarations": [
+       {
+        "name": "get_price",
+        "description": "Giá",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "symbol": {
+           "type": "string",
+           "description": "Mã"
+          },
+          "days": {
+           "type": "integer",
+           "minimum": 1
+          }
+         },
+         "required": [
+          "symbol"
+         ],
+         "additionalProperties": false
+        }
+       }
+      ]
+     }
+    ],
+    "toolConfig": {
+     "functionCallingConfig": {
+      "mode": "NONE"
+     }
+    }
+   }
+  },
+  "tool-result": {
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "content-type": "application/json",
+    "x-goog-api-key": "KEY"
+   },
+   "body": {
+    "generationConfig": {},
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "Giá FPT?"
+       }
+      ]
+     },
+     {
+      "role": "model",
+      "parts": [
+       {
+        "text": "Để tôi xem."
+       },
+       {
+        "functionCall": {
+         "id": "call_1",
+         "name": "get_price",
+         "args": {
+          "symbol": "FPT"
+         }
+        },
+        "thoughtSignature": "skip_thought_signature_validator"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "functionResponse": {
+         "id": "call_1",
+         "name": "get_price",
+         "response": {
+          "name": "get_price",
+          "content": "100.5"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "Bạn là trợ lý."
+      }
+     ]
+    },
+    "tools": [
+     {
+      "functionDeclarations": [
+       {
+        "name": "get_price",
+        "description": "Giá",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "symbol": {
+           "type": "string",
+           "description": "Mã"
+          },
+          "days": {
+           "type": "integer",
+           "minimum": 1
+          }
+         },
+         "required": [
+          "symbol"
+         ],
+         "additionalProperties": false
+        }
+       }
+      ]
+     }
+    ],
+    "toolConfig": {
+     "functionCallingConfig": {
+      "mode": "AUTO"
+     }
+    }
+   }
+  },
+  "tool-error-then-user": {
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "content-type": "application/json",
+    "x-goog-api-key": "KEY"
+   },
+   "body": {
+    "generationConfig": {},
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "Giá FPT?"
+       }
+      ]
+     },
+     {
+      "role": "model",
+      "parts": [
+       {
+        "functionCall": {
+         "id": "call_1",
+         "name": "get_price",
+         "args": {
+          "symbol": "FPT"
+         }
+        },
+        "thoughtSignature": "skip_thought_signature_validator"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "parts": [
+       {
+        "functionResponse": {
+         "id": "call_1",
+         "name": "get_price",
+         "response": {
+          "name": "get_price",
+          "error": "lỗi"
+         }
+        }
+       },
+       {
+        "text": "Thử lại"
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "Bạn là trợ lý."
+      }
+     ]
+    },
+    "tools": [
+     {
+      "functionDeclarations": [
+       {
+        "name": "get_price",
+        "description": "Giá",
+        "parametersJsonSchema": {
+         "type": "object",
+         "properties": {
+          "symbol": {
+           "type": "string",
+           "description": "Mã"
+          },
+          "days": {
+           "type": "integer",
+           "minimum": 1
+          }
+         },
+         "required": [
+          "symbol"
+         ],
+         "additionalProperties": false
+        }
+       }
+      ]
+     }
+    ],
+    "toolConfig": {
+     "functionCallingConfig": {
+      "mode": "AUTO"
+     }
+    }
+   }
+  },
+  "max-output": {
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse",
+   "headers": {
+    "content-type": "application/json",
+    "x-goog-api-key": "KEY"
+   },
+   "body": {
+    "generationConfig": {
+     "maxOutputTokens": 500,
+     "temperature": 0
+    },
+    "contents": [
+     {
+      "role": "user",
+      "parts": [
+       {
+        "text": "Ngắn thôi"
+       }
+      ]
+     }
+    ],
+    "systemInstruction": {
+     "parts": [
+      {
+       "text": "Bạn là trợ lý."
+      }
+     ]
+    }
+   }
+  }
+ },
+ "streams": {
+  "text": {
+   "sse": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"nghĩ\",\"thought\":true},{\"text\":\"Xin chào\"}]}}]}\n\ndata: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":10,\"candidatesTokenCount\":5,\"totalTokenCount\":15,\"cachedContentTokenCount\":4}}\n\n",
+   "parts": [
+    {
+     "type": "reasoning-start",
+     "id": "0"
+    },
+    {
+     "type": "reasoning-delta",
+     "id": "0",
+     "text": "nghĩ"
+    },
+    {
+     "type": "reasoning-end",
+     "id": "0"
+    },
+    {
+     "type": "text-start",
+     "id": "1"
+    },
+    {
+     "type": "text-delta",
+     "id": "1",
+     "text": "Xin chào"
+    },
+    {
+     "type": "text-end",
+     "id": "1"
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "stop",
+     "rawFinishReason": "STOP",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "cachedContentTokenCount": 4,
+       "promptTokenCount": 10,
+       "candidatesTokenCount": 5,
+       "totalTokenCount": 15
+      }
+     },
+     "providerMetadata": {
+      "google": {
+       "promptFeedback": null,
+       "groundingMetadata": null,
+       "urlContextMetadata": null,
+       "safetyRatings": null,
+       "usageMetadata": {
+        "cachedContentTokenCount": 4,
+        "promptTokenCount": 10,
+        "candidatesTokenCount": 5,
+        "totalTokenCount": 15
+       },
+       "finishMessage": null,
+       "serviceTier": null
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "stop",
+     "rawFinishReason": "STOP",
+     "stoppedBy": "model",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "cachedContentTokenCount": 4,
+       "promptTokenCount": 10,
+       "candidatesTokenCount": 5,
+       "totalTokenCount": 15
+      }
+     }
+    }
+   ]
+  },
+  "tool": {
+   "sse": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"get_price\",\"args\":{\"symbol\":\"FPT\"}},\"thoughtSignature\":\"sig\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":10,\"candidatesTokenCount\":5,\"totalTokenCount\":15}}\n\n",
+   "parts": [
+    {
+     "type": "tool-input-start",
+     "id": "lnWPZ5kc1nA9D7wB",
+     "toolName": "get_price",
+     "providerMetadata": {
+      "google": {
+       "thoughtSignature": "sig"
+      }
+     },
+     "dynamic": false
+    },
+    {
+     "type": "tool-input-delta",
+     "id": "lnWPZ5kc1nA9D7wB",
+     "delta": "{\"symbol\":\"FPT\"}",
+     "providerMetadata": {
+      "google": {
+       "thoughtSignature": "sig"
+      }
+     }
+    },
+    {
+     "type": "tool-input-end",
+     "id": "lnWPZ5kc1nA9D7wB",
+     "providerMetadata": {
+      "google": {
+       "thoughtSignature": "sig"
+      }
+     }
+    },
+    {
+     "type": "tool-call",
+     "toolCallId": "lnWPZ5kc1nA9D7wB",
+     "toolName": "get_price",
+     "input": {
+      "symbol": "FPT"
+     },
+     "providerMetadata": {
+      "google": {
+       "thoughtSignature": "sig"
+      }
+     }
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "STOP",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10,
+       "cacheReadTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "promptTokenCount": 10,
+       "candidatesTokenCount": 5,
+       "totalTokenCount": 15
+      }
+     },
+     "providerMetadata": {
+      "google": {
+       "promptFeedback": null,
+       "groundingMetadata": null,
+       "urlContextMetadata": null,
+       "safetyRatings": null,
+       "usageMetadata": {
+        "promptTokenCount": 10,
+        "candidatesTokenCount": 5,
+        "totalTokenCount": 15
+       },
+       "finishMessage": null,
+       "serviceTier": null
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "STOP",
+     "stoppedBy": "tool-without-execute",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10,
+       "cacheReadTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5,
+       "reasoningTokens": 0
+      },
+      "totalTokens": 15,
+      "raw": {
+       "promptTokenCount": 10,
+       "candidatesTokenCount": 5,
+       "totalTokenCount": 15
+      }
+     }
+    }
+   ]
+  }
+ }
+}

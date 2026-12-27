@@ -6,15 +6,15 @@ Harness AI phân tích chứng khoán Việt Nam, chạy trong terminal. Kết n
 
 > **Bản demo.** Đã có TUI, kết nối LLM, agent loop gọi tool, MCP client (dữ liệu thị trường qua server `opentrading-mcp`), skills, subagent, ultradesk, effort suy luận, nén hội thoại và lưu phiên. Khi được hỏi, OpenTrading đưa khuyến nghị Mua/Giữ/Bán, giá mục tiêu, điểm vào và cắt lỗ dựa trên số liệu từ tool; nó không đặt lệnh và quyết định là của bạn (xem [Miễn trừ trách nhiệm](#miễn-trừ-trách-nhiệm--disclaimer)). Tiến độ: [docs/STATUS.md](docs/STATUS.md).
 
-![Màn hình đầu của OpenTrading trong Windows Terminal](docs/images/tui-home.png)
+![Màn hình mở của OpenTrading](docs/images/tui-home.png)
 
-![Một câu trả lời thật: so sánh P/E và P/B](docs/images/tui-answer.png)
+![Một câu trả lời với biểu đồ nến](docs/images/tui-answer.png)
 
-*Câu trả lời thật của Google Gemini 3.5 Flash Lite trong bản cài sẵn, không chỉnh sửa.*
+*Số liệu trong ảnh là ví dụ, chỉ để xem giao diện.*
 
 ## Cài đặt
 
-Bản cài là một file chạy duy nhất (Bun nằm sẵn bên trong), không cần cài Bun hay Node trước. Chọn một cách:
+Bản cài là một file chạy duy nhất, không cần cài gì trước. Chọn một cách:
 
 **Windows** (PowerShell):
 
@@ -87,7 +87,7 @@ ot                       # mở TUI, workspace = thư mục hiện tại
 ot D:\Dau-tu             # mở ở thư mục khác
 ot -c                    # mở lại phiên mới nhất của thư mục này
 ot -r <id>               # mở lại một phiên cụ thể
-ot --yolo                # ▸▸▸ bỏ qua quyền (hộp cảnh báo đỏ mỗi lần mở)
+ot --yolo                # Bỏ qua quyền (hộp cảnh báo đỏ mỗi lần mở)
 ot --yolo --sandbox      # thêm sandbox cho shell: không mạng, chỉ ghi trong workspace (Linux/macOS)
 ot -p "Giá FPT hôm nay?" # một lượt không giao diện, in câu trả lời rồi thoát
 ot -p "…" --yolo --model openrouter/deepseek/deepseek-v4.1-flash-1017 --output-format json
@@ -106,11 +106,11 @@ ot --help                # mọi tuỳ chọn
   - Skill/agent riêng của thư mục chỉ được nạp nếu thư mục đã được tin trong TUI.
   - stdout chỉ chứa câu trả lời, hoặc một dòng JSON với `--output-format json`: `answer`, `outcome`, `session_file`, `requests`, token, `permission_mode`, `errors`. Tiến trình in ra stderr.
   - Mã thoát: 0 khi có câu trả lời, 1 trong mọi trường hợp khác.
-  - `ot -p` dùng home thật `~/.opentrading`: memory, ràng buộc, luật deny/ask, `defaultMode`, và ghi một file phiên mỗi lần chạy. Khi chạy benchmark, đặt `OPENTRADING_HOME` trỏ tới một home sạch (chỉ chép `auth.json` và cấu hình MCP sang), để kết quả không phụ thuộc máy và không ghi vào memory của bạn. Không có `--yolo` mà config lại mở ở `▸▸ tự động` (đã đồng ý) thì model duyệt vẫn tốn request; trường `permission_mode` trong JSON cho biết chế độ đã dùng.
+  - `ot -p` dùng home thật `~/.opentrading`: memory, ràng buộc, luật deny/ask, `defaultMode`, và ghi một file phiên mỗi lần chạy. Khi chạy benchmark, đặt `OPENTRADING_HOME` trỏ tới một home sạch (chỉ chép `auth.json` và cấu hình MCP sang), để kết quả không phụ thuộc máy và không ghi vào memory của bạn. Không có `--yolo` mà config lại mở ở chế độ Tự động (đã đồng ý) thì model duyệt vẫn tốn request; trường `permission_mode` trong JSON cho biết chế độ đã dùng.
 
   `.mcp.json` của thư mục vẫn hỏi riêng từng server.
 - Dữ liệu (key, cấu hình, phiên) nằm ở `~/.opentrading/`; đổi chỗ bằng biến `OPENTRADING_HOME`.
-- Không có key mà muốn xem ultradesk chạy? Từ mã nguồn: `bun scripts/dev/desk-demo.tsx` (xem [Demo không cần key](#demo-không-cần-key)).
+- Không có key mà muốn xem ultradesk chạy? Từ mã nguồn: `cargo run --example desk-demo` (xem [Demo không cần key](#demo-không-cần-key)).
 
 ## Mục lục
 
@@ -140,12 +140,12 @@ ot --help                # mọi tuỳ chọn
 | **Agent gọi tool** | Tool có sẵn (giờ phiên, chart, watchlist, web, file, shell, todo, hỏi lại người dùng) và tool của MCP server; tool ít dùng được nạp khi cần (`tool_search`) |
 | **Khuyến nghị** | Hỏi "có nên mua FPT không" hay "chọn giúp một mã" thì nhận câu trả lời Mua/Giữ/Bán hoặc một lựa chọn. Model được hướng dẫn tính giá mục tiêu, vùng mua, cắt lỗ từ số liệu tool trong hội thoại, ghi phương pháp và điều kiện làm nó sai, và nói thiếu dữ liệu thay vì đoán (model nhỏ đôi khi không làm đủ: hãy kiểm tra). Nếu hồ sơ hay ràng buộc của bạn ghi không muốn nhận khuyến nghị, OpenTrading tôn trọng điều đó |
 | **Ultradesk** | Chạy một *playbook* nghiên cứu nhiều agent (sàng lọc mã, kiểm chứng số liệu, tranh biện, phân tích ngành) với card tiến độ trực tiếp trong chat và bảng `/desk` |
-| **Effort** | `/effort` và `ctrl+t` chỉnh mức suy luận cho agent chính, subagent và ultradesk; thanh trạng thái hiện mức model thật sự nhận |
+| **Effort** | `/effort` và `ctrl+t` chỉnh mức suy luận cho agent chính, subagent và ultradesk; dòng dưới ô nhập hiện mức model thật sự nhận |
 | **Subagent** | Giao việc cho agent con chạy song song hoặc chạy nền, có panel theo dõi dưới ô nhập |
 | **Skills** | Phương pháp phân tích theo ngành và chủ đề (`skills/`), tự gợi ý theo câu hỏi |
 | **File và shell** | Đọc text/CSV/PDF/ảnh/Excel/Word, ghi file, chạy lệnh, với 3 chế độ quyền và `/undo` |
 | **Phiên** | Lưu tự động, mở lại, nén khi gần đầy ngữ cảnh, xuất Markdown |
-| **Giao diện kiểu Claude Code** | `❯ ● ⎿`, stream markdown không nháy, `@file`, dán ảnh, hàng đợi tin nhắn, thông báo desktop khi xong việc |
+| **Giao diện** | Các bước làm việc gập thành một dòng, biểu đồ nến màu, stream markdown không nháy, `@file`, dán ảnh, hàng đợi tin nhắn, thông báo desktop khi xong việc |
 
 ## Ultradesk: nghiên cứu nhiều agent
 
@@ -167,7 +167,7 @@ Mỗi playbook có 4 quy mô `small` (mặc định) → `medium` → `large` �
 | Cách | Ý nghĩa |
 | --- | --- |
 | Gõ `ultradesk` trong câu hỏi | Chỉ yêu cầu đó được chạy playbook. Chữ được tô màu trong ô nhập |
-| `/desk on` · `/desk off` | Bật/tắt cho cả phiên; dòng chế độ hiện `desk ●` |
+| `/desk on` · `/desk off` | Bật/tắt cho cả phiên; góc phải dưới ô nhập hiện `Ultradesk bật` |
 | `/sang-loc …` `/kiem-chung …` `/tranh-bien …` `/nganh …` | Chạy thẳng đúng playbook đó |
 
 Model quyết định có gọi playbook hay không. Yêu cầu không khớp playbook nào (ví dụ "tạo file .md phân tích mã nổi bật") thì model trả lời bình thường, và transcript có một dòng `ultradesk: model không chạy playbook nào…` kèm các lệnh chạy thẳng. Model nhỏ đôi khi bỏ qua: khi đó dùng lệnh `/<playbook>`.
@@ -178,37 +178,30 @@ Trước mỗi run có một thẻ: mô tả, các phase, `◂ quy mô ▸` và 
 
 ### Card tiến độ trong chat
 
-Khi run chạy, ngay dưới dòng `desk_run` là một card cập nhật liên tục (khung hình chụp từ `desk-demo-frames.tsx --medium`):
+Khi run chạy, trong hội thoại có một card cập nhật liên tục:
 
 ```
-● desk_run(sang-loc) · 852ms
-  ⎿  Đã bắt đầu run ultradesk dk-fmvc3o: playbook sang-loc, quy mô medium (~10 agent, ~60 request).
-  ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-  │ ◆ ultradesk · sang-loc · dk-fmvc3o                                             ⠙ đang chạy · 11s │
-  │ medium · 6 mã: FPT, MWG, VNM, … (+3) · ROE cao, nợ thấp                                          │
-  │ ━━━━━━━━━━━━━━━━━━━━━╺──────────────  6/10 agent · 60%                                           │
-  │ ✓ Thu thập    ━━━━━━━━━━  6/6 · 12s                                                              │
-  │ ⠙ Kiểm chứng  ──────────  0/3                                                                    │
-  │ ○ Tổng hợp    ──────────  0/0                                                                    │
-  │ ⠙ phan-bien  phản biện MWG #1                                                                 0s │
-  │ ◌ phan-bien  phản biện HPG #1                                             chờ lượt · 1 đang chạy │
-  │ ◌ phan-bien  phản biện VCB #1                                             chờ lượt · 1 đang chạy │
-  │ ✓ co-ban     thẻ điểm ACB                                                     2 req · 4s · ↓2,3k │
-  │ ✓ co-ban     thẻ điểm VCB                                                     2 req · 3s · ↓1,9k │
-  │ » Xếp hạng 6 mã theo điểm thẻ có trọng số.                                                       │
-  │ 12 request · ↑85,6k ↓12,1k token · /desk chi tiết (ctrl+p tạm dừng · ctrl+x dừng)                │
-  ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ Sàng lọc  6 mã: FPT, MWG, VNM, … (+3) · cỡ nhỏ · 6 agent             6 giây · 2 request · 16,9k token
+
+ Thu thập  2/5                    Kiểm chứng  chờ                  Tổng hợp  chờ
+ ━━━━━━━━━━━━───────────────────  ───────────────────────────────  ───────────────────────────────
+
+ ✓ Thẻ điểm FPT                                                                 2 request · 8 giây
+ ⠴ Thẻ điểm MWG  Đang xem giờ                                                   1 request · 6 giây
+ ○ Thẻ điểm HPG  chờ lượt
+
+ /desk để xem từng agent, tạm dừng, hoặc dừng và giữ phần đã xong
 ```
 
-- Thanh tổng so số agent đã xong với ước tính của playbook; mỗi phase có thanh riêng và thời gian chạy.
-- Các agent đang chạy hiện tool đang gọi, thời gian và token ra; agent chờ lượt của run (`desk.maxConcurrent`) hiện `◌`; hai agent vừa xong hiện `✓` (lỗi `✘`, lấy lại từ journal `↺`).
-- Dòng `»` là log mới nhất của playbook (cắt bớt mã, xếp hạng tạm…).
-- Run xong thì card thu về một dòng (`◆ ultradesk sang-loc · xong · 14 agent · 61 request · …`); `ctrl+o` mở lại card cuối. Agent chính nhận kết quả và trình bày bảng xếp hạng, kịch bản.
-- Panel dưới ô nhập có **một dòng cho cả run**; `↓` chọn dòng đó, enter mở `/desk`, `x` hai lần dừng run.
+- Mỗi phase có thanh riêng: số agent đã xong trên số ước tính.
+- Agent đang chạy hiện việc đang làm, số request và thời gian; agent chờ lượt của run (`desk.maxConcurrent`) hiện `○`.
+- Dưới cùng là log mới nhất của playbook (cắt bớt mã, xếp hạng tạm…).
+- Run xong thì card thu về một dòng; `ctrl+o` mở lại card cuối. Agent chính nhận kết quả và trình bày bảng xếp hạng, kịch bản.
+- Góc phải dưới ô nhập hiện `Ultradesk 2/6`; `↓` mở danh sách, enter mở `/desk`, `x` hai lần dừng run.
 
 ### `/desk`
 
-Danh sách run của phiên → một run: cùng card ở trên (thanh tiến độ, phase) và **mọi agent theo phase**, mỗi dòng ghi việc đang làm, số request, thời gian, token → enter vào một agent: yêu cầu nó nhận, các tool đã gọi, kết quả.
+Danh sách run của phiên → một run: phase và **mọi agent theo phase**, mỗi dòng ghi việc đang làm, số request, thời gian, token → enter vào một agent: yêu cầu nó nhận, các tool đã gọi, kết quả.
 
 | Phím | Việc |
 | --- | --- |
@@ -219,24 +212,23 @@ Danh sách run của phiên → một run: cùng card ở trên (thanh tiến đ
 ### Demo không cần key
 
 ```shell
-bun scripts/dev/desk-demo.tsx
+cargo run --example desk-demo
 ```
 
-Mở TUI thật với một model giả: gõ `ultradesk so sánh FPT, MWG, VNM, HPG, VCB, ACB theo ROE`, enter trên thẻ duyệt (←→ chọn `medium` để thấy thêm phase phản biện), rồi xem card và `/desk`. Engine, subagent và giao diện là thật; số liệu là ngẫu nhiên. Script dùng một `OPENTRADING_HOME` tạm, xoá biến key khỏi môi trường và chặn mọi request mạng ngoài provider giả, nên không bao giờ tốn key thật. `bun scripts/dev/desk-demo-frames.tsx <thư mục> [--medium]` chạy cùng kịch bản không cần terminal và ghi các khung hình ra file text.
+Mở TUI thật với một model giả: gõ `ultradesk so sánh FPT, MWG, VNM, HPG, VCB, ACB theo ROE`, enter trên thẻ duyệt (←→ chọn `medium` để thấy thêm phase phản biện), rồi xem card và `/desk`. Engine, subagent và giao diện là thật; số liệu là ngẫu nhiên. Demo dùng một `OPENTRADING_HOME` tạm, bỏ biến key khỏi môi trường và chỉ gọi provider giả, nên không bao giờ tốn key thật.
 
 ## Effort suy luận
 
-Effort cho model biết nên suy nghĩ bao nhiêu trước khi trả lời: `low` ○, `medium` ◐, `high` ●, `xhigh` ◉, `max` ◉ (tên giống Claude Code). Mức cao: trả lời kỹ hơn nhưng chậm hơn và tốn token/quota hơn. `auto` = không gửi effort, provider dùng mặc định. `off` ⊘ tắt suy luận ở model cho phép tắt; model bắt buộc suy luận thì chạy như mức thấp nhất của nó.
+Effort cho model biết nên suy nghĩ bao nhiêu trước khi trả lời: `low`, `medium`, `high`, `xhigh`, `max` (tên giống Claude Code). Mức cao: trả lời kỹ hơn nhưng chậm hơn và tốn token/quota hơn. `auto` = không gửi effort, provider dùng mặc định. `off` tắt suy luận ở model cho phép tắt; model bắt buộc suy luận thì chạy như mức thấp nhất của nó.
 
 **`/effort`** mở một bảng:
 
 ```
 Effort · Groq · openai/gpt-oss-120b
-❯ Phiên chính      ◂ ◐ medium ▸        model nhận: low · medium · high · lưu riêng cho model này
+› Phiên chính      ◂ medium ▸          model nhận: low · medium · high · lưu riêng cho model này
   Subagent         ◂ theo model ▸      mức của openai/gpt-oss-120b: low · medium · high
-  Ultradesk        ◂ ● high ▸          mức của openai/gpt-oss-120b: low · medium · high
-  Quy mô ultradesk ◂ small ▸           mặc định trên thẻ duyệt (small → unrestricted)
-↑↓ chọn · ←→ đổi (lưu ngay) · enter/esc đóng · ctrl+t đổi nhanh effort phiên chính
+  Ultradesk        ◂ high ▸            mức của openai/gpt-oss-120b: low · medium · high
+  Quy mô ultradesk ◂ small ▸           mặc định trên thẻ duyệt
 ```
 
 - `←→` đổi và lưu ngay; lượt hỏi tiếp theo dùng mức mới.
@@ -244,7 +236,7 @@ Effort · Groq · openai/gpt-oss-120b
 - `/effort high` (hoặc `off`, `low`, `medium`, `xhigh`, `max`, `auto`) đặt thẳng cho model đang dùng. Mức model không có thì báo lỗi kèm các mức nó nhận.
 - `/model`: chọn model có nhiều mức effort thì hiện bảng `auto` + các mức model đó nhận, tô sẵn mức đã lưu cho model đó; esc quay lại danh sách model. Tắt bước này trong `/config` → **Hỏi effort khi chọn model**.
 - **`ctrl+t`** ở ô nhập: xoay vòng `auto` → các mức model đang dùng nhận được → `auto`.
-- Thanh trạng thái hiện mức model đang chạy, ví dụ `Groq · openai/gpt-oss-120b ● high`.
+- Dòng dưới ô nhập hiện mức model đang chạy, ví dụ `GPT OSS 120B high`.
 - Mức viết sẵn trong loại agent hoặc playbook ultradesk mà model không có thì chạy mức thấp hơn gần nhất; dòng của run ghi △.
 - Model không có mức effort (đa số model không suy luận): `ctrl+t` báo không đổi được.
 
@@ -297,14 +289,14 @@ Lệnh còn nhận tên mà harness khác (Claude Code, Gemini CLI, Codex, openc
 | `ctrl+s` · `ctrl+g` | Cất / lấy lại bản nháp · soạn trong trình soạn thảo |
 | `esc` | Dừng câu trả lời, đóng bảng; hai lần: xoá ô nhập |
 | `enter` khi đang trả lời | Xếp hàng tin tiếp theo |
-| `ctrl+o` | Mở rộng / thu gọn suy luận của model, kết quả tool, card ultradesk đã xong, tóm tắt nén |
+| `ctrl+o` | Xem / thu gọn các bước làm việc: tool đã gọi, tham số, kết quả, suy luận; card ultradesk đã xong, tóm tắt nén |
 | `ctrl+t` | Đổi effort phiên chính |
 | `shift+tab` · `alt+m` | Đổi chế độ quyền |
 | `↓` ở cuối ô nhập | Chọn subagent / run ultradesk trên panel (enter xem, `x` hai lần dừng) |
 | `pgup` `pgdn` · `ctrl+end` | Cuộn chat · về cuối |
 | `ctrl+c` hai lần · `ctrl+d` hai lần | Thoát |
 
-Kéo chuột để bôi đen và copy (chỉ copy chữ, bỏ ký hiệu `●`/`⎿`). Chi tiết giao diện: [docs/ui.md](docs/ui.md).
+Kéo chuột để bôi đen và copy (chỉ copy chữ, bỏ ký hiệu ở đầu dòng). Chi tiết giao diện: [docs/ui.md](docs/ui.md).
 
 ## File, lệnh shell và quyền
 
@@ -316,16 +308,16 @@ Bốn chế độ quyền, đổi bằng `shift+tab`:
 
 | Chế độ | Hành vi |
 | --- | --- |
-| `‖ chỉ đọc` (mặc định) | Mọi lần ghi file hay chạy lệnh đều hỏi (trừ lệnh chỉ tính toán) |
-| `▸ sửa có hỏi` | Hỏi, và cho phép được cả thư mục trong phiên |
-| `▸▸ tự động` | Một model phụ duyệt từng hành động thay bạn (cần bật một lần) |
-| `▸▸▸ bỏ qua quyền` | Chỉ khi mở bằng `ot --yolo`: không hỏi gì, có hộp cảnh báo đỏ mỗi lần mở |
+| **Chỉ đọc** (mặc định) | Mọi lần ghi file hay chạy lệnh đều hỏi (trừ lệnh chỉ tính toán) |
+| **Sửa có hỏi** | Hỏi, và cho phép được cả thư mục trong phiên |
+| **Tự động** | Một model phụ duyệt từng hành động thay bạn (cần bật một lần) |
+| **Bỏ qua quyền** | Chỉ khi mở bằng `ot --yolo`: không hỏi gì, có hộp cảnh báo đỏ mỗi lần mở |
 
 File chứa khoá/mật khẩu, cấu hình OpenTrading và việc ghi ra ngoài workspace luôn hỏi bạn. `/undo` hoàn tác thay đổi file của agent. Xem [docs/permissions.md](docs/permissions.md). Lệnh shell có thể chạy trong sandbox của hệ điều hành (`--sandbox` hoặc `shell.sandbox` trong config, mặc định tắt; Windows chưa cách ly): xem [Sandbox cho shell](docs/permissions.md#sandbox-cho-shell-tuỳ-chọn).
 
 ## Subagent
 
-Model có thể giao việc cho **subagent**: chạy song song (mặc định tối đa 10, vượt thì xếp hàng), chạy nền, chọn loại agent (`agents/*.md`, hoặc của bạn ở `~/.opentrading/agents/`). Panel dưới ô nhập hiện từng agent kèm tool đang gọi; `/tasks` xem kết quả. Subagent có thể dùng tool ghi, và mọi lần duyệt hiện ở ô nhập chính. Xem [docs/subagents.md](docs/subagents.md).
+Model có thể giao việc cho **subagent**: chạy song song (mặc định tối đa 10, vượt thì xếp hàng), chạy nền, chọn loại agent (`agents/*.md`, hoặc của bạn ở `~/.opentrading/agents/`). `↓` ở cuối ô nhập mở danh sách từng agent kèm việc đang làm; `/tasks` xem kết quả. Subagent có thể dùng tool ghi, và mọi lần duyệt hiện ở ô nhập chính. Xem [docs/subagents.md](docs/subagents.md).
 
 **Dùng key Gemini miễn phí?** Quota theo ngày và theo phút rất thấp, subagent và ultradesk tốn nhiều request. Xem [docs/gemini-limits.md](docs/gemini-limits.md) trước khi dùng.
 
@@ -342,9 +334,9 @@ Gắn bằng CLI: `ot mcp add <tên> <url>` hoặc `ot mcp add <tên> -- <lệnh
 ## Provider, model và key
 
 - Danh sách provider và model lấy từ [models.dev](https://models.dev), cùng nguồn với opencode, cache 1 giờ ở `~/.opentrading/cache/models.json`; phiên đang mở tự tải lại khi bản cache quá 1 giờ, và ctrl+r trong `/model` tải lại ngay. Model không chat được (embedding, ảnh, âm thanh) bị ẩn khỏi `/model`.
-- Provider cần SDK riêng hoặc cấu hình thêm (Azure, Bedrock, Vertex…) bị ẩn (`isSupported()` trong `src/core/providers.ts`).
+- Provider cần SDK riêng hoặc cấu hình thêm (Azure, Bedrock, Vertex…) bị ẩn (`is_supported()` trong `crates/ot-llm/src/providers.rs`).
 - Key lưu ở `~/.opentrading/auth.json`, ngoài repo. Provider chưa có key trong file này thì đọc từ biến môi trường của nó, ví dụ `GROQ_API_KEY`, `GEMINI_API_KEY`, `NVIDIA_API_KEY`. Lệnh shell của agent không nhìn thấy các biến key.
-- Ngữ cảnh dùng cả cửa sổ của model; thanh trạng thái hiện `ctx 42% · 54k/128k`.
+- Ngữ cảnh dùng cả cửa sổ của model; dòng dưới ô nhập hiện `bộ nhớ 42%`, `/context` xem chi tiết.
 
 ## Phiên, nén hội thoại, memory
 
@@ -375,84 +367,62 @@ Khoá của `desk`: [docs/desk.md](docs/desk.md#cài-đặt-configjson--desk).
 
 ## Chạy từ mã nguồn
 
-Cần [Bun](https://bun.sh) 1.3 trở lên; chạy trên Windows, macOS và Linux.
+Cần [Rust](https://rustup.rs) (`rust-toolchain.toml` chọn đúng bản) và một trình biên dịch C (Visual Studio Build Tools trên Windows, `cc` trên macOS và Linux).
 
 ```shell
 git clone https://github.com/FinDaHuman/OpenTrading.git
 cd OpenTrading
-bun install
-bun run dev                  # mở lại phiên gần nhất: bun run dev -- --continue
+cargo run                    # mở TUI; mở lại phiên gần nhất: cargo run -- --continue
+cargo run -- -p "mấy giờ rồi?"   # một câu, không mở TUI
 ```
 
-### Lệnh `opentrading` chạy thẳng mã nguồn (cho người phát triển)
-
-```shell
-bun run install:global
-```
-
-- Script ghi `opentrading` và `ot` vào `~/.local/bin`. Trên Windows có thêm bản `.cmd` cho PowerShell/cmd và bản không đuôi cho Git Bash.
-  - Đổi chỗ bằng `bun run install:global -- --dir <thư mục>`.
-  - Thư mục đó chưa có trong PATH thì script in lệnh để thêm, không tự sửa PATH.
-  - File cùng tên không phải của OpenTrading không bị ghi đè.
-- Lệnh chạy thẳng mã nguồn của repo này:
-  - Cập nhật bằng `git pull && bun install`.
-  - Dời repo sang chỗ khác thì chạy lại `bun run install:global`.
-  - Gỡ bằng `bun run uninstall:global`.
-  - Đừng cài cùng lúc với bản dựng sẵn: lệnh `ot` nào đứng trước trong PATH thì được chạy (script cài báo khi gặp trường hợp này).
-  - Để mở nhanh (~0,4s thay vì ~3s), lần chạy đầu sau mỗi lần đổi code đã commit sẽ dựng một bản gộp trong `node_modules/.opentrading-dev/` (khoảng 2s). Khi `src/`, `package.json` hay `bun.lock` còn thay đổi chưa commit, lệnh chạy thẳng mã nguồn như cũ. Đặt `OPENTRADING_FROM_SOURCE=1` để luôn chạy mã nguồn.
-- Lệnh bỏ qua `bunfig.toml` và `.env` của thư mục đang đứng, vì chúng có thể chạy code hoặc đổi `OPENTRADING_HOME`. Key để trong file `.env` vì vậy không được nạp: dùng `/connect` hoặc biến môi trường thật.
-- Lệnh chạy đúng bản code đang checkout ở thư mục đã cài. Nếu bạn còn sửa code hay đổi nhánh trong repo đó, cài từ một bản riêng để `ot` không chạy theo nhánh đang làm dở: `git worktree add ../OpenTrading-ot main`, rồi chạy `bun install` và `bun run install:global` trong đó.
-- Thử provider mà không mở TUI (chỉ dùng tool có sẵn): `bun src/core/chat.ts "mấy giờ rồi?"`.
+Muốn có lệnh `ot` từ mã nguồn: `cargo install --locked --path crates/opentrading` đặt `opentrading` và `ot` vào `~/.cargo/bin`. Cập nhật bằng `git pull` rồi chạy lại lệnh đó. Đừng cài cùng lúc với bản dựng sẵn: lệnh `ot` nào đứng trước trong PATH thì được chạy.
 
 ## Phát triển và kiểm tra
 
 ```shell
-bun run typecheck
-bun run test                 # bun test --parallel=6, như CI; có smoke test TUI headless
-bun test                     # tuần tự, chậm hơn ~3 lần; SHOW_FRAME=1 để in khung hình
-bun test test/tui.test.tsx   # chỉ phần giao diện
-bun run build --single       # binary cho máy này: dist/opentrading-<hđh>-<cpu>/bin/
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace       # như CI; giao diện được thử trên màn hình giả
+cargo xtask build            # binary phát hành cho máy này: dist/opentrading-<hđh>-<cpu>/bin/
 ```
 
 Phát hành bản mới (binary, GitHub Releases, npm): [docs/release.md](docs/release.md).
 
-Script trong `scripts/dev/`:
+Demo và đo đạc:
 
-| Script | Việc | Gọi model thật? |
+| Lệnh | Việc | Gọi model thật? |
 | --- | --- | --- |
-| `desk-demo.tsx` | TUI thật với model giả để xem ultradesk | Không |
-| `desk-demo-frames.tsx <thư mục> [--medium]` | Như trên, không cần terminal, ghi khung hình ra file | Không |
-| `routing-eval.ts` | Đo gợi ý skill/tool trên bộ câu hỏi gắn nhãn | Không |
-| `desk-eval.ts` | So sánh ultradesk với cách trả lời thường | Có, chỉ khi thêm `--yes` |
-| `auto-mode-eval.ts --yes --model <model>` | Đo model duyệt của chế độ ▸▸ tự động | Có, chỉ khi thêm `--yes` |
+| `cargo run --example desk-demo` | TUI thật với model giả để xem ultradesk | Không |
+| `cargo run -p ot-eval -- routing` | Đo gợi ý skill/tool trên bộ câu hỏi gắn nhãn | Không |
+| `cargo run -p ot-eval -- score <trace>` | Chấm một lần chạy đã ghi | Không |
+| `cargo run -p ot-eval -- run …` | Chạy một bộ câu hỏi qua agent thật ([docs/eval/runner.md](docs/eval/runner.md)) | Có, chỉ khi thêm `--yes` |
+| `cargo run -p ot-eval -- desk` | So sánh ultradesk với cách trả lời thường | Có, chỉ khi thêm `--yes` |
+| `cargo run -p ot-eval -- auto --model <model>` | Đo model duyệt của chế độ Tự động | Có, chỉ khi thêm `--yes` |
 
 ## Cấu trúc
 
 ```
-src/core/     provider, auth, config, agent loop, hồ sơ nhà đầu tư (không import UI)
-  prompt/     ghép prompt theo tầng, ngân sách token, đồng hồ phiên
-  skills/     schema SKILL.md, loader 3 nguồn, catalog, preroute
-  memory/     contract MemoryProvider, Sổ ghi nhớ (memory.db), thẻ gợi ý
-  session/    lưu phiên JSONL, mở lại, dựng lại transcript
-  tools/      tool registry, giới hạn/timeout, tool có sẵn (file, shell, chart, watchlist, web…)
-  subagents/  subagent: manager, giới hạn slot, transcript riêng, thông báo nền
-  desk/       ultradesk: engine, journal, thẻ duyệt, playbook (playbooks/)
-  agents/     loại subagent (file agents/*.md)
-  mcp/        MCP client: config, cho phép, đặt tên tool, quản lý kết nối
-  permission/ chế độ quyền, quy tắc, model duyệt của ▸▸ tự động
-src/tui/      giao diện: theme, transcript, card ultradesk, panel, dialog
-src/cli/      dòng lệnh: tham số, mcp, update, install:global
-examples/     MCP server mẫu (examples/mcp-demo)
-prompts/      nội dung system prompt theo tầng (identity, tools, citations, style)
-skills/       skill dạng skills/<tên>/SKILL.md (xem docs/contracts.md)
-agents/       loại subagent có sẵn (xem docs/subagents.md)
-market/       lịch phiên giao dịch (dữ liệu, chưa kiểm chứng)
-scripts/      build, đóng gói, ghi chú phát hành, gói npm; scripts/dev/ demo và đo đạc
-handbook/     tài liệu thiết kế
-docs/         hướng dẫn theo chủ đề; docs/decisions/ các quyết định kiến trúc
+crates/ot-base       thư mục dữ liệu, config, key, khoá file, file đóng kèm
+crates/ot-llm        provider, định dạng API, effort, thử lại, danh mục model
+crates/ot-mcp        MCP client: stdio, HTTP, SSE, OAuth, cho phép
+crates/ot-memory     Sổ ghi nhớ (memory.db)
+crates/ot-core       agent loop, prompt, skill, phiên, tool, quyền, subagent, ultradesk (không import UI)
+crates/ot-tui        giao diện terminal (ratatui)
+crates/opentrading   chương trình: dòng lệnh, mcp, update; examples/desk-demo.rs
+crates/ot-eval       đo đạc: chạy bộ câu hỏi, chấm, so sánh
+crates/xtask         build, đóng gói, ghi chú phát hành, gói npm (cargo xtask)
+examples/            MCP server mẫu (examples/mcp-demo)
+prompts/             nội dung system prompt theo tầng (identity, tools, citations, style)
+skills/              skill dạng skills/<tên>/SKILL.md (xem docs/contracts.md)
+agents/              loại subagent có sẵn (xem docs/subagents.md)
+market/              lịch phiên giao dịch (dữ liệu, chưa kiểm chứng)
+tests/               dữ liệu thử; tests/golden là kết quả ghi từ bản 0.7.0
+handbook/            tài liệu thiết kế
+docs/                hướng dẫn theo chủ đề; docs/decisions/ các quyết định kiến trúc
 ```
 
-Xem [docs/decisions/0001-typescript.md](docs/decisions/0001-typescript.md) để biết vì sao chọn TypeScript và Python sẽ được dùng ở đâu.
+Vì sao chuyển sang Rust: [docs/decisions/0007-rust.md](docs/decisions/0007-rust.md).
 
 ## Miễn trừ trách nhiệm / Disclaimer
 

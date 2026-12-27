@@ -1,0 +1,7 @@
+{
+"isPassing": [
+{"args":[{"$":"error","name":"Error","message":"không có quyền","own":{"code":"EACCES"}}],"result":false},
+{"args":[{"$":"error","name":"Error","message":"EACCES: permission denied","own":{"code":"EACCES"}}],"result":false},
+{"args":[{"$":"error","name":"Error","message":"EBUSY: resource busy or locked","own":{"code":"EBUSY"}}],"result":true}
+]
+}

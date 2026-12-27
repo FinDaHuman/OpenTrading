@@ -1,0 +1,8 @@
+{
+"announceMcp": [
+{"args":[[],[{"name":"demo","state":"connecting"}]],"result":{"$":"undefined"}},
+{"args":[[{"name":"demo","state":"failed"}],[{"name":"demo","state":"connected"}]],"result":{"$":"undefined"}},
+{"args":[[{"name":"demo","state":"failed"}],[{"name":"demo","state":"failed","error":"spawn ENOENT"}]],"result":{"$":"undefined"}},
+{"args":[[{"name":"demo","state":"connecting"}],[{"name":"demo","state":"failed","error":"spawn ENOENT\nstack…"}]],"result":{"$":"undefined"}}
+]
+}

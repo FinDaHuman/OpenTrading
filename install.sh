@@ -168,10 +168,10 @@ if [ "$modify_path" = true ]; then
   esac
 fi
 
-# An older `bun run install:global` launcher (~/.local/bin/ot) earlier on PATH would win.
+# Another ot earlier on PATH would win, such as the launcher that older versions made from source.
 current=$(command -v ot 2>/dev/null || true)
 if [ -n "$current" ] && [ "$current" != "$dir/ot" ]; then
-  printf "\033[33mnote: 'ot' currently runs %s. Remove it (in the repo: bun run uninstall:global) or put %s first on PATH.\033[0m\n" "$current" "$dir"
+  printf "\033[33mnote: 'ot' currently runs %s. Remove that file, or put %s first on PATH.\033[0m\n" "$current" "$dir"
 fi
 
 printf '\n\033[32m%s installed to %s\033[0m\n' "$installed" "$dir"

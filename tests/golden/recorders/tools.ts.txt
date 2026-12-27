@@ -1,0 +1,41 @@
+// Tool names, descriptions and schemas for each provider dialect, and the prompt layers built from them.
+import { mkdtempSync, writeFileSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
+const out = process.argv[2]!
+const home = mkdtempSync(path.join(os.tmpdir(), "ot-golden-"))
+process.env.OPENTRADING_HOME = home
+const { initRuntime, setAgents } = await import("../src/core/runtime")
+const { loadSkills } = await import("../src/core/skills/loader")
+const { loadAgents } = await import("../src/core/agents/loader")
+const { assemble, promptVersion } = await import("../src/core/prompt/assemble")
+const { PLAYBOOKS } = await import("../src/core/desk/playbooks")
+const { z } = await import("zod")
+const { skills } = await loadSkills()
+const agents = (await loadAgents()).agents
+const clean = (x: unknown) => JSON.parse(JSON.stringify(x).replaceAll(home, "<HOME>").replaceAll(process.cwd(), "<CWD>"))
+const save = (name: string, v: unknown) => writeFileSync(path.join(out, name), JSON.stringify(clean(v), null, 1) + "\n")
+for (const memory of ["none", "notebook"] as const) {
+  const { createMemory } = await import("../src/core/runtime")
+  const rt = initRuntime({ home, cwd: process.cwd(), skills: () => skills, memory: createMemory(memory, home) })
+  setAgents(rt, agents)
+  const present = new Set(rt.registry.list().map((d) => d.name))
+  save(`tools/${memory}.json`, rt.registry.list().map((d) => ({
+    name: d.name, description: d.descriptionFor?.(present, rt.permissions.mode) ?? d.description, readOnly: d.readOnly, timeoutMs: d.timeoutMs, source: d.source,
+    deferrable: d.deferrable, deferByDefault: d.deferByDefault, onDemand: d.onDemand, priority: d.priority, schema: rt.registry.jsonSchemaFor(d),
+  })))
+  if (memory === "none") {
+    const names = [...present]
+    for (const tier of ["A", "B", "C"] as const) for (const role of ["main", "subagent"] as const) for (const profile of ["terminal", "machine"] as const) {
+      const a = assemble({ tier, tools: names, skills, sticky: [], role, profile, agentPrompt: role === "subagent" ? "Làm việc được giao." : undefined,
+        investorProfile: "Rủi ro thấp & <b>dài hạn</b>", input: "phân tích cơ bản FPT, so với ngành", now: new Date("2026-09-28T02:30:00Z"),
+        deferredTools: [{ server: "opentrading", tools: ["a", "b"] }], mcpInstructions: [{ server: "opentrading", text: "Dùng mã viết hoa." }],
+        todos: [{ content: "Lấy giá", status: "in_progress" }, { content: "Viết", status: "pending" }] as never })
+      save(`prompts/${tier}-${role}-${profile}.json`, a)
+    }
+  }
+}
+save("prompts/meta.json", { promptVersion: promptVersion(), skills: skills.map((s: any) => ({ ...s, path: undefined })), agents })
+save("tools/playbooks.json", PLAYBOOKS.map((p: any) => ({ ...Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v !== "function" && !(v instanceof z.ZodType))), schemas: Object.fromEntries(Object.entries(p).filter(([, v]) => v instanceof z.ZodType).map(([k, v]) => [k, z.toJSONSchema(v as any, { io: "input" })])) })))
+console.log("ok", skills.length, "skills", agents.length, "agents")
+process.exit(0)

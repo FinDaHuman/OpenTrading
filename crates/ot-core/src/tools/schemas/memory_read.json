@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "subject": {
+      "description": "Ticker or topic name with a thesis, e.g. HPG, Thép",
+      "type": "string"
+    },
+    "lesson": {
+      "description": "Lesson number in the index, e.g. 7",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "query": {
+      "description": "Keywords to search lessons, with or without Vietnamese diacritics",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "properties": {
+    "todos": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The task as a short imperative, in Vietnamese, e.g.: Lấy BCTC 4 quý gần nhất của FPT"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "description": "pending: not started · in_progress: in progress (at most 1) · completed: done · cancelled: dropped"
+          }
+        },
+        "required": [
+          "content",
+          "status"
+        ]
+      },
+      "description": "The whole list; a new list replaces the old one"
+    }
+  },
+  "required": [
+    "todos"
+  ]
+}

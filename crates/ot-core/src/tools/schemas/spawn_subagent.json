@@ -1,0 +1,78 @@
+{
+  "type": "object",
+  "properties": {
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "3–6 Vietnamese words, shown in the interface (e.g.: Định giá FPT)"
+    },
+    "task": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: kind of work + subject"
+    },
+    "depth": {
+      "description": "quick: 1–3 tool calls; medium (default); thorough: cross-check several sources",
+      "type": "string",
+      "enum": [
+        "quick",
+        "medium",
+        "thorough"
+      ]
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Why it is needed, what the result is for"
+    },
+    "context": {
+      "description": "Figures and conclusions already known (with source, time), things ruled out",
+      "type": "string"
+    },
+    "questions": {
+      "minItems": 1,
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Specific questions/tasks, one per item"
+    },
+    "scope": {
+      "description": "Tickers, periods, preferred sources; what NOT to do",
+      "type": "string"
+    },
+    "output": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Form and length of the result, e.g. \"≤ 10 dòng, mỗi số kèm nguồn và kỳ\""
+    },
+    "done_when": {
+      "description": "When the task is done",
+      "type": "string"
+    },
+    "subagent_type": {
+      "description": "Default nghien-cuu",
+      "type": "string"
+    },
+    "maxSteps": {
+      "description": "Cap on model calls (default by type, usually 8)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "run_in_background": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "description",
+    "task",
+    "purpose",
+    "questions",
+    "output"
+  ]
+}

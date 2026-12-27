@@ -1,0 +1,7 @@
+{
+"renderStacked": [
+{"args":[{"kind":"stacked","matrix":[[5],[4]]}],"throws":"stacked needs at least 2 parts per group."},
+{"args":[{"kind":"stacked","matrix":[[5,3],[4]]}],"throws":"stacked needs rows with the same number of columns."},
+{"args":[{"kind":"stacked","matrix":[[25,18,15],[20,12,8],[15,10,7]],"labels":["VCB","HPG","VNM","Lãi","Dịch vụ","Khác"]}],"result":{"subtitle":"stacked (3 groups x 3 parts)","body":"VCB          █████████████▓▓▓▓▓▓▓▓▓▒▒▒▒▒▒▒▒ 58\nHPG          ███████████████▓▓▓▓▓▓▓▓▓▒▒▒▒▒▒ 40\nVNM          ██████████████▓▓▓▓▓▓▓▓▓▒▒▒▒▒▒▒ 32\n█ Lãi  ▓ Dịch vụ  ▒ Khác"}}
+]
+}

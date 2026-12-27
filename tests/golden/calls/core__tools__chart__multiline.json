@@ -1,0 +1,7 @@
+{
+"renderMultiline": [
+{"args":[{"kind":"multiline","matrix":[[1,2]]}],"throws":"multiline needs a matrix of at least 2 rows (one series per row), got 1."},
+{"args":[{"kind":"multiline","matrix":[[1,2],[1]]}],"throws":"multiline needs at least 2 points per series."},
+{"args":[{"kind":"multiline","matrix":[[57.3,58.1,57.4,58.4],[20.1,19.8,20.5,21.2]],"labels":["VCB","HPG"]}],"result":{"subtitle":"multiline (2 series, 4 points, axis 19.8 … 58.4)","body":" 58.4┤●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●\n     │                                                        \n     │                                                        \n     │                                                        \n     │                                                        \n     │                                                        \n     │                                                        \n     │                                                        \n     │                                                        \n 19.8┤◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆◆\n     └────────────────────────────────────────────────────────\n● VCB 58.4  ◆ HPG 21.2"}}
+]
+}

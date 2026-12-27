@@ -1,0 +1,17 @@
+{
+"parseSymbols": [
+{"args":[[]],"result":{"symbols":[],"invalid":[]}},
+{"args":[["!!"]],"result":{"symbols":[],"invalid":["!!"]}},
+{"args":[["FPT"]],"result":{"symbols":["FPT"],"invalid":[]}},
+{"args":[["HPG"]],"result":{"symbols":["HPG"],"invalid":[]}},
+{"args":[["MWG"]],"result":{"symbols":["MWG"],"invalid":[]}},
+{"args":[["SSI"]],"result":{"symbols":["SSI"],"invalid":[]}},
+{"args":[["VCB"]],"result":{"symbols":["VCB"],"invalid":[]}},
+{"args":[["vCb"]],"result":{"symbols":["VCB"],"invalid":[]}},
+{"args":[["VCB, HPG","x!"]],"result":{"symbols":["VCB","HPG"],"invalid":["x!"]}},
+{"args":[["VCB","giá vàng"]],"result":{"symbols":["VCB"],"invalid":["giá","vàng"]}},
+{"args":[["vcb","HPG","VCB"]],"result":{"symbols":["VCB","HPG"],"invalid":[]}},
+{"args":[["fpt","HPG","hpg","??"]],"result":{"symbols":["FPT","HPG"],"invalid":["??"]}},
+{"args":[["VCB, hpg;fpt","VN30F1M","GC=F","^GSPC"]],"result":{"symbols":["VCB","HPG","FPT","VN30F1M","GC=F","^GSPC"],"invalid":[]}}
+]
+}

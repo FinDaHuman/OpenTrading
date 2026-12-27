@@ -1,0 +1,41 @@
+{
+"diskReason": [
+{"args":[{"$":"error","name":"Error","message":"","own":{"code":"EXYZ"}}],"result":"lỗi EXYZ"},
+{"args":[{"$":"error","name":"Error","message":"","own":{"code":"EACCES"}}],"result":"không có quyền đọc file"},
+{"args":[{"$":"error","name":"Error","message":"","own":{"code":"EISDIR"}}],"result":"đường dẫn là thư mục, không phải file"},
+{"args":[{"$":"error","name":"Error","message":"","own":{"code":"ETIMEDOUT"}}],"result":"ổ đĩa không phản hồi"},
+{"args":[{"$":"error","name":"Error","message":"EBUSY: failed","own":{"code":"EBUSY"}}],"result":"file đang bị chương trình khác giữ"},
+{"args":[{"$":"error","name":"Error","message":"EACCES: failed","own":{"code":"EACCES"}}],"result":"không có quyền đọc file"},
+{"args":[{"$":"error","name":"Error","message":"không có quyền","own":{"code":"EACCES"}}],"result":"không có quyền đọc file"},
+{"args":[{"$":"error","name":"Error","message":"EACCES: permission denied","own":{"code":"EACCES"}}],"result":"không có quyền đọc file"},
+{"args":[{"$":"error","name":"Error","message":"EBUSY: resource busy or locked","own":{"code":"EBUSY"}}],"result":"file đang bị chương trình khác giữ"},
+{"args":[{"$":"error","name":"Error","message":"EISDIR: illegal operation on a directory, read","own":{"code":"EISDIR","syscall":"read","errno":-21}}],"result":"đường dẫn là thư mục, không phải file"}
+],
+"errorCode": [
+{"args":[{"$":"error","name":"Error","message":"","own":{}}],"result":""},
+{"args":[{"$":"error","name":"Error","message":"","own":{"code":"EXYZ"}}],"result":"EXYZ"},
+{"args":[{"$":"error","name":"Error","message":"","own":{"code":"EACCES"}}],"result":"EACCES"},
+{"args":[{"$":"error","name":"Error","message":"","own":{"code":"EISDIR"}}],"result":"EISDIR"},
+{"args":[{"$":"error","name":"Error","message":"","own":{"code":"ETIMEDOUT"}}],"result":"ETIMEDOUT"},
+{"args":[{"$":"error","name":"Error","message":"EBUSY: failed","own":{"code":"EBUSY"}}],"result":"EBUSY"},
+{"args":[{"$":"error","name":"Error","message":"EACCES: failed","own":{"code":"EACCES"}}],"result":"EACCES"},
+{"args":[{"$":"error","name":"Error","message":"không có quyền","own":{"code":"EACCES"}}],"result":"EACCES"},
+{"args":[{"$":"error","name":"Error","message":"EACCES: permission denied","own":{"code":"EACCES"}}],"result":"EACCES"},
+{"args":[{"$":"error","name":"Error","message":"EBUSY: resource busy or locked","own":{"code":"EBUSY"}}],"result":"EBUSY"},
+{"args":[{"$":"error","name":"Error","message":"EISDIR: illegal operation on a directory, read","own":{"code":"EISDIR","syscall":"read","errno":-21}}],"result":"EISDIR"}
+],
+"isPassingCode": [
+{"args":[{"$":"error","name":"Error","message":"","own":{}}],"result":false},
+{"args":[{"$":"error","name":"Error","message":"EBUSY: failed","own":{"code":"EBUSY"}}],"result":true},
+{"args":[{"$":"error","name":"Error","message":"EACCES: failed","own":{"code":"EACCES"}}],"result":false},
+{"args":[{"$":"error","name":"Error","message":"không có quyền","own":{"code":"EACCES"}}],"result":false},
+{"args":[{"$":"error","name":"Error","message":"EACCES: permission denied","own":{"code":"EACCES"}}],"result":false},
+{"args":[{"$":"error","name":"Error","message":"EBUSY: resource busy or locked","own":{"code":"EBUSY"}}],"result":true},
+{"args":[{"$":"error","name":"Error","message":"EISDIR: illegal operation on a directory, read","own":{"code":"EISDIR","syscall":"read","errno":-21}}],"result":false}
+],
+"timeoutReason": [
+{"args":[80],"result":"đọc quá 80 ms (ổ đĩa chưa sẵn sàng?)"},
+{"args":[100],"result":"đọc quá 100 ms (ổ đĩa chưa sẵn sàng?)"},
+{"args":[2000],"result":"đọc quá 2 giây (ổ đĩa chưa sẵn sàng?)"}
+]
+}

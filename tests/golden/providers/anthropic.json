@@ -1,0 +1,605 @@
+{
+ "npm": "@ai-sdk/anthropic",
+ "model": "claude-opus-5-5",
+ "wire": "anthropic",
+ "requests": {
+  "plain": {
+   "url": "https://api.anthropic.com/v1/messages",
+   "headers": {
+    "anthropic-version": "2023-06-01",
+    "content-type": "application/json",
+    "x-api-key": "KEY"
+   },
+   "body": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 128000,
+    "system": [
+     {
+      "type": "text",
+      "text": "Bạn là trợ lý."
+     }
+    ],
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Xin chào"
+       }
+      ]
+     }
+    ],
+    "stream": true
+   }
+  },
+  "image": {
+   "url": "https://api.anthropic.com/v1/messages",
+   "headers": {
+    "anthropic-version": "2023-06-01",
+    "content-type": "application/json",
+    "x-api-key": "KEY"
+   },
+   "body": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 128000,
+    "system": [
+     {
+      "type": "text",
+      "text": "Bạn là trợ lý."
+     }
+    ],
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Ảnh gì?"
+       },
+       {
+        "type": "image",
+        "source": {
+         "type": "base64",
+         "media_type": "image/png",
+         "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        }
+       }
+      ]
+     }
+    ],
+    "stream": true
+   }
+  },
+  "tools": {
+   "url": "https://api.anthropic.com/v1/messages",
+   "headers": {
+    "anthropic-beta": "structured-outputs-2025-11-13",
+    "anthropic-version": "2023-06-01",
+    "content-type": "application/json",
+    "x-api-key": "KEY"
+   },
+   "body": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 128000,
+    "system": [
+     {
+      "type": "text",
+      "text": "Bạn là trợ lý."
+     }
+    ],
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Giá FPT?"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "name": "get_price",
+      "description": "Giá",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      },
+      "eager_input_streaming": true
+     }
+    ],
+    "tool_choice": {
+     "type": "auto"
+    },
+    "stream": true
+   }
+  },
+  "tool-choice-none": {
+   "url": "https://api.anthropic.com/v1/messages",
+   "headers": {
+    "anthropic-beta": "structured-outputs-2025-11-13",
+    "anthropic-version": "2023-06-01",
+    "content-type": "application/json",
+    "x-api-key": "KEY"
+   },
+   "body": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 128000,
+    "system": [
+     {
+      "type": "text",
+      "text": "Bạn là trợ lý."
+     }
+    ],
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Giá FPT?"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "name": "get_price",
+      "description": "Giá",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      },
+      "eager_input_streaming": true
+     }
+    ],
+    "tool_choice": {
+     "type": "none"
+    },
+    "stream": true
+   }
+  },
+  "tool-result": {
+   "url": "https://api.anthropic.com/v1/messages",
+   "headers": {
+    "anthropic-beta": "structured-outputs-2025-11-13",
+    "anthropic-version": "2023-06-01",
+    "content-type": "application/json",
+    "x-api-key": "KEY"
+   },
+   "body": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 128000,
+    "system": [
+     {
+      "type": "text",
+      "text": "Bạn là trợ lý."
+     }
+    ],
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Giá FPT?"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "Để tôi xem."
+       },
+       {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_price",
+        "input": {
+         "symbol": "FPT"
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "call_1",
+        "content": "100.5"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "name": "get_price",
+      "description": "Giá",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      },
+      "eager_input_streaming": true
+     }
+    ],
+    "tool_choice": {
+     "type": "auto"
+    },
+    "stream": true
+   }
+  },
+  "tool-error-then-user": {
+   "url": "https://api.anthropic.com/v1/messages",
+   "headers": {
+    "anthropic-beta": "structured-outputs-2025-11-13",
+    "anthropic-version": "2023-06-01",
+    "content-type": "application/json",
+    "x-api-key": "KEY"
+   },
+   "body": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 128000,
+    "system": [
+     {
+      "type": "text",
+      "text": "Bạn là trợ lý."
+     }
+    ],
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Giá FPT?"
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "call_1",
+        "name": "get_price",
+        "input": {
+         "symbol": "FPT"
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "call_1",
+        "content": "lỗi",
+        "is_error": true
+       },
+       {
+        "type": "text",
+        "text": "Thử lại"
+       }
+      ]
+     }
+    ],
+    "tools": [
+     {
+      "name": "get_price",
+      "description": "Giá",
+      "input_schema": {
+       "type": "object",
+       "properties": {
+        "symbol": {
+         "type": "string",
+         "description": "Mã"
+        },
+        "days": {
+         "type": "integer",
+         "minimum": 1
+        }
+       },
+       "required": [
+        "symbol"
+       ],
+       "additionalProperties": false
+      },
+      "eager_input_streaming": true
+     }
+    ],
+    "tool_choice": {
+     "type": "auto"
+    },
+    "stream": true
+   }
+  },
+  "max-output": {
+   "url": "https://api.anthropic.com/v1/messages",
+   "headers": {
+    "anthropic-version": "2023-06-01",
+    "content-type": "application/json",
+    "x-api-key": "KEY"
+   },
+   "body": {
+    "model": "claude-opus-5-5",
+    "max_tokens": 500,
+    "system": [
+     {
+      "type": "text",
+      "text": "Bạn là trợ lý."
+     }
+    ],
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Ngắn thôi"
+       }
+      ]
+     }
+    ],
+    "stream": true
+   }
+  }
+ },
+ "streams": {
+  "text": {
+   "sse": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"m\",\"content\":[],\"usage\":{\"input_tokens\":6,\"output_tokens\":1,\"cache_read_input_tokens\":4,\"cache_creation_input_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"nghĩ\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"sig\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"Xin chào\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":5}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+   "parts": [
+    {
+     "type": "custom",
+     "kind": "anthropic.message_start",
+     "providerMetadata": {
+      "anthropic": {
+       "id": "m",
+       "model": "m",
+       "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4,
+        "output_tokens": 1
+       }
+      }
+     }
+    },
+    {
+     "type": "reasoning-start",
+     "id": "0"
+    },
+    {
+     "type": "reasoning-delta",
+     "id": "0",
+     "text": "nghĩ"
+    },
+    {
+     "type": "reasoning-delta",
+     "id": "0",
+     "text": "",
+     "providerMetadata": {
+      "anthropic": {
+       "signature": "sig"
+      }
+     }
+    },
+    {
+     "type": "reasoning-end",
+     "id": "0"
+    },
+    {
+     "type": "text-start",
+     "id": "1"
+    },
+    {
+     "type": "text-delta",
+     "id": "1",
+     "text": "Xin chào"
+    },
+    {
+     "type": "text-end",
+     "id": "1"
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "stop",
+     "rawFinishReason": "end_turn",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {},
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 6,
+       "cache_creation_input_tokens": 0,
+       "cache_read_input_tokens": 4,
+       "output_tokens": 5
+      }
+     },
+     "providerMetadata": {
+      "anthropic": {
+       "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4,
+        "output_tokens": 5
+       },
+       "stopSequence": null,
+       "iterations": null,
+       "container": null,
+       "contextManagement": null
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "stop",
+     "rawFinishReason": "end_turn",
+     "stoppedBy": "model",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 4,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {},
+      "totalTokens": 15,
+      "raw": {
+       "input_tokens": 6,
+       "cache_creation_input_tokens": 0,
+       "cache_read_input_tokens": 4,
+       "output_tokens": 5
+      }
+     }
+    }
+   ]
+  },
+  "tool": {
+   "sse": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"m\",\"content\":[],\"usage\":{\"input_tokens\":6,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"call_9\",\"name\":\"get_price\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"symbol\\\":\\\"FPT\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":5}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+   "parts": [
+    {
+     "type": "custom",
+     "kind": "anthropic.message_start",
+     "providerMetadata": {
+      "anthropic": {
+       "id": "m",
+       "model": "m",
+       "usage": {
+        "input_tokens": 6,
+        "output_tokens": 1
+       }
+      }
+     }
+    },
+    {
+     "type": "tool-input-start",
+     "id": "call_9",
+     "toolName": "get_price",
+     "dynamic": false
+    },
+    {
+     "type": "tool-input-delta",
+     "id": "call_9",
+     "delta": "{\"symbol\":\"FPT\"}"
+    },
+    {
+     "type": "tool-input-end",
+     "id": "call_9"
+    },
+    {
+     "type": "tool-call",
+     "toolCallId": "call_9",
+     "toolName": "get_price",
+     "input": {
+      "symbol": "FPT"
+     }
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "tool_use",
+     "usage": {
+      "inputTokens": 6,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {},
+      "totalTokens": 11,
+      "raw": {
+       "input_tokens": 6,
+       "output_tokens": 5
+      }
+     },
+     "providerMetadata": {
+      "anthropic": {
+       "usage": {
+        "input_tokens": 6,
+        "output_tokens": 5
+       },
+       "stopSequence": null,
+       "iterations": null,
+       "container": null,
+       "contextManagement": null
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "tool_use",
+     "stoppedBy": "tool-without-execute",
+     "totalUsage": {
+      "inputTokens": 6,
+      "inputTokenDetails": {
+       "noCacheTokens": 6,
+       "cacheReadTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {},
+      "totalTokens": 11,
+      "raw": {
+       "input_tokens": 6,
+       "output_tokens": 5
+      }
+     }
+    }
+   ]
+  }
+ }
+}

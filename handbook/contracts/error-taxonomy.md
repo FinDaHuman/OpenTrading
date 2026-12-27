@@ -2,7 +2,7 @@
 
 > **Historical.** This page was written for the first Python design (ADR 0001, now superseded); its
 > `errors.py` is no longer in the repository. What errors must preserve and what may be retried still
-> holds. Today request retries are in `src/core/retry.ts` and MCP errors in `src/core/mcp/errors.ts`.
+> holds. Today request retries are in `crates/ot-llm/src/retry.rs` and MCP errors in `crates/ot-mcp/`.
 
 Use stable error codes. UI copy may vary while code and retryability remain stable.
 

@@ -28,7 +28,7 @@ Ghim được gửi kèm **mọi** request tới model đó:
 - nén context và tóm tắt;
 - tiêu đề phiên;
 - model phụ của `web_search`/`web_fetch`;
-- model duyệt của chế độ ▸▸.
+- model duyệt của chế độ Tự động.
 
 Gateway khác có dùng lại SDK OpenRouter thì không nhận ghim.
 
@@ -77,10 +77,10 @@ Khi OpenRouter gửi kèm lý do loại từng provider, dòng lỗi giữ lại
 
 ## Trong eval
 
-`scripts/eval/run.ts` không đọc ghim từ config của bạn. Mỗi lần chạy phải nêu bằng cờ, mỗi cờ ứng với một khoá:
+`crates/ot-eval/src/runner.rs` không đọc ghim từ config của bạn. Mỗi lần chạy phải nêu bằng cờ, mỗi cờ ứng với một khoá:
 
 ```shell
-bun scripts/eval/run.ts --questions set.json --memory none --yes \
+cargo run --release -p ot-eval -- run --questions set.json --memory none --yes \
   --model openrouter/deepseek/deepseek-v4.1-flash-1017 \
   --or-provider deepseek --or-no-fallback [--or-quant fp8]
 ```

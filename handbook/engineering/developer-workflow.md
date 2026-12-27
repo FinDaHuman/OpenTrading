@@ -2,7 +2,7 @@
 
 ## Setup
 
-Install Bun, then run `bun install` and `bun run dev`. Windows PowerShell and a POSIX shell are supported.
+Install Rust, then run `cargo run`. Windows PowerShell and a POSIX shell are supported.
 
 ## Adding a tool
 

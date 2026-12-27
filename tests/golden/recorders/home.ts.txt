@@ -1,0 +1,48 @@
+// A ~/.opentrading folder written by the TypeScript build, and what that build reads back from it.
+import { writeFileSync } from "node:fs"
+import path from "node:path"
+const home = process.argv[2]!
+process.env.OPENTRADING_HOME = home
+const { saveConfig } = await import("../src/core/config")
+const { setKey } = await import("../src/core/auth")
+const { Session, loadSession, listSessions } = await import("../src/core/session/store")
+const { openMemoryStore } = await import("../src/core/memory/store/open")
+const { fingerprint } = await import("../src/core/mcp/trust")
+const { callHash } = await import("../src/core/desk/journal")
+const { setSecretEnv } = await import("../src/core/mcp/secrets")
+await saveConfig({ provider: "groq", model: "m1", memory: { provider: "notebook" }, efforts: { groq: { m1: "high" } }, khoa_la: { giu: "nguyên" } } as never)
+await setKey("groq", "golden-key-one"); await setKey("google", " golden-key-two ")
+await setSecretEnv(home, "DATA_TOKEN", "golden-secret")
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+const info = { cwd: "/w", provider: "groq", model: "m1", contextTokens: 321, promptVersion: "abc", skills: [{ name: "thep-vn", version: "1" }] }
+const s = Session.create()
+await s.appendTurn([{ role: "user", content: [{ type: "text", text: "Giá FPT 📈?" }, { type: "file", data: PNG, mediaType: "image/png" }] }, { role: "assistant", content: [{ type: "reasoning", text: "nghĩ", providerOptions: { anthropic: { signature: "sig" } } }, { type: "tool-call", toolCallId: "c1", toolName: "get_price", input: { symbol: "FPT" } }] },
+  { role: "tool", content: [{ type: "tool-result", toolCallId: "c1", toolName: "get_price", output: { type: "text", value: "100.5" } }] }, { role: "assistant", content: "**100,5**" }] as never, info)
+s.noteChart("c1", { kind: "line", series: [1, 2, 3] } as never)
+await s.appendTurn([{ role: "user", content: "So với MWG?" }, { role: "assistant", content: "Thấp hơn." }], { ...info, dataGaps: ["x"], retiredTodos: 1 })
+await s.appendCompact({ trigger: "manual", before: 900, after: 100, messages: [{ role: "user", content: "Tóm tắt" }] } as never)
+await s.appendTurn([{ role: "user", content: "Tiếp" }, { role: "assistant", content: "Vâng." }], info)
+await s.setTitle("Giá FPT và MWG"); await s.flush()
+let t = Date.parse("2026-11-01T08:00:00.000Z")
+const m = openMemoryStore(path.join(home, "memory.db"), { now: () => new Date((t += 1000)) })
+const w = m.writer
+const c = w.addConstraint({ kind: "constraint", text: "Không mua cổ phiếu có nợ vay cao" } as never)
+w.reviseConstraint(c.id, c.version, { text: "Không mua mã có nợ/vốn trên 1,5" })
+w.addConstraint({ kind: "style", text: "Trả lời ngắn" } as never)
+const gone = w.addConstraint({ kind: "style", text: "Sẽ bị xoá" } as never); w.deleteConstraint(gone.id, gone.version)
+const fpt = w.createSubject({ kind: "ticker", alias: "FPT" }).id
+const steel = w.createSubject({ kind: "sector", alias: "Thép" }).id
+const hpg = w.createSubject({ kind: "ticker", alias: "HPG", sectorId: steel, uppercaseOnly: true } as never).id
+w.saveThesis(fpt, null, { text: "Tăng trưởng xuất khẩu phần mềm", conditions: ["Doanh thu ký mới giảm hai quý"], reviewBy: "2027-01-15" })
+w.saveThesis(fpt, 1, { text: "Tăng trưởng nhờ AI", detail: "Chi tiết", conditions: ["Biên gộp dưới 35%"] })
+const l = w.addLesson({ title: "Đừng đuổi giá", summary: "Mua sau ba phiên tăng trần thường lỗ", appliesTo: [hpg], tags: ["tâm lý"] })
+w.addDecision({ subjectId: fpt, thesisVersion: 2, action: "Mua", reason: "Định giá hợp lý", confidence: "medium" } as never)
+const r = m.reader
+const memory = { constraints: r.constraints("constraint" as never), styles: r.constraints("style" as never), subjects: r.subjects(), thesis: r.thesis(fpt), thesisV1: r.thesisVersion(fpt, 1), lessons: r.lessons(), lesson: r.lesson(l.id), decisions: r.decisions(), deleted: r.constraint(gone.id), set: r.constraintSet() }
+m.close()
+const loaded: any = await loadSession(s.id)
+const servers = { stdio: { command: "npx", args: ["-y", "x"], env: { B: "2", A: "1" } }, http: { type: "http", url: "https://x.example/mcp", headers: { b: "2", A: "${TOKEN}", "ă": "3" } } }
+writeFileSync(path.join(home, "expected.json"), JSON.stringify({ sessionId: s.id, sessions: await listSessions(), loaded, memory,
+  fingerprints: Object.fromEntries(Object.entries(servers).map(([k, v]) => [k, { config: v, hash: fingerprint(v as never) }])),
+  callHash: { args: ["1", "Phân tích \u2028 \"FPT\"", { type: "co-ban", n: 1.5, e: 1e21, u: undefined }], hash: callHash("1", "Phân tích \u2028 \"FPT\"", { type: "co-ban", n: 1.5, e: 1e21, u: undefined }) } }, null, 1) + "\n")
+process.exit(0)

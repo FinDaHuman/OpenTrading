@@ -1,0 +1,9 @@
+{
+"idleCompactSettings": [
+{"args":[{}],"result":{"minutes":15,"minTokens":200000}},
+{"args":[{"idleCompact":{"minutes":0}}],"result":{"minutes":0,"minTokens":200000}},
+{"args":[{"idleCompact":{"minutes":-5,"minTokens":0}}],"result":{"minutes":15,"minTokens":200000}},
+{"args":[{"idleCompact":{"minutes":30,"minTokens":120000}}],"result":{"minutes":30,"minTokens":120000}},
+{"args":[{"autoCompact":"off","idleCompact":{"minutes":30}}],"result":{"minutes":0,"minTokens":200000}}
+]
+}

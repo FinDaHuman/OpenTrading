@@ -1,0 +1,22 @@
+{
+"addHistory": [
+{"args":["a"],"result":{"$":"undefined"}},
+{"args":["b"],"result":{"$":"undefined"}},
+{"args":["c"],"result":{"$":"undefined"}},
+{"args":["   "],"result":{"$":"undefined"}},
+{"args":["/model"],"result":{"$":"undefined"}},
+{"args":["Giá FPT"],"result":{"$":"undefined"}},
+{"args":["câu một"],"result":{"$":"undefined"}},
+{"args":["giá VNM"],"result":{"$":"undefined"}}
+],
+"historyEntries": [
+{"args":[],"result":["/model","câu một"]}
+],
+"resetHistory": [
+{"args":[],"result":{"$":"undefined"}}
+],
+"searchHistory": [
+{"args":["giá"],"result":["Giá FPT","giá VNM"]},
+{"args":["zzz"],"result":[]}
+]
+}

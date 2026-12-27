@@ -1,0 +1,13 @@
+{
+"addedModels": [
+{"args":[{"cached":{"id":"cached","name":"cached","env":[],"models":{}}},{"fresh":{"id":"fresh","name":"fresh","env":[],"models":{}}}],"result":[]},
+{"args":[{"p":{"id":"p","name":"p","env":[],"models":{}}},{"p":{"id":"p","name":"p","env":[],"models":{"m":{"id":"m","name":"m"}}}}],"result":[{"provider":"p","model":"m"}]},
+{"args":[{"p":{"id":"p","name":"p","env":[],"models":{}}},{"p":{"id":"p","name":"p","env":[],"models":{"x":{"id":"x","name":"x"}}}}],"result":[{"provider":"p","model":"x"}]},
+{"args":[{"p":{"id":"p","name":"p","env":[],"models":{}}},{"p":{"id":"p","name":"p","env":[],"models":{"other":{"id":"other","name":"other"}}}}],"result":[{"provider":"p","model":"other"}]},
+{"args":[{"p":{"id":"p","name":"p","env":[],"models":{"old":{"id":"old","name":"old"}}}},{"p":{"id":"p","name":"p","env":[],"models":{"old":{"id":"old","name":"old"},"new":{"id":"new","name":"new"}}}}],"result":[{"provider":"p","model":"new"}]},
+{"args":[{"a":{"id":"a","name":"a","env":[],"models":{"1":{"id":"1","name":"1"}}}},{"a":{"id":"a","name":"a","env":[],"models":{"1":{"id":"1","name":"1"},"2":{"id":"2","name":"2"}}},"b":{"id":"b","name":"b","env":[],"models":{"3":{"id":"3","name":"3"}}}}],"result":[{"provider":"a","model":"2"},{"provider":"b","model":"3"}]}
+],
+"catalogStatus": [
+{"args":[],"result":{"fetchedAt":1798284795560,"refreshing":false,"lastError":"không kết nối được models.dev"}}
+]
+}

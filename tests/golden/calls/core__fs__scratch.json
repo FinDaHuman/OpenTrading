@@ -1,0 +1,10 @@
+{
+"scratchBase": [
+{"args":["C:\\Temp","win32"],"result":"C:\\Temp/opentrading"}
+],
+"scratchFolderName": [
+{"args":["D:\\Dau-tu\\Phan tich"],"result":"D--Dau-tu-Phan-tich"},
+{"args":["D:\\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"result":"D--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-40aff2a0"},
+{"args":["D:\\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"result":"D--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-eb2c6761"}
+]
+}

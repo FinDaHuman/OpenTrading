@@ -1,0 +1,14 @@
+{
+"cleanSelection": [
+{"args":["a\r\nb  "],"result":"a\nb"},
+{"args":["Xin chào!   \nT+2.5 là chu kỳ   \n\n\n"],"result":"Xin chào!\nT+2.5 là chu kỳ"}
+],
+"clipboardCommand": [
+{"args":[],"result":{"$":"undefined"}},
+{"args":["win32"],"result":["powershell.exe","-NonInteractive","-NoProfile","-Command","[Console]::InputEncoding = [System.Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())"]},
+{"args":["darwin"],"result":["pbcopy"]}
+],
+"setClipboardSpawn": [
+{"args":[{"$":"undefined"}],"result":{"$":"undefined"}}
+]
+}

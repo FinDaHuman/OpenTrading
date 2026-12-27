@@ -1,0 +1,8 @@
+{
+"now": [
+{"args":[],"result":1000}
+],
+"setClockForTests": [
+{"args":[{"$":"undefined"}],"result":{"$":"undefined"}}
+]
+}

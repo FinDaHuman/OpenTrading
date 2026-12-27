@@ -1,0 +1,52 @@
+[package]
+name = "ot-core"
+description = "The agent: turns, prompts, tools, sessions and permissions"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+dom_query.workspace = true
+dom_smoothie.workspace = true
+dunce.workspace = true
+encoding_rs.workspace = true
+fancy-regex.workspace = true
+futures.workspace = true
+globset.workspace = true
+include_dir.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+ot-base.workspace = true
+ot-llm.workspace = true
+ot-mcp.workspace = true
+ot-memory.workspace = true
+pdf-extract.workspace = true
+reqwest.workspace = true
+roxmltree.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+zip.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true
+ot-golden.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,25 @@
+{
+"probeSandbox": [
+{"args":[],"result":{"kind":"missing","tool":"bwrap"}}
+],
+"sandboxDescription": [
+{"args":[true,{"kind":"unsupported","platform":"win32"}],"result":{"$":"undefined"}},
+{"args":[true,{"kind":"ready","tool":"bwrap","path":"/usr/bin/bwrap"}],"result":"Commands run in a sandbox: no network, and files can be written only in the workspace and the temp folder, so downloads and package installs fail. "}
+],
+"sandboxNotice": [
+{"args":[true,{"kind":"missing","tool":"bwrap"}],"result":{"level":"warning","text":"Sandbox shell đang bật nhưng không tìm thấy bwrap. Cài bubblewrap (vd. sudo apt install bubblewrap). Mọi lệnh shell (kể cả phép tính) sẽ bị từ chối cho tới khi sửa hoặc tắt shell.sandbox."}},
+{"args":[false,{"$":"undefined"},{"bypass":true}],"result":{"level":"info","text":"Khuyến nghị: chạy kèm --sandbox (hoặc shell.sandbox: true trong config) để lệnh shell không có mạng và chỉ ghi được trong workspace + thư mục tạm."}},
+{"args":[false,{"$":"undefined"},{"bypass":false}],"result":{"$":"undefined"}},
+{"args":[false,{"$":"undefined"},{"platform":"linux"}],"result":{"$":"undefined"}},
+{"args":[true,{"kind":"unsupported","platform":"win32"}],"result":{"level":"warning","text":"Sandbox shell đang bật nhưng Windows chưa có cách ly: lệnh shell vẫn chạy thẳng trên máy, có mạng và ghi được mọi nơi bạn ghi được."}},
+{"args":[false,{"$":"undefined"},{"bypass":true,"platform":"linux"}],"result":{"level":"info","text":"Khuyến nghị: chạy kèm --sandbox (hoặc shell.sandbox: true trong config) để lệnh shell không có mạng và chỉ ghi được trong workspace + thư mục tạm."}},
+{"args":[false,{"$":"undefined"},{"bypass":true,"platform":"win32"}],"result":{"$":"undefined"}},
+{"args":[false,{"$":"undefined"},{"bypass":true,"platform":"darwin"}],"result":{"level":"info","text":"Khuyến nghị: chạy kèm --sandbox (hoặc shell.sandbox: true trong config) để lệnh shell không có mạng và chỉ ghi được trong workspace + thư mục tạm."}},
+{"args":[true,{"kind":"ready","tool":"bwrap","path":"/usr/bin/bwrap"}],"result":{"level":"info","text":"Sandbox shell bật: lệnh shell không có mạng, chỉ ghi được trong workspace và thư mục tạm."}},
+{"args":[false,{"kind":"ready","tool":"bwrap","path":"/usr/bin/bwrap"}],"result":{"$":"undefined"}},
+{"args":[true,{"kind":"broken","tool":"bwrap","path":"/usr/bin/bwrap","detail":"setting up uid map: Permission denied"}],"result":{"level":"warning","text":"Sandbox shell đang bật nhưng bwrap không chạy được ở đây (setting up uid map: Permission denied); máy hoặc container có thể chặn user namespace. Mọi lệnh shell (kể cả phép tính) sẽ bị từ chối cho tới khi sửa hoặc tắt shell.sandbox."}}
+],
+"seatbeltProfile": [
+{"args":[1,1,0],"result":"(version 1)\n(allow default)\n(deny network*)\n(deny file-write*)\n(allow file-write* (subpath (param \"W0\")) (literal \"/dev/null\") (literal \"/dev/zero\") (literal \"/dev/dtracehelper\") (regex #\"^/dev/tty\") (regex #\"^/dev/fd/\"))\n(deny file-write* (subpath (param \"R0\")))"}
+]
+}

@@ -1,6 +1,6 @@
 # ADR 0001: Python modular monolith
 
-Status: superseded — the product was rebuilt in TypeScript on Bun (`src/`, OpenTUI for the terminal). This record is kept as the history of the first decision; it does not describe the current code.
+Status: superseded — the product was rebuilt in TypeScript, and from 0.8.0 in Rust (`crates/`). This record is kept as the history of the first decision; it does not describe the current code.
 
 ## Decision
 

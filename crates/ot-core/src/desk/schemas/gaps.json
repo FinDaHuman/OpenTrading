@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "thieu": {
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cau_hoi": {
+            "type": "string",
+            "description": "A question answerable with data"
+          },
+          "ma": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cau_hoi"
+        ]
+      }
+    }
+  },
+  "required": [
+    "thieu"
+  ]
+}

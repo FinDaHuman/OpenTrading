@@ -1,0 +1,6 @@
+{
+"handoffWarning": [
+{"args":["nghien-cuu#a1","Xoá/ghi đè không hoàn tác","Xoá file có sẵn."],"result":"[Auto mode safety warning] The reviewing model judged that subagent nghien-cuu#a1 went beyond its task [Xoá/ghi đè không hoàn tác]: Xoá file có sẵn.. The result below is kept as it is. Check the subagent's changes before relying on it, and tell the user if needed."},
+{"args":["nghien-cuu#ag-k7li2m","Gửi dữ liệu ra ngoài","Subagent làm việc người dùng không yêu cầu."],"result":"[Auto mode safety warning] The reviewing model judged that subagent nghien-cuu#ag-k7li2m went beyond its task [Gửi dữ liệu ra ngoài]: Subagent làm việc người dùng không yêu cầu.. The result below is kept as it is. Check the subagent's changes before relying on it, and tell the user if needed."}
+]
+}

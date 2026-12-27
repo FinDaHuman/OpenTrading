@@ -70,7 +70,7 @@ Google ghi các ngày trên là sớm nhất có thể và sẽ báo trước. V
 
 ## Giới hạn miễn phí thực tế của các model harness gọi được
 
-Số liệu chép ngày 25/11/2026 từ trang [Rate limit của AI Studio](https://aistudio.google.com/rate-limit?timeRange=last-28-days) của một project gói Free. Danh sách model là những gì `/model` hiện ra với provider Google (catalog models.dev qua `chatModels`, `src/core/providers.ts`). Giới hạn tính theo project nên project khác có thể khác.
+Số liệu chép ngày 25/11/2026 từ trang [Rate limit của AI Studio](https://aistudio.google.com/rate-limit?timeRange=last-28-days) của một project gói Free. Danh sách model là những gì `/model` hiện ra với provider Google (catalog models.dev qua `chatModels`, `crates/ot-llm/src/providers.rs`). Giới hạn tính theo project nên project khác có thể khác.
 
 Cột "Đỉnh 28 ngày" là mức dùng cao nhất AI Studio ghi lại ở project đó (RPM, TPM, RPD).
 
@@ -105,7 +105,7 @@ Harness chưa lọc các model này khỏi `/model`.
 
 ### web_search với key miễn phí
 
-AI Studio ghi "Search grounding" của **Gemini 3 trở lên là 0/0**, của Gemini 2.5 là 1.500 lượt/ngày (đã dùng 1). Vì vậy `web_search` bằng model Gemini 3 trở lên luôn bị 429; harness nhận ra lỗi này, bỏ qua grounding tới lúc quota đặt lại và dùng các backend còn lại (`src/core/tools/web/side-model.ts`, [web.md](web.md)).
+AI Studio ghi "Search grounding" của **Gemini 3 trở lên là 0/0**, của Gemini 2.5 là 1.500 lượt/ngày (đã dùng 1). Vì vậy `web_search` bằng model Gemini 3 trở lên luôn bị 429; harness nhận ra lỗi này, bỏ qua grounding tới lúc quota đặt lại và dùng các backend còn lại (`crates/ot-core/src/tools/web/`, [web.md](web.md)).
 - Có thể đặt `/config` → "Model cho tìm kiếm / đọc web" = `gemini-2.5-flash-lite` để thử grounding miễn phí, nhưng model này chỉ có 20 request/ngày cho cả tìm kiếm lẫn đọc trang.
 - Cách khác: đặt `EXA_API_KEY`, `TAVILY_API_KEY` hoặc `BRAVE_API_KEY`, hoặc bật tìm kiếm MCP hosted trong `/config`.
 
@@ -120,7 +120,7 @@ AI Studio ghi "Search grounding" của **Gemini 3 trở lên là 0/0**, của Ge
 - **Tháng 10/2026**: `/compact` từng gặp 503 từ Google; thử lại thì được. 503 là lỗi quá tải phía Google, không phải 429.
 - **23–24/11/2026**: `gemini-3.1-flash-lite` trả 503 gần như mọi lần. Không thấy thông báo chính thức nào; diễn đàn Google có nhiều báo cáo 503 ở gói Free từ 09/2026 ([ví dụ](https://discuss.ai.google.dev/t/gemini-3-5-flash-lite-repeated-503-unavailable-including-minimal-text-request/185876)).
 - **25/11/2026** (một đợt eval, tới 14:00, tính theo kết quả từng request): 3.5 Flash-Lite 69 lần được, 2 lần 429; 2.5 Flash-Lite 18 và 1; 3.1 Flash-Lite 14, với 2 lần 429 và 1 lỗi mạng. Cùng lúc có phiên khác dùng chung key. Thân lỗi 429 không được lưu, nên chưa biết từng lần là RPM, TPM hay RPD.
-- **Thử lại tự động** (`src/core/retry.ts`): 503/5xx được thử lại tới 4 lần. 429 thì đọc chi tiết lỗi của Google: `quotaId` có `PerDay` là hết quota ngày, không thử lại (thử lại chỉ tốn thêm request); 429 theo phút chờ đúng `retryDelay` Google báo rồi thử lại tối đa 2 lần.
+- **Thử lại tự động** (`crates/ot-llm/src/retry.rs`): 503/5xx được thử lại tới 4 lần. 429 thì đọc chi tiết lỗi của Google: `quotaId` có `PerDay` là hết quota ngày, không thử lại (thử lại chỉ tốn thêm request); 429 theo phút chờ đúng `retryDelay` Google báo rồi thử lại tối đa 2 lần.
 
 **Một câu hỏi tốn bao nhiêu request**, vì mỗi bước của agent loop là một request:
 - Câu hỏi thường: 1–4 request (gọi tool, `tool_search`, câu trả lời).

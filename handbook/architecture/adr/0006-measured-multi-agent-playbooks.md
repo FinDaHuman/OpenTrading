@@ -20,7 +20,7 @@ pay per request per day, so the cost side weighs more here than for Claude Code.
 ## Decision
 
 1. **Phase 1 (built).** Four bundled playbooks — `sang-loc`, `kiem-chung`, `tranh-bien`, `nganh`
-   — written in TypeScript in the repository. Each declares typed arguments (zod), the agent types
+   — written as code in the repository. Each declares typed arguments, the agent types
    it may start, its phases, a version, and a per-size estimate of agents and requests; runs end
    in done, partial (resumable) or failed. This is the format `resources/workflows/README.md`
    asked for.
@@ -32,8 +32,8 @@ pay per request per day, so the cost side weighs more here than for Claude Code.
 3. **Budgets are code.** Per-run caps on agents, concurrent agents and model requests; a daily
    quota or repeated rate limits cut the run as partial and resumable, and work that could not
    run is reported as unverified, never as refuted.
-4. **Measurement decides.** `scripts/dev/desk-eval.ts` answers 20 real questions
-   (`test/fixtures/desk-eval/cases.json`, five per playbook) with today's default path (the main
+4. **Measurement decides.** `crates/ot-eval/src/desk.rs` answers 20 real questions
+   (`tests/fixtures/desk-eval/cases.json`, five per playbook) with today's default path (the main
    agent with every tool, including subagents a skill spawns; their requests count) and with the
    playbook. An LLM judge scores both blind (accuracy, citations, completeness, grounding, 0–1
    each; A/B position alternates; text that would identify the desk is stripped first). A case

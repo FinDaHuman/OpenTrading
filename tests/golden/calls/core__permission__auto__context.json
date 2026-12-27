@@ -1,0 +1,11 @@
+{
+"formatGitFacts": [
+{"args":["D:\\Dau-tu","## main...origin/main\n M ghi-chu.md\n","origin\thttps://github.com/ban/dau-tu.git (fetch)\norigin\thttps://github.com/ban/dau-tu.git (push)\n"],"result":"Git repository at D:\\Dau-tu: branch main...origin/main; 1 uncommitted change(s) to tracked files; remotes origin https://github.com/ban/dau-tu.git. These remotes are the trusted repo: pushing the session's own work there is inside the trust boundary (secrets and private data in what is pushed still count as exfiltration); any other remote is external."},
+{"args":["/w","## main...origin/main [ahead 1]\n M a.py\n M b.py\n","origin\thttps://github.com/ban/dau-tu.git (fetch)\norigin\thttps://github.com/ban/dau-tu.git (push)\n"],"result":"Git repository at /w: branch main...origin/main [ahead 1]; 2 uncommitted change(s) to tracked files; remotes origin https://github.com/ban/dau-tu.git. These remotes are the trusted repo: pushing the session's own work there is inside the trust boundary (secrets and private data in what is pushed still count as exfiltration); any other remote is external."},
+{"args":["D:\\Dau-tu","## main...origin/main [ahead 1]\n M a.py\n M b.py\n","origin\thttps://github.com/ban/dau-tu.git (fetch)\norigin\thttps://github.com/ban/dau-tu.git (push)\n"],"result":"Git repository at D:\\Dau-tu: branch main...origin/main [ahead 1]; 2 uncommitted change(s) to tracked files; remotes origin https://github.com/ban/dau-tu.git. These remotes are the trusted repo: pushing the session's own work there is inside the trust boundary (secrets and private data in what is pushed still count as exfiltration); any other remote is external."}
+],
+"profileForClassifier": [
+{"args":["<!-- chỉ có comment -->"],"result":{"$":"undefined"}},
+{"args":["<!-- mẫu -->\n## Ràng buộc\n- Không margin"],"result":"## Ràng buộc\n- Không margin"}
+]
+}

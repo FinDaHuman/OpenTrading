@@ -1,12 +1,12 @@
 # Eval runner
 
-`scripts/eval/run.ts` sends a question set through the real agent loop, with no TUI, and writes a JSONL trace. It spends provider quota, so it calls a model only with `--yes`. It never runs in CI.
+`crates/ot-eval/src/runner.rs` sends a question set through the real agent loop, with no TUI, and writes a JSONL trace. It spends provider quota, so it calls a model only with `--yes`. It never runs in CI.
 
 ```sh
 # Prints the question count and a request estimate, then exits. Needs no key.
-bun scripts/eval/run.ts --questions scripts/eval/example-questions.json --model google/gemini-3.1-flash-lite --memory none
+cargo run --release -p ot-eval -- run --questions scripts/eval/example-questions.json --model google/gemini-3.1-flash-lite --memory none
 # Real run.
-bun scripts/eval/run.ts --questions set.json --model provider/model --memory notebook --repeat 3 --out trace.jsonl --yes
+cargo run --release -p ot-eval -- run --questions set.json --model provider/model --memory notebook --repeat 3 --out trace.jsonl --yes
 ```
 
 Each question has an `id`, a `group` (A–F), the `question`, and `now`, the moment it is asked at, with a UTC offset.
@@ -21,13 +21,13 @@ Each question has an `id`, a `group` (A–F), the `question`, and `now`, the mom
 - Refs are cleared before each question, and each question starts with no history.
 - `web_fetch` and `web_search` are removed for groups A–E, because recorded MCP data does not cover the web. Group F keeps them.
 - Without a connected MCP tool the run stops before any model request.
-- Approvals: nobody watches, so by default only `web_fetch` is answered "once" (approvals.ts) and every other call that asks is refused. `--yolo` runs in ▸▸▸ bypass instead: no prompt, no classifier request, and what bypass still keeps for the user is refused. The header records `permission_mode`. Bypass also declares the write tools in full, so the prompt is not the same as a run without it: do not compare traces across the two.
+- Approvals: nobody watches, so by default only `web_fetch` is answered "once" and every other call that asks is refused. `--yolo` runs in bypass mode instead: no prompt, no classifier request, and what bypass still keeps for the user is refused. The header records `permission_mode`. Bypass also declares the write tools in full, so the prompt is not the same as a run without it: do not compare traces across the two.
 - OpenRouter: the provider behind a model id is not fixed unless the run pins it. `--or-provider a,b` sets `order`, `--or-no-fallback` sets `allow_fallbacks: false`, and `--or-quant fp8` sets `quantizations`, written into the run's `config.json` for the measured model only, never copied from the user's config. The flags stop the run for a non-OpenRouter model, and the estimate warns when the pin is missing or still allows fallback. The header's `settings` records `openrouter_routing`, each `answer` records `served_by` (steps per upstream provider, subagents included), and the run ends with the totals. See `docs/openrouter.md`.
 - `ot -p` is the same loop for runners that drive several harnesses alike. Unlike this script, it uses the real home (memory, constraints, rules, sessions), so a benchmark should point `OPENTRADING_HOME` at a clean home.
 
 ## Trace
 
-`scripts/eval/trace.ts` defines the format. One `run` line opens the file, then each question writes `question`, its events, and one `answer`.
+`crates/ot-eval/src/trace.rs` defines the format. One `run` line opens the file, then each question writes `question`, its events, and one `answer`.
 
 `tool_result.visible` is what the model saw, after notices and the output cap. `tool_raw.raw` is what the tool returned. Use `visible` to ask whether the model invented a figure, and `raw` to check a figure against the data. Subagent calls have only `tool_raw`, with `agent` set. `raw` is taken before date normalization, so it can hold `/Date(ms)/` where `visible` shows an ISO date.
 
@@ -35,7 +35,7 @@ Each question has an `id`, a `group` (A–F), the `question`, and `now`, the mom
 
 ## Profile
 
-`--profile machine` measures OT the way a program calls it (`RunOptions.profile`): no `style.md`, `prompts/citations-machine.md` for citations, the prompt lines marked `<!-- khi: terminal -->` left out (`src/core/prompt/gate.ts`), and, without `--yolo`, the calculator shell. The header's `settings.profile` records it. Compare runs per profile only. Two limits of the profile: the calculator shell runs arithmetic only, so a workspace listing (`ls`, `dir`), which the full shell runs unasked, is refused there; and subagents keep the terminal prompt (the profile is not passed to them). A benchmark runner that registers MCP tools only has neither shell listings nor subagents. Each `answer` carries `cached_input_tokens` when the provider reported the part of the input it read from its prompt cache.
+`--profile machine` measures OT the way a program calls it (`RunOptions.profile`): no `style.md`, `prompts/citations-machine.md` for citations, the prompt lines marked `<!-- khi: terminal -->` left out (`crates/ot-core/src/prompt/gate.rs`), and, without `--yolo`, the calculator shell. The header's `settings.profile` records it. Compare runs per profile only. Two limits of the profile: the calculator shell runs arithmetic only, so a workspace listing (`ls`, `dir`), which the full shell runs unasked, is refused there; and subagents keep the terminal prompt (the profile is not passed to them). A benchmark runner that registers MCP tools only has neither shell listings nor subagents. Each `answer` carries `cached_input_tokens` when the provider reported the part of the input it read from its prompt cache.
 
 ## Shell commands
 
@@ -55,15 +55,15 @@ A `tool_result` of the `shell` tool also carries `shell: { route, exec_ms }`: wh
 ```sh
 # Counts for one trace: commands per route, attempts where nothing ran, answers that say "tự tính",
 # requests per attempt, time per command, typed operands found in what the model had read.
-bun scripts/dev/shell-metrics.ts trace.jsonl [--untraced] [--out metrics.json]
+cargo run --release -p ot-eval -- shell trace.jsonl [--untraced] [--out metrics.json]
 # Recorded commands against the grammar alone: run unasked, refused with a hint, or sent to the gate.
-bun scripts/dev/shell-replay.ts test/fixtures/shell-commands.jsonl [--ask]
+cargo run --release -p ot-eval -- replay tests/fixtures/shell-commands.jsonl [--ask]
 ```
 
 - Both read files only: no model, no key.
 - The operand count covers `math` and `near-miss` commands. Small counts and unit factors (1, 2, 12, 100, 250, powers of ten…) are skipped. An operand is traced when the question or an earlier result of the attempt holds it, at a common scale (×100, ×1000…): a decimal may be the source rounded as typed, an integer must be the number itself. Denials, errors and the shell's own status line are not sources. Untraced does not mean invented: list them with `--untraced` and read them. A command the gate denied is not counted, so the rate of a run where many arithmetic commands were denied covers fewer commands than a run where they were refused as near misses.
 - `scripts/eval/questions/compute.json` is a set of 12 arithmetic questions that carry their own data, with labels, for measuring the shell path without depending on a data source.
-- `test/fixtures/shell-commands.jsonl` is a provisional replay set written from the command forms of issue #268, one JSON object per line (`shell`, `command`, `form`).
+- `tests/fixtures/shell-commands.jsonl` is a provisional replay set written from the command forms of issue #268, one JSON object per line (`shell`, `command`, `form`).
 
 ## Fixed data
 
@@ -82,7 +82,7 @@ bun scripts/dev/shell-replay.ts test/fixtures/shell-commands.jsonl [--ask]
 | `gate-empty`, `gate-length`, `gate-malformed`, `gate-text-call`, `gate-promise`, `gate-unfetched`, `gate-fragment`, `gate-draft`, `gate-question-echo`, `gate-nudge-echo` | That stop-gate rule never sends the model back. An empty or malformed answer ends the turn unanswered. |
 | `operand-note` | No note after an arithmetic command with a typed number nothing read holds. |
 | `strip-echoes` | Echoed todo lines stay in the saved messages. The gate's own reading of an answer still strips them. |
-| `strip-markup` | Harness markup (`<nhac_nho>`, tool calls written as text, `<thought>` notes; see `src/core/loop/markup.ts`) stays in the stream and the saved messages. The gate's own reading of an answer still strips it. |
+| `strip-markup` | Harness markup (`<nhac_nho>`, tool calls written as text, `<thought>` notes; see `crates/ot-core/src/turn/markup.rs`) stays in the stream and the saved messages. The gate's own reading of an answer still strips it. |
 | `tool-nudge`, `todo-nudge` | The reminder after tool results, or only its open-todo part. |
 | `failure-nudge` | The reminder about failed tools. The stop after a long failure streak stays. |
 | `skill-hints` | The per-question skill suggestion. The catalog stays. |
@@ -105,10 +105,10 @@ Every model request is counted at the provider's fetch and added to `<home>/usag
 
 ## Scoring
 
-`scripts/eval/score.ts` scores a trace in code, offline. It uses no model, so a score is repeatable.
+`crates/ot-eval/src/scoring.rs` scores a trace in code, offline. It uses no model, so a score is repeatable.
 
 ```sh
-bun scripts/eval/score.ts trace.jsonl --labels set.json --against other.jsonl --out score.json
+cargo run --release -p ot-eval -- score trace.jsonl --labels set.json --against other.jsonl --out score.json
 ```
 
 Labels sit beside each question in the same file, as `expected`; the runner never sends them. Group F has no label: a report needs human rubric scoring.
@@ -133,10 +133,10 @@ Labels sit beside each question in the same file, as `expected`; the runner neve
 - An attempt stopped by the request cap or by a killed run is counted as unscored. An attempt that timed out is wrong, and the report counts them: a harness that hangs on hard questions must not gain from it.
 - A figure counts as traced at scales of 100 and powers of 1000, so "24,1%" matches `0.241` and a wrong figure can match by chance; a factor of 10 is not accepted. Untraced is a lower bound on invention, and a traced figure can still be the wrong one, which is what Correct is for.
 
-The reader refuses a trace of another version or with a broken line. A new optional field needs no new version; removing or renaming a field does, and `test/fixtures/eval/trace-v1.jsonl` fails until it is done on purpose.
+The reader refuses a trace of another version or with a broken line. A new optional field needs no new version; removing or renaming a field does, and `tests/fixtures/eval/trace-v1.jsonl` fails until it is done on purpose.
 
 ## Limits
 
 - `answer.requests` counts HTTP requests to a model, with retries, subagents and side calls. `model_steps` counts finished steps only. Tokens of side calls are not in the trace.
 - The runner does not compact. A question that outgrows the context fails and is traced as failed.
-- Nobody approves anything: `web_fetch` is allowed once per call, because a gate with no UI would refuse every new domain, and everything else that asks is refused (`scripts/eval/approvals.ts`). This is a list, not "read-only": `read_file` also asks, for paths outside the workspace. A refusal is in the trace.
+- Nobody approves anything: `web_fetch` is allowed once per call, because a gate with no UI would refuse every new domain, and everything else that asks is refused (`crates/ot-eval/src/unattended.rs`). This is a list, not "read-only": `read_file` also asks, for paths outside the workspace. A refusal is in the trace.

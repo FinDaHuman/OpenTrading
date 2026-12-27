@@ -1,0 +1,13 @@
+{
+"shortLabel": [
+{"args":["broken({})"],"result":"broken({})"},
+{"args":["shell a\n  b"],"result":"shell a b"},
+{"args":["current_time()"],"result":"current_time()"},
+{"args":["write_file note.md"],"result":"write_file note.md"},
+{"args":["write_file refused.md"],"result":"write_file refused.md"},
+{"args":["quote({\"symbol\":\"VCB\"})"],"result":"quote({\"symbol\":\"VCB\"})"},
+{"args":["write_file .git/hooks/pre-commit"],"result":"write_file .git/hooks/pre-commit"},
+{"args":["chart_render({\"from_call\":\"c1\"})"],"result":"chart_render({\"from_call\":\"c1\"})"},
+{"args":["yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"],"result":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…"}
+]
+}

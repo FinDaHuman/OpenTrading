@@ -1,0 +1,10 @@
+{
+"formatAskResult": [
+{"args":[{"answered":false,"reason":"declined"}],"result":"The user skipped the questions. Pick the most reasonable option yourself, state the assumption at the start of the answer and carry on; if you really cannot continue without an answer, say what information you need and stop."},
+{"args":[{"answered":false,"reason":"headless"}],"result":"There is no interface to ask the user with choices. Ask one short question in your answer, then stop."},
+{"args":[{"answered":false,"reason":"cancelled"}],"result":"The question was cancelled."},
+{"args":[{"answered":true,"answers":{"Mã nào?":"VCB \"và\" CTG"}}],"result":"The user answered: \"Mã nào?\"=\"VCB \\\"và\\\" CTG\". Carry on based on these answers."},
+{"args":[{"answered":true,"answers":{"Bạn đầu tư trong bao lâu?":"1–3 năm"}}],"result":"The user answered: \"Bạn đầu tư trong bao lâu?\"=\"1–3 năm\". Carry on based on these answers."},
+{"args":[{"answered":true,"answers":{"Bạn đầu tư trong bao lâu?":"Trên 3 năm"}}],"result":"The user answered: \"Bạn đầu tư trong bao lâu?\"=\"Trên 3 năm\". Carry on based on these answers."}
+]
+}

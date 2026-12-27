@@ -1,0 +1,482 @@
+{
+ "npm": "@ai-sdk/cohere",
+ "model": "command-a",
+ "wire": "cohere",
+ "requests": {
+  "plain": {
+   "url": "https://api.cohere.com/v2/chat",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "command-a",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": "Xin chào"
+     }
+    ],
+    "stream": true
+   }
+  },
+  "image": {
+   "url": "https://api.cohere.com/v2/chat",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "command-a",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "Ảnh gì?"
+       },
+       {
+        "type": "image_url",
+        "image_url": {
+         "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        }
+       }
+      ]
+     }
+    ],
+    "stream": true
+   }
+  },
+  "tools": {
+   "url": "https://api.cohere.com/v2/chat",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "command-a",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": "Giá FPT?"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_price",
+       "description": "Giá",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "symbol": {
+          "type": "string",
+          "description": "Mã"
+         },
+         "days": {
+          "type": "integer",
+          "minimum": 1
+         }
+        },
+        "required": [
+         "symbol"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    ],
+    "stream": true
+   }
+  },
+  "tool-choice-none": {
+   "url": "https://api.cohere.com/v2/chat",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "command-a",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": "Giá FPT?"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_price",
+       "description": "Giá",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "symbol": {
+          "type": "string",
+          "description": "Mã"
+         },
+         "days": {
+          "type": "integer",
+          "minimum": 1
+         }
+        },
+        "required": [
+         "symbol"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    ],
+    "tool_choice": "NONE",
+    "stream": true
+   }
+  },
+  "tool-result": {
+   "url": "https://api.cohere.com/v2/chat",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "command-a",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": "Giá FPT?"
+     },
+     {
+      "role": "assistant",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "get_price",
+         "arguments": "{\"symbol\":\"FPT\"}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "content": "100.5",
+      "tool_call_id": "call_1"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_price",
+       "description": "Giá",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "symbol": {
+          "type": "string",
+          "description": "Mã"
+         },
+         "days": {
+          "type": "integer",
+          "minimum": 1
+         }
+        },
+        "required": [
+         "symbol"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    ],
+    "stream": true
+   }
+  },
+  "tool-error-then-user": {
+   "url": "https://api.cohere.com/v2/chat",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "command-a",
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": "Giá FPT?"
+     },
+     {
+      "role": "assistant",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "get_price",
+         "arguments": "{\"symbol\":\"FPT\"}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "tool",
+      "content": "lỗi",
+      "tool_call_id": "call_1"
+     },
+     {
+      "role": "user",
+      "content": "Thử lại"
+     }
+    ],
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "get_price",
+       "description": "Giá",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "symbol": {
+          "type": "string",
+          "description": "Mã"
+         },
+         "days": {
+          "type": "integer",
+          "minimum": 1
+         }
+        },
+        "required": [
+         "symbol"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    ],
+    "stream": true
+   }
+  },
+  "max-output": {
+   "url": "https://api.cohere.com/v2/chat",
+   "headers": {
+    "authorization": "Bearer KEY",
+    "content-type": "application/json"
+   },
+   "body": {
+    "model": "command-a",
+    "max_tokens": 500,
+    "temperature": 0,
+    "messages": [
+     {
+      "role": "system",
+      "content": "Bạn là trợ lý."
+     },
+     {
+      "role": "user",
+      "content": "Ngắn thôi"
+     }
+    ],
+    "stream": true
+   }
+  }
+ },
+ "streams": {
+  "text": {
+   "sse": "event: message-start\ndata: {\"type\":\"message-start\",\"id\":\"m\",\"delta\":{\"message\":{\"role\":\"assistant\"}}}\n\nevent: content-start\ndata: {\"type\":\"content-start\",\"index\":0,\"delta\":{\"message\":{\"content\":{\"type\":\"text\",\"text\":\"\"}}}}\n\nevent: content-delta\ndata: {\"type\":\"content-delta\",\"index\":0,\"delta\":{\"message\":{\"content\":{\"text\":\"Xin chào\"}}}}\n\nevent: content-end\ndata: {\"type\":\"content-end\",\"index\":0}\n\nevent: message-end\ndata: {\"type\":\"message-end\",\"delta\":{\"finish_reason\":\"COMPLETE\",\"usage\":{\"tokens\":{\"input_tokens\":10,\"output_tokens\":5},\"billed_units\":{\"input_tokens\":10,\"output_tokens\":5}}}}\n\n",
+   "parts": [
+    {
+     "type": "text-start",
+     "id": "0"
+    },
+    {
+     "type": "text-delta",
+     "id": "0",
+     "text": "Xin chào"
+    },
+    {
+     "type": "text-end",
+     "id": "0"
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "stop",
+     "rawFinishReason": "COMPLETE",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5
+      },
+      "totalTokens": 15,
+      "raw": {
+       "billed_units": {
+        "input_tokens": 10,
+        "output_tokens": 5
+       },
+       "tokens": {
+        "input_tokens": 10,
+        "output_tokens": 5
+       }
+      }
+     },
+     "providerMetadata": {
+      "cohere": {
+       "billedUnits": {
+        "inputTokens": 10,
+        "outputTokens": 5
+       }
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "stop",
+     "rawFinishReason": "COMPLETE",
+     "stoppedBy": "model",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5
+      },
+      "totalTokens": 15,
+      "raw": {
+       "billed_units": {
+        "input_tokens": 10,
+        "output_tokens": 5
+       },
+       "tokens": {
+        "input_tokens": 10,
+        "output_tokens": 5
+       }
+      }
+     }
+    }
+   ]
+  },
+  "tool": {
+   "sse": "event: message-start\ndata: {\"type\":\"message-start\",\"id\":\"m\",\"delta\":{\"message\":{\"role\":\"assistant\"}}}\n\nevent: tool-call-start\ndata: {\"type\":\"tool-call-start\",\"index\":0,\"delta\":{\"message\":{\"tool_calls\":{\"id\":\"call_9\",\"type\":\"function\",\"function\":{\"name\":\"get_price\",\"arguments\":\"\"}}}}}\n\nevent: tool-call-delta\ndata: {\"type\":\"tool-call-delta\",\"index\":0,\"delta\":{\"message\":{\"tool_calls\":{\"function\":{\"arguments\":\"{\\\"symbol\\\":\\\"FPT\\\"}\"}}}}}\n\nevent: tool-call-end\ndata: {\"type\":\"tool-call-end\",\"index\":0}\n\nevent: message-end\ndata: {\"type\":\"message-end\",\"delta\":{\"finish_reason\":\"TOOL_CALL\",\"usage\":{\"tokens\":{\"input_tokens\":10,\"output_tokens\":5},\"billed_units\":{\"input_tokens\":10,\"output_tokens\":5}}}}\n\n",
+   "parts": [
+    {
+     "type": "tool-input-start",
+     "id": "call_9",
+     "toolName": "get_price",
+     "dynamic": false
+    },
+    {
+     "type": "tool-input-delta",
+     "id": "call_9",
+     "delta": "{\"symbol\":\"FPT\"}"
+    },
+    {
+     "type": "tool-input-end",
+     "id": "call_9"
+    },
+    {
+     "type": "tool-call",
+     "toolCallId": "call_9",
+     "toolName": "get_price",
+     "input": {
+      "symbol": "FPT"
+     }
+    },
+    {
+     "type": "finish-step",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "TOOL_CALL",
+     "usage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5
+      },
+      "totalTokens": 15,
+      "raw": {
+       "billed_units": {
+        "input_tokens": 10,
+        "output_tokens": 5
+       },
+       "tokens": {
+        "input_tokens": 10,
+        "output_tokens": 5
+       }
+      }
+     },
+     "providerMetadata": {
+      "cohere": {
+       "billedUnits": {
+        "inputTokens": 10,
+        "outputTokens": 5
+       }
+      }
+     }
+    },
+    {
+     "type": "finish",
+     "finishReason": "tool-calls",
+     "rawFinishReason": "TOOL_CALL",
+     "stoppedBy": "tool-without-execute",
+     "totalUsage": {
+      "inputTokens": 10,
+      "inputTokenDetails": {
+       "noCacheTokens": 10
+      },
+      "outputTokens": 5,
+      "outputTokenDetails": {
+       "textTokens": 5
+      },
+      "totalTokens": 15,
+      "raw": {
+       "billed_units": {
+        "input_tokens": 10,
+        "output_tokens": 5
+       },
+       "tokens": {
+        "input_tokens": 10,
+        "output_tokens": 5
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

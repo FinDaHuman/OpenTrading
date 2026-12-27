@@ -6,7 +6,7 @@ OpenTrading là **MCP client**. Tool mà MCP server cung cấp (dữ liệu giá
 
 ```shell
 cp examples/mcp-demo/.mcp.json.example .mcp.json
-bun run dev
+cargo run
 ```
 
 - Gõ `/mcp`. Server `demo` hiện ở trạng thái **? chờ cho phép**: server khai báo trong project phải được bạn cho phép một lần.
@@ -15,20 +15,20 @@ bun run dev
   - `ghi_chu`: tool ghi, nên OpenTrading hỏi bạn trước khi chạy.
 - Hỏi model: _"Dùng tool cộng 2 với 3"_. TUI sẽ hiện một dòng `⚙ demo · add({"a":2,"b":3})` kèm kết quả.
 
-Mã nguồn server mẫu: [`examples/mcp-demo/server.ts`](../examples/mcp-demo/server.ts). Dùng file này làm template.
+Mã nguồn server mẫu: [`examples/mcp-demo/src/main.rs`](../examples/mcp-demo/src/main.rs). Dùng file này làm template.
 
 ## 2. Thêm server bằng lệnh
 
 Cách nhanh nhất. Lệnh ghi vào `~/.opentrading/mcp.json` (dùng ở mọi thư mục); thêm `-s project` để ghi vào `.mcp.json` của thư mục hiện tại.
 
 ```shell
-bun run dev -- mcp add context7 https://mcp.context7.com/mcp
-bun run dev -- mcp add playwright -- npx -y @playwright/mcp@latest
-bun run dev -- mcp list            # kết nối thử, in trạng thái từng server
-bun run dev -- mcp help            # mọi lệnh: get, add-json, import, remove, enable/disable, login/logout, secret, debug
+cargo run -- mcp add context7 https://mcp.context7.com/mcp
+cargo run -- mcp add playwright -- npx -y @playwright/mcp@latest
+cargo run -- mcp list            # kết nối thử, in trạng thái từng server
+cargo run -- mcp help            # mọi lệnh: get, add-json, import, remove, enable/disable, login/logout, secret, debug
 ```
 
-Đã cài lệnh `opentrading` (`bun run install:global`, xem README) thì bỏ `bun run dev --` đi: `opentrading mcp list`. Các ví dụ phía dưới viết theo dạng đó.
+Đã cài lệnh `opentrading` (bản cài sẵn, hoặc `cargo install`, xem README) thì bỏ `cargo run --` đi: `opentrading mcp list`. Các ví dụ phía dưới viết theo dạng đó.
 
 Server bạn tự thêm (bằng `add`, `add-json`, `import`) **luôn ở trạng thái bật**: lệnh kết nối thử ngay, và mỗi lần mở OpenTrading sẽ tự kết nối. Tắt bằng `mcp disable <tên>`. Thêm vào project (`-s project`) cũng được coi là đã cho phép, vì chính bạn thêm. Các server có sẵn trong danh mục của OpenTrading thì mặc định tắt, chỉ kết nối khi bạn bật.
 
@@ -93,7 +93,7 @@ Nếu hai file có server trùng tên, cấu hình của project được dùng.
       "url": "https://mcp.atlassian.com/v1/sse",
       "oauth": { "clientId": "...", "scope": "read write", "callbackPort": 47123 }
     },
-    "tam-tat": { "command": "bun", "args": ["x.ts"], "enabled": false }
+    "tam-tat": { "command": "node", "args": ["x.js"], "enabled": false }
   }
 }
 ```
@@ -173,7 +173,7 @@ Notion, Linear, Sentry, Atlassian… dùng OAuth: không cần token, chỉ cầ
   - Giữ cache: `<tool_hoan>` liệt kê mọi tool bị hoãn theo chính sách, kể cả tool đã nạp, nên nạp tool không làm đổi system prompt.
   - Thứ tự tool gửi đi chỉ phụ thuộc vào bộ tool, chế độ quyền và lịch sử hội thoại, và chỉ nối thêm vào cuối:
     1. tool luôn gửi;
-    2. tool của chế độ quyền (`write_file`, `edit_file` ở ▸ và ▸▸);
+    2. tool của chế độ quyền (`write_file`, `edit_file` ở Sửa có hỏi và Tự động);
     3. mọi tool được kích hoạt sau đó, theo thứ tự lần đầu kích hoạt: nạp qua `tool_search` hoặc `load_skill`, được gọi, hoặc được nhắc tới (`read_result`).
 
     Thứ tự này giữ nguyên giữa các bước, giữa các lượt và khi resume phiên. Anthropic cache theo thứ tự tools → system → messages, và một tool bị thêm, bớt hay đổi chỗ làm mất cả ba tầng. Trước bản này, tool nạp ở lượt N đổi chỗ từ lượt N+1, nên request đầu của mỗi lượt đọc 0 token từ cache.
@@ -255,7 +255,7 @@ Lệnh nhanh không mở panel: `/mcp enable <tên>`, `/mcp disable <tên>`, `/m
 - `opentrading mcp list`: như `/mcp` nhưng chạy ngoài TUI.
 - `/tools`: liệt kê mọi tool model đang gọi được. ◇ là tool chỉ đọc. Tool đang hoãn ghi `hoãn ·`; có hơn 128 tool không hoãn thì báo số tool bị ẩn.
 - `ctrl+o` trong khung chat: mở rộng hoặc thu gọn toàn bộ kết quả tool.
-- Có thể thử mà không cần TUI: `bun src/core/chat.ts "mấy giờ rồi?"`. Lệnh này chỉ dùng các tool có sẵn.
+- Có thể thử mà không cần TUI: `ot -p "mấy giờ rồi?"`.
 
 **Tự phục hồi.**
 - Lỗi mạng hoặc server quá tải (429/5xx) lúc kết nối: thử lại 2 lần. Riêng 429 `quota_exceeded` (hết quota ngày) thì không thử lại.

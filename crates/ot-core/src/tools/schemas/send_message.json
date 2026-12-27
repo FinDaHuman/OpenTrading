@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "to": {
+      "type": "string",
+      "minLength": 1,
+      "description": "agent_id, e.g. ag-k3f9x2"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The additional task"
+    }
+  },
+  "required": [
+    "to",
+    "message"
+  ]
+}

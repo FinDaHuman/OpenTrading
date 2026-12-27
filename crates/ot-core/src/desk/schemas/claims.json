@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "claims": {
+      "maxItems": 40,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ma": {
+            "description": "Ticker, if any",
+            "type": "string"
+          },
+          "chi_tieu": {
+            "type": "string",
+            "description": "Metric, e.g. Q2 net profit, P/E, closing price"
+          },
+          "gia_tri": {
+            "type": "string",
+            "description": "The claimed value, with its unit"
+          },
+          "ky": {
+            "description": "Period or date of the figure",
+            "type": "string"
+          },
+          "nguyen_van": {
+            "type": "string",
+            "description": "The original sentence in the text"
+          },
+          "muc_quan_trong": {
+            "type": "string",
+            "enum": [
+              "cao",
+              "vua",
+              "thap"
+            ]
+          }
+        },
+        "required": [
+          "chi_tieu",
+          "gia_tri",
+          "nguyen_van",
+          "muc_quan_trong"
+        ]
+      }
+    }
+  },
+  "required": [
+    "claims"
+  ]
+}

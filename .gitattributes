@@ -8,3 +8,5 @@
 *.gif binary
 *.ico binary
 *.pdf binary
+*.db binary
+tests/golden/** -diff linguist-generated

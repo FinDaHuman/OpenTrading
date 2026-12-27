@@ -150,7 +150,7 @@ try {
   Move-Aside $Alias
   try {
     Copy-Item -LiteralPath $new -Destination $Exe
-    # ot.exe: a hard link to the same file (no second 100 MB copy); a copy where links are not possible.
+    # ot.exe: a hard link to the same file (no second copy); a copy where links are not possible.
     try { New-Item -ItemType HardLink -Path $Alias -Target $Exe | Out-Null } catch { Copy-Item -LiteralPath $Exe -Destination $Alias }
   } catch {
     # Put the previous version back rather than leave nothing to run.
@@ -180,10 +180,10 @@ if (-not $NoModifyPath) {
   if ($env:GITHUB_PATH) { Add-Content -LiteralPath $env:GITHUB_PATH -Value $InstallDir }
 }
 
-# An older `bun run install:global` launcher (~\.local\bin\ot.cmd) earlier on PATH would win.
+# Another ot earlier on PATH would win, such as the launcher that older versions made from source.
 $first = Get-Command ot -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($first -and -not ($first.Source -like "$InstallDir\*")) {
-  Write-Host "note: 'ot' currently runs $($first.Source). Remove it (in the repo: bun run uninstall:global) or put $InstallDir first on PATH." -ForegroundColor Yellow
+  Write-Host "note: 'ot' currently runs $($first.Source). Remove that file, or put $InstallDir first on PATH." -ForegroundColor Yellow
 }
 
 Write-Host ""

@@ -1,0 +1,7 @@
+{
+"renderWaterfall": [
+{"args":[{"kind":"waterfall","series":[1]}],"throws":"waterfall needs start (the starting value, e.g. 57.3)."},
+{"args":[{"kind":"waterfall","start":1,"series":[]}],"throws":"waterfall needs a series of at least 1 step (deltas), got 0."},
+{"args":[{"kind":"waterfall","start":57.3,"series":[0.8,-0.7,1],"labels":["KTQL","Khối ngoại","Dòng tiền"],"symbol":"VCB"}],"result":{"subtitle":"waterfall (3 steps, 57.3 → 58.4)","body":"Start      │                             57.3\nKTQL       ├████████████████████┤         +0.8 → 58.1\nKhối ngoại   ├░░░░░░░░░░░░░░░░░░┤         -0.7 → 57.4\nDòng tiền    ├█████████████████████████┤  +1 → 58.4\nEnd                                   │  58.4"}}
+]
+}

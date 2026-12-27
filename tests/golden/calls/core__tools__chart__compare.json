@@ -1,0 +1,5 @@
+{
+"compareText": [
+{"args":[{"title":"VCB vs HPG","series":[{"label":"VCB","values":[50,55]},{"label":"HPG","values":[20,19,18]}]}],"result":"VCB vs HPG · % change from the first point, one scale -10.0% … +10.0%:\nVCB  ▅█ +10.0%\nHPG ▅▃▁ -10.0%"}
+]
+}

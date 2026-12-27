@@ -1,0 +1,16 @@
+{
+"sectorSkill": [
+{"args":["thép"],"result":"thep-vn"},
+{"args":["điện"],"result":"dien-luc-vn"},
+{"args":["ngành lạ"],"result":{"$":"undefined"}},
+{"args":["phân bón"],"result":"hoa-chat-vn"},
+{"args":["Ngân hàng"],"result":"ngan-hang-vn"},
+{"args":["cảng biển"],"result":"van-tai-vn"},
+{"args":["ngân hàng"],"result":"ngan-hang-vn"},
+{"args":["nhóm thép"],"result":"thep-vn"},
+{"args":["hàng không"],"result":"van-tai-vn"},
+{"args":["ngành gì đó"],"result":{"$":"undefined"}},
+{"args":["bán lẻ điện thoại"],"result":"tieu-dung-ban-le-vn"},
+{"args":["BĐS khu công nghiệp"],"result":"bat-dong-san-vn"}
+]
+}

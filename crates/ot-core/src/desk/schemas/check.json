@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "ket_luan": {
+      "type": "string",
+      "enum": [
+        "dung",
+        "sai",
+        "khong_kiem_duoc"
+      ],
+      "description": "dung: matches the data (rounding gaps still count as correct); sai: clearly off, or wrong period/unit; khong_kiem_duoc: no data to check against"
+    },
+    "gia_tri_tim_thay": {
+      "type": "string"
+    },
+    "nguon": {
+      "description": "Tool or source used",
+      "type": "string"
+    },
+    "thoi_diem": {
+      "type": "string"
+    },
+    "giai_thich": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "ket_luan",
+    "giai_thich"
+  ]
+}

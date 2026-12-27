@@ -5,7 +5,7 @@ Subagent là một agent riêng, bắt đầu với ngữ cảnh trống. Agent 
 ## Dùng thế nào
 
 - **Agent chính tự quyết định khi nào giao việc**: việc nhiều bước, hoặc nhiều việc độc lập chạy song song (ví dụ định giá 3 mã, mỗi mã một subagent). Bạn cũng có thể yêu cầu trực tiếp, ví dụ "dùng subagent tra-cuu lấy giá FPT".
-- **Brief có cấu trúc cố định** (`src/core/subagents/brief.ts`): agent chính không viết prompt tự do mà điền các trường `task`, `depth` (`quick`/`medium`/`thorough`), `purpose`, `context`, `questions` (1–10 mục), `scope`, `output`, `done_when`. Harness ghép chúng thành một khung cố định mà subagent nhận (ctrl+o hiện đúng khung này):
+- **Brief có cấu trúc cố định** (`crates/ot-core/src/subagents/brief.rs`): agent chính không viết prompt tự do mà điền các trường `task`, `depth` (`quick`/`medium`/`thorough`), `purpose`, `context`, `questions` (1–10 mục), `scope`, `output`, `done_when`. Harness ghép chúng thành một khung cố định mà subagent nhận (ctrl+o hiện đúng khung này):
 
   ```
   <task> (mức kỹ: nhanh|vừa|rất kỹ).
@@ -30,7 +30,7 @@ Subagent là một agent riêng, bắt đầu với ngữ cảnh trống. Agent 
   - Hộp duyệt của subagent **chỉ nhận Enter**: không chọn nhanh bằng phím 1–4, và bỏ qua Enter trong 400ms đầu để phím đang gõ dở không vô tình duyệt.
 - **Không lồng nhau.** Subagent không bao giờ có `spawn_subagent`, `send_message`, `stop_agent`, `ask_user`, `todo_write` hay tool memory.
 - **Chạy nền** (`run_in_background`):
-  - Tool trả về ngay, bạn tiếp tục chat; thanh trạng thái hiện `⧗ N subagent nền`. Esc trên câu trả lời chính không dừng agent nền.
+  - Tool trả về ngay, bạn tiếp tục chat; góc phải dưới ô nhập hiện `N subagent`. Esc trên câu trả lời chính không dừng agent nền.
   - Khi xong, transcript có dòng `◆ Subagent nền … · xong`, và kết quả được gửi cho agent chính trong tin `<thong_bao_subagent>`.
   - Nếu đang rảnh, kết quả được gửi thành một lượt riêng; nếu bạn gửi tin trước, kết quả được ghép vào trước tin của bạn. Sau một lượt bị lỗi thì kết quả được giữ lại tới khi bạn gửi tin.
 - **`send_message`**: giao thêm việc cho một agent đã có, theo `agent_id`. Agent đang chạy nhận tin sau lượt hiện tại; agent đã xong chạy tiếp ở chế độ nền với hội thoại cũ.
@@ -65,9 +65,9 @@ Harness tự tìm model nhỏ, rẻ, gọi được tool từ các provider đã
 | 8 | NVIDIA | `deepseek-v4.1-flash`, rồi mọi `flash` |
 | 9 | Ollama Cloud | `deepseek-v4-flash`, rồi mọi `flash` |
 
-Điều kiện: model phải gọi được tool và có context ≥ 64k. Chọn xong, subagent ghi notice `Subagent tự chọn model: …` (xem `/tasks`). Không có ứng viên nào thì quay về model của phiên. Pin trong `agents/*.md` hoặc `subagents.provider/model` luôn thắng `auto`. Danh sách ưu tiên nằm ở `src/core/subagents/model-pick.ts` (`LITE_SHORTLIST`) — sửa một chỗ để đổi chính sách.
+Điều kiện: model phải gọi được tool và có context ≥ 64k. Chọn xong, subagent ghi notice `Subagent tự chọn model: …` (xem `/tasks`). Không có ứng viên nào thì quay về model của phiên. Pin trong `agents/*.md` hoặc `subagents.provider/model` luôn thắng `auto`. Danh sách ưu tiên nằm ở `crates/ot-core/src/subagents/pick.rs` (`LITE_SHORTLIST`) — sửa một chỗ để đổi chính sách.
 
-`/context` › Tổng quan có dòng `Subagent: N lần · X token tính phí`. Đây là tổng token của mọi request subagent đã gửi, không tính vào `ctx %` của agent chính.
+`/context` › Tổng quan có dòng `Subagent: N lần · X token tính phí`. Đây là tổng token của mọi request subagent đã gửi, không tính vào `bộ nhớ N%` của agent chính.
 
 ## Loại agent
 
@@ -126,18 +126,18 @@ Kiểm tra bằng `/agents`: danh sách, file lỗi, tool thực có và model (
 
 | Thành phần | Vị trí |
 | --- | --- |
-| Lõi | `src/core/subagents/`: `manager.ts` (start / continue / stop, watchdog im lặng `idleMs`, mặc định 5 phút), `limiter.ts` (slot FIFO), `result.ts` (trailer `<subagent_meta>`), `sidechain.ts`, `notification.ts` |
-| Tool | `src/core/tools/subagent/spawn.ts`: `spawn_subagent`, `send_message` và `stop_agent` (hai tool sau là tool hoãn) |
-| Loại agent | `src/core/agents/` |
+| Lõi | `crates/ot-core/src/subagents/`: `manager.rs` (start / continue / stop, watchdog im lặng `idleMs`, mặc định 5 phút), `limiter.rs` (slot FIFO), `result.rs` (trailer `<subagent_meta>`), `sidechain.rs`; thông báo nền ở `notices.rs` |
+| Tool | `crates/ot-core/src/subagents/`: `spawn_subagent`, `send_message` và `stop_agent` (hai tool sau là tool hoãn) |
+| Loại agent | `crates/ot-core/src/subagents/types.rs` |
 | Prompt | prompt của subagent là `prompts/subagent.md` + `<bat_bien>`/`<thu_tu_uu_tien>` lấy từ `identity.md`, không có hồ sơ nhà đầu tư, memory hay style. Prompt của agent chính không đổi |
 | Lưu trữ | transcript của subagent ở `sessions/YYYY/MM/<session>/subagents/agent-<id>.jsonl` + `.meta.json`, không nằm trong `index.jsonl` |
-| Giao diện | `src/tui/subagent-row.tsx`, `src/tui/dialogs/agents.tsx`, `src/tui/dialogs/tasks.tsx` |
+| Giao diện | `crates/ot-tui/src/chat/agents.rs`, `crates/ot-tui/src/dialogs/agents.rs`, `crates/ot-tui/src/panel.rs` |
 
 **Kết quả có cấu trúc (`StartSpec.schema`)** — dùng cho code điều phối (ultradesk), không có trong `spawn_subagent`:
-- Truyền một `z.object(...)`. Subagent có thêm tool `tra_ket_qua` (input đúng schema) và phải gọi đúng 1 lần; gọi xong thì lượt dừng ngay, không tốn thêm request.
+- Truyền một JSON schema. Subagent có thêm tool `tra_ket_qua` (input đúng schema) và phải gọi đúng 1 lần; gọi xong thì lượt dừng ngay, không tốn thêm request.
 - Bước cuối được phép (`maxSteps`) bị ép gọi `tra_ket_qua` (`toolChoice`). Input sai schema được trả lại cho model để sửa ngay trong lượt.
 - Lượt kết thúc mà chưa có kết quả hợp lệ (model trả lời văn xuôi, kể cả khi bị ép) → thêm lượt nhắc, tối đa 5 lượt tính cả lượt đầu (`MAX_RESULT_ATTEMPTS`). Lượt nhắc chỉ có 1 bước và bị ép gọi tool ngay, nên một subagent có schema gửi **tối đa `maxSteps + 4` request**. Hết lượt → `failed`, `failure: "invalid-output"`.
 - Lượt có `tra_ket_qua` không dùng lần hỏi lại "câu trả lời rỗng" (lần đó tắt tool nên không thể trả kết quả).
-- Claude không nhận ép tool khi đang suy luận: `@ai-sdk/anthropic` tự chuyển sang `auto` và chỉ gửi mỗi `tra_ket_qua`; lượt nhắc lo phần còn lại.
-- `SubagentResult.data` là object đã kiểm. `SubagentResult.failure` (khi `failed`): `daily-quota`, `rate-limit`, `overloaded`, `network`, `fatal` (theo `retry.ts`), `stall` hoặc `invalid-output`. Code điều phối dựa vào đây để phân biệt hết quota với câu trả lời hỏng.
-- Không dùng `Output.object` của AI SDK: tool bắt buộc chạy giống nhau trên mọi provider.
+- Claude không nhận ép tool khi đang suy luận: `ot-llm` tự chuyển sang `auto` và chỉ gửi mỗi `tra_ket_qua`; lượt nhắc lo phần còn lại.
+- `SubagentResult.data` là object đã kiểm. `SubagentResult.failure` (khi `failed`): `daily-quota`, `rate-limit`, `overloaded`, `network`, `fatal` (theo `retry.rs`), `stall` hoặc `invalid-output`. Code điều phối dựa vào đây để phân biệt hết quota với câu trả lời hỏng.
+- Không dùng chế độ JSON riêng của từng provider: tool bắt buộc chạy giống nhau ở mọi nơi.

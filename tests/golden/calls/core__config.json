@@ -1,0 +1,35 @@
+{
+"cardsAutoSave": [
+{"args":[{}],"result":false},
+{"args":[{"memory":{"cardsAutoSave":true}}],"result":true}
+],
+"cardsEnabled": [
+{"args":[{}],"result":false},
+{"args":[{"memory":{"provider":"file"}}],"result":true},
+{"args":[{"memory":{"provider":"notebook"}}],"result":true},
+{"args":[{"memory":{"provider":"none","cards":true}}],"result":false},
+{"args":[{"memory":{"provider":"notebook","cards":false}}],"result":false}
+],
+"cardsSwitchOn": [
+{"args":[{"memory":{"provider":"file"}}],"result":true},
+{"args":[{"memory":{"provider":"notebook"}}],"result":true},
+{"args":[{"memory":{"provider":"notebook","cards":false}}],"result":false}
+],
+"memoryChoiceOf": [
+{"args":[{}],"result":"none"},
+{"args":[{"memory":{"provider":"file"}}],"result":"notebook"},
+{"args":[{"memory":{"provider":"none"}}],"result":"none"},
+{"args":[{"memory":{"provider":"sqlite"}}],"result":"none"},
+{"args":[{"memory":{"provider":"notebook"}}],"result":"notebook"},
+{"args":[{"memory":{"provider":"none","cards":true}}],"result":"none"},
+{"args":[{"memory":{"provider":"notebook","cards":false}}],"result":"notebook"}
+],
+"shellSandboxOn": [
+{"args":[{}],"result":false},
+{"args":[{},true],"result":true},
+{"args":[{"shell":{}}],"result":false},
+{"args":[{"shell":{"sandbox":true}}],"result":true},
+{"args":[{"shell":{"sandbox":false}}],"result":false},
+{"args":[{"shell":{"sandbox":false}},true],"result":true}
+]
+}

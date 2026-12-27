@@ -1,0 +1,5 @@
+{
+"renamedInput": [
+{"args":[{"tool":"watchlist_local","field":"action","value":"add","writes":true},{"name":"core","symbols":["FPT"]}],"result":{"name":"core","symbols":["FPT"],"action":"add"}}
+]
+}

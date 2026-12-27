@@ -1,28 +1,27 @@
-# Giao diện: thông báo, dòng đang làm, câu trả lời, @file, cuộn, dòng chế độ, subagent, /model
+# Giao diện
 
-Đợt UI/UX 10/2026 (PR #105–#110), thiết kế theo Claude Code, có tham khảo opencode và codex.
-
-## Vùng dưới màn hình
+Giao diện của bản 0.8.0 (Rust, ratatui): nền phẳng, không khung, mỗi màu một nghĩa. Xanh lơ là chỗ con trỏ, link và việc đang chạy; xanh lá, đỏ, vàng, tím chỉ dùng cho giá và trạng thái (xong, lỗi, chờ).
 
 ```
- ● Chạy 3 subagent nghien-cuu · ↓ để quản lý               ← lịch sử chat: mỗi nhóm subagent 1 dòng
+  OpenTrading  Biểu đồ giá FPT                                  HOSE nghỉ · mở lại thứ Hai
 
- ✶ Đang phân tích… (1m 23s · ↓ 4,2k token)                 ← dòng đang làm (chỉ khi agent đang chạy)
-   ⎿ Tiếp: So sánh P/E với ngành
- ─ Việc cần làm · 2/5                                       ← todo
- ───────────────────────────────────────────────────────
- › _                                                        ← ô nhập
- ───────────────────────────────────────────────────────
-  ▸ sửa có hỏi (shift+tab đổi) · 3 subagent · ↓ quản lý     ✓ Đã copy 42 ký tự
-  ● main                                                    ← panel subagent
-  ⠹ nghien-cuu  Định giá FPT · valuation_run(FPT)    53s · ↓ 12,4k token
-  ◌ vi-mo       Lãi suất VN                          chờ slot (10/10)
- ▲ OpenTrading  Google · gemini-3.5-flash-lite  MCP 1/1     ctx 82% · 860k/1M · còn 12% tới tự nén
+  Vẽ biểu đồ giá FPT 30 phiên                                   ← câu bạn hỏi
+
+  ▸ Đã lấy 2 dữ liệu, vẽ biểu đồ · 11 giây                      ctrl+o xem 4 bước
+
+  FPT đóng cửa 47,1 nghìn đồng, tăng 3,5% …                     ← câu trả lời
+
+  › Hỏi tiếp, hoặc gõ / để xem lệnh                             ← ô nhập
+  Chỉ đọc shift+tab   GPT OSS 120B high   bộ nhớ 33%            ? phím tắt
 ```
+
+## Màn hình mở
+
+Ba phiên gần nhất của thư mục, ba câu hỏi mẫu, và việc còn thiếu (chưa kết nối model, chưa có nguồn dữ liệu). `↑↓` chọn, `enter` mở; câu mẫu chỉ được điền vào ô nhập, chưa gửi. `↑` ở dòng đầu vẫn gọi lại câu cũ. Đường kẻ phía trên là trang trí, không phải số liệu; nó dừng ở phím đầu tiên hoặc sau một phút, và tắt hẳn bằng `/config` → **Chuyển động**.
 
 ## Thông báo
 
-- **Thông báo ngắn** hiện ở bên phải dòng chế độ. Mỗi lúc chỉ hiện một thông báo, các thông báo khác chờ theo mức ưu tiên. Thông báo tự tắt sau vài giây.
+- **Thông báo ngắn** hiện ở bên phải dòng dưới ô nhập. Mỗi lúc chỉ hiện một thông báo, tự tắt sau vài giây.
   - Thông báo dài hơn chỗ còn trống thì có dòng riêng, tự xuống dòng, không bị cắt.
 - **Cảnh báo và lỗi quan trọng** hiện thành thẻ ở góc trên phải, viền màu theo mức độ, tối đa 3 thẻ. Ví dụ: MCP server mất kết nối. Khi server kết nối lại, thẻ đó tự gỡ.
 - **Lịch sử chat chỉ giữ những gì cần đọc hoặc copy lại**:
@@ -30,17 +29,19 @@
   - lỗi của lượt; "Đã dừng."; dòng nén hội thoại.
 - **Xác nhận một thao tác** (đổi model, lưu key, bật skill, MCP, `/save`, `/undo <số>`…) chỉ là thông báo, không ghi vào lịch sử chat.
 
-## Dòng đang làm
+## Các bước làm việc
 
-- Nội dung chính là việc trong todo đang làm. Nếu không có todo nào đang làm thì hiện một động từ, ví dụ "Đang soi bảng giá".
-- Trong ngoặc là thời gian đã làm và số token model viết ra (từ 100 token trở lên mới hiện).
+Khi agent làm, dưới câu hỏi là việc đang làm bằng lời thường, ví dụ "Đang lấy giá FPT", kèm thời gian, token và `esc dừng`. Nếu có danh sách việc thì hiện việc đang làm, `việc 2/3` và các việc sau đó.
+
 - Thời gian **dừng đếm** khi agent chờ bạn duyệt hoặc trả lời.
-- Nếu 3 giây không có gì mới và không có tool nào đang chạy, biểu tượng chuyển dần sang đỏ: model có thể đang treo.
-- Dòng dưới hiện `Tiếp: <việc kế tiếp>`. Nếu không có việc kế tiếp và lượt đã chạy quá 10 giây thì hiện một mẹo; tắt mẹo ở `/config → Mẹo khi chờ`.
-- **Retry:** khi provider lỗi tạm thời (503, quá tải, 429…), dòng này đổi thành `△ Provider lỗi tạm thời (503) · thử lại sau 7s (lần 3/4) · esc dừng` và **đếm ngược từng giây**.
-  - Retry xong thì dòng trở lại bình thường, không để lại gì trong lịch sử chat.
-  - Nếu hết số lần thử thì lỗi của lượt mới được ghi vào lịch sử.
-- Lượt dài từ 5 giây trở lên kết thúc bằng `✻ Xong sau 1m 23s` trong lịch sử.
+- **Thử lại:** khi provider lỗi tạm thời (503, quá tải, 429…), dòng này báo lỗi và **đếm ngược từng giây**; thử xong thì trở lại bình thường. Hết số lần thử thì lỗi mới vào lịch sử.
+- Mẹo khi chờ lâu: tắt ở `/config` → **Mẹo khi chờ**.
+
+Trả lời xong, mọi bước gập thành một dòng: `▸ Đã lấy 2 dữ liệu, tính toán 1 lần · 11 giây`.
+
+- **ctrl+o** mở mọi bước: tên tool, tham số, kết quả, thời gian, suy luận. Bấm chuột vào một dòng chỉ mở dòng đó. Chỗ đang nhìn giữ nguyên.
+- Không bao giờ gập: tool có thay đổi gì đó bên ngoài, lỗi, việc bị chặn, nguồn dữ liệu lỗi, việc chờ bạn duyệt hay trả lời, biểu đồ, card ultradesk.
+- `/config` → **Các bước làm việc** (`ui.toolCalls`): `grouped` (mặc định, gập), `list` (mỗi bước một dòng) hoặc `full` (mỗi bước kèm kết quả).
 - Khi thư mục tạm của dự án vượt ngưỡng (mặc định 1 GB), ngay dưới câu trả lời có dòng `▲ Thư mục tạm của dự án đã 1,3 GB (phiên này 820 MB, 9 phiên): <đường dẫn> · /scratch để xem, /scratch clear để xoá các phiên khác`. Chi tiết ở [permissions.md](permissions.md#thư-mục-tạm-của-phiên-scratchpad).
 
 ## Câu trả lời đang stream
@@ -52,49 +53,50 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
 - **Bảng** được giữ lại tới khi viết xong, trong lúc đó hiện `đang dựng bảng… (N hàng)`. Bảng hiện ra một lần, không co giãn cột theo từng hàng.
 - Chữ mới được gom và vẽ mỗi 32ms (một khung hình), không vẽ lại theo từng token.
 
-## Dòng chế độ và status bar
+## Dòng dưới ô nhập
 
-- **Dòng chế độ** (ngay dưới ô nhập), từ trái sang phải:
-  - chế độ quyền `‖ chỉ đọc` / `▸ sửa có hỏi` / `▸▸ tự động` / `▸▸▸ bỏ qua quyền` (đỏ, chỉ khi mở bằng `--yolo`), kèm `(shift+tab đổi)` khi dòng còn chỗ;
-  - số subagent đang chạy;
-  - gợi ý phím: `esc dừng` khi agent đang chạy, `? phím tắt · / lệnh` khi rảnh.
-- **Status bar** (dòng cuối cùng): provider · model, effort (khi model nhận effort), MCP, skill đang bật, và context đang dùng.
-  - Effort hiện mức đã lưu cho model đang dùng, cũng là mức gửi đi, ví dụ `● high` (⊘ off · ○ low · ◐ medium · ● high · ◉ xhigh/max); `ctrl+t` đổi nhanh, `/effort` chỉnh cả subagent và ultradesk (xem [effort.md](effort.md)).
-  - Luôn hiện `ctx N% · đã dùng/cửa sổ` (như opencode, Codex). Cửa sổ là `limit.input` của model (không có thì `limit.context`), hoặc trần `compactWindow` nếu thấp hơn. Số đã dùng là token của request gần nhất theo provider (đầu vào gồm cả cache, cộng đầu ra), cập nhật sau mỗi bước gọi model.
-  - Khi còn ≤ 15% tới ngưỡng tự nén, thêm `còn N% tới tự nén`; N tính theo ngưỡng, như Claude Code.
-  - Khi không có gì tự nén nữa (tự nén đã tắt, đã lỗi 3 lần liền, hoặc đã vượt ngưỡng), thêm `· /compact` màu đỏ.
-- **Lần đầu Shift+Tab tới ▸▸ tự động**, một hộp xác nhận giải thích auto mode, với 3 lựa chọn: Bật / Bật và đặt làm mặc định / Không, quay lại.
+- **Bên trái:** chế độ quyền (Chỉ đọc, Sửa có hỏi, Tự động, Bỏ qua quyền) · model và effort đang gửi · `bộ nhớ N%`, phần cửa sổ của model đã dùng. Bấm shift+tab đổi chế độ, `ctrl+t` đổi effort (xem [effort.md](effort.md)).
+  - Cửa sổ là `limit.input` của model (không có thì `limit.context`), hoặc trần `compactWindow` nếu thấp hơn. Số đã dùng là token của request gần nhất theo provider. Con số đổi màu khi gần tới ngưỡng tự nén; `/context` có mọi chi tiết.
+- **Bên phải:** thứ đang chạy (`2 subagent`, `Ultradesk 3/6`) với `↓ mở`, `esc dừng` khi agent làm, `Đang nối nguồn dữ liệu` khi nguồn chưa sẵn sàng, hoặc `? phím tắt`. Thông báo ngắn cũng hiện ở đây.
+- **Lần đầu Shift+Tab tới Tự động**, một hộp xác nhận giải thích chế độ Tự động, với 3 lựa chọn: Bật / Bật và đặt làm mặc định / Không, quay lại.
   - Trong lúc hộp mở, chế độ quyền chưa đổi.
-  - Đoạn giải thích này cũng có trong `/permissions` khi đang ở ▸▸.
+  - Đoạn giải thích này cũng có trong `/permissions` khi đang ở Tự động.
 
 ## Suy luận của model
 
-- Mỗi lần model suy luận là một dòng `✻ Đã suy luận 12s · ctrl+o xem`. **ctrl+o** mở mọi khối; **bấm chuột** vào một dòng chỉ mở khối đó. Mở lúc model đang nghĩ thì chữ chạy trực tiếp.
-- `/config` → **Hiện suy luận** (`ui.thinking`): `collapsed` (mặc định), `full` (luôn in đủ), `hidden` (không hiện, kể cả khi bấm ctrl+o). Mục này chỉ đổi màn hình; model có suy luận hay không là do [effort](effort.md).
+- Suy luận tính là một bước làm việc, mở bằng **ctrl+o** hoặc bấm chuột. Mở lúc model đang nghĩ thì chữ chạy trực tiếp.
+- `/config` → **Suy luận của model** (`ui.thinking`): `collapsed` (mặc định), `full` (luôn in đủ), `hidden` (không hiện, kể cả khi bấm ctrl+o). Mục này chỉ đổi màn hình; model có suy luận hay không là do [effort](effort.md).
 - Claude 5 chỉ gửi bản tóm tắt suy luận khi được yêu cầu: OpenTrading yêu cầu trừ khi đặt `hidden`. Việc này không đổi chi phí hay prompt cache, nhưng câu trả lời bắt đầu chậm hơn một chút. Áp dụng khi gọi Anthropic trực tiếp hoặc qua OpenRouter, effort khác `off`.
 - Có provider không gửi chữ (OpenAI). Khi đó dòng chỉ có số giây, và chỉ hiện khi lâu từ 1 giây.
 - Mở lại phiên vẫn xem được, nhưng không có số giây. `/save` và `/export` không ghi phần suy luận.
 
-## Gộp tool calls
+## Biểu đồ
 
-- `/config` → **Hiện tool calls** (`ui.toolCalls`): `full` (mặc định, mỗi tool một dòng kèm kết quả) hoặc `grouped`: các tool liền nhau thành một dòng `● Đã gọi 5 tool · 3 lần suy luận · 3.2s · ctrl+o xem`. Thời gian là tổng của các tool.
-- Vẫn hiện riêng: tool lỗi, bị chặn hoặc nguồn dữ liệu lỗi, tool đang chờ bạn duyệt hoặc trả lời, câu trả lời của bạn, biểu đồ, subagent, card ultradesk.
-- **ctrl+o** hiện lại từng tool như ở `full`.
-- **Bấm chuột** vào một tool chỉ mở tool đó, bấm lần nữa thì thu lại; bấm vào dòng gộp thì chỉ mở nhóm đó, bấm vào một nhóm subagent thì chỉ mở cây của nhóm đó. Kéo chuột vẫn là bôi chọn chữ. Khi ctrl+o đang mở tất cả thì bấm chuột không đổi gì.
-- Mở hay thu, chỗ đang nhìn giữ nguyên: ctrl+o giữ dòng trên cùng của màn hình, bấm chuột giữ dòng vừa bấm. Đang ở cuối cũng vậy; bấm **ctrl+end** hoặc gửi câu hỏi mới để theo tiếp câu trả lời. Thu lại khi đang ở giữa một kết quả dài thì dòng tên của tool đó lên đầu màn hình.
+Biểu đồ dùng hết chiều rộng nội dung. Nến: dòng đầu là mã, giá đóng cửa và thay đổi so với phiên trước; bên phải là đơn vị, số phiên, khoảng ngày. Giá cuối có đường kẻ và nhãn trên trục, đáy và đỉnh ghi ngay trên hình, `KL` là khối lượng. Số viết theo kiểu Việt Nam (`1.234,5`). Xanh lá là tăng, đỏ là giảm; nhiều mã trên một hình dùng màu khác để không bị hiểu nhầm.
+
+## Cột bên phải
+
+Cửa sổ rộng từ 150 cột có thêm một cột: các mã trong phiên với giá **đã lấy** từ nguồn dữ liệu trong 14 ngày gần nhất (không gọi thêm request nào; không chắc đơn vị hay ngày thì không hiện), việc đang chạy, nguồn của câu trả lời, file đã đổi. Mục nào trống thì không hiện.
+
+## Duyệt một việc
+
+Thẻ duyệt là một câu hỏi ("Tạo file fpt.md?") kèm nội dung. `←→` hoặc một chữ cái chuyển tới một mục (**Y** lần này, **A** cả phiên, **L** luôn cho phép, **M** đổi chế độ, **N** không, **S** không và nói lý do), rồi `enter` xác nhận. `esc` là không.
+
+- Nội dung dài có dòng `còn N dòng`; `pgdn` / `pgup` để xem hết.
+- Gõ dở câu hỏi tiếp theo thì không bao giờ thành câu trả lời: một chữ cái chỉ chuyển mục khi bấm riêng nó, và `enter` đầu tiên sau khi gõ hay dán chữ chỉ nhắc bạn bấm lại. Các thẻ hỏi khác cũng vậy.
+- Cửa sổ quá thấp để thấy nội dung thì không duyệt được.
 
 ## Panel subagent
 
-- Panel liệt kê subagent của phiên: đang chạy, đang chờ slot, và các subagent vừa xong (ở lại 5 giây rồi biến mất).
-- Mỗi dòng gồm loại, mô tả, tool đang gọi. Bên phải là thời gian và token, hoặc `chờ slot`, hoặc đếm ngược retry.
-- Panel hiện tối đa 5 dòng; terminal thấp thì ít dòng hơn. Phần còn lại hiện `… +N agent`.
+- Danh sách subagent của phiên: đang chạy, đang chờ slot, và vừa xong.
+- Mỗi dòng gồm loại, mô tả, việc đang làm; bên phải là thời gian và token, hoặc `chờ slot`, hoặc đếm ngược thử lại.
 - **Phím:**
-  - **↓** ở cuối ô nhập (đã qua câu mới nhất trong lịch sử, con trỏ ở dòng cuối) để chọn một dòng;
+  - **↓** ở cuối ô nhập (đã qua câu mới nhất trong lịch sử, con trỏ ở dòng cuối) để mở;
   - **↑↓** di chuyển;
   - **enter** mở agent trong `/tasks`;
   - **x hai lần** (hoặc **ctrl+x**) dừng agent;
   - **esc** hoặc gõ chữ: quay về ô nhập.
-- Trong lịch sử chat, mỗi nhóm subagent chỉ có 1 dòng. **ctrl+o** mở cây chi tiết: yêu cầu, các tool, báo cáo.
+- Trong lịch sử chat, một nhóm subagent gập cùng các bước khác. **ctrl+o** mở cây chi tiết: yêu cầu, các tool, báo cáo.
 
 ## /model
 
@@ -142,7 +144,7 @@ Gõ `@` trong ô nhập để chọn file hoặc thư mục trong thư mục là
   - File khoá/mật khẩu (`.env`, `auth.json`, `.ssh`…) không bao giờ hiện trong danh sách.
   - Nếu mở OpenTrading ở thư mục home hoặc gốc ổ đĩa, thư mục làm việc là `~/.opentrading/workspace`; danh sách ghi rõ đang tìm ở đâu.
 - **Pill:** file đã chọn thành `@đường/dẫn` màu xanh; một lần Backspace xoá cả pill. Gõ tay `@ghi-chu.md` cũng được, miễn file có thật trong thư mục làm việc. Tên có dấu cách: `@"bao cao.md"`. Chỉ một đoạn: `@ghi-chu.md#L10-20`.
-- **Gửi cho model:** nội dung đọc như `read_file` (đánh số dòng; thư mục thành danh sách; PDF, Excel, Word đọc được; ảnh gửi kèm nếu model đọc được ảnh). Dưới tin nhắn hiện `⎿ Đã đọc ghi-chu.md (120 dòng)`, nội dung file không hiện trong chat.
+- **Gửi cho model:** nội dung đọc như `read_file` (đánh số dòng; thư mục thành danh sách; PDF, Excel, Word đọc được; ảnh gửi kèm nếu model đọc được ảnh). Dưới tin nhắn hiện `Đã đọc ghi-chu.md (120 dòng)`, nội dung file không hiện trong chat.
 - **Không tốn context vô ích** (mỗi request gửi lại toàn bộ lịch sử):
   - Mỗi file tối đa 20.000 ký tự, mỗi tin nhắn tối đa 50.000 ký tự. Phần còn lại: model được ghi chú để tự đọc tiếp bằng `read_file` với `offset`.
   - Gắn lại một file chưa đổi (cùng đoạn dòng) thì chỉ gửi một dòng "không đổi so với bản đã gắn".
@@ -154,7 +156,14 @@ Gõ `@` trong ô nhập để chọn file hoặc thư mục trong thư mục là
 - Lăn chuột: **5 dòng mỗi nấc**. Đổi ở `/config → Tốc độ lăn chuột` (3 → 5 → 8 → tăng tốc khi lăn nhanh), hoặc trong `config.json`: `"ui": { "scrollSpeed": 5 }`, `"ui": { "scrollAcceleration": true }`.
 - `PageUp` / `PageDown`: nửa màn hình. `Ctrl+Home` / `Ctrl+End`: đầu / cuối hội thoại (`Home`/`End` trơn vẫn là của ô nhập).
 - Đã cuộn lên thì góc dưới hiện `↓ ctrl+end xuống cuối`; có chữ mới trong lúc đó thì đổi thành `↓ có nội dung mới · ctrl+end`. Bấm chuột vào đó cũng xuống cuối. Cuộn về sát cuối thì chat lại tự bám theo chữ mới.
-- Nền động (băng giá) chỉ chạy ở màn Home. Vào hội thoại thì nền đứng yên, để màn hình chỉ vẽ lại khi có thay đổi: lăn chuột được vẽ ngay, terminal nhận ít dữ liệu hơn.
+
+## Cài đặt
+
+`/config` chia theo nhóm: `tab` đổi nhóm, `↑↓` chọn, `←→` đổi giá trị (lưu ngay), gõ để lọc trong mọi nhóm.
+
+- **Biểu tượng** (`ui.glyphs`): `auto`, `full`, `safe` (chỉ ký tự mà font của console Windows cũ có) hoặc `ascii`. `auto` chọn `safe` khi chạy trong console Windows cũ. Thấy ô vuông có dấu hỏi thì chọn **An toàn**.
+- **Độ rộng nội dung** (`ui.width`): 100, 120 (mặc định) hoặc 140 cột.
+- **Chuyển động** (`ui.motion`): tắt thì không có gì trên màn hình tự chuyển động.
 
 ## Phím tắt
 

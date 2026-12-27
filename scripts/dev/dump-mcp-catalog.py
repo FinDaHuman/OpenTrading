@@ -2,7 +2,7 @@
 
 Run from an opentrading-mcp checkout (no network, no keys):
     uv run python ../OpenTrading/scripts/dev/dump-mcp-catalog.py \
-        ../OpenTrading/test/fixtures/mcp-catalog/opentrading.json <commit>
+        ../OpenTrading/tests/fixtures/mcp-catalog/opentrading.json <commit>
 """
 
 import asyncio
@@ -25,7 +25,7 @@ async def main(out_path: str, commit: str) -> None:
         "note": (
             "tools/list of opentrading-mcp at this commit. Regenerate from the opentrading-mcp "
             "checkout: uv run python ../OpenTrading/scripts/dev/dump-mcp-catalog.py "
-            "../OpenTrading/test/fixtures/mcp-catalog/opentrading.json <commit>"
+            "../OpenTrading/tests/fixtures/mcp-catalog/opentrading.json <commit>"
         ),
         "tools": [
             {

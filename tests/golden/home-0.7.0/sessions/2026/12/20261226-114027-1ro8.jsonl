@@ -1,0 +1,14 @@
+{"type":"meta","format":1,"id":"20261226-114027-1ro8","createdAt":"2026-12-26T11:40:27.355Z","cwd":"/w","promptVersion":"abc","skills":[{"name":"thep-vn","version":"1"}]}
+{"type":"message","ts":"2026-12-26T11:40:27.355Z","message":{"role":"user","content":[{"type":"text","text":"Giá FPT 📈?"},{"type":"text","text":"[image image/png — this model cannot view images, or the image is no longer in the history]"}]}}
+{"type":"message","ts":"2026-12-26T11:40:27.355Z","message":{"role":"assistant","content":[{"type":"reasoning","text":"nghĩ","providerOptions":{"anthropic":{"signature":"sig"}}},{"type":"tool-call","toolCallId":"c1","toolName":"get_price","input":{"symbol":"FPT"}}]}}
+{"type":"message","ts":"2026-12-26T11:40:27.355Z","message":{"role":"tool","content":[{"type":"tool-result","toolCallId":"c1","toolName":"get_price","output":{"type":"text","value":"100.5"}}]}}
+{"type":"message","ts":"2026-12-26T11:40:27.355Z","message":{"role":"assistant","content":"**100,5**"}}
+{"type":"turn_end","ts":"2026-12-26T11:40:27.355Z","turn":1,"provider":"groq","model":"m1","contextTokens":321}
+{"type":"message","ts":"2026-12-26T11:40:27.357Z","message":{"role":"user","content":"So với MWG?"}}
+{"type":"message","ts":"2026-12-26T11:40:27.357Z","message":{"role":"assistant","content":"Thấp hơn."}}
+{"type":"chart","ts":"2026-12-26T11:40:27.357Z","callId":"c1","data":{"kind":"line","series":[1,2,3]}}
+{"type":"turn_end","ts":"2026-12-26T11:40:27.357Z","turn":2,"provider":"groq","model":"m1","contextTokens":321,"retiredTodos":1,"dataGaps":["x"]}
+{"type":"compact","ts":"2026-12-26T11:40:27.358Z","trigger":"manual","before":900,"after":100,"messages":[{"role":"user","content":"Tóm tắt"}]}
+{"type":"message","ts":"2026-12-26T11:40:27.359Z","message":{"role":"user","content":"Tiếp"}}
+{"type":"message","ts":"2026-12-26T11:40:27.359Z","message":{"role":"assistant","content":"Vâng."}}
+{"type":"turn_end","ts":"2026-12-26T11:40:27.359Z","turn":3,"provider":"groq","model":"m1","contextTokens":321}

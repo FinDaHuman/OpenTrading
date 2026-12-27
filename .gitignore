@@ -22,3 +22,8 @@ node_modules
 
 # Playwright MCP writes screenshots into the working directory
 .playwright-mcp/
+
+# Rust
+/target/
+# Written by OpenTrading 0.7.0, read by the compatibility tests
+!tests/golden/home-0.7.0/memory.db

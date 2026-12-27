@@ -1,0 +1,33 @@
+//! The agent, without any user interface: this crate never imports one.
+
+pub mod ablation;
+pub mod agent;
+pub mod ask;
+pub mod bundle;
+pub mod chat;
+pub mod compact;
+pub mod compact_marker;
+pub mod context_report;
+pub mod desk;
+pub mod diff;
+pub mod folder_trust;
+pub mod fs;
+pub mod mcp;
+pub mod memory;
+pub mod mentions;
+pub mod messages;
+pub mod model_prefs;
+pub mod notices;
+pub mod permission;
+pub mod profile;
+pub mod prompt;
+pub mod reminder;
+pub mod runtime;
+pub mod session;
+pub mod skills;
+pub mod subagents;
+pub mod time;
+pub mod timed;
+pub mod tools;
+pub mod turn;
+pub mod update;

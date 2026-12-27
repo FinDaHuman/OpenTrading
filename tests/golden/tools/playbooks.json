@@ -1,0 +1,705 @@
+[
+ {
+  "meta": {
+   "name": "sang-loc",
+   "version": "1",
+   "description": "Sàng lọc và xếp hạng nhiều mã: thẻ điểm cơ bản từng mã (song song), xếp hạng bằng code, phản biện các mã dẫn đầu, bảng xếp hạng kèm kịch bản",
+   "whenToUse": "Compare, rank or filter 2 or more tickers on fundamentals/valuation (e.g. 8 bank tickers, the VN30 basket by ROE). Not for 1 ticker.",
+   "args": {
+    "def": {
+     "type": "object",
+     "shape": {
+      "tickers": {
+       "def": {
+        "type": "array",
+        "element": {
+         "def": {
+          "type": "pipe",
+          "in": {
+           "def": {
+            "type": "pipe",
+            "in": {
+             "def": {
+              "type": "string",
+              "checks": [
+               {}
+              ]
+             },
+             "type": "string"
+            },
+            "out": {
+             "def": {
+              "type": "transform"
+             },
+             "type": "transform"
+            }
+           },
+           "type": "pipe",
+           "in": {
+            "def": {
+             "type": "string",
+             "checks": [
+              {}
+             ]
+            },
+            "type": "string"
+           },
+           "out": {
+            "def": {
+             "type": "transform"
+            },
+            "type": "transform"
+           }
+          },
+          "out": {
+           "def": {
+            "type": "string",
+            "checks": [
+             {}
+            ]
+           },
+           "type": "string"
+          }
+         },
+         "type": "pipe",
+         "in": {
+          "def": {
+           "type": "pipe",
+           "in": {
+            "def": {
+             "type": "string",
+             "checks": [
+              {}
+             ]
+            },
+            "type": "string"
+           },
+           "out": {
+            "def": {
+             "type": "transform"
+            },
+            "type": "transform"
+           }
+          },
+          "type": "pipe",
+          "in": {
+           "def": {
+            "type": "string",
+            "checks": [
+             {}
+            ]
+           },
+           "type": "string"
+          },
+          "out": {
+           "def": {
+            "type": "transform"
+           },
+           "type": "transform"
+          }
+         },
+         "out": {
+          "def": {
+           "type": "string",
+           "checks": [
+            {}
+           ]
+          },
+          "type": "string"
+         }
+        },
+        "checks": [
+         {},
+         {}
+        ]
+       },
+       "type": "array",
+       "element": {
+        "def": {
+         "type": "pipe",
+         "in": {
+          "def": {
+           "type": "pipe",
+           "in": {
+            "def": {
+             "type": "string",
+             "checks": [
+              {}
+             ]
+            },
+            "type": "string"
+           },
+           "out": {
+            "def": {
+             "type": "transform"
+            },
+            "type": "transform"
+           }
+          },
+          "type": "pipe",
+          "in": {
+           "def": {
+            "type": "string",
+            "checks": [
+             {}
+            ]
+           },
+           "type": "string"
+          },
+          "out": {
+           "def": {
+            "type": "transform"
+           },
+           "type": "transform"
+          }
+         },
+         "out": {
+          "def": {
+           "type": "string",
+           "checks": [
+            {}
+           ]
+          },
+          "type": "string"
+         }
+        },
+        "type": "pipe",
+        "in": {
+         "def": {
+          "type": "pipe",
+          "in": {
+           "def": {
+            "type": "string",
+            "checks": [
+             {}
+            ]
+           },
+           "type": "string"
+          },
+          "out": {
+           "def": {
+            "type": "transform"
+           },
+           "type": "transform"
+          }
+         },
+         "type": "pipe",
+         "in": {
+          "def": {
+           "type": "string",
+           "checks": [
+            {}
+           ]
+          },
+          "type": "string"
+         },
+         "out": {
+          "def": {
+           "type": "transform"
+          },
+          "type": "transform"
+         }
+        },
+        "out": {
+         "def": {
+          "type": "string",
+          "checks": [
+           {}
+          ]
+         },
+         "type": "string"
+        }
+       }
+      },
+      "tieu_chi": {
+       "def": {
+        "type": "optional",
+        "innerType": {
+         "def": {
+          "type": "string",
+          "checks": [
+           {}
+          ]
+         },
+         "type": "string"
+        }
+       },
+       "type": "optional"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "agentTypes": [
+    "co-ban",
+    "phan-bien",
+    "tong-hop"
+   ],
+   "phases": [
+    "Thu thập",
+    "Kiểm chứng",
+    "Tổng hợp"
+   ]
+  },
+  "schemas": {}
+ },
+ {
+  "meta": {
+   "name": "kiem-chung",
+   "version": "1",
+   "description": "Kiểm chứng các con số trong một văn bản: trích khẳng định định lượng, mỗi khẳng định được 1–3 agent độc lập đối chiếu dữ liệu, kết luận đúng / sai / chưa kiểm chứng",
+   "whenToUse": "The user wants the figures of an answer, report or view checked (including your own previous answer: paste it verbatim into noi_dung). Not for looking up a single figure.",
+   "args": {
+    "def": {
+     "type": "object",
+     "shape": {
+      "noi_dung": {
+       "def": {
+        "type": "string",
+        "checks": [
+         {},
+         {}
+        ]
+       },
+       "type": "string"
+      },
+      "boi_canh": {
+       "def": {
+        "type": "optional",
+        "innerType": {
+         "def": {
+          "type": "string",
+          "checks": [
+           {}
+          ]
+         },
+         "type": "string"
+        }
+       },
+       "type": "optional"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "agentTypes": [
+    "tra-cuu"
+   ],
+   "phases": [
+    "Trích",
+    "Kiểm chứng"
+   ]
+  },
+  "schemas": {}
+ },
+ {
+  "meta": {
+   "name": "tranh-bien",
+   "version": "1",
+   "description": "Tranh biện một mã: các analyst báo cáo song song, phe lạc quan và thận trọng phản bác nhau, trọng tài đưa ra kịch bản và khuyến nghị",
+   "whenToUse": "A multi-angle analysis of one ticker with a bull/bear debate, e.g. \"FPT có đáng giữ không, nhìn cả hai phía\". Not for one-dimensional questions (only RSI, only P/E).",
+   "args": {
+    "def": {
+     "type": "object",
+     "shape": {
+      "ticker": {
+       "def": {
+        "type": "pipe",
+        "in": {
+         "def": {
+          "type": "pipe",
+          "in": {
+           "def": {
+            "type": "string",
+            "checks": [
+             {}
+            ]
+           },
+           "type": "string"
+          },
+          "out": {
+           "def": {
+            "type": "transform"
+           },
+           "type": "transform"
+          }
+         },
+         "type": "pipe",
+         "in": {
+          "def": {
+           "type": "string",
+           "checks": [
+            {}
+           ]
+          },
+          "type": "string"
+         },
+         "out": {
+          "def": {
+           "type": "transform"
+          },
+          "type": "transform"
+         }
+        },
+        "out": {
+         "def": {
+          "type": "string",
+          "checks": [
+           {}
+          ]
+         },
+         "type": "string"
+        }
+       },
+       "type": "pipe",
+       "in": {
+        "def": {
+         "type": "pipe",
+         "in": {
+          "def": {
+           "type": "string",
+           "checks": [
+            {}
+           ]
+          },
+          "type": "string"
+         },
+         "out": {
+          "def": {
+           "type": "transform"
+          },
+          "type": "transform"
+         }
+        },
+        "type": "pipe",
+        "in": {
+         "def": {
+          "type": "string",
+          "checks": [
+           {}
+          ]
+         },
+         "type": "string"
+        },
+        "out": {
+         "def": {
+          "type": "transform"
+         },
+         "type": "transform"
+        }
+       },
+       "out": {
+        "def": {
+         "type": "string",
+         "checks": [
+          {}
+         ]
+        },
+        "type": "string"
+       }
+      },
+      "cau_hoi": {
+       "def": {
+        "type": "optional",
+        "innerType": {
+         "def": {
+          "type": "string",
+          "checks": [
+           {}
+          ]
+         },
+         "type": "string"
+        }
+       },
+       "type": "optional"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "agentTypes": [
+    "co-ban",
+    "dinh-gia",
+    "tin-tuc",
+    "ky-thuat",
+    "vi-mo",
+    "bull",
+    "bear",
+    "tong-hop"
+   ],
+   "phases": [
+    "Phân tích",
+    "Tranh luận",
+    "Trọng tài"
+   ]
+  },
+  "schemas": {}
+ },
+ {
+  "meta": {
+   "name": "nganh",
+   "version": "1",
+   "description": "Phân tích sâu một ngành: phạm vi và động lực, chu kỳ dòng tiền, vĩ mô, hàng hóa toàn cầu, thẻ điểm doanh nghiệp đầu ngành, phê bình mức đầy đủ, báo cáo ngành kèm kịch bản",
+   "whenToUse": "A full study of one Vietnamese sector (\"ngành thép đang thế nào\", \"triển vọng nhóm ngân hàng\") needing both context and companies. To rank only a few tickers, use sang_loc.",
+   "args": {
+    "def": {
+     "type": "object",
+     "shape": {
+      "nganh": {
+       "def": {
+        "type": "string",
+        "checks": [
+         {},
+         {}
+        ]
+       },
+       "type": "string"
+      },
+      "tickers": {
+       "def": {
+        "type": "optional",
+        "innerType": {
+         "def": {
+          "type": "array",
+          "element": {
+           "def": {
+            "type": "pipe",
+            "in": {
+             "def": {
+              "type": "pipe",
+              "in": {
+               "def": {
+                "type": "string",
+                "checks": [
+                 {}
+                ]
+               },
+               "type": "string"
+              },
+              "out": {
+               "def": {
+                "type": "transform"
+               },
+               "type": "transform"
+              }
+             },
+             "type": "pipe",
+             "in": {
+              "def": {
+               "type": "string",
+               "checks": [
+                {}
+               ]
+              },
+              "type": "string"
+             },
+             "out": {
+              "def": {
+               "type": "transform"
+              },
+              "type": "transform"
+             }
+            },
+            "out": {
+             "def": {
+              "type": "string",
+              "checks": [
+               {}
+              ]
+             },
+             "type": "string"
+            }
+           },
+           "type": "pipe",
+           "in": {
+            "def": {
+             "type": "pipe",
+             "in": {
+              "def": {
+               "type": "string",
+               "checks": [
+                {}
+               ]
+              },
+              "type": "string"
+             },
+             "out": {
+              "def": {
+               "type": "transform"
+              },
+              "type": "transform"
+             }
+            },
+            "type": "pipe",
+            "in": {
+             "def": {
+              "type": "string",
+              "checks": [
+               {}
+              ]
+             },
+             "type": "string"
+            },
+            "out": {
+             "def": {
+              "type": "transform"
+             },
+             "type": "transform"
+            }
+           },
+           "out": {
+            "def": {
+             "type": "string",
+             "checks": [
+              {}
+             ]
+            },
+            "type": "string"
+           }
+          },
+          "checks": [
+           {}
+          ]
+         },
+         "type": "array",
+         "element": {
+          "def": {
+           "type": "pipe",
+           "in": {
+            "def": {
+             "type": "pipe",
+             "in": {
+              "def": {
+               "type": "string",
+               "checks": [
+                {}
+               ]
+              },
+              "type": "string"
+             },
+             "out": {
+              "def": {
+               "type": "transform"
+              },
+              "type": "transform"
+             }
+            },
+            "type": "pipe",
+            "in": {
+             "def": {
+              "type": "string",
+              "checks": [
+               {}
+              ]
+             },
+             "type": "string"
+            },
+            "out": {
+             "def": {
+              "type": "transform"
+             },
+             "type": "transform"
+            }
+           },
+           "out": {
+            "def": {
+             "type": "string",
+             "checks": [
+              {}
+             ]
+            },
+            "type": "string"
+           }
+          },
+          "type": "pipe",
+          "in": {
+           "def": {
+            "type": "pipe",
+            "in": {
+             "def": {
+              "type": "string",
+              "checks": [
+               {}
+              ]
+             },
+             "type": "string"
+            },
+            "out": {
+             "def": {
+              "type": "transform"
+             },
+             "type": "transform"
+            }
+           },
+           "type": "pipe",
+           "in": {
+            "def": {
+             "type": "string",
+             "checks": [
+              {}
+             ]
+            },
+            "type": "string"
+           },
+           "out": {
+            "def": {
+             "type": "transform"
+            },
+            "type": "transform"
+           }
+          },
+          "out": {
+           "def": {
+            "type": "string",
+            "checks": [
+             {}
+            ]
+           },
+           "type": "string"
+          }
+         }
+        }
+       },
+       "type": "optional"
+      },
+      "cau_hoi": {
+       "def": {
+        "type": "optional",
+        "innerType": {
+         "def": {
+          "type": "string",
+          "checks": [
+           {}
+          ]
+         },
+         "type": "string"
+        }
+       },
+       "type": "optional"
+      }
+     }
+    },
+    "type": "object"
+   },
+   "agentTypes": [
+    "nganh",
+    "chu-ky-nganh",
+    "vi-mo",
+    "tai-san-toan-cau",
+    "co-ban",
+    "phan-bien",
+    "tra-cuu",
+    "tong-hop"
+   ],
+   "phases": [
+    "Phạm vi",
+    "Bối cảnh",
+    "Doanh nghiệp",
+    "Phê bình",
+    "Bổ sung",
+    "Tổng hợp"
+   ]
+  },
+  "schemas": {}
+ }
+]
