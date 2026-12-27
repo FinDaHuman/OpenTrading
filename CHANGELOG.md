@@ -43,6 +43,8 @@ notebook: 0.7.0 and 0.8.0 read the same files, also side by side. Update with `o
 
 ### Fixed
 
+- A damaged or crafted PDF, Excel or Word file cannot take the app down: such files are read in a process of their own,
+  with limits on time and size.
 - A form of the notebook saves everything or nothing.
 - Several `ot mcp add` at the same time keep every server; some were lost before.
 

@@ -3,7 +3,8 @@
 //! folder as a listing, PDFs page by page, images as images.
 
 use super::blocking;
-use crate::fs::office::{csv_row, read_docx, read_xlsx};
+use crate::fs::documents;
+use crate::fs::office::csv_row;
 use crate::fs::state::{FileState, ReadRange, hash_bytes};
 use crate::fs::text::{decode, is_binary, split_lines};
 use crate::fs::workspace::Workspace;
@@ -20,6 +21,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
+use tokio_util::sync::CancellationToken;
 
 const MAX_LINES: usize = 2000;
 const MAX_LINE_CHARS: usize = 2000;
@@ -42,6 +44,9 @@ pub struct ReadOptions {
     /// A smaller character cap, for files the user @-attached. Not in the tool's schema.
     #[serde(skip)]
     pub max_chars: Option<usize>,
+    /// The end of the turn also ends the reading of a big document.
+    #[serde(skip)]
+    pub stop: CancellationToken,
 }
 
 /// `"3"`, `"1-5"`, `"2,4-6"` → sorted 1-based page numbers.
@@ -68,10 +73,17 @@ fn parse_pages(spec: &str, total: usize) -> Result<Vec<usize>, String> {
     }
 }
 
-fn read_pdf(name: &str, bytes: &[u8], spec: Option<&str>) -> Result<String, String> {
-    let text = pdf_extract::extract_text_from_mem_by_pages(bytes)
-        .map_err(|e| format!("Could not read PDF {name}: {e}"))?;
+fn read_pdf(
+    name: &str,
+    bytes: &[u8],
+    spec: Option<&str>,
+    stop: &CancellationToken,
+) -> Result<String, String> {
+    let text = documents::pdf(bytes, stop).map_err(|e| format!("Could not read PDF {name}: {e}"))?;
     let total = text.len();
+    if total == 0 {
+        return Err(format!("Could not read PDF {name}: no pages were found in it."));
+    }
     let spec = spec.map(str::trim).filter(|s| !s.is_empty());
     let wanted = match spec {
         Some(spec) => parse_pages(spec, total)?,
@@ -289,8 +301,8 @@ fn rest(total: usize, last: usize) -> String {
 
 /// One sheet as CSV rows numbered like Excel rows; the other sheets are listed.
 fn read_sheet(name: &str, bytes: &[u8], options: &ReadOptions) -> Result<String, String> {
-    let book =
-        read_xlsx(bytes, options.sheet.as_deref()).map_err(|e| format!("Could not read {name}: {e}"))?;
+    let book = documents::xlsx(bytes, options.sheet.as_deref(), &options.stop)
+        .map_err(|e| format!("Could not read {name}: {e}"))?;
     let Some((sheet, _)) = book.sheets.get(book.index) else {
         return Ok(format!("Excel {name} · no sheets."));
     };
@@ -371,7 +383,7 @@ pub fn read_path(file: &Path, options: &ReadOptions, state: Option<&FileState>) 
     }
     match ext.as_str() {
         "pdf" if size > MAX_PDF_BYTES => return Err(format!("PDF {name} is too large ({} MB).", mb(size))),
-        "pdf" => return read_pdf(&name, &bytes()?, options.pages.as_deref()).map(Reply::from),
+        "pdf" => return read_pdf(&name, &bytes()?, options.pages.as_deref(), &options.stop).map(Reply::from),
         "xlsx" | "xlsm" if size > MAX_TEXT_BYTES => {
             return Err(format!("Excel file {name} is too large ({} MB).", mb(size)));
         }
@@ -380,7 +392,8 @@ pub fn read_path(file: &Path, options: &ReadOptions, state: Option<&FileState>) 
             return Err(format!("Word file {name} is too large ({} MB).", mb(size)));
         }
         "docx" => {
-            let text = read_docx(&bytes()?).map_err(|e| format!("Could not read {name}: {e}"))?;
+            let text = documents::docx(&bytes()?, &options.stop)
+                .map_err(|e| format!("Could not read {name}: {e}"))?;
             return paged(
                 &format!("Word {name}"),
                 &text.split('\n').collect::<Vec<_>>(),
@@ -506,9 +519,12 @@ impl Tool for ReadFile {
         Some(format!("read_file {}{more}", input["path"].as_str()?))
     }
 
-    async fn execute(&self, input: Value, _: ToolContext) -> Result<Reply, String> {
+    async fn execute(&self, input: Value, ctx: ToolContext) -> Result<Reply, String> {
         let file = self.subject(&input).ok_or("path is missing")?;
-        let options = ReadOptions::deserialize(&input).map_err(|e| e.to_string())?;
+        let options = ReadOptions {
+            stop: ctx.cancel,
+            ..ReadOptions::deserialize(&input).map_err(|e| e.to_string())?
+        };
         let state = self.state.clone();
         blocking(move || read_path(Path::new(&file), &options, Some(&state))).await
     }
@@ -621,6 +637,7 @@ mod tests {
     #[test]
     fn a_vietnamese_pdf() {
         let pdf = include_bytes!("../../../tests/files/bao-cao.pdf");
+        let read_pdf = |name, bytes: &[u8], spec| read_pdf(name, bytes, spec, &CancellationToken::new());
         let text = read_pdf("a.pdf", pdf, None).unwrap();
         assert!(
             text.starts_with("PDF a.pdf · 2 pages · showing page 1–2"),

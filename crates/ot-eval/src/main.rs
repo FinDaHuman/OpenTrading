@@ -759,6 +759,9 @@ async fn start(mut args: Vec<String>) -> Result<bool, String> {
 
 /// Agents nest deep futures: the usual 1 MB of a Windows main thread is not enough.
 fn main() -> ExitCode {
+    if ot_core::fs::documents::is_helper() {
+        return ot_core::fs::documents::serve();
+    }
     let work = || {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .thread_stack_size(8 << 20)

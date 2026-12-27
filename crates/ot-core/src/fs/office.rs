@@ -69,6 +69,7 @@ fn text_of(node: Node) -> String {
         .collect()
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Workbook {
     /// Every sheet with its row count.
     pub sheets: Vec<(String, usize)>,
@@ -99,6 +100,8 @@ fn column_of(name: &str) -> usize {
 /// Excel's own limits: a crafted reference must not make us build an enormous row.
 const MAX_COLUMNS: usize = 16_384;
 const MAX_ROWS: usize = 1_048_576;
+/// Rows of a few bytes can each reach the last column: together no more than this.
+const MAX_CELLS: usize = 20_000_000;
 
 /// One sheet's cells as text, chosen by exact name, else by 1-based number (default the first).
 pub fn read_xlsx(bytes: &[u8], pick: Option<&str>) -> Result<Workbook, String> {
@@ -175,6 +178,7 @@ pub fn read_xlsx(bytes: &[u8], pick: Option<&str>) -> Result<Workbook, String> {
     let sheet = package.part(path)?.unwrap_or_else(|| "<s/>".into());
     let sheet = parse(path, &sheet)?;
     let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut total = 0;
     for row in tags(sheet.root(), "row") {
         let at = row
             .attribute("r")
@@ -200,6 +204,10 @@ pub fn read_xlsx(bytes: &[u8], pick: Option<&str>) -> Result<Workbook, String> {
             };
             cells.resize(cells.len().max(column + 1), String::new());
             cells[column] = value;
+        }
+        total += cells.len();
+        if total > MAX_CELLS {
+            return Err("the sheet has too many cells".into());
         }
         if at < MAX_ROWS {
             rows.resize(rows.len().max(at + 1), Vec::new());
