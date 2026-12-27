@@ -83,7 +83,14 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | CI, Package, Release (build only) | `0d71142a` | Green on Linux, Windows and macOS; all nine archives built (run 52031786426) |
 | Update with a window open, on the final archives | `0d71142a` | Pass, as before: the official 0.7.0 updated, the open window went on, both names start 0.8.0, `--self-check` passes, the `.old` files went |
 
-**Not releasing `0d71142a`: R9-1 (high) and R9-2 (medium) of review round 9 are open.**
+| Windows and WSL test suites | `02bb1fef` | All pass (612 and 624) |
+| R9-1 question cards | `02bb1fef` | Fixed, checked live with a real model asking two questions: digits a second apart, and digits with space and arrows 0.3 s apart. The model got "Dài hạn" and "Thép, Ngân hàng" both times |
+| R9-2 no stays no | `02bb1fef` | Fixed, checked live: A, N, Enter, Enter refuses the command |
+| Approvals again (W-18, W-22, R7-1, R8-1) | `02bb1fef` | Half a sentence or a paste, a rest, "a", Enter: nothing ran. A lone "a", and an arrow after a refused Enter, still answer. Esc on an ultradesk card starts nothing |
+
+**Release candidate: `02bb1fef`.** Nothing of mine is open on it. Still needed: a clean review round 10, green CI, Package and Release, and my update test on its archives.
+
+**`0d71142a` was held for R9-1 (high) and R9-2 (medium) of review round 9.**
 
 - **R9-1 reproduced on Windows** with a real model asking two questions: "2", "1", "2" a second apart. Only the first counted, and the review said "Còn 1 câu chưa trả lời". With the reviewer's patch the answer is "Dài hạn" and "Thép, Ngân hàng".
 - **My tests missed it:** since W-18 I had only tried approvals, never the other cards that share the code. Every change there has to be tried on both.
