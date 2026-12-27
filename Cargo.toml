@@ -21,7 +21,7 @@ ot-memory = { path = "crates/ot-memory" }
 ot-mcp = { path = "crates/ot-mcp" }
 ot-llm = { path = "crates/ot-llm" }
 async-trait = "0.1"
-base64 = "0.22"
+base64 = "0.23"
 crossterm = { version = "0.29", features = ["event-stream"] }
 dom_query = "0.30"
 dom_smoothie = "0.20"
