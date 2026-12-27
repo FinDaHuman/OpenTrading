@@ -6,6 +6,7 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 10 | `02bb1fef` | **Not clean yet, one step away: please do not merge.** 1 medium (safety), the rest of R9-2, which the reviewer's own fix missed. Everything else is fixed |
 | 9 | `0d71142a` | **Not clean yet: please do not merge.** The fix for R8-1 holds, but it broke question cards: 1 high and 1 medium. A fix for both, tried here, is below |
 | 8 | `2ac816f1` (and `ad34e2d0` before it) | **Not clean yet: please do not merge.** 1 medium (safety), a fix of 2 lines, tried here. Everything of rounds 1 to 7 and W-22 is fixed |
 | 7 | `505b856c` (the release candidate) | **Not clean yet:** 2 medium, both small to fix. No high finding is open. Everything of rounds 1 to 6 and W-17 to W-21 is fixed |
@@ -15,6 +16,16 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 10, on Linux: 624 tests, clippy and formatting pass on `02bb1fef`. Question cards take digits and space, fast and slow, with and without a draft in the prompt, also in the release build. N refuses in every case tried. All cases of R7-1, W-22 and R8-1 still hold. 250 random runs of keys, mouse and window sizes: no crash.
+
+New in this round is a random test of the approval card alone: 500 runs of up to 11 keys with a made-up clock, each checked against three rules. A key that says no is never followed by a run. One Enter after text never answers. Nothing is allowed for good unless L was pressed alone or an arrow chose it. It found only R10-1, and with the fix below it finds nothing.
+
+CI, Package, Release (build only) and Verify release are green on all three systems for `02bb1fef`.
+
+After R10-1 is fixed, the next round only has to look at that change, as long as nothing else comes with it.
+
+## Notes from round 9
 
 What was checked in round 9, on Linux: 621 tests, clippy and formatting pass on `0d71142a`. All cases of R7-1, W-22 and R8-1 hold: nothing runs and nothing is saved, typed or pasted, with and without a rest. New in this round are the normal uses of the same keys, a second apart: answering questions with digits and space, and refusing with N. That is where both findings come from.
 
@@ -66,13 +77,50 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
+# Round 10
+
+## R10-1. S, or the digit of "Không", then Enter twice, still runs the command
+
+- **Round:** 10, commit `02bb1fef`. My fix for R9-2 only looked at N, sorry
+- **Severity:** medium (safety)
+- **Status:** open
+- **Where:** `crates/ot-tui/src/dialogs/approval.rs`, `refuse()`.
+- **Reproduce:** Type "gia HPG" for the prompt while the model works. The card of a shell command comes up. Press S ("Không, và nói lý do"), Enter, and Enter again after the warning: the command **runs**. The same with nothing typed before: A, then S a second later, Enter, Enter. And the same with "4", which is "Không" on that card: in 0.7.0 that key refuses at once.
+- **Expected:** S opens the reason, "4" refuses.
+- **Suggested fix:** every key that names a no moves the choice there, not only N. Tried here on `02bb1fef`: S, "4" and N are right, the 124 tests of `ot-tui` and clippy pass, and so does the random test above.
+
+```diff
+diff --git a/crates/ot-tui/src/dialogs/approval.rs b/crates/ot-tui/src/dialogs/approval.rs
+index a1d8487..7d95842 100644
+--- a/crates/ot-tui/src/dialogs/approval.rs
++++ b/crates/ot-tui/src/dialogs/approval.rs
+@@ -434,9 +434,13 @@ impl Pane for Approval {
+     }
+ 
+     fn refuse(&mut self, key: &Key) {
+-        if key.is("n") {
+-            let deny = self.request.choices.iter().position(|c| letter(*c) == "n");
+-            self.at = deny.unwrap_or(self.at);
++        // "No, because …" is the last one, after the choices.
++        let choices = &self.request.choices;
++        let letters = choices.iter().map(|c| letter(*c)).chain(["s"]);
++        let named = letters.into_iter().position(|l| key.is(l));
++        let at = named.or(key.digit().map(|d| d - 1).filter(|at| *at < choices.len()));
++        if let Some(at) = at.filter(|at| choices.get(*at).is_none_or(|c| letter(*c) == "n")) {
++            self.at = at;
+         }
+     }
+```
+
+- **Test to add:** S and the digit in `no_is_never_turned_into_a_yes`.
+
 # Round 9
 
 ## R9-1. A question card ignores digits and space after the first one
 
 - **Round:** 9, commit `0d71142a`. `2ac816f1` did not have it
 - **Severity:** high (normal use of a card that models bring up often; it can still be answered with arrows and Enter)
-- **Status:** open
+- **Status:** fixed in `02bb1fef`, checked in round 10
 - **Where:** `crates/ot-tui/src/input.rs`, `key()` and `ask_key()`. A digit or a space that answered a question sets `typing`, so every later digit or space counts as part of a text that is not sent. Only Enter ends that.
 - **Reproduce:** Let the model ask two questions, the second with several choices (`multiSelect`). Press "2", "1", "2", Right, Enter, a second apart. Or "2", space, Down, space, Right, Enter. The first question is answered. All later keys do nothing and nothing says why, although the card itself says "space bật/tắt". The review shows "Còn 1 câu chưa trả lời", and one more Enter sends the answers with that one missing. 0.7.0 gives "Thep, Bank" in both cases. A digit is also ignored when something was typed for the prompt before the card came up; two Enters then answer with the first option instead of the one pressed.
 - **Expected:** Digits and space answer, as in 0.7.0.
@@ -83,7 +131,7 @@ W-10 (free web search) was still open in this commit; the laptop's notes say tha
 
 - **Round:** 9, commit `0d71142a`
 - **Severity:** medium (safety)
-- **Status:** open
+- **Status:** fixed in `02bb1fef`, checked in round 10. S and the digit of "Không" are left, see R10-1
 - **Where:** `ask_key()`, where a letter that is not counted puts the choice back to the first one, "Chạy lệnh".
 - **Reproduce:** Type "gia HPG" for the prompt while the model works. The card of a shell command comes up. Press N, then Enter: "Vừa gõ chữ nên enter chưa tính. Bấm lại để xác nhận." Press Enter again: the command **runs**. The same with nothing typed before: A, then N a second later, Enter, Enter. The card shows "N  Không", so the user has said no.
 - **Expected:** The command is refused.

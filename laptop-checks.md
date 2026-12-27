@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 9, `0d71142a`: not clean yet, so please do not merge or release it.** R8-1 is fixed, but the same change made question cards ignore digits and space after the first one (R9-1, high), and N followed by two Enters runs the command (R9-2, medium). A tried fix for both is in `rust-findings.md`. After it: one short review round on that change, the suites, and a green CI, Package and Release on the last commit. To check by hand then: two questions, the second with several choices, answered with "2", "1", "2", Right, Enter, and with space; and N, Enter, Enter on a `shell` card while text is in the prompt.
+**Round 10, `02bb1fef`: not clean yet, so please do not merge or release it.** R9-1 and R9-2 are fixed, but S ("Không, và nói lý do") and the digit of "Không" have the same gap as N had: with text in the prompt, S, Enter, Enter runs the command (R10-1, medium). My fix for R9-2 missed them. The complete one is in `rust-findings.md`, a few lines in one function, and a random test of the card finds nothing more with it. After it: one short review round on that change, the suites, and a green CI, Package and Release on the last commit. To check by hand then: S, Enter, Enter and 4, Enter, Enter on a `shell` card while text is in the prompt.
 
 ## L1-1. Settings lock on Windows
 
