@@ -77,7 +77,11 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | CI, Package, Release (build only) | `2ac816f1` | Green on Linux, Windows and macOS; all nine archives built (run 52026425063) |
 | Update with a window open, on the final archives | `2ac816f1` | Pass: the official 0.7.0 updated, the open window went on and closed cleanly, both names start 0.8.0, `--self-check` passes, the `.old` files went. No Visual C++ runtime needed. The Linux archive starts and needs GLIBC 2.17 |
 
-**Release candidate: `2ac816f1`. Every gate on my side has passed. The only thing missing is a clean review round for it** (what changed since round 7: `ad34e2d0` and `2ac816f1`). (`505b856c` was held for R7-1 and R7-2, `ad34e2d0` for W-22.)
+**Not releasing `2ac816f1`: R8-1 of review round 8 is open.**
+
+- **Reproduced on Windows** with a real `shell` request in "Sửa có hỏi": "xem gia HPG ", a rest of 1.1 s, "a", Enter. The command ran, allowed for the whole session. The same after a paste.
+- **Correction:** on `ad34e2d0` I wrote that "a sentence with a rest and then `l`" was safe. That test ran in read-only mode, whose card has neither `A` nor `L`, so it proved nothing. Tests of these keys have to use a card that offers them.
+- **The reviewer's fix works here too:** with it nothing runs in either case, a lone "a" and Enter still answers, and the `ot-tui` tests pass (120). (`505b856c` was held for R7-1 and R7-2, `ad34e2d0` for W-22.)
 
 ### W-22. A question pasted over an approval, then Enter, runs the command (medium, safety)
 
