@@ -6,10 +6,10 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 
 ### D-17. Documents are read in a process of their own (W-23)
 
-- **Chosen:** PDF, Excel and Word files, from the disk, from the web and attached with @, are read by this same program started with a flag nobody types. It gets the file, answers with text, and is ended after 60 seconds, at 64 MB of text, or when the turn stops. On Linux it has at most 4 GB of memory. It is not given the environment, so no keys.
+- **Chosen:** PDF, Excel and Word files, from the disk, from the web and attached with @, are read by this same program started with a flag nobody types. It gets the file, answers with text, and is ended after 60 seconds, at 64 MB of text, or when the turn stops. It has at most 1 GB of memory on every system (W-25), by the small `cap` crate as the allocator, which only counts in the app itself. It is not given the environment, so no keys.
 - **Why:** A PDF of 733 bytes or a deeply nested Word file overflows the reader's stack, and that ends a process at once. Nothing can catch it. `pdf-extract` 0.12.1, taken too, fixes most such files but not all.
 - **Alternative:** Limits in front of each library. Each new trick would need a new limit.
-- **Also:** An Excel sheet that would fill more than 20 million cells is refused. SQLite went to the fixed version with one line (RUSTSEC-2026-0459).
+- **Also:** A Word file with more than 50 tables inside each other is refused (W-26). An Excel sheet that would fill more than 20 million cells is refused. SQLite went to the fixed version with one line (RUSTSEC-2026-0459).
 - **To undo:** `crates/ot-core/src/fs/documents.rs`.
 
 ### D-18. Known flaws in dependencies fail CI (W-24)

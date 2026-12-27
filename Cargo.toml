@@ -12,6 +12,7 @@ repository = "https://github.com/FinDaHuman/OpenTrading"
 publish = false
 
 [workspace.dependencies]
+cap = "0.1.2"
 ot-base = { path = "crates/ot-base" }
 ot-core = { path = "crates/ot-core" }
 ot-golden = { path = "crates/ot-golden" }

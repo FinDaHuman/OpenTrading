@@ -5,6 +5,7 @@
 use super::office::{Workbook, read_docx, read_xlsx};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use std::alloc::System;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
@@ -19,6 +20,12 @@ const LIMIT: Duration = Duration::from_secs(60);
 const MAX_ANSWER: u64 = 64 * 1024 * 1024;
 /// Honest files nest too: more room than a thread of the app has.
 const STACK: usize = 64 * 1024 * 1024;
+
+/// Counts what is allocated. The app itself has no limit; the helper takes one, the same on every system.
+#[global_allocator]
+static MEMORY: cap::Cap<System> = cap::Cap::new(System, usize::MAX);
+/// Of the helper. A PDF of 7 MB needs 50 MB; one built to blow up takes all there is within seconds.
+const MAX_MEMORY: usize = 1 << 30;
 
 /// What is asked of the helper: one line of JSON, then the file.
 #[derive(Serialize, Deserialize)]
@@ -145,22 +152,22 @@ pub fn is_helper() -> bool {
     std::env::args_os().nth(1).is_some_and(|a| a == FLAG)
 }
 
-/// A crash that was reckoned with leaves no core file, and a file that asks for all the memory there is gets an end.
-#[cfg(unix)]
+/// An allocation over the limit ends the helper. A crash that was reckoned with leaves no core file.
 fn limit_itself() {
-    use rustix::process::{Resource, Rlimit, setrlimit};
-    let most = |n| Rlimit {
-        current: Some(n),
-        maximum: Some(n),
-    };
-    let _ = setrlimit(Resource::Core, most(0));
-    #[cfg(target_os = "linux")]
-    let _ = setrlimit(Resource::As, most(4 << 30));
+    let _ = MEMORY.set_limit(MAX_MEMORY);
+    #[cfg(unix)]
+    {
+        use rustix::process::{Resource, Rlimit, setrlimit};
+        let none = Rlimit {
+            current: Some(0),
+            maximum: Some(0),
+        };
+        let _ = setrlimit(Resource::Core, none);
+    }
 }
 
 /// The helper: one question, one answer.
 pub fn serve() -> ExitCode {
-    #[cfg(unix)]
     limit_itself();
     // Whoever asked may be gone by then, and nobody would end it.
     std::thread::spawn(|| {
@@ -239,10 +246,28 @@ mod tests {
         assert!(pdf(&hostile("form.pdf"), &stop).is_err());
         assert!(docx(&hostile("lol.docx"), &stop).is_err());
         assert!(docx(&hostile("ok.docx"), &stop).is_ok());
-        let _ = docx(&hostile("deep.docx"), &stop);
-        for name in ["deep.xlsx", "far.xlsx"] {
+        for name in ["deep.docx", "manytags.docx", "runs.docx"] {
+            let _ = docx(&hostile(name), &stop);
+        }
+        for name in ["cells.xlsx", "deep.xlsx", "far.xlsx"] {
             let _ = xlsx(&hostile(name), None, &stop);
         }
+    }
+
+    /// Small files that would take all memory, or minutes, end soon and the same everywhere.
+    #[test]
+    fn small_files_that_blow_up() {
+        let stop = CancellationToken::new();
+        let began = Instant::now();
+        assert!(pdf(&hostile("bomb.pdf"), &stop).is_err());
+        assert!(
+            docx(&hostile("tables.docx"), &stop)
+                .unwrap_err()
+                .contains("tables inside each other")
+        );
+        assert!(began.elapsed() < LIMIT, "{:?}", began.elapsed());
+        // The app has no limit of its own.
+        assert_eq!(MEMORY.limit(), usize::MAX);
     }
 
     /// Something that never answers, and something that never stops answering.

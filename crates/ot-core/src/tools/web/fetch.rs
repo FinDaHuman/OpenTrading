@@ -446,6 +446,7 @@ mod tests {
     async fn hostile_pdfs_of_the_web() {
         let b = bench(None, &[], site);
         for name in [
+            "bomb",
             "content",
             "deep10400",
             "deeppages",
@@ -457,7 +458,7 @@ mod tests {
             let got = get(&b, json!({ "url": format!("https://a.vn/hostile/{name}.pdf") })).await;
             match name {
                 "fine" => assert!(got.unwrap().contains("PDF of 1 pages")),
-                "form" => assert!(got.unwrap_err().contains("Could not read the PDF")),
+                "bomb" | "form" => assert!(got.unwrap_err().contains("Could not read the PDF")),
                 _ => {}
             }
         }

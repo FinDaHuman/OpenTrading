@@ -401,7 +401,7 @@ async fn hostile_documents_end_nothing() {
         names.push(name);
     }
     names.sort();
-    assert_eq!(names.len(), 12);
+    assert_eq!(names.len(), 17);
     let asked = names.clone();
     let mock = Mock::start(move |_, n| {
         if n > 0 {
@@ -434,7 +434,7 @@ async fn hostile_documents_end_nothing() {
             "{name}: {said}"
         );
         println!("{name}: {}", said.chars().take(150).collect::<String>());
-        if name == "form.pdf" {
+        if ["form.pdf", "bomb.pdf", "tables.docx"].contains(&name.as_str()) {
             assert!(said.contains("Could not read"), "{said}");
         }
     }

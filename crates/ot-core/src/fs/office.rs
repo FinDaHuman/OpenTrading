@@ -308,11 +308,29 @@ fn table(tbl: Node) -> String {
     lines.join("\n")
 }
 
+/// Each table is read with all rows below it, so tables inside tables multiply. Nobody nests them this deep.
+const MAX_TABLES: usize = 50;
+
+fn is_nested_too_deep(root: Node) -> bool {
+    let mut left = vec![(root, 0)];
+    while let Some((node, tables)) = left.pop() {
+        let tables = tables + usize::from(is(node, "tbl"));
+        if tables > MAX_TABLES {
+            return true;
+        }
+        left.extend(node.children().filter(Node::is_element).map(|c| (c, tables)));
+    }
+    false
+}
+
 /// The document body as markdown: headings, list items, paragraphs, tables.
 pub fn read_docx(bytes: &[u8]) -> Result<String, String> {
     let text = Package::open(bytes)?.part("word/document.xml")?;
     let text = text.ok_or("no word/document.xml: not a Word .docx file")?;
     let doc = parse("document.xml", &text)?;
+    if is_nested_too_deep(doc.root()) {
+        return Err(format!("it has more than {MAX_TABLES} tables inside each other"));
+    }
     let mut blocks = Vec::new();
     // Content controls (templates, a table of contents) hold paragraphs and tables too.
     fn walk(node: Node, blocks: &mut Vec<String>) {
