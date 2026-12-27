@@ -91,7 +91,12 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | CI, Package, Release (build only) | `02bb1fef` | Green on Linux, Windows and macOS; all nine archives built (run 52036421944) |
 | Update with a window open, on the final archives | `02bb1fef` | Pass, as before |
 
-**Not releasing `02bb1fef`: R10-1 (medium, safety) of review round 10 is open.**
+| Windows test suite | `0feb0e15` | All pass (613), the new random test of the approval card among them |
+| R10-1 and every earlier case, live | `0feb0e15` | Pass with a real `shell` request. Nothing ran after: A, S, Enter, Enter; A, 3, Enter, Enter; A, N, Enter, Enter; half a sentence, a rest, "a", Enter; the same with a paste. Still answered: a lone "a", an arrow after a refused Enter, two questions with digits, and with space |
+
+**Release candidate: `0feb0e15`.** Nothing of mine is open on it. Still needed: a clean review round 11, green CI, Package and Release, and my update test on its archives.
+
+**`02bb1fef` was held for R10-1 (medium, safety) of review round 10.**
 
 - **Reproduced on Windows** with a real `shell` request: "a", a second later "s" or "3" ("Không" on that card), Enter, Enter. The command ran.
 - **The fix works here:** the diff in `rust-findings.md` does not apply as printed ("corrupt patch"), so I made the same change by hand; `round10.patch` on this branch applies to `02bb1fef`. With it S and "3" run nothing, N refuses, half a sentence and "a" allows nothing, question cards still take every digit. `ot-tui` tests (123) and clippy pass.
