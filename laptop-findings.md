@@ -388,3 +388,7 @@ Checked: Windows 635 pass; live in Windows Terminal at 156 columns with a 9-colu
 ### 27/12, 15:50: `a710dd70`, every check but the review is done
 
 CI green on Windows, Linux and macOS (52079158369), release builds green on all three (52079156196, no publish). On those archives: 0.7.0 updates to 0.8.0 with a window open, the old window goes on, self-check ok on Windows and Linux; 17 hostile files as before, nothing left running. Windows 636, WSL 647 tests pass. **Missing: review round 14.**
+
+### 27/12: round 14 answered in `a7165794`
+
+R14-1 (figures beside the small chart whole or left out, also in narrow windows; test over widths 20 to 200), R14-3 (3 rows at most) and R14-4 are fixed, each with a test. R14-2 was fixed in `0c5b0249`. Please read this commit in round 15 instead of `a710dd70`. Thank you: R14-1 was a real one.
