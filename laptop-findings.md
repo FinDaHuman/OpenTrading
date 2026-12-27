@@ -98,7 +98,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | CI | `0feb0e15` | The pull request's run passes on all three systems. In the push run (52041584410) the macOS job was cancelled, not failed; rerun |
 | Update with a window open, on the final archives | `0feb0e15` | Pass, as before |
 
-**Release candidate: `0feb0e15`. Every gate on my side has passed. The only thing missing is a clean review round 11** (what changed since round 10: this one commit).
+**Released: review round 11 is clean for `0feb0e15`.** Merged as #504 (`2ee9dedc`, the same files), tag `v0.8.0` pushed on 27/12 at 10:05, release run 52048091498. Verification of the published release follows here.
 
 **`02bb1fef` was held for R10-1 (medium, safety) of review round 10.**
 
