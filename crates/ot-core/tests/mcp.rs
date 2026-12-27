@@ -690,6 +690,42 @@ async fn a_server_that_keeps_failing_is_left_alone() {
     );
 }
 
+/// A free host sleeps, or shows a page of its own first. Nobody could call it without its tools, so it stayed away.
+#[tokio::test]
+async fn a_server_that_was_away_at_the_start_comes_by_itself() {
+    let soon = || Timing {
+        later: vec![ms(60)],
+        ..quick()
+    };
+    for status in [502, 403] {
+        let server = Server::start(Options::default()).await;
+        server.down(Some(status));
+        let b = Bench::new(json!({ "data": { "url": server.url } }), soon());
+        b.manager.start(None).await;
+        assert_eq!(b.status("data").state, ServerState::Failed);
+        assert!(b.registry.get("mcp__data__slow").is_none());
+        // Still away for some goes.
+        sleep(ms(200)).await;
+        server.down(None);
+        b.until(ServerState::Connected).await;
+        assert!(b.slow(1).await.is_ok());
+    }
+    // Switched off meanwhile: nothing comes back.
+    let server = Server::start(Options::default()).await;
+    server.down(Some(502));
+    let b = Bench::new(json!({ "data": { "url": server.url } }), soon());
+    b.manager.start(None).await;
+    b.manager.stop().await;
+    server.down(None);
+    sleep(ms(200)).await;
+    assert!(
+        b.manager
+            .status()
+            .iter()
+            .all(|s| s.state != ServerState::Connected)
+    );
+}
+
 #[tokio::test]
 async fn calls_take_turns() {
     let server = Server::start(Options::default()).await;

@@ -131,6 +131,8 @@ pub struct Timing {
     pub connect: Vec<Duration>,
     /// Between tries to get a dropped server back; the last one repeats until it is.
     pub reconnect: Vec<Duration>,
+    /// Before another go at a remote server that did not answer at all; the last one repeats until it does.
+    pub later: Vec<Duration>,
     /// Between tries of a read-only call.
     pub call: Vec<Duration>,
     pub breaker_open: Duration,
@@ -144,6 +146,7 @@ impl Default for Timing {
             connect: ms(&[250, 1000]),
             // A free host can take a minute or more to come back.
             reconnect: ms(&[1000, 2000, 4000, 8000, 16_000, 30_000]),
+            later: ms(&[5000, 10_000, 20_000, 30_000, 60_000]),
             call: ms(&[1000, 3000]),
             breaker_open: breaker::OPEN_FOR,
             breaker_threshold: breaker::THRESHOLD,
@@ -168,6 +171,8 @@ pub(super) struct Shared {
     /// Until when the server asked for no calls (`retry_after`).
     pub cooldown: Mutex<Option<Instant>>,
     pub reconnecting: std::sync::atomic::AtomicBool,
+    /// How often it has failed since it last was there.
+    pub failed: std::sync::atomic::AtomicUsize,
     /// Cuts the wait before the next reconnect short: a call is waiting.
     pub wake: Notify,
     /// One restart, one ping at a time; the time the last ping ended.
@@ -221,6 +226,7 @@ impl McpManager {
             slots: Semaphore::new(max.min(Semaphore::MAX_PERMITS)),
             cooldown: Mutex::default(),
             reconnecting: false.into(),
+            failed: 0.into(),
             wake: Notify::new(),
             restart: tokio::sync::Mutex::default(),
             pinged: tokio::sync::Mutex::default(),

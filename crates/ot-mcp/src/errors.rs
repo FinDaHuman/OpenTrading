@@ -62,7 +62,12 @@ impl Error {
     }
 
     pub fn is_auth(&self) -> bool {
-        matches!(self, Self::NeedsAuth) || matches!(self.status(), Some(401 | 403))
+        matches!(self, Self::NeedsAuth) || matches!(self.status(), Some(401 | 403)) && !self.is_guard()
+    }
+
+    /// The page of a host's guard ("Just a moment…"), not an answer of the server: no sign-in helps.
+    pub fn is_guard(&self) -> bool {
+        re!("(?i)<title>\\s*just a moment|challenge-platform").is_match(self.body())
     }
 
     /// The server is gone: it did not answer at all.

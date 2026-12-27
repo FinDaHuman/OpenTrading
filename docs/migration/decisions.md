@@ -23,6 +23,12 @@ A check of past problems found five that 0.7.0 had too. Finn wanted all of them 
 - **Holidays:** Outside `holidayRange` of `market/calendar.json` a weekday reads "may be closed, holidays not confirmed". No official HOSE or HNX notice for 2027 was found on 27/12/2026, so no 2027 date was added. **To do** when it is out: the dates, their links and the range.
 - **`/help`:** "không phải tư vấn đầu tư" went, as OpenTrading does give recommendations since 0.5.1; the line now says what the README says.
 
+### D-21. A remote server that is away at the start is tried again
+
+- **Chosen:** After a failure that may pass (no answer in time, network, 408, 429, 5xx, or a guard's "Just a moment…" page) it is connected again after 5, 10, 20, 30 and then every 60 seconds. The user is told once. A wrong address, key or config is not tried again.
+- **Why:** Found on 27/12 with four windows opened at once: Cloudflare in front of the free host answered 403 with a page, and none of them had market data for the rest of the session. 0.7.0 did the same: only a call wakes a server, and without its tools there is no call.
+- **To undo:** `McpManager::later` in `crates/ot-core/src/mcp/connect.rs`.
+
 ### D-17. Documents are read in a process of their own (W-23)
 
 - **Chosen:** PDF, Excel and Word files, from the disk, from the web and attached with @, are read by this same program started with a flag nobody types. It gets the file, answers with text, and is ended after 60 seconds, at 64 MB of text, or when the turn stops. It has at most 1 GB of memory on every system (W-25), by the small `cap` crate as the allocator, which only counts in the app itself. It is not given the environment, so no keys.

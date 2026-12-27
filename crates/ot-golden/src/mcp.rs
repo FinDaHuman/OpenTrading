@@ -11,6 +11,9 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{broadcast, mpsc, oneshot};
 
 const PAGE: &str = "<!DOCTYPE html><html><head><title>502 Bad Gateway</title></head><body>xxxx</body></html>";
+/// What a host's guard shows before it lets anyone in.
+const GUARD: &str =
+    "<!DOCTYPE html><html><head><title>Just a moment...</title></head><body>xxxx</body></html>";
 /// A 1×1 PNG.
 const PIXEL: &str =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
@@ -382,7 +385,8 @@ impl Server {
                 return None;
             }
             Some((status, None)) => {
-                reply(socket, status, &[("content-type", "text/html")], PAGE).await;
+                let page = if status == 403 { GUARD } else { PAGE };
+                reply(socket, status, &[("content-type", "text/html")], page).await;
                 return None;
             }
             None => {}

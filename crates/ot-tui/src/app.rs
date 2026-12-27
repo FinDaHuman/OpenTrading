@@ -128,6 +128,8 @@ pub struct App {
     pub raw: Vec<u8>,
 
     pub mcp: Vec<Status>,
+    /// Data sources the user was told are away.
+    away: std::collections::HashSet<String>,
     pub agents: IndexMap<String, View>,
     pub runs: IndexMap<String, RunView>,
     pub approvals: Vec<ApprovalRequest>,
@@ -240,6 +242,7 @@ impl App {
             attention: Attention::new(env),
             raw: Vec::new(),
             mcp: Vec::new(),
+            away: Default::default(),
             agents: IndexMap::new(),
             runs: IndexMap::new(),
             approvals: Vec::new(),
@@ -691,7 +694,8 @@ impl App {
                 continue;
             }
             let key = format!("mcp:{}", server.name);
-            if server.state == ServerState::Failed {
+            // Said once: it is tried again and again by itself.
+            if server.state == ServerState::Failed && self.away.insert(server.name.clone()) {
                 let why = server
                     .error
                     .as_ref()
@@ -706,7 +710,7 @@ impl App {
                     toast: true,
                     ..Notice::default()
                 });
-            } else if server.state == ServerState::Connected && was == Some(ServerState::Failed) {
+            } else if server.state == ServerState::Connected && self.away.remove(&server.name) {
                 self.notify(Notice {
                     key: format!("mcp-ok:{}", server.name),
                     text: format!("MCP {} đã kết nối lại", server.name),

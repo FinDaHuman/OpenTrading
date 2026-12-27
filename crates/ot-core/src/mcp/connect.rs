@@ -39,6 +39,17 @@ enum OpenError {
     TooSlow,
 }
 
+impl OpenError {
+    /// Asleep, overloaded, or a page of the host in front of it ("Just a moment…"): it may be there later. A wrong
+    /// address, key or answer stays wrong.
+    fn may_pass(&self) -> bool {
+        match self {
+            Self::TooSlow => true,
+            Self::Server(error) => error.is_passing() || error.is_guard(),
+        }
+    }
+}
+
 struct Opened {
     client: Client,
     events: mpsc::UnboundedReceiver<Event>,
@@ -165,7 +176,11 @@ impl McpManager {
             Err(error) => {
                 let stderr = stderr.lock().unwrap_or_else(PoisonError::into_inner).clone();
                 let (to, why) = refusal(name, &config, &error, &stderr);
-                return state(to, Some(why));
+                state(to, Some(why));
+                if to == ServerState::Failed && config.remote().is_some() && error.may_pass() {
+                    self.later(name, generation);
+                }
+                return;
             }
         };
         let (client, transport) = (opened.client, opened.transport);
@@ -200,6 +215,7 @@ impl McpManager {
         });
         if let Some(server) = self.servers().get(name) {
             server.shared.breaker.reconnected();
+            server.shared.failed.store(0, Ordering::SeqCst);
         }
         self.sync_resource_tools();
     }
@@ -246,6 +262,32 @@ impl McpManager {
                 s.tools.clear();
             });
         }
+    }
+
+    /// Another go after a while, unless something newer took over. Without its tools no call would ever ask for the
+    /// server, so one that was asleep when the app started stayed away for the whole session.
+    fn later(&self, name: &str, generation: u64) {
+        let Some(shared) = self.servers().get(name).map(|s| s.shared.clone()) else {
+            return;
+        };
+        // That loop goes on by itself.
+        if shared.reconnecting.load(Ordering::SeqCst) {
+            return;
+        }
+        let failed = shared.failed.fetch_add(1, Ordering::SeqCst);
+        let delays = &self.timing.later;
+        let Some(wait) = delays.get(failed).or(delays.last()).copied() else {
+            return;
+        };
+        let (me, name) = (self.me.clone(), name.to_owned());
+        tokio::spawn(async move {
+            tokio::time::sleep(wait).await;
+            if let Some(manager) = me.upgrade().filter(|m| m.is_current(&name, generation)) {
+                // Boxed: connecting comes back here when it fails.
+                let again: futures::future::BoxFuture<'_, ()> = Box::pin(manager.connect(&name));
+                again.await;
+            }
+        });
     }
 
     /// Tries until the server is back, or something newer took over.

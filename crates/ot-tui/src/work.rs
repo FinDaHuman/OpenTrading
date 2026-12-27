@@ -7,6 +7,7 @@ use crate::ui::clock::spoken;
 use indexmap::IndexMap;
 use ot_core::agent::Event;
 use ot_core::subagents::result::short_tokens;
+use ot_core::subagents::tools::SPAWN_SUBAGENT;
 use ot_core::tools::todos::{Todo, TodoStatus};
 use ot_llm::retry::RetryNotice;
 
@@ -156,6 +157,10 @@ impl Work {
             return "Đang nén hội thoại".into();
         }
         if let Some(call) = self.tools.values().next() {
+            let agents = self.tools.values().filter(|c| c.name == SPAWN_SUBAGENT).count();
+            if agents > 1 && agents == self.tools.len() {
+                return format!("Đang chờ {agents} subagent");
+            }
             let more = if self.tools.len() > 1 {
                 format!(" và {} việc khác", self.tools.len() - 1)
             } else {
@@ -218,13 +223,19 @@ mod tests {
     fn says_only_what_is_known() {
         let mut work = Work::new(0);
         assert_eq!(work.verb(), "Đang làm việc");
-        let start = |id: &str| Event::ToolStart {
+        let call = |id: &str, name: &str| Event::ToolStart {
             call_id: id.into(),
-            name: "mcp__opentrading__valuation_run".into(),
+            name: name.into(),
             label: String::new(),
             input: serde_json::Value::Null,
             step: 1,
         };
+        let start = |id: &str| call(id, "mcp__opentrading__valuation_run");
+        let mut waits = Work::new(0);
+        waits.heard(&call("a", SPAWN_SUBAGENT), 1);
+        assert_eq!(waits.verb(), "Đang chờ subagent");
+        waits.heard(&call("b", SPAWN_SUBAGENT), 1);
+        assert_eq!(waits.verb(), "Đang chờ 2 subagent");
         work.heard(&start("a"), 1);
         work.heard(&start("b"), 2);
         assert_eq!(work.verb(), "Đang lấy định giá và 1 việc khác");

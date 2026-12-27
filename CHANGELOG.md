@@ -65,6 +65,8 @@ notebook: 0.7.0 and 0.8.0 read the same files, also side by side. Update with `o
 - On a date without a published holiday calendar (2027 has none yet) the model is told that the exchange may be closed,
   instead of that it is open.
 - Esc while the conversation is compacted before a message goes puts the message back into the box; it was lost.
+- A remote data server that did not answer when the app started (asleep, overloaded, behind a "Just a moment…" page) is
+  tried again by itself, for as long as it takes. It stayed away for the whole session until `r` in `/mcp`.
 - Several `ot mcp add` at the same time keep every server; some were lost before.
 
 ### Removed

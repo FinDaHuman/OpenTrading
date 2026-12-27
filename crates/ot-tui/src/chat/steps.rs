@@ -184,6 +184,9 @@ pub fn changes(call: &Call) -> bool {
 
 /// "Lấy giá FPT" and "đang lấy giá FPT" for one that runs.
 pub fn doing(call: &Call) -> String {
+    if call.name == SPAWN_SUBAGENT {
+        return "Đang chờ subagent".into();
+    }
     let text = phrase(call).1;
     let mut letters = text.chars();
     let first: String = letters
@@ -648,6 +651,7 @@ mod tests {
             "Chạy watchlist add · opentrading"
         );
         assert_eq!(doing(&call("web_search", "")), "Đang tìm trên web");
+        assert_eq!(doing(&call(SPAWN_SUBAGENT, "")), "Đang chờ subagent");
         // No tool of our own is ever named to the user.
         for name in [
             "ask_user",

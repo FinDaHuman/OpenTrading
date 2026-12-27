@@ -8,9 +8,11 @@ Harness AI phân tích chứng khoán Việt Nam, chạy trong terminal. Kết n
 
 ![Màn hình mở của OpenTrading](docs/images/tui-home.png)
 
-![Một câu trả lời với biểu đồ nến](docs/images/tui-answer.png)
+![Một câu trả lời với biểu đồ nến và bảng 4 quý](docs/images/tui-answer.png)
 
-*Số liệu trong ảnh là ví dụ, chỉ để xem giao diện.*
+![Ba subagent chạy song song](docs/images/tui-agents.png)
+
+*Ảnh chụp cửa sổ thật ngày 27/12/2026; ảnh thứ hai có phần suy luận của model đang gập. Số liệu trong ảnh chỉ để xem giao diện.*
 
 ## Cài đặt
 
@@ -336,7 +338,7 @@ Gắn bằng CLI: `ot mcp add <tên> <url>` hoặc `ot mcp add <tên> -- <lệnh
 - Danh sách provider và model lấy từ [models.dev](https://models.dev), cùng nguồn với opencode, cache 1 giờ ở `~/.opentrading/cache/models.json`; phiên đang mở tự tải lại khi bản cache quá 1 giờ, và ctrl+r trong `/model` tải lại ngay. Model không chat được (embedding, ảnh, âm thanh) bị ẩn khỏi `/model`.
 - Provider cần SDK riêng hoặc cấu hình thêm (Azure, Bedrock, Vertex…) bị ẩn (`is_supported()` trong `crates/ot-llm/src/providers.rs`).
 - Key lưu ở `~/.opentrading/auth.json`, ngoài repo. Provider chưa có key trong file này thì đọc từ biến môi trường của nó, ví dụ `GROQ_API_KEY`, `GEMINI_API_KEY`, `NVIDIA_API_KEY`. Lệnh shell của agent không nhìn thấy các biến key.
-- Ngữ cảnh dùng cả cửa sổ của model; dòng dưới ô nhập hiện `bộ nhớ 42%`, `/context` xem chi tiết.
+- Ngữ cảnh dùng cả cửa sổ của model; dòng dưới ô nhập hiện `bộ nhớ 4% · 40k/1M`, `/context` xem chi tiết.
 
 ## Phiên, nén hội thoại, memory
 
