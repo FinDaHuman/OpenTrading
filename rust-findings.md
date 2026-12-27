@@ -4,10 +4,11 @@
 
 Newest round first. These are a reviewer's notes: judge each one yourself. If you leave one unfixed, write why in your decision list under `docs/migration/`.
 
-> **Nothing is needed before the release.** Review round 16 is clean for `266e8e6f`. The low findings below can wait for a later version.
+> **Nothing is needed before the release.** Review round 17 is clean for `9fd2e5f0`, so it can go out in place of `266e8e6f`. The low findings below can wait for a later version. `480826df`, which came in meanwhile, is being looked at now.
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 17 | `9fd2e5f0` | **Clean.** The new retry works. 3 low findings with one tried patch, all can wait |
 | 16 | `266e8e6f` | **Clean.** Nothing here stands in the way of the release. R15-1 is fixed |
 | 15 | `a7165794` (and `a710dd70` before it) | **Not clean yet, one step away:** 1 medium. All of round 14 and 6 of the 7 older flaws are fixed, no crash |
 | 14 | `19bd1927` (the chat-first interface) | **Not clean yet:** 1 high (a wrong figure on the screen), 1 medium, 2 low. No crash |
@@ -24,6 +25,16 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 17, on Linux, on `9fd2e5f0`:
+
+- The whole diff from `266e8e6f` was read, and the three pictures looked at: nothing private in them.
+- 651 tests, clippy and formatting pass, and the release build is made. CI and the release builds are green on all three systems.
+- Live, against eight servers that fail in different ways: a "Just a moment…" page for 14 s, 502 for good, nothing listening, no answer at all, 404, a wrong key (401 and 403), and 502 for the list of tools only. The first came back by itself 15 s after the start, its tool worked, and the user was told once. Tries came after 5, 10, 20 and 30 s. The app closed at once with tries still waiting.
+- 20 times `r` in a row leaves one chain of tries, not 20. After `stop` nothing goes on, and the manager is freed.
+- `mcp list` and `-p` with dead servers end in 1.4 s, as they did.
+
+## Notes from round 16
 
 What was checked in round 16, on Linux, on `266e8e6f`:
 
@@ -149,6 +160,206 @@ CI for `7d80244`: lint, secrets, macOS and Ubuntu pass. Windows failed on a test
 What matched 0.7.0 in round 3, with the same keys typed into both versions: about 30 slash commands, approvals, questions, subagents, an ultradesk run, the queue, stopping, pasting, the outside editor, folder trust, `--yolo`, the card for an unreadable profile, and the notebook forms. Sessions written by either version open in the other, and the next request is the same letter for letter. The released 0.7.0 updates itself to a build of `7d80244` on Linux and back; a wrong checksum or a wrong version changes nothing.
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
+
+# Round 17
+
+All three can wait. None of them is worse than in `266e8e6f` in daily use, and `r` in `/mcp` helps in the first and the third. One patch for all of them stands below.
+
+## R17-1. After a drop, `r` in `/mcp` can end the tries
+
+- **Severity:** low
+- **Where:** `crates/ot-core/src/mcp/connect.rs`, `later()`: the check of `shared.reconnecting`
+- **How to reproduce:** connect to a remote server, let it answer 502, and press `r` while the reconnect loop waits (up to 30 s). Let the server come back.
+- **Expected:** it is tried again by itself, as D-21 says.
+- **Actual:** `r` drops the tools, its connection fails, and `later()` returns because the flag of the old loop is still set. That loop then sees a newer generation and ends. The server stays away until another `r`. The same in `266e8e6f`.
+- **Status:** open, can wait
+
+## R17-2. A wrong key behind a guard's script reads as "lỗi", not "cần đăng nhập"
+
+- **Severity:** low
+- **Where:** `crates/ot-mcp/src/errors.rs`, `is_guard()` and `is_auth()`
+- **How to reproduce:** a server with a token in `headers` that answers 401 with an HTML page holding `/cdn-cgi/challenge-platform/`, a script that the guard can add to any HTML page.
+- **Expected:** `needs-auth` with the hint about the token, and no more tries, as in `266e8e6f`.
+- **Actual:** `failed`, without the hint, and tried again every 60 s with the same key. A 401 in JSON or plain text is fine, and so is a sign-in by OAuth. A 404 page with that script is tried again too, which does no harm.
+- **Status:** open, can wait
+
+## R17-3. A server that connects but fails to list its tools is not tried again
+
+- **Severity:** low
+- **Where:** `crates/ot-core/src/mcp/connect.rs`, `connect()`, after `sync_tools`
+- **How to reproduce:** answer `initialize`, then 502 for `tools/list`, as a host that is half awake or a rate limit can.
+- **Expected:** tried again, as the reason for D-21 holds here too: without tools no call wakes it.
+- **Actual:** `failed` for the whole session. The same in `266e8e6f`.
+- **Status:** open, can wait
+
+## A tried patch for the three
+
+`connect_once()` does the work and says whether the failure may pass. `connect()` plans the next try, and the reconnect loop calls `connect_once()`, so no flag is needed. Tests of `ot-core` and `ot-mcp` and clippy pass with it, and the new test fails without it. If it goes in before the release, that commit needs a look here first, and CI and the release builds again.
+
+```diff
+diff --git a/crates/ot-core/src/mcp/connect.rs b/crates/ot-core/src/mcp/connect.rs
+index abf5d5c..d29a543 100644
+--- a/crates/ot-core/src/mcp/connect.rs
++++ b/crates/ot-core/src/mcp/connect.rs
+@@ -126,8 +126,15 @@ impl McpManager {
+         self.sync_resource_tools();
+     }
+ 
++    /// Connects; a remote server that may be there later is tried again by itself.
+     pub(super) async fn connect(&self, name: &str) {
++        self.connect_once(name).await;
++        self.later(name);
++    }
++
++    async fn connect_once(&self, name: &str) {
+         let generation = self.next_generation();
++        self.may_pass(name, false);
+         let entry = {
+             let mut servers = self.servers();
+             let Some(server) = servers.get_mut(name) else {
+@@ -177,9 +184,10 @@ impl McpManager {
+                 let stderr = stderr.lock().unwrap_or_else(PoisonError::into_inner).clone();
+                 let (to, why) = refusal(name, &config, &error, &stderr);
+                 state(to, Some(why));
+-                if to == ServerState::Failed && config.remote().is_some() && error.may_pass() {
+-                    self.later(name, generation);
+-                }
++                self.may_pass(
++                    name,
++                    to == ServerState::Failed && config.remote().is_some() && error.may_pass(),
++                );
+                 return;
+             }
+         };
+@@ -200,6 +208,7 @@ impl McpManager {
+                         Some(format!("Không lấy được danh sách tool: {error}")),
+                     )
+                 });
++                self.may_pass(name, config.remote().is_some());
+             }
+             return;
+         }
+@@ -264,16 +273,23 @@ impl McpManager {
+         }
+     }
+ 
++    fn may_pass(&self, name: &str, yes: bool) {
++        if let Some(server) = self.servers().get(name) {
++            server.shared.may_pass.store(yes, Ordering::SeqCst);
++        }
++    }
++
+     /// Another go after a while, unless something newer took over. Without its tools no call would ever ask for the
+     /// server, so one that was asleep when the app started stayed away for the whole session.
+-    fn later(&self, name: &str, generation: u64) {
+-        let Some(shared) = self.servers().get(name).map(|s| s.shared.clone()) else {
++    fn later(&self, name: &str) {
++        let Some((shared, generation)) = self
++            .servers()
++            .get(name)
++            .filter(|s| s.status.state == ServerState::Failed && s.shared.may_pass.load(Ordering::SeqCst))
++            .map(|s| (s.shared.clone(), s.generation))
++        else {
+             return;
+         };
+-        // That loop goes on by itself.
+-        if shared.reconnecting.load(Ordering::SeqCst) {
+-            return;
+-        }
+         let failed = shared.failed.fetch_add(1, Ordering::SeqCst);
+         let delays = &self.timing.later;
+         let Some(wait) = delays.get(failed).or(delays.last()).copied() else {
+@@ -327,7 +343,7 @@ impl McpManager {
+                 let Some(manager) = me.upgrade().filter(|m| m.is_current(&name, generation)) else {
+                     break;
+                 };
+-                manager.connect(&name).await;
++                manager.connect_once(&name).await;
+                 let servers = manager.servers();
+                 let Some(server) = servers
+                     .get(&name)
+diff --git a/crates/ot-core/src/mcp/manager.rs b/crates/ot-core/src/mcp/manager.rs
+index 8b39551..f55ab94 100644
+--- a/crates/ot-core/src/mcp/manager.rs
++++ b/crates/ot-core/src/mcp/manager.rs
+@@ -173,6 +173,8 @@ pub(super) struct Shared {
+     pub reconnecting: std::sync::atomic::AtomicBool,
+     /// How often it has failed since it last was there.
+     pub failed: std::sync::atomic::AtomicUsize,
++    /// The last failure may be over later.
++    pub may_pass: std::sync::atomic::AtomicBool,
+     /// Cuts the wait before the next reconnect short: a call is waiting.
+     pub wake: Notify,
+     /// One restart, one ping at a time; the time the last ping ended.
+@@ -227,6 +229,7 @@ impl McpManager {
+             cooldown: Mutex::default(),
+             reconnecting: false.into(),
+             failed: 0.into(),
++            may_pass: false.into(),
+             wake: Notify::new(),
+             restart: tokio::sync::Mutex::default(),
+             pinged: tokio::sync::Mutex::default(),
+diff --git a/crates/ot-core/tests/mcp.rs b/crates/ot-core/tests/mcp.rs
+index 268c9dc..b43c891 100644
+--- a/crates/ot-core/tests/mcp.rs
++++ b/crates/ot-core/tests/mcp.rs
+@@ -1025,3 +1025,23 @@ async fn a_sign_in_of_0_7_0_goes_on_and_a_lost_registration_is_made_again() {
+         (2, "3".to_owned())
+     );
+ }
++
++/// `r` in /mcp while the loop after a drop was asleep: the loop ends, and nothing else went on.
++#[tokio::test]
++async fn connecting_again_by_hand_does_not_end_the_tries() {
++    let server = Server::start(Options::default()).await;
++    let timing = Timing {
++        reconnect: vec![ms(3000)],
++        later: vec![ms(60)],
++        ..quick()
++    };
++    let b = Bench::data(&server, timing).await;
++    server.down(Some(502));
++    let (_, ()) = tokio::join!(b.slow(1), async {
++        b.until(ServerState::Connecting).await;
++        b.manager.restart("data").await;
++    });
++    server.down(None);
++    b.until(ServerState::Connected).await;
++    assert!(b.slow(1).await.is_ok());
++}
+diff --git a/crates/ot-mcp/src/errors.rs b/crates/ot-mcp/src/errors.rs
+index fa8c3d2..7699bf2 100644
+--- a/crates/ot-mcp/src/errors.rs
++++ b/crates/ot-mcp/src/errors.rs
+@@ -62,12 +62,16 @@ impl Error {
+     }
+ 
+     pub fn is_auth(&self) -> bool {
+-        matches!(self, Self::NeedsAuth) || matches!(self.status(), Some(401 | 403)) && !self.is_guard()
++        match self.status() {
++            Some(403) => !self.is_guard(),
++            status => status == Some(401) || matches!(self, Self::NeedsAuth),
++        }
+     }
+ 
+     /// The page of a host's guard ("Just a moment…"), not an answer of the server: no sign-in helps.
+     pub fn is_guard(&self) -> bool {
+-        re!("(?i)<title>\\s*just a moment|challenge-platform").is_match(self.body())
++        self.status() != Some(401)
++            && re!("(?i)<title>\\s*just a moment|challenge-platform").is_match(self.body())
+     }
+ 
+     /// The server is gone: it did not answer at all.
+@@ -282,6 +286,8 @@ mod tests {
+         let limited = http(429, "{\"error\":\"rate_limited\",\"retry_after\":1.5}");
+         assert!(limited.is_passing() && limited.retry_after().unwrap().as_millis() == 1500);
+         assert!(!http(429, "{\"error\": \"quota_exceeded\"}").is_passing() && !Error::Timeout.is_passing());
++        let page = "<title>Unauthorized</title><script src=/cdn-cgi/challenge-platform/x.js>";
++        assert!(http(401, page).is_auth() && !http(401, page).is_guard() && http(403, page).is_guard());
+         assert!(http(403, "").is_auth() && http(502, "{\"retry_after\":3}").retry_after().is_none());
+         // A tool's own words about a network are not our network.
+         assert!(
+```
 
 # Round 15
 

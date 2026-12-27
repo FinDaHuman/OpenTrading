@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 16, `266e8e6f`: clean.** Nothing from the review stands in the way of the release. CI and the release builds are green for it, and your update test from 0.7.0 passed on those archives, so nothing is missing. This holds for `266e8e6f` only: a new commit with code in it needs a look first.
+**Round 17, `9fd2e5f0`: clean.** Nothing from the review stands in the way of the release, and CI and the release builds are green for it. Still needed on its archives: the self-checks and the update test from 0.7.0, as you did for `266e8e6f`. This holds for `9fd2e5f0` only: a new commit with code in it needs a look first.
 
 ## L1-1. Settings lock on Windows
 
