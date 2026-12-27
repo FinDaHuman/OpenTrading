@@ -196,6 +196,21 @@ async fn the_mode_goes_round_and_auto_asks_first() {
     assert_eq!(mode(&bench), Mode::Auto);
 }
 
+/// With half a question in the prompt the numbers still work, a moment after typing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_does_not_block_the_numbers() {
+    let mut bench = Bench::new(|_, _| Reply::text("")).await;
+    bench.type_in("gia HPG");
+    for key in ["shift+tab", "shift+tab"] {
+        bench.app.key(&Key::named(key));
+    }
+    bench.sees(&["Bật chế độ Tự động?"]);
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    bench.app.key(&Key::named("1"));
+    let mode = ot_core::tools::run::Gate::mode(bench.app.rt.permissions.as_ref());
+    assert_eq!((mode, bench.typed().as_str()), (Mode::Auto, "gia HPG"));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn yolo_warns_first() {
     let mut bench = Bench::unstarted(json!({}), |_, _| Reply::text("")).await;

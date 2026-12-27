@@ -78,7 +78,9 @@ impl Question {
         self.at = 0;
     }
 
-    fn pick(&mut self, app: &App, i: usize) -> Flow {
+    fn pick(&mut self, app: &mut App, i: usize) -> Flow {
+        // An answer, not text.
+        (app.typed, app.typing) = ((0, 0), false);
         let Some(question) = self.current() else {
             return Flow::Stay;
         };
@@ -228,6 +230,10 @@ impl Pane for Question {
 
     fn writes(&self) -> bool {
         self.typing.is_some()
+    }
+
+    fn strict(&self) -> bool {
+        false
     }
 
     fn paste(&mut self, _app: &mut App, text: &str) {

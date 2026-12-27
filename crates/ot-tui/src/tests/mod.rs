@@ -190,7 +190,9 @@ impl Bench {
 
     /// Until the provider has heard this many requests.
     pub async fn asked(&mut self, count: usize) {
+        let end = Instant::now() + Duration::from_secs(20);
         while self.mock.bodies().len() < count {
+            assert!(Instant::now() < end, "never asked:\n{}", self.screen());
             if let Ok(Some(act)) = timeout(Duration::from_millis(5), self.acts.recv()).await {
                 act(&mut self.app);
             }

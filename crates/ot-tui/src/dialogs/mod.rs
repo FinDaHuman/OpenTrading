@@ -65,6 +65,14 @@ pub trait Pane: Any {
     /// A second letter shows that the first was part of a word: what it did is taken back.
     fn typed_over(&mut self) {}
 
+    /// Unsent text makes every further letter part of it.
+    fn strict(&self) -> bool {
+        true
+    }
+
+    /// A letter that says no may always say so.
+    fn refuse(&mut self, _key: &Key) {}
+
     /// The keys go into a field of its own now.
     fn writes(&self) -> bool {
         false

@@ -99,6 +99,13 @@ CI, Package and Release passed on all three systems for that commit.
 | R8-1 half a sentence, a rest, then one letter and enter | Fixed as suggested: while typed or pasted text is not sent, a letter belongs to it |
 | Found here on the same path: arrows in the middle of a sentence, letters a second apart | Fixed: only the first letter after something was sent can be an answer, and only with enter right after it |
 
+### Review round 9 (`0d71142`)
+
+| Finding | Result |
+| --- | --- |
+| R9-1 question cards took only the first digit, broken by my fix for R8-1 | Fixed with the reviewer's change: questions, and the numbered cards the user calls for, keep the milder rule, as an answer there runs nothing. The old test could not fail; it now reads the answer alone |
+| R9-2 N and two enters ran the command | Fixed: N always moves to "Không" |
+
 ### My own release checks
 
 A real 0.7.0 updated itself to this build on Linux and opened its old session. Found and fixed on the way: a blank screen after the set of characters changed. Every screen and chart is drawn at 216 window sizes in a test, down to 1 × 1.

@@ -367,3 +367,38 @@ async fn dragging_under_a_panel() {
         }
     }
 }
+
+/// N says no, whatever stands before it.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_is_never_turned_into_a_yes() {
+    for (draft, keys) in [
+        ("gia HPG", &["n", "enter", "enter"][..]),
+        ("", &["a", "n", "enter", "enter"]),
+    ] {
+        let mut bench = Bench::new(|_, n| match n {
+            0 => Reply::call(
+                "w",
+                "shell",
+                json!({ "command": "echo a > b.txt", "description": "x" }),
+            ),
+            _ => Reply::text("Thôi."),
+        })
+        .await;
+        bench
+            .app
+            .rt
+            .permissions
+            .set_mode(ot_core::permission::mode::Mode::Ask);
+        bench.type_in("Chạy");
+        bench.press("enter");
+        bench.type_in(draft);
+        bench.when(App::is_asked).await;
+        for key in keys {
+            tokio::time::sleep(Duration::from_millis(1000)).await;
+            bench.app.key(&Key::named(key));
+        }
+        assert!(!bench.app.is_asked());
+        bench.rest().await;
+        assert!(!bench.work.path().join("b.txt").exists(), "{keys:?}");
+    }
+}

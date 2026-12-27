@@ -58,6 +58,11 @@ impl Pane for Choice {
         Flow::Close
     }
 
+    /// The user called for most of these, often with half a question in the prompt; none runs a tool.
+    fn strict(&self) -> bool {
+        false
+    }
+
     fn draw(&self, _app: &App, (cells, _): (usize, usize)) -> Panel {
         let keys = format!(
             "↑↓ chọn · enter xác nhận · 1-{} chọn nhanh · esc {}",

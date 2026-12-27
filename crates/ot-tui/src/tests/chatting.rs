@@ -155,6 +155,59 @@ async fn left_alone_a_big_conversation_is_summed_up_once() {
     assert!(!bench.app.is_busy());
 }
 
+/// What the model was told, without the questions it had asked itself.
+fn answered(bench: &Bench) -> (String, String) {
+    let body = &bench.mock.bodies()[1];
+    let messages = body["messages"].as_array().unwrap();
+    let said = messages.iter().rfind(|m| m["role"] == "tool").unwrap()["content"].to_string();
+    let said = said.replace("\\\"", "\"");
+    let of = |question: &str| {
+        let after = said
+            .split_once(&format!("\"{question}\"=\""))
+            .map(|(_, rest)| rest);
+        after
+            .and_then(|a| a.split('"').next())
+            .unwrap_or(&said)
+            .to_owned()
+    };
+    (of("Khung thời gian?"), of("Ngành nào?"))
+}
+
+/// Digits and space answer one question after another, fast or slow, also with something unsent in the prompt.
+#[tokio::test(flavor = "multi_thread")]
+async fn questions_take_every_key() {
+    for keys in [
+        &["2", "1", "2", "right", "enter"][..],
+        &["2", " ", "down", " ", "right", "enter"],
+    ] {
+        for (wait, draft) in [(200, ""), (1000, ""), (200, "gia HPG"), (1000, "gia HPG")] {
+            let mut bench = Bench::new(|_, n| match n {
+                0 => Reply::call("q", "ask_user", json!({ "questions": [
+                    { "question": "Khung thời gian?", "header": "Khung", "options": [{ "label": "Ngắn hạn", "description": "" }, { "label": "Dài hạn", "description": "" }] },
+                    { "question": "Ngành nào?", "header": "Ngành", "multiSelect": true, "options": [{ "label": "Thép", "description": "" }, { "label": "Bank", "description": "" }] } ] })),
+                _ => Reply::text("Rõ."),
+            })
+            .await;
+            bench.type_in("Tư vấn");
+            bench.press("enter");
+            bench.type_in(draft);
+            bench.when(crate::app::App::is_asked).await;
+            tokio::time::sleep(Duration::from_millis(900)).await;
+            for key in keys {
+                bench.app.key(&Key::named(key));
+                tokio::time::sleep(Duration::from_millis(wait)).await;
+            }
+            bench.asked(2).await;
+            let said = answered(&bench);
+            assert_eq!(
+                said,
+                ("Dài hạn".into(), "Thép, Bank".into()),
+                "{keys:?} {wait} {draft}"
+            );
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn questions_of_the_model() {
     let mut bench = Bench::new(|_, n| match n {
@@ -181,11 +234,7 @@ async fn questions_of_the_model() {
     bench.press("right");
     bench.press("enter");
     bench.asked(2).await;
-    let answers = bench.mock.bodies()[1].to_string();
-    assert!(
-        answers.contains("Dài hạn") && answers.contains("Thép") && answers.contains("Bank"),
-        "{answers}"
-    );
+    assert_eq!(answered(&bench), ("Dài hạn".into(), "Thép, Bank".into()));
     bench.until("Chắc chứ?").await;
     // Esc skips it; the answer goes on.
     bench.press("esc");

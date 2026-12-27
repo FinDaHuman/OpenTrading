@@ -433,6 +433,13 @@ impl Pane for Approval {
         self.at = self.base;
     }
 
+    fn refuse(&mut self, key: &Key) {
+        if key.is("n") {
+            let deny = self.request.choices.iter().position(|c| letter(*c) == "n");
+            self.at = deny.unwrap_or(self.at);
+        }
+    }
+
     fn writes(&self) -> bool {
         self.note.is_some()
     }
