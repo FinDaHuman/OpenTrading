@@ -133,7 +133,7 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
-> **Release candidate: `a28c6348`. Every check of mine has passed.** Missing: a clean review round for `a28c6348`, and the macOS jobs of its CI, Package and Release runs.
+> **Release candidate: `a28c6348`. Every check of mine has passed.** Review round 13 is clean for it. Missing: only the macOS jobs of its CI, Package and Release runs. R13-1 to R13-3 (low) wait for a later version.
 
 ### Checked on `a28c6348` (W-25, W-26 fixed)
 
