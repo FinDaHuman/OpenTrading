@@ -1,5 +1,6 @@
 //! The user's files: which paths are safe, reading and writing them.
 
+pub mod documents;
 pub mod history;
 pub mod index;
 pub mod office;

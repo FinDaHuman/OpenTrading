@@ -96,6 +96,9 @@ pub async fn interface(home: Home, cwd: PathBuf, sandbox: bool, options: ot_tui:
 }
 
 pub fn main() -> ExitCode {
+    if ot_core::fs::documents::is_helper() {
+        return ot_core::fs::documents::serve();
+    }
     let args: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|a| a.to_string_lossy().into_owned())

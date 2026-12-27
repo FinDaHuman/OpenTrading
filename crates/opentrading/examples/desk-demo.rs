@@ -228,5 +228,8 @@ async fn demo() -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    if ot_core::fs::documents::is_helper() {
+        return ot_core::fs::documents::serve();
+    }
     opentrading::block_on(demo)
 }

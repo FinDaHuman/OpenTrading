@@ -76,9 +76,13 @@ fn setup(home: &std::path::Path, url: &str) {
 }
 
 fn ask(home: &std::path::Path, args: &[&str]) -> std::process::Output {
+    ask_in(home, home, args)
+}
+
+fn ask_in(work: &std::path::Path, home: &std::path::Path, args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_opentrading"))
         .args(args)
-        .current_dir(home)
+        .current_dir(work)
         .env("OPENTRADING_HOME", home)
         .env("OT_TEST_KEY", "secret")
         .env("NO_PROXY", "127.0.0.1")
@@ -380,4 +384,82 @@ fn an_emoji_split_over_two_pieces_comes_out_whole() {
         String::from_utf8_lossy(&out.stderr)
     );
     served.join().unwrap();
+}
+
+/// Files built to break readers: each comes back as text or as an error, and the turn goes on to its answer.
+#[tokio::test(flavor = "multi_thread")]
+async fn hostile_documents_end_nothing() {
+    use ot_golden::mock::{Mock, Reply};
+    let files = concat!(env!("CARGO_MANIFEST_DIR"), "/../ot-core/tests/files/hostile");
+    let home = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let mut names = Vec::new();
+    for entry in std::fs::read_dir(files).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name().into_string().unwrap();
+        std::fs::copy(entry.path(), work.path().join(&name)).unwrap();
+        names.push(name);
+    }
+    names.sort();
+    assert_eq!(names.len(), 17);
+    let asked = names.clone();
+    let mock = Mock::start(move |_, n| {
+        if n > 0 {
+            return Reply::text("Đọc xong.");
+        }
+        let calls: Vec<_> = asked
+            .iter()
+            .map(|name| (name.as_str(), "read_file", json!({ "path": name })))
+            .collect();
+        Reply::calls("", &calls)
+    })
+    .await;
+    setup(home.path(), &mock.url);
+    let out = ask_in(
+        work.path(),
+        home.path(),
+        &["-p", "Đọc các file này", "--model", "groq/m"],
+    );
+    let errors = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{errors}");
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "Đọc xong.\n", "{errors}");
+    let body = &mock.bodies()[1];
+    for name in &names {
+        let mut messages = body["messages"].as_array().unwrap().iter();
+        let said = messages.find(|m| m["tool_call_id"] == name.as_str()).unwrap()["content"].to_string();
+        assert!(!said.contains("No file or directory"), "{said}");
+        let honest = ["fine.pdf", "ok.docx"].contains(&name.as_str());
+        assert!(
+            !said.is_empty() && (!honest || !said.contains("Could not read")),
+            "{name}: {said}"
+        );
+        println!("{name}: {}", said.chars().take(150).collect::<String>());
+        if ["form.pdf", "bomb.pdf", "tables.docx"].contains(&name.as_str()) {
+            assert!(said.contains("Could not read"), "{said}");
+        }
+    }
+}
+
+/// The helper by itself: one question, one answer, no matter what comes.
+#[test]
+fn the_document_helper() {
+    let run = |input: &[u8]| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ot"))
+            .arg("--read-document")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(input).unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let nothing = run(b"");
+    assert!(!nothing.status.success() && nothing.stdout.is_empty());
+    let odd = run(b"\"Docx\"\nkhong phai zip");
+    let said = String::from_utf8(odd.stdout).unwrap();
+    assert!(
+        odd.status.success() && said.contains("{\"Err\":\"not a valid ZIP file"),
+        "{said}"
+    );
 }

@@ -29,6 +29,17 @@ fn notebook() -> Check {
     result
 }
 
+/// A Word file, read by this program started once more.
+fn document() -> Check {
+    let file = include_bytes!("../../ot-core/tests/files/hostile/ok.docx");
+    let text = ot_core::fs::documents::docx(file, &Default::default())?;
+    if text == "Doanh thu" {
+        Ok(String::new())
+    } else {
+        Err(text)
+    }
+}
+
 pub fn run() -> ExitCode {
     let said = |e: std::io::Error| e.to_string();
     let bundle = match Bundle::open(&Home::from_env()) {
@@ -42,7 +53,7 @@ pub fn run() -> ExitCode {
             source: Source::Bundled,
         }]
     };
-    let checks: [(&str, Check); 6] = [
+    let checks: [(&str, Check); 7] = [
         ("skills", {
             let set = load_skills(&root(bundle.skills()));
             loaded(set.skills.len(), set.problems.len())
@@ -63,6 +74,7 @@ pub fn run() -> ExitCode {
                 .map(|c| c.exchanges.keys().cloned().collect::<Vec<_>>().join(",")),
         ),
         ("memory", notebook()),
+        ("documents", document()),
         ("highlight", loaded(ot_tui::check_colours().saturating_sub(1), 0)),
     ];
     let mut ok = true;

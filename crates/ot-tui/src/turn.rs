@@ -253,10 +253,11 @@ impl Flow {
                 })
                 .await?;
             let (workspace, state, images, history) = sees;
-            let text = msg.display.clone();
-            let read =
-                tokio::task::spawn_blocking(move || attach(&text, &workspace, &state, &history, images))
-                    .await;
+            let (text, stop) = (msg.display.clone(), cancel.clone());
+            let read = tokio::task::spawn_blocking(move || {
+                attach(&text, &workspace, &state, &history, images, &stop)
+            })
+            .await;
             if let Ok(found) = read {
                 turn.attachments = found.parts;
                 turn.images.extend(found.images);

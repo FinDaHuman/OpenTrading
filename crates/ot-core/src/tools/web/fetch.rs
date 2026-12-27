@@ -20,6 +20,7 @@ use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::{Instant, timeout};
+use tokio_util::sync::CancellationToken;
 use url::Url;
 
 const PAGE: usize = 50_000;
@@ -49,7 +50,7 @@ pub struct Page {
     markdown: String,
 }
 
-fn convert(url: &Url, answer: Answer) -> Result<Page, String> {
+fn convert(url: &Url, answer: Answer, stop: &CancellationToken) -> Result<Page, String> {
     let status = answer.status;
     let kind = answer.header("content-type").unwrap_or_default().to_owned();
     if status >= 400 {
@@ -67,7 +68,7 @@ fn convert(url: &Url, answer: Answer) -> Result<Page, String> {
     let kb = answer.body.len() as f64 / 1024.0;
     let (mut title, mut note) = (None, None);
     let markdown = if is_pdf(&kind, &answer.body) {
-        let (text, pages) = pdf_text(&answer.body)?;
+        let (text, pages) = pdf_text(&answer.body, stop)?;
         let scanned = js::len(&text) < 50 * pages.max(1);
         note = Some(if scanned {
             format!(
@@ -227,7 +228,8 @@ impl Web {
                         ));
                     }
                     Fetched::Page { url: at, answer } => {
-                        let page = tokio::task::spawn_blocking(move || convert(&at, answer)).await;
+                        let stop = ctx.cancel.clone();
+                        let page = tokio::task::spawn_blocking(move || convert(&at, answer, &stop)).await;
                         let page =
                             page.map_err(|_| "The page could not be read: its content breaks the reader.")??;
                         self.pages
@@ -341,6 +343,10 @@ mod tests {
                 "application/pdf",
                 include_bytes!("../../../tests/files/bao-cao.pdf").as_slice(),
             ),
+            hostile if hostile.starts_with("/hostile/") => {
+                let name = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/files").to_owned() + hostile;
+                answer(200, "application/pdf", std::fs::read(name).unwrap())
+            }
             "/anh" => answer(200, "image/png", "x"),
             "/kin" => answer(403, "text/html", ""),
             "/cham" => return (Duration::from_secs(61), Ok(answer(200, "text/plain", "x"))),
@@ -434,6 +440,28 @@ mod tests {
                 .unwrap_err()
                 .contains("No model")
         );
+    }
+
+    #[tokio::test]
+    async fn hostile_pdfs_of_the_web() {
+        let b = bench(None, &[], site);
+        for name in [
+            "bomb",
+            "content",
+            "deep10400",
+            "deeppages",
+            "dict",
+            "fine",
+            "form",
+            "loop",
+        ] {
+            let got = get(&b, json!({ "url": format!("https://a.vn/hostile/{name}.pdf") })).await;
+            match name {
+                "fine" => assert!(got.unwrap().contains("PDF of 1 pages")),
+                "bomb" | "form" => assert!(got.unwrap_err().contains("Could not read the PDF")),
+                _ => {}
+            }
+        }
     }
 
     #[tokio::test]

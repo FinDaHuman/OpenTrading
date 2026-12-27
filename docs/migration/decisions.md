@@ -4,6 +4,18 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 
 ## Phase 8: shipping
 
+### D-17. Documents are read in a process of their own (W-23)
+
+- **Chosen:** PDF, Excel and Word files, from the disk, from the web and attached with @, are read by this same program started with a flag nobody types. It gets the file, answers with text, and is ended after 60 seconds, at 64 MB of text, or when the turn stops. It has at most 1 GB of memory on every system (W-25), by the small `cap` crate as the allocator, which only counts in the app itself. It is not given the environment, so no keys.
+- **Why:** A PDF of 733 bytes or a deeply nested Word file overflows the reader's stack, and that ends a process at once. Nothing can catch it. `pdf-extract` 0.12.1, taken too, fixes most such files but not all.
+- **Alternative:** Limits in front of each library. Each new trick would need a new limit.
+- **Also:** A Word file with more than 50 tables inside each other is refused (W-26). An Excel sheet that would fill more than 20 million cells is refused. SQLite went to the fixed version with one line (RUSTSEC-2026-0459).
+- **To undo:** `crates/ot-core/src/fs/documents.rs`.
+
+### D-18. Known flaws in dependencies fail CI (W-24)
+
+- **Chosen:** `cargo audit` in `ci.yml`. A vulnerability fails the job, an unmaintained crate is only listed (four are now: bincode, ttf-parser, unsafe-libyaml, yaml-rust).
+
 ### D-16. The first redesign, as approved
 
 - **Chosen:** The design Finn picked on 27/12/2026 ("just use that old design"), built whole for 0.8.0: flat fills instead of frames, steps folded into one line, colour kept for the market, a start screen with the last sessions, grouped settings, a right column from 150 columns. It replaces D-8 to D-10. The second, richer design was not built: Finn found it bloated.

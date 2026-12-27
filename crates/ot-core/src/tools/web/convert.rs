@@ -4,6 +4,7 @@ use super::markdown::{is_absurd, is_too_deep, plain_text, render};
 use dom_query::Document;
 use dom_smoothie::{Config, Readability};
 use ot_base::{js, re};
+use tokio_util::sync::CancellationToken;
 
 /// Charset from the Content-Type header, else a <meta charset>, else UTF-8: some Vietnamese sites still use
 /// windows-1258.
@@ -101,9 +102,8 @@ pub fn html_to_markdown(html: &str, base: &str) -> Converted {
 }
 
 /// Text of a PDF and its number of pages.
-pub fn pdf_text(bytes: &[u8]) -> Result<(String, usize), String> {
-    let pages = pdf_extract::extract_text_from_mem_by_pages(bytes)
-        .map_err(|e| format!("Could not read the PDF: {e}"))?;
+pub fn pdf_text(bytes: &[u8], stop: &CancellationToken) -> Result<(String, usize), String> {
+    let pages = crate::fs::documents::pdf(bytes, stop).map_err(|e| format!("Could not read the PDF: {e}"))?;
     let text = pages.join("\n");
     Ok((
         re!(r"[ \t]+\n").replace_all(&text, "\n").trim().to_owned(),

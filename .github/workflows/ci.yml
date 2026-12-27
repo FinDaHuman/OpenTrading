@@ -67,6 +67,21 @@ jobs:
           LC_ALL=de_DE.UTF-8 cargo test -p ot-core --locked --lib shell
           LC_ALL=de_DE.UTF-8 cargo test -p ot-core --locked --test runtime
 
+  # Fails on a known vulnerability in a dependency; crates that nobody maintains any more are only listed.
+  # A new advisory can turn this red without a change here: take the fixed version, or say in
+  # .cargo/audit.toml why it does not matter.
+  audit:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-0.23.0-${{ runner.os }}
+      - run: command -v cargo-audit || cargo install --locked cargo-audit@0.23.0
+      - run: cargo audit
+
   secrets:
     # Scan every commit, not just the checked-out tree: a key removed later is still public
     # in history. Fake keys in tests carry a `gitleaks:allow` comment; known fakes in old

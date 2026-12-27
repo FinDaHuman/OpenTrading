@@ -12,6 +12,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
+use tokio_util::sync::CancellationToken;
 
 const MAX_MENTIONS: usize = 10;
 /// Every later request resends the history: a file and a message are cut at these, with a note to read on.
@@ -85,13 +86,14 @@ pub fn attach(
     state: &FileState,
     history: &[Message],
     images: bool,
+    stop: &CancellationToken,
 ) -> Attachments {
     let mut out = Attachments::default();
     let sent = sent_before(history);
     let mut seen = HashSet::new();
     let mut used = 0;
     for tries in parse_mentions(text) {
-        if out.files.len() >= MAX_MENTIONS {
+        if out.files.len() >= MAX_MENTIONS || stop.is_cancelled() {
             break;
         }
         // The first reading that names something in the workspace; others only look like a path.
@@ -161,6 +163,7 @@ pub fn attach(
             offset,
             limit,
             max_chars: Some(cap),
+            stop: stop.clone(),
             ..ReadOptions::default()
         };
         let reply = match read_path(Path::new(&path), &options, Some(state)) {
@@ -240,7 +243,9 @@ mod tests {
             None,
         );
         let state = FileState::default();
-        let run = |text: &str, history: &[Message], images| attach(text, &ws, &state, history, images);
+        let run = |text: &str, history: &[Message], images| {
+            attach(text, &ws, &state, history, images, &CancellationToken::new())
+        };
         let notes = |a: &Attachments| a.files.iter().map(|f| f.note.clone()).collect::<Vec<_>>();
         let first = run(
             "xem @a.md, @a.md và @\"bao cao/anh.png\" ban@a.md @khong-co @../../ngoai.md @.env",

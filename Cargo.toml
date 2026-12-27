@@ -12,6 +12,7 @@ repository = "https://github.com/FinDaHuman/OpenTrading"
 publish = false
 
 [workspace.dependencies]
+cap = "0.1.2"
 ot-base = { path = "crates/ot-base" }
 ot-core = { path = "crates/ot-core" }
 ot-golden = { path = "crates/ot-golden" }
@@ -36,14 +37,14 @@ indexmap = { version = "2", features = ["serde"] }
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 libc = "0.2"
 pulldown-cmark = { version = "0.13", default-features = false }
-pdf-extract = "0.9"
+pdf-extract = "0.12.1"
 ratatui = { package = "ratatui-core", version = "0.1.2", default-features = false, features = ["std", "underline-color"] }
 rand = "0.9"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["charset", "http2", "gzip", "json", "rustls-tls-native-roots", "rustls-tls-webpki-roots", "stream"] }
 ryu-js = "1"
 roxmltree = "0.21"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 # preserve_order: files the user edits keep their key order; float_roundtrip: figures survive a rewrite.
