@@ -80,7 +80,10 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | Windows and WSL test suites | `0d71142a` | All pass (609 and 621) |
 | R8-1 | `0d71142a` | Fixed, checked live with a real `shell` request on a card that offers `A`: half a sentence, 1.1 s, "a", Enter, typed and pasted: nothing ran. A lone "a", an arrow, and an arrow after a refused Enter still answer; Esc after half a sentence declines |
 
-**Release candidate: `0d71142a`.** Nothing of mine is open on it. Still needed: a clean review round 9, green CI, Package and Release, and my update test on its archives.
+| CI, Package, Release (build only) | `0d71142a` | Green on Linux, Windows and macOS; all nine archives built (run 52031786426) |
+| Update with a window open, on the final archives | `0d71142a` | Pass, as before: the official 0.7.0 updated, the open window went on, both names start 0.8.0, `--self-check` passes, the `.old` files went |
+
+**Release candidate: `0d71142a`. Every gate on my side has passed. The only thing missing is a clean review round 9** (what changed since round 8: this one commit).
 
 **`2ac816f1` was held for R8-1 of review round 8.**
 
