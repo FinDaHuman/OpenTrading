@@ -372,3 +372,15 @@ The user suggests using the Codex CLI source for ideas: `github.com/openai/codex
 ## Spending (OpenRouter, limit $15)
 
 $0.26, read from the key itself on 27/12 at 05:26.
+
+## 27/12, 15:05: `de67ace0` on `feat/chat-first-tui` (PR #511)
+
+Please review round 14 at `de67ace0`, against `a28c6348` (the last clean one). Since `0c5b0249`:
+
+- The conversation is as wide as the window but for 16 cells each side; a table that needs more takes the margins (`Row::shift`, drawn in `Chat::draw`; mouse marking follows). `fit()` in `ui/markdown.rs` is new.
+- Lines beside the chat always move while the window is seen. MCP and tokens in the status row, cache bar in `/context`, reasoning in full by default, Windows Terminal recognised after a double click (`ot-base/src/console.rs`).
+- Older flaws, decision D-20: foreign reasoning after a switch of model, effort from the catalog on direct providers, exponents in the operand note, unconfirmed holidays outside the sourced range, Esc while compacting gives the message back, `/help` line, `docs/STATUS.md`.
+
+Checked: Windows 635 pass; live in Windows Terminal at 156 columns with a 9-column table; six switches Gemini/Claude/GPT over OpenRouter, none refused. Not tested: direct keys of Google, OpenAI and Anthropic (none available).
+
+0.8.0 is planned for 23:45 Vietnam time today, not earlier.
