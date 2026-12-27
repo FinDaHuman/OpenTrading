@@ -133,6 +133,24 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
+### W-25. Reading a document has no memory limit on Windows and macOS (medium, before the release)
+
+- **Commit:** `03605325`. Only Linux has a limit (4 GB of address space). `hostile-files/bomb.pdf`, 765 KB, took 2.5 GB in 3 seconds in the release build on Windows, where I cut it. Nothing else would stop it before the 60 seconds are over. A page the model opens can serve such a file.
+- **Fix, tried:** `helper-memory.patch` on this branch: the small `cap` crate as the global allocator, no limit in the app, 1 GB in the helper. With it `bomb.pdf` ends by itself after 1.6 s and the model is told the file could not be read. The most any other file here needed was 554 MB (`cells.xlsx`); real PDFs of 5 to 7 MB needed 47 MB.
+- **Test:** `bomb.pdf` through the helper: an error, on all three systems. `helper_mem.py` prints time and peak memory per file on Windows.
+
+### W-26. Nested tables in a Word file are read over and over (low)
+
+- `tables.docx`, 1 KB, 8,000 tables inside each other: more than 20 s at full speed, cut there; the app itself gives up after 60 s. `table()` takes all rows below it, each row all cells below it, each cell all paragraphs below it.
+- It is stopped by the limit and by Esc, so it does not block. A simple cure: refuse a file whose tables nest deeper than, say, 50.
+
+### Checked on `03605325` (W-23, W-24)
+
+- Windows: 619 tests pass. Release build: every file of `hostile-files/` and the reviewer's nested `w:r` ends in text or an error, except W-25 and W-26 above.
+- Real model: `form.pdf`, `runs.docx`, `bomb.pdf` (with the patch) and a HOSE notice: a proper answer each time, exit 0.
+- Esc while `tables.docx` is being read: "Đã dừng." at once, the helper process is gone, the app goes on.
+- `osv.py`: no known vulnerability left, four unmaintained crates.
+
 ### W-23. A small PDF or Word file kills the app (high, blocks the release)
 
 - **Commit:** `0feb0e15`, seen with the release archive. **Steps:** `opentrading -p "Dùng read_file đọc deep10400.pdf …"`. **Actual:** `thread 'tokio-rt-worker' has overflowed its stack`, the process ends at once, the turn is lost. A stack overflow cannot be caught. `web_fetch` hands any PDF from the web to the same reader, so a page the model opens can do it. 0.7.0 used another PDF reader.

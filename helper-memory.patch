@@ -1,0 +1,57 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 63124739..11d3ac5a 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -190,6 +190,12 @@ version = "1.12.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+ 
++[[package]]
++name = "cap"
++version = "0.1.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6f125eb85b84a24c36b02ed1d22c9dd8632f53b3cde6e4d23512f94021030003"
++
+ [[package]]
+ name = "castaway"
+ version = "0.2.4"
+@@ -1506,6 +1512,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
+ name = "opentrading"
+ version = "0.8.0"
+ dependencies = [
++ "cap",
+  "ot-base",
+  "ot-core",
+  "ot-golden",
+diff --git a/crates/opentrading/Cargo.toml b/crates/opentrading/Cargo.toml
+index 8f133f2a..16f7a9ee 100644
+--- a/crates/opentrading/Cargo.toml
++++ b/crates/opentrading/Cargo.toml
+@@ -21,6 +21,7 @@ path = "src/ot.rs"
+ path = "src/lib.rs"
+ 
+ [dependencies]
++cap = "0.1.2"
+ ot-base.workspace = true
+ ot-core.workspace = true
+ ot-llm.workspace = true
+diff --git a/crates/opentrading/src/lib.rs b/crates/opentrading/src/lib.rs
+index 96e30b53..ac834a8f 100644
+--- a/crates/opentrading/src/lib.rs
++++ b/crates/opentrading/src/lib.rs
+@@ -95,8 +95,15 @@ pub async fn interface(home: Home, cwd: PathBuf, sandbox: bool, options: ot_tui:
+     }
+ }
+ 
++/// Counts what is allocated, so that the helper that reads documents can have a limit on every system.
++#[global_allocator]
++static MEMORY: cap::Cap<std::alloc::System> = cap::Cap::new(std::alloc::System, usize::MAX);
++const HELPER_MEMORY: usize = 1 << 30;
++
+ pub fn main() -> ExitCode {
+     if ot_core::fs::documents::is_helper() {
++        // Only here: a crafted file must not take the memory of the whole computer.
++        let _ = MEMORY.set_limit(HELPER_MEMORY);
+         return ot_core::fs::documents::serve();
+     }
+     let args: Vec<String> = std::env::args_os()
