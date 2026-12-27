@@ -400,3 +400,13 @@ Only your fix and its test, nothing else. Windows: 638 tests pass. Please give i
 Linux, `266e8e6f`: 649 of 650 at the first run. `screens::nothing_moves_when_told_so` compared two screens while another test had switched the glyph set, which the whole test process shares (same dots, other characters). Not in the app: it has one window. For after 0.8.0: give that test the lock, or the glyphs a home in `App`. Live: `openrouter/auto` and Gemini 3.8 Flash make two tool calls in a row without a refusal.
 
 `266e8e6f`, 16:50: CI (52086273693) and release builds (52086266826) green on all three systems; update from 0.7.0, self-checks and hostile files pass on those archives. Only your short look at `266e8e6f` is missing.
+
+### 27/12, 18:00: one commit on top of `266e8e6f`: `9fd2e5f0`. Please review it (round 17)
+
+Finn asked for a try with four models at once (GPT-6 Luna, Claude Haiku 5.5, Gemini Helium, DeepSeek V4.1 Flash 1214). It found one flaw, also in 0.7.0: a remote MCP server that does not answer when the app starts stays away for the whole session, as nothing can call it without its tools. D-21.
+
+- `ot-core/src/mcp/connect.rs`: `later()` connects again after 5, 10, 20, 30, 60 s while the failure may pass; not after a wrong key, address or config, nor beside the reconnect loop, nor once something newer took over (`generation`).
+- `ot-mcp/src/errors.rs`: `is_guard()`, a 403 page "Just a moment…" is no missing sign-in.
+- `ot-tui/src/app.rs`: `away`, so the user is told once. `work.rs`, `steps.rs`: "Đang chờ 3 subagent". README and its pictures.
+
+Windows 639 pass; live through a gate that shows the page for 15 s: back by itself. **`266e8e6f` stays the fallback for 23:45 if this one is not clean by then.**
