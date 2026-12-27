@@ -1,0 +1,85 @@
+diff --git a/crates/ot-tui/src/dialogs/approval.rs b/crates/ot-tui/src/dialogs/approval.rs
+index abf296f..a1d8487 100644
+--- a/crates/ot-tui/src/dialogs/approval.rs
++++ b/crates/ot-tui/src/dialogs/approval.rs
+@@ -433,6 +433,13 @@ impl Pane for Approval {
+         self.at = self.base;
+     }
+ 
++    fn refuse(&mut self, key: &Key) {
++        if key.is("n") {
++            let deny = self.request.choices.iter().position(|c| letter(*c) == "n");
++            self.at = deny.unwrap_or(self.at);
++        }
++    }
++
+     fn writes(&self) -> bool {
+         self.note.is_some()
+     }
+diff --git a/crates/ot-tui/src/dialogs/mod.rs b/crates/ot-tui/src/dialogs/mod.rs
+index 43c1fb1..2993ae2 100644
+--- a/crates/ot-tui/src/dialogs/mod.rs
++++ b/crates/ot-tui/src/dialogs/mod.rs
+@@ -65,6 +65,14 @@ pub trait Pane: Any {
+     /// A second letter shows that the first was part of a word: what it did is taken back.
+     fn typed_over(&mut self) {}
+ 
++    /// Unsent text makes every further letter part of it.
++    fn strict(&self) -> bool {
++        true
++    }
++
++    /// A letter that says no may always say so.
++    fn refuse(&mut self, _key: &Key) {}
++
+     /// The keys go into a field of its own now.
+     fn writes(&self) -> bool {
+         false
+diff --git a/crates/ot-tui/src/dialogs/question.rs b/crates/ot-tui/src/dialogs/question.rs
+index fbe3764..bc783f4 100644
+--- a/crates/ot-tui/src/dialogs/question.rs
++++ b/crates/ot-tui/src/dialogs/question.rs
+@@ -78,7 +78,9 @@ impl Question {
+         self.at = 0;
+     }
+ 
+-    fn pick(&mut self, app: &App, i: usize) -> Flow {
++    fn pick(&mut self, app: &mut App, i: usize) -> Flow {
++        // An answer, not text.
++        (app.typed, app.typing) = ((0, 0), false);
+         let Some(question) = self.current() else {
+             return Flow::Stay;
+         };
+@@ -230,6 +232,10 @@ impl Pane for Question {
+         self.typing.is_some()
+     }
+ 
++    fn strict(&self) -> bool {
++        false
++    }
++
+     fn paste(&mut self, _app: &mut App, text: &str) {
+         if let Some(typing) = &mut self.typing {
+             typing.insert(text);
+diff --git a/crates/ot-tui/src/input.rs b/crates/ot-tui/src/input.rs
+index 444880c..3eb3bfe 100644
+--- a/crates/ot-tui/src/input.rs
++++ b/crates/ot-tui/src/input.rs
+@@ -55,7 +55,8 @@ impl App {
+         self.idle_since = self.now();
+         if is_letter(key) {
+             // While something typed or pasted is not sent, a letter is part of it, however long the rest before it.
+-            let last = if self.typing { self.now() } else { self.typed.1 };
++            let part = self.typing && self.asks.values().next().is_some_and(|c| c.strict());
++            let last = if part { self.now() } else { self.typed.1 };
+             self.typed = (last, self.now());
+             (self.typing, self.alone) = (true, false);
+         }
+@@ -96,6 +97,7 @@ impl App {
+                 held = true;
+             } else if is_letter(key) && close(self.typed.0) {
+                 card.typed_over();
++                card.refuse(key);
+                 held = true;
+             } else if !self.typing && ["up", "down", "left", "right", "tab"].iter().any(|k| key.is(k)) {
+                 // Not when they may be moving through text that is not sent.

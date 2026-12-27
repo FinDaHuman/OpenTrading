@@ -83,7 +83,11 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | CI, Package, Release (build only) | `0d71142a` | Green on Linux, Windows and macOS; all nine archives built (run 52031786426) |
 | Update with a window open, on the final archives | `0d71142a` | Pass, as before: the official 0.7.0 updated, the open window went on, both names start 0.8.0, `--self-check` passes, the `.old` files went |
 
-**Release candidate: `0d71142a`. Every gate on my side has passed. The only thing missing is a clean review round 9** (what changed since round 8: this one commit).
+**Not releasing `0d71142a`: R9-1 (high) and R9-2 (medium) of review round 9 are open.**
+
+- **R9-1 reproduced on Windows** with a real model asking two questions: "2", "1", "2" a second apart. Only the first counted, and the review said "Còn 1 câu chưa trả lời". With the reviewer's patch the answer is "Dài hạn" and "Thép, Ngân hàng".
+- **My tests missed it:** since W-18 I had only tried approvals, never the other cards that share the code. Every change there has to be tried on both.
+- **The reviewer's patch** (`round9.patch` here) applies to `0d71142a`; the `ot-tui` tests pass (120), and half a sentence, a rest, "a", Enter still allows nothing.
 
 **`2ac816f1` was held for R8-1 of review round 8.**
 
