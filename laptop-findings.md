@@ -73,7 +73,11 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | Windows test suite | `2ac816f1` | All pass (609) |
 | W-22 a paste over an approval | `2ac816f1` | Fixed, checked live with a real `shell` request: paste and Enter at once, after 1.1 s, and very fast typing. Nothing ran. A deliberate answer still works: a second Enter, or `y` alone and Enter |
 
-**Release candidate: `2ac816f1`.** Nothing of mine is open on it. Still needed: a clean review round, CI, Package and Release green on all three systems, and my update test on its archives. (`505b856c` was held for R7-1 and R7-2, `ad34e2d0` for W-22.)
+| WSL test suite, sandbox required | `2ac816f1` | All pass (621) |
+| CI, Package, Release (build only) | `2ac816f1` | Green on Linux, Windows and macOS; all nine archives built (run 52026425063) |
+| Update with a window open, on the final archives | `2ac816f1` | Pass: the official 0.7.0 updated, the open window went on and closed cleanly, both names start 0.8.0, `--self-check` passes, the `.old` files went. No Visual C++ runtime needed. The Linux archive starts and needs GLIBC 2.17 |
+
+**Release candidate: `2ac816f1`. Every gate on my side has passed. The only thing missing is a clean review round for it** (what changed since round 7: `ad34e2d0` and `2ac816f1`). (`505b856c` was held for R7-1 and R7-2, `ad34e2d0` for W-22.)
 
 ### W-22. A question pasted over an approval, then Enter, runs the command (medium, safety)
 
