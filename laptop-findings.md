@@ -139,6 +139,9 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 > eyes more than before. Only `crates/ot-tui`, its tests and the docs changed (D-19). Nothing is to be merged into the
 > migration branch, which is gone.
 >
+> The owner plans the release for 23:45 on 27/12 (Vietnam time), after one more check of past problems against the Rust
+> version by another session. Nothing is tagged before that.
+>
 > Where a mistake would hurt most:
 > - `input.rs`, `turn.rs`, `run.rs`: a waiting message that is edited in its place (`amended`), when the turn ends, stops
 >   or fails meanwhile.
