@@ -5,7 +5,7 @@ use super::connect::auth_hint;
 use super::manager::{McpManager, ServerState, Shared};
 use crate::tools::def::{Image, Reply, Tool, ToolContext};
 use async_trait::async_trait;
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use ot_base::{js, re};
 use ot_mcp::breaker::Admitted;
 use ot_mcp::config::Remote;
@@ -247,7 +247,12 @@ impl ToolInfo {
         if error.is_quota() {
             admitted.answered();
             let reset = wait
-                .map(|w| format!(" (around {} local time)", (Zoned::now() + w).strftime("%H:%M")))
+                .map(|w| {
+                    format!(
+                        " (around {} local time)",
+                        (ZonedDateTime::now() + w).strftime("%H:%M")
+                    )
+                })
                 .unwrap_or_default();
             return said(format!(
                 "MCP server \"{name}\": the daily quota is exhausted; no automatic retry. Call again after the quota resets{reset}."

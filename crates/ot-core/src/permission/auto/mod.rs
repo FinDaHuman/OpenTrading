@@ -98,7 +98,7 @@ pub struct AutoReviewer {
 }
 
 fn clock(at: Timestamp) -> String {
-    at.to_zoned(TimeZone::fixed(offset(7)))
+    at.to_zoned_datetime(TimeZone::fixed(offset(7)))
         .strftime("%H:%M")
         .to_string()
 }

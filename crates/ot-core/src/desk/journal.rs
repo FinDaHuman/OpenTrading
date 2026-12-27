@@ -49,7 +49,7 @@ pub struct Recorded {
 /// The hash of one call: the playbook's version, the prompt, and what changes the answer.
 pub fn call_hash(version: &str, prompt: &str, identity: &Value) -> String {
     let text = js::stringify(&json!([version, prompt, identity]));
-    format!("{:x}", Sha256::digest(text))[..16].to_owned()
+    ot_base::hex(Sha256::digest(text))[..16].to_owned()
 }
 
 pub struct Journal {

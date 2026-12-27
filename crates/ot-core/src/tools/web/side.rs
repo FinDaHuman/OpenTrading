@@ -223,7 +223,10 @@ impl Web {
         let paused = || self.side.paused.lock().unwrap_or_else(PoisonError::into_inner);
         let now = Timestamp::now();
         if let Some(pause) = paused().get(&key).copied().filter(|p| p.until > now) {
-            let until = pause.until.to_zoned(TimeZone::fixed(offset(7))).strftime("%H:%M");
+            let until = pause
+                .until
+                .to_zoned_datetime(TimeZone::fixed(offset(7)))
+                .strftime("%H:%M");
             let why = if pause.not_in_plan {
                 "Google Search grounding is not in this key's plan"
             } else {

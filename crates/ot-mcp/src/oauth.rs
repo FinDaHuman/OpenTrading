@@ -16,7 +16,7 @@ use jiff::Timestamp;
 use ot_base::paths::Home;
 use ot_base::re;
 use ot_base::store::Object;
-use rand::RngCore;
+use rand::Rng;
 use reqwest::StatusCode;
 use reqwest::header::WWW_AUTHENTICATE;
 use serde_json::{Value, json};

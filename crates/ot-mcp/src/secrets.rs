@@ -30,7 +30,7 @@ pub fn secrets_file(home: &Home) -> PathBuf {
 }
 
 pub fn oauth_key(name: &str, url: &str) -> String {
-    format!("{name}|{}", &format!("{:x}", Sha256::digest(url))[..16])
+    format!("{name}|{}", &ot_base::hex(Sha256::digest(url))[..16])
 }
 
 fn section(home: &Home, key: &str) -> Object {

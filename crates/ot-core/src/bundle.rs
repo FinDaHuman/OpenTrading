@@ -88,7 +88,11 @@ fn write_out(files: &[(PathBuf, &[u8])], base: &Path) -> io::Result<PathBuf> {
         hash.update((content.len() as u64).to_le_bytes());
         hash.update(content);
     }
-    let id = format!("{}-{:.8x}", env!("CARGO_PKG_VERSION"), hash.finalize());
+    let id = format!(
+        "{}-{}",
+        env!("CARGO_PKG_VERSION"),
+        &ot_base::hex(hash.finalize())[..8]
+    );
     let target = base.join(&id);
     if !target.join(MARK).exists() {
         // A copy someone emptied by hand: the rename below needs the name free.

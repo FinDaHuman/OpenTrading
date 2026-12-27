@@ -416,7 +416,7 @@ impl App {
         if self.chat.entries().iter().any(|e| same(&e.item)) {
             return None;
         }
-        let hash = format!("{:x}", Sha1::digest(&own));
+        let hash = ot_base::hex(Sha1::digest(&own));
         let id = format!("the-{}-{}", self.sessions.turns + 1, &hash[..4]);
         let (card, noted) = (draft.clone(), id.clone());
         self.save_later(move |s| {

@@ -10,7 +10,7 @@ fn vietnam(ms: i64) -> Option<DateTime> {
     Some(
         Timestamp::from_millisecond(ms)
             .ok()?
-            .to_zoned(TimeZone::fixed(offset(7)))
+            .to_zoned_datetime(TimeZone::fixed(offset(7)))
             .datetime(),
     )
 }

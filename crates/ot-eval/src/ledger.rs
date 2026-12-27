@@ -12,9 +12,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio_util::sync::CancellationToken;
 
 pub fn file(home: &Home) -> PathBuf {
-    home.dir()
-        .join("usage")
-        .join(format!("{}.json", jiff::Zoned::now().strftime("%Y-%m-%d")))
+    home.dir().join("usage").join(format!(
+        "{}.json",
+        jiff::ZonedDateTime::now().strftime("%Y-%m-%d")
+    ))
 }
 
 pub fn spent_today(home: &Home, model: &str) -> u64 {

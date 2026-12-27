@@ -23,17 +23,17 @@ pub fn elapsed(millis: i64) -> String {
     }
 }
 
-pub fn vietnam(millis: i64) -> jiff::Zoned {
+pub fn vietnam(millis: i64) -> jiff::ZonedDateTime {
     let zone = TimeZone::get("Asia/Ho_Chi_Minh").unwrap_or(TimeZone::UTC);
     Timestamp::from_millisecond(millis)
         .unwrap_or_default()
-        .to_zoned(zone)
+        .to_zoned_datetime(zone)
 }
 
-pub fn local(millis: i64) -> jiff::Zoned {
+pub fn local(millis: i64) -> jiff::ZonedDateTime {
     Timestamp::from_millisecond(millis)
         .unwrap_or_default()
-        .to_zoned(TimeZone::system())
+        .to_zoned_datetime(TimeZone::system())
 }
 
 /// "0,3 giây", "11 giây", "1 phút 38 giây".

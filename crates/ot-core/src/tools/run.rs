@@ -139,7 +139,7 @@ fn stamp_ref(registry: &ToolRegistry, def: &ToolDef, raw: &str, input: &Value, c
     if output.len() > 5_000_000 {
         return output;
     }
-    let hash = |text: &str| Some(format!("{:x}", Sha256::digest(text)));
+    let hash = |text: &str| Some(ot_base::hex(Sha256::digest(text)));
     let mut kept = Evidence {
         call_id: call_id.into(),
         source_input: Some(input.clone()),

@@ -175,7 +175,7 @@ fn checksums(dir: &Path) -> Done {
     let mut text = String::new();
     for name in names {
         let data = fs::read(dir.join(&name)).map_err(said(dir))?;
-        text += &format!("{:x}  {name}\n", Sha256::digest(data));
+        text += &format!("{}  {name}\n", ot_base::hex(Sha256::digest(data)));
     }
     print!("{text}");
     fs::write(dir.join("SHA256SUMS"), text).map_err(said(dir))

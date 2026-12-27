@@ -224,7 +224,7 @@ impl Prompts {
             hash.update(&name);
             hash.update(fs::read(self.dir.join(&name)).unwrap_or_default());
         }
-        format!("{:x}", hash.finalize())[..12].to_owned()
+        ot_base::hex(hash.finalize())[..12].to_owned()
     }
 
     /// The first system layer of a role: identity.md for the main agent; for a subagent subagent.md plus

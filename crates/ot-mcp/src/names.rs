@@ -34,7 +34,7 @@ pub fn tool_name(server: &str, tool: &str, taken: &HashSet<String>) -> String {
     let mut n = 0;
     loop {
         let salt = if n > 0 { format!("\0{n}") } else { String::new() };
-        let hash = format!("{:x}", Sha1::digest(format!("{server}\0{tool}{salt}")));
+        let hash = ot_base::hex(Sha1::digest(format!("{server}\0{tool}{salt}")));
         let name = format!("{}_{}", &base[..base.len().min(MAX - 9)], &hash[..8]);
         if !taken.contains(&name) {
             return name;

@@ -47,7 +47,7 @@ pub fn fingerprint(config: &ServerConfig) -> String {
             json!({ "command": s.command, "args": s.args, "cwd": s.cwd, "env": sorted(&s.env) })
         }
     };
-    format!("{:x}", Sha256::digest(js::stringify(&what)))[..16].to_owned()
+    ot_base::hex(Sha256::digest(js::stringify(&what)))[..16].to_owned()
 }
 
 pub fn trust_key(cwd: &Path, name: &str, config: &ServerConfig) -> String {

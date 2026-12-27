@@ -27,7 +27,7 @@ pub fn state_label(state: &str) -> String {
 pub fn format_date(value: &str) -> String {
     let day = value
         .parse::<Timestamp>()
-        .map(|at| at.to_zoned(TimeZone::fixed(offset(7))).date());
+        .map(|at| at.to_zoned_datetime(TimeZone::fixed(offset(7))).date());
     let day = if value.len() == 10 {
         value.parse::<Date>()
     } else {

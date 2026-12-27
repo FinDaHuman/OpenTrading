@@ -144,7 +144,7 @@ fn name_of(target: &Resolved) -> String {
 
 /// Where evidence goes unless `--out` says.
 fn out_file(flags: &Flags, home: &Home, kind: &str, extension: &str) -> PathBuf {
-    let stamp = jiff::Zoned::now().strftime("%Y-%m-%dT%H-%M-%S");
+    let stamp = jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H-%M-%S");
     let usual = || {
         home.dir()
             .join("exports")
