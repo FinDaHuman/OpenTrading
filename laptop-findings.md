@@ -398,3 +398,5 @@ R14-1 (figures beside the small chart whole or left out, also in narrow windows;
 Only your fix and its test, nothing else. Windows: 638 tests pass. Please give it the short look.
 
 Linux, `266e8e6f`: 649 of 650 at the first run. `screens::nothing_moves_when_told_so` compared two screens while another test had switched the glyph set, which the whole test process shares (same dots, other characters). Not in the app: it has one window. For after 0.8.0: give that test the lock, or the glyphs a home in `App`. Live: `openrouter/auto` and Gemini 3.8 Flash make two tool calls in a row without a refusal.
+
+`266e8e6f`, 16:50: CI (52086273693) and release builds (52086266826) green on all three systems; update from 0.7.0, self-checks and hostile files pass on those archives. Only your short look at `266e8e6f` is missing.
