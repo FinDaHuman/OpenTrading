@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 14, `19bd1927`: not clean yet.** One thing is needed before 0.8.0, also on top of `a710dd70`: R14-1 in `rust-findings.md`, the small chart cuts off the change of VNINDEX. Round 15, on `a710dd70`, is under way. `a28c6348` stays the last clean commit until then.
+**Round 15, `a7165794`: one step away from clean.** Everything of round 14 is fixed. Needed before 0.8.0: R15-1 in `rust-findings.md`, two lines with a tried fix. Then a short look here at that commit alone, and CI and the release builds green on it.
 
 ## L1-1. Settings lock on Windows
 

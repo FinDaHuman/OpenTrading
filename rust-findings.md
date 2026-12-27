@@ -4,12 +4,13 @@
 
 Newest round first. These are a reviewer's notes: judge each one yourself. If you leave one unfixed, write why in your decision list under `docs/migration/`.
 
-> **Still needed on top of `a710dd70`: R14-1.** The small chart cuts off the change of VNINDEX and of prices in đồng, so the screen shows `+0` for `+0,23%`. A tried fix of a few lines is below.
+> **One thing is left on top of `a7165794`: R15-1**, a condition of two lines, with a tried fix below. Everything of round 14 is fixed, and the rest of round 15 is clean.
 >
-> R14-2 (waiting messages) was fixed in `0c5b0249` while this round ran. Review round 15, on `a710dd70`, is under way. Its result comes here.
+> A commit with only that fix and its test needs a short look here, not a whole round. Please leave other changes out of it.
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 15 | `a7165794` (and `a710dd70` before it) | **Not clean yet, one step away:** 1 medium. All of round 14 and 6 of the 7 older flaws are fixed, no crash |
 | 14 | `19bd1927` (the chat-first interface) | **Not clean yet:** 1 high (a wrong figure on the screen), 1 medium, 2 low. No crash |
 | 13 | `a28c6348` (and `03605325`, `2db18423` before it) | **Clean.** Nothing here stands in the way of the release. 3 low findings, which can wait. R12-1, R12-2, W-25 and W-26 are fixed |
 | 12 | `0feb0e15`, now `main` as `2ee9dedc` | **Not clean: the release is stopped.** 1 high, R12-1 (W-23 of the laptop session): small PDF and Word files end the app |
@@ -24,6 +25,19 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 15, on Linux, on `a7165794` unless it says otherwise:
+
+- 650 tests, clippy and formatting pass.
+- R14-1 to R14-4: gone. The running app shows `VNINDEX  1.354,70  +0,23%`. No small chart among 10,000 random ones is wider than its room. A message of 2,000 letters leaves the approval card in view at every size.
+- Waiting messages: 650 random runs on the two commits, nothing lost.
+- Approval and question cards: the same answers as before in every case of rounds 7 to 10 and W-22.
+- 230 runs of random keys, mouse, sizes and subagents on the two commits: no crash.
+- Tables wider than the conversation, at 100, 120 and 156 columns. The processor time of an idle window is below 1 %, though the lines now move there.
+- 39 conversations without the interface against `a28c6348`: the same requests and the same answers.
+- The seven older flaws: the waiting messages and the exponents tried here (long commands stay fast), the other fixes read and their tests run. No effort level was tried with a real key, and the editors on Windows were only read. They hold. The reasoning after a switch of model holds for a model with its vendor in its name. For the others see R15-1.
+
+## Notes from round 14
 
 What was checked in round 14, on Linux, all on `19bd1927`:
 
@@ -128,13 +142,33 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
+# Round 15
+
+## R15-1. With `openrouter/auto` and with gateways, a model loses its own reasoning after every step
+
+- **Round:** 15, commit `a7165794`; new in `de67ace8`, `a28c6348` does not have it
+- **Severity:** medium. It takes a router model, or a provider with the OpenRouter SDK whose model ids have no vendor in front
+- **Status:** open
+- **Where:** `openrouter_reasoning()` in `crates/ot-llm/src/wire/chat.rs`. The part of the id before the first `/` has to be the vendor that signed. For `openrouter/auto` and `openrouter/free` that part is `openrouter`, for `claude-sonnet-5-6` or `gemini-3.8-flash` at a gateway it is the whole id. So nothing signed by Anthropic, Google, OpenAI or xAI is ever sent back, also inside one turn with tool calls and with no switch of model.
+- **Reproduce:** in the test `only_the_own_vendors_reasoning_goes_back`, `kept("openrouter/auto", "google-gemini-v1")` and `kept("claude-sonnet-5-6", "anthropic-claude-v1")` are false. Before `de67ace8` both were kept.
+- **Expected:** what the model signed goes back to it. Gemini 3 signs its tool calls and can refuse the next request without the signature. That refusal is as far as I know: there is no key here to try it with.
+- **Suggested fix, tried here, the tests of `ot-llm` pass:** where the id does not name a vendor, keep everything, as before.
+
+```rust
+// A router and a gateway without vendors in its ids do not say whose model it is: as before.
+let own = model.trim_start_matches('~').split_once('/').map(|m| m.0).filter(|v| *v != "openrouter");
+if own.is_some_and(|own| signer.is_some_and(|(_, owner)| own != *owner)) {
+    return false;
+}
+```
+
 # Round 14
 
 ## R14-1. The small chart cuts off the change: `VNINDEX  1.354,70  +0` instead of `+0,23%`
 
 - **Round:** 14, commit `19bd1927`. The same lines are in `a710dd70`
 - **Severity:** high. A wrong figure in an ordinary window, for the index people ask about most
-- **Status:** open
+- **Status:** fixed in `a7165794`, checked in round 15
 - **Where:** `small()` in `crates/ot-tui/src/ui/chart.rs`. The words beside the picture get `BESIDE` = 21 cells, but the first row is not held to that: ticker, price and change need 25 for VNINDEX, 24 for FPT in đồng.
 - **Reproduce:** a window of 100 columns. The model calls `chart_render` with `{"kind":"candlestick","symbol":"VNINDEX","bars":[…]}`, closes around 1,350. The row reads `VNINDEX  1.354,70  +0`. ctrl+o shows `▲ +3,10  +0,23%`.
 - **More cases seen:** VN30F1M `+0` for `+0,31%`; VNINDEX as a line `-7` for `-7,25%`; FPT at 140.200,00 `+0,5` for `+0,50%`; an interest rate `+10,67` without its `%`.
@@ -155,7 +189,7 @@ A test worth having: for every width from 20 to 200, `small()` returns no row wi
 
 - **Round:** 14, commit `19bd1927`
 - **Severity:** medium
-- **Status:** fixed in `0c5b0249`, still to be checked in round 15
+- **Status:** fixed in `0c5b0249`, checked in round 15
 - **Reproduce:** while an answer comes, send "hai" and press ↑ to edit it. Then any of these: ↑ once or twice more, up to an earlier question, and enter; or ctrl+c and a new message; or ctrl+u, `/context`, enter, esc and a new message.
 - **Expected:** the new message is sent as well. **Actual:** it takes the place of "hai", which is never sent.
 - **Also:** after the command the box is empty, but the messages wait until esc is pressed, also when the turn is over.
@@ -164,7 +198,7 @@ A test worth having: for every width from 20 to 200, `small()` returns no row wi
 
 - **Round:** 14, commit `19bd1927`; `a28c6348` has it too
 - **Severity:** low. It takes a message of about 900 letters or more, such as the error of a data server, in the 8 seconds before the card comes
-- **Status:** open, can wait
+- **Status:** fixed in `a7165794`, checked in round 15
 - **Reproduce:** a window of 80 by 24, an error of 900 letters, then a card for a shell command: the command is not on the screen, but Y and enter run it.
 - **Suggested fix, tried here:** in `status()` of `view.rs`, take at most 3 rows of `paragraph(…)`.
 
@@ -172,7 +206,7 @@ A test worth having: for every width from 20 to 200, `small()` returns no row wi
 
 - **Round:** 14, commit `19bd1927`
 - **Severity:** low
-- **Status:** open, can wait
+- **Status:** fixed in `a7165794`, checked in round 15
 - **Reproduce:** ↑ on the only waiting message, the turn ends, a subagent in the background reports, then the box is emptied and enter pressed. The model does not get the report until the next message.
 - **Suggested fix, tried here:** `self.deliver_results()` after `self.send_waiting()` in `submit()`, where the emptied message is removed.
 
