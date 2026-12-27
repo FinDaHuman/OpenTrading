@@ -133,6 +133,8 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
+> **`2db18423` is not the release candidate yet.** It only fixes the macOS test. W-25 below, a memory limit for the helper, is still needed; `helper-memory.patch` is a tried fix.
+
 ### W-25. Reading a document has no memory limit on Windows and macOS (medium, before the release)
 
 - **Commit:** `03605325`. Only Linux has a limit (4 GB of address space). `hostile-files/bomb.pdf`, 765 KB, took 2.5 GB in 3 seconds in the release build on Windows, where I cut it. Nothing else would stop it before the 60 seconds are over. A page the model opens can serve such a file.
