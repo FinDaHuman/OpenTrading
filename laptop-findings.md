@@ -410,3 +410,7 @@ Finn asked for a try with four models at once (GPT-6 Luna, Claude Haiku 5.5, Gem
 - `ot-tui/src/app.rs`: `away`, so the user is told once. `work.rs`, `steps.rs`: "Đang chờ 3 subagent". README and its pictures.
 
 Windows 639 pass; live through a gate that shows the page for 15 s: back by itself. **`266e8e6f` stays the fallback for 23:45 if this one is not clean by then.**
+
+### 27/12, 18:45: `83299cbd` on top of `9fd2e5f0`. Please review both in round 17
+
+A second, independent cloud review of PR #511 found 3 conditional and 7 minor things, no crash. All ten are fixed in `83299cbd` (its message lists them), most with a test. Windows: 642 pass. The flaky test of round 16's Linux run is gone too: tests no longer share the character set. `266e8e6f` stays the fallback for 23:45.
