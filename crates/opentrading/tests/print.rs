@@ -76,9 +76,13 @@ fn setup(home: &std::path::Path, url: &str) {
 }
 
 fn ask(home: &std::path::Path, args: &[&str]) -> std::process::Output {
+    ask_in(home, home, args)
+}
+
+fn ask_in(work: &std::path::Path, home: &std::path::Path, args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_opentrading"))
         .args(args)
-        .current_dir(home)
+        .current_dir(work)
         .env("OPENTRADING_HOME", home)
         .env("OT_TEST_KEY", "secret")
         .env("NO_PROXY", "127.0.0.1")
@@ -388,13 +392,12 @@ async fn hostile_documents_end_nothing() {
     use ot_golden::mock::{Mock, Reply};
     let files = concat!(env!("CARGO_MANIFEST_DIR"), "/../ot-core/tests/files/hostile");
     let home = tempfile::tempdir().unwrap();
-    let workspace = home.path().join("workspace");
-    std::fs::create_dir(&workspace).unwrap();
+    let work = tempfile::tempdir().unwrap();
     let mut names = Vec::new();
     for entry in std::fs::read_dir(files).unwrap() {
         let entry = entry.unwrap();
         let name = entry.file_name().into_string().unwrap();
-        std::fs::copy(entry.path(), workspace.join(&name)).unwrap();
+        std::fs::copy(entry.path(), work.path().join(&name)).unwrap();
         names.push(name);
     }
     names.sort();
@@ -412,7 +415,11 @@ async fn hostile_documents_end_nothing() {
     })
     .await;
     setup(home.path(), &mock.url);
-    let out = ask(home.path(), &["-p", "Đọc các file này", "--model", "groq/m"]);
+    let out = ask_in(
+        work.path(),
+        home.path(),
+        &["-p", "Đọc các file này", "--model", "groq/m"],
+    );
     let errors = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{errors}");
     assert_eq!(String::from_utf8_lossy(&out.stdout), "Đọc xong.\n", "{errors}");
