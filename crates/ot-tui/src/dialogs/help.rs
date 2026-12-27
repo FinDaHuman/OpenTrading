@@ -119,7 +119,7 @@ impl Pane for Help {
         let mut panel = Panel::new("Trợ giúp", "gõ để lọc · ↑↓ chọn · enter chạy lệnh · esc đóng");
         panel.line(Line::styled(
             truncate(
-                "OpenTrading · harness AI phân tích chứng khoán Việt Nam · không phải tư vấn đầu tư",
+                "OpenTrading · nghiên cứu chứng khoán Việt Nam bằng AI, không đặt lệnh · khuyến nghị có thể sai, bạn tự quyết định",
                 cells,
             ),
             fg(theme::TX3),

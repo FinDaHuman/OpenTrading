@@ -13,6 +13,16 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 - **Not built:** A suggested next question in the empty box. It would cost a request after every answer.
 - **To undo:** The merge commit of this change; the start is `view.rs` in `crates/ot-tui`.
 
+### D-20. Old flaws fixed before 0.8.0, where the answer differs from 0.7.0
+
+A check of past problems found five that 0.7.0 had too. Finn wanted all of them fixed before the release.
+
+- **Reasoning after a switch of model:** `reasoning_details` that name another vendor are not sent (`wire/chat.rs`), and only Claude's signatures are copied for the Messages API (`native_deferral.rs`). Details without a vendor, or "unknown", still go. No provider refused the old way in a test with OpenRouter on 27/12, but nothing promises that.
+- **Effort with a provider's own key:** The levels a model lists in the models.dev catalog come before our patterns by name (`effort.rs`). Claude models with an on/off switch still stop at `high`: thinking is off there, and above it they refuse.
+- **Operand note:** Exponents of up to three digits are not checked. One recorded call of 0.7.0 differs on purpose (`1.08^3`); the test names it. A wrong exponent (10^8 for 10^9) is therefore not noticed.
+- **Holidays:** Outside `holidayRange` of `market/calendar.json` a weekday reads "may be closed, holidays not confirmed". No official HOSE or HNX notice for 2027 was found on 27/12/2026, so no 2027 date was added. **To do** when it is out: the dates, their links and the range.
+- **`/help`:** "không phải tư vấn đầu tư" went, as OpenTrading does give recommendations since 0.5.1; the line now says what the README says.
+
 ### D-17. Documents are read in a process of their own (W-23)
 
 - **Chosen:** PDF, Excel and Word files, from the disk, from the web and attached with @, are read by this same program started with a flag nobody types. It gets the file, answers with text, and is ended after 60 seconds, at 64 MB of text, or when the turn stops. It has at most 1 GB of memory on every system (W-25), by the small `cap` crate as the allocator, which only counts in the app itself. It is not given the environment, so no keys.

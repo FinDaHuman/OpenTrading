@@ -158,7 +158,12 @@ impl Flow {
             })
             .await?;
         if projected.is_some() {
-            self.compact(Trigger::Auto, None, projected, false).await?;
+            // False only when the user stopped it: then the message does not go either.
+            if !self.compact(Trigger::Auto, None, projected, false).await? {
+                let msg = msg.clone();
+                self.with(move |app| app.return_words(msg)).await?;
+                return Some(false);
+            }
         }
         let ran = match self.ask_until_sent(msg, recover, false).await? {
             Ended::Ok(ok) => return Some(ok),
@@ -169,6 +174,10 @@ impl Flow {
         // ran is kept and goes on, so nothing runs twice.
         let size = self.with(|app| tokens_of(&app.history)).await?;
         if !self.compact(Trigger::Auto, None, None, true).await? {
+            if !ran {
+                let msg = msg.clone();
+                self.with(move |app| app.give_back(msg)).await?;
+            }
             return Some(false);
         }
         let smaller = self.with(move |app| {
@@ -582,7 +591,6 @@ impl App {
 
     /// A message that was not sent: its line leaves the screen, its words return to the box.
     fn give_back(&mut self, msg: Outgoing) {
-        self.results.splice(0..0, msg.results);
         if !msg.notice {
             let line = self
                 .chat
@@ -593,6 +601,14 @@ impl App {
                 .map(|e| e.id);
             self.chat
                 .retain(|id, item| Some(id) != line && !(matches!(item, Item::Steps) && Some(id) > line));
+        }
+        self.return_words(msg);
+    }
+
+    /// The words of a message that did not go, before what waits and what is typed.
+    fn return_words(&mut self, msg: Outgoing) {
+        self.results.splice(0..0, msg.results);
+        if !msg.notice {
             self.stow();
             let waiting = std::mem::take(&mut self.queue).into_iter().map(|m| m.draft);
             let draft = if msg.draft.is_blank() {

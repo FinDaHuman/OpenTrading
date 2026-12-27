@@ -57,6 +57,14 @@ notebook: 0.7.0 and 0.8.0 read the same files, also side by side. Update with `o
 - A damaged or crafted PDF, Excel or Word file cannot take the app down: such files are read in a process of their own,
   with limits on time, memory and size.
 - A form of the notebook saves everything or nothing.
+- After `/model` to another vendor, the earlier model's signed reasoning is no longer sent to the new one.
+- Effort levels of Gemini 4, GPT-6 and Claude Opus and Sonnet 5.6 used with their own keys are the ones each model
+  takes. Gemini 4 had none, some GPT-6 models offered an "off" they do not have, and the two Claude models lacked
+  `xhigh` and `max`.
+- An exponent (`Pow(10,9)`, `10^9`, `^(1/5)`) is no longer reported to the model as a number missing from the data.
+- On a date without a published holiday calendar (2027 has none yet) the model is told that the exchange may be closed,
+  instead of that it is open.
+- Esc while the conversation is compacted before a message goes puts the message back into the box; it was lost.
 - Several `ot mcp add` at the same time keep every server; some were lost before.
 
 ### Removed

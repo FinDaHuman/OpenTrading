@@ -35,6 +35,12 @@ pub struct HolidayRange {
 }
 
 impl Calendar {
+    /// Whether the sourced holiday notices cover this date (`2026-12-31`). Without a range they say nothing.
+    fn covers(&self, date: &str) -> bool {
+        let range = self.holiday_range.as_ref();
+        range.is_none_or(|r| (r.from.as_str()..=r.to.as_str()).contains(&date))
+    }
+
     pub fn load(file: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
         serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))
@@ -74,6 +80,7 @@ impl ClockState {
         let weekday = local.weekday();
         let trading_day =
             !matches!(weekday, Weekday::Saturday | Weekday::Sunday) && !calendar.holidays.contains(&date);
+        let known = calendar.covers(&date);
         let state = |slots: &[Slot]| {
             if !trading_day {
                 return ("closed-day".to_owned(), "no trading today".to_owned());
@@ -94,7 +101,12 @@ impl ClockState {
             ExchangeState {
                 name: name.clone(),
                 phase,
-                label,
+                // No notice for this year yet: it may be a holiday, so nothing says that the exchange is open.
+                label: if trading_day && !known {
+                    format!("may be closed, holidays not confirmed for this date; on a trading day it would be: {label}")
+                } else {
+                    label
+                },
             }
         });
         let weekday = match weekday {
@@ -149,7 +161,7 @@ impl ClockState {
             lines.push(format!("(Trading calendar not verified, data up to {}: remind the user to check the exchange's notices.)", calendar.asof));
         }
         if let Some(HolidayRange { from, to }) = &calendar.holiday_range
-            && !(from..=to).contains(&&self.date)
+            && !calendar.covers(&self.date)
         {
             lines.push(format!("(Holiday calendar not verified for {}; sourced range {from} to {to}. Check the exchange notices before treating this as a trading day.)", self.date));
         }
@@ -180,6 +192,23 @@ mod tests {
             .collect();
         json!({ "snapshot": s.snapshot(), "date": s.date, "time": s.time, "weekday": s.weekday,
             "tradingDay": s.trading_day, "exchanges": exchanges })
+    }
+
+    #[test]
+    fn a_year_without_notices() {
+        let calendar = calendar(None);
+        let at = |t: &str| ClockState::at(t.parse().unwrap(), &calendar).render(&calendar);
+        let known = at("2026-12-31T10:00:00+07:00");
+        assert!(
+            known.contains("HOSE: ") && !known.contains("may be closed"),
+            "{known}"
+        );
+        let unknown = at("2027-01-01T10:00:00+07:00");
+        assert!(
+            unknown.contains("HOSE: may be closed, holidays not confirmed"),
+            "{unknown}"
+        );
+        assert!(at("2027-01-02T10:00:00+07:00").contains("no trading today"));
     }
 
     #[test]

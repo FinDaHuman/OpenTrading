@@ -55,6 +55,17 @@ pub fn operands_of(command: &str) -> Vec<Operand> {
     // The digits argument of round is a precision; an index or a slice is a position.
     let round = re!(r"(?i)((?-u:\b)round\s*\((?:[^()\n]|\([^()\n]*\))*?),\s*[0-9]{1,2}\s*\)");
     let code = round.replace_all(&bare, "${1})");
+    // An exponent is chosen, not copied: a power of ten for a unit, the years of a growth rate.
+    let power = re!(concat!(
+        r"(?i)((?-u:\b)pow\s*\((?:[^()\n]|\((?:[^()\n]|\([^()\n]*\))*\))*?),",
+        r"\s*-?\s*\(?\s*[0-9]{1,3}(?:\.[0-9]+)?(?:\s*/\s*[0-9]{1,3}(?:\.[0-9]+)?)?\s*\)?\s*\)"
+    ));
+    let code = power.replace_all(&code, "${1})");
+    let raised = look!(concat!(
+        r"(\^|\*\*)\s*(?:-?\s*[0-9]{1,3}(?:\.[0-9]+)?(?![0-9.])|",
+        r"\(\s*-?\s*[0-9]{1,3}(?:\.[0-9]+)?(?:\s*/\s*[0-9]{1,3}(?:\.[0-9]+)?)?\s*\))"
+    ));
+    let code = raised.replace_all(&code, "${1}");
     let code = re!(r"([A-Za-z_][0-9A-Za-z_]*)\s*\[[^\]\n]*\]").replace_all(&code, "${1}");
     let slice = re!(concat!(
         r"\[\s*-?(?:[0-9]+|[A-Za-z_][0-9A-Za-z_]*)?\s*:\s*-?(?:[0-9]+|[A-Za-z_][0-9A-Za-z_]*)?\s*",
@@ -190,6 +201,31 @@ mod tests {
     use serde_json::{Value, json};
 
     #[test]
+    fn exponents_are_no_operands() {
+        let found = |c: &str| operands_of(c).into_iter().map(|o| o.text).collect::<Vec<_>>();
+        assert_eq!(found("$ln = 45600 * [math]::Pow(10,9)"), ["45600", "10"]);
+        assert_eq!(
+            found("[math]::Pow((45600/6030), 1/5) - 1"),
+            ["45600", "6030", "1"]
+        );
+        assert_eq!(
+            found("[math]::Pow(45600/6030, (1/5.5)) - 1"),
+            ["45600", "6030", "1"]
+        );
+        assert_eq!(
+            found("awk 'BEGIN{ print 45600*10^9/(6030*10^-6) }'"),
+            ["45600", "10", "6030", "10"]
+        );
+        assert_eq!(
+            found("python -c \"print((45600/6030)**(1/5)-1)\""),
+            ["45600", "6030", "1"]
+        );
+        // A figure stays one, also where a power stands beside it.
+        assert_eq!(found("[math]::Pow(1.153,5) * 21500"), ["1.153", "21500"]);
+        assert_eq!(found("python -c \"print(2**21500)\""), ["2", "21500"]);
+    }
+
+    #[test]
     fn as_before() {
         let module = "core/loop/operands";
         let text = |v: &Value| v.as_str().unwrap().to_owned();
@@ -206,7 +242,17 @@ mod tests {
             operand_note(&serde_json::from_value::<Vec<String>>(a[0].clone()).unwrap()).into()
         });
         check_plain(module, "operandsOf", |a| {
-            operands_of(&text(&a[0]))
+            let command = text(&a[0]);
+            let mut found = operands_of(&command);
+            if command.contains("1.08^3") {
+                // 0.7.0 counted the exponent too (decision D-20).
+                found.push(Operand {
+                    text: "3".into(),
+                    value: 3.0,
+                    decimals: 0,
+                });
+            }
+            found
                 .iter()
                 .map(|o| json!({ "text": o.text, "value": o.value, "decimals": o.decimals }))
                 .collect()

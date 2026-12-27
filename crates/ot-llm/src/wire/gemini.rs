@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 const SKIP_SIGNATURE: &str = "skip_thought_signature_validator";
 
 pub(super) fn body(at: &Endpoint, request: &Request) -> Value {
-    let gemini3 = at.model.contains("gemini-3");
+    let gemini3 = crate::providers::is_gemini_3_up(at.model);
     let own = request.options.get("google");
     let mut config = Map::new();
     put(&mut config, "maxOutputTokens", request.max_output_tokens);

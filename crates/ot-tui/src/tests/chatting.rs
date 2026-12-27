@@ -157,6 +157,44 @@ async fn left_alone_a_big_conversation_is_summed_up_once() {
     assert!(!bench.app.is_busy());
 }
 
+/// Esc while room is made for a message: it did not go, so it is back in the box. An earlier question with the same
+/// words stays where it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_stopped_while_compacting_comes_back() {
+    let mut bench = Bench::with(
+        json!({ "autoCompactTokens": 1000, "compactWindow": 3000 }),
+        |body, _| {
+            if last_user(body).contains("## Yêu cầu của người dùng") {
+                std::thread::sleep(std::time::Duration::from_millis(600));
+                return Reply::text("<summary>Tóm.</summary>");
+            }
+            Reply::text(&"câu trả lời dài ".repeat(200))
+        },
+    )
+    .await;
+    for i in 0..3 {
+        bench.ask(&format!("câu {i}")).await;
+    }
+    bench.app.context.tokens = Some(200_000.0);
+    bench.app.context.floor = None;
+    let asked = |bench: &Bench| {
+        let entries = bench.app.chat.entries();
+        let questions = entries
+            .iter()
+            .filter(|e| matches!(e.item, crate::chat::Item::User { .. }));
+        questions.count()
+    };
+    let before = asked(&bench);
+    bench.type_in("câu 2");
+    bench.press("enter");
+    bench.until("đang tóm tắt").await;
+    bench.press("esc");
+    bench.rest().await;
+    assert_eq!(bench.typed(), "câu 2");
+    assert_eq!(asked(&bench), before);
+    assert!(!bench.app.is_busy());
+}
+
 /// What the model was told, without the questions it had asked itself.
 fn answered(bench: &Bench) -> (String, String) {
     let body = &bench.mock.bodies()[1];

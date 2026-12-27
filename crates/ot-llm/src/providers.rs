@@ -176,6 +176,11 @@ pub(crate) fn is_opencode(url: &str) -> bool {
     host_is(url, "opencode.ai")
 }
 
+/// Gemini 3 or later: it takes named thinking levels and signs its tool calls.
+pub fn is_gemini_3_up(id: &str) -> bool {
+    ot_base::re!(r"gemini-(?:[3-9]|[1-9][0-9])(?:[^0-9]|$)").is_match(id)
+}
+
 /// `anthropic/…`, or a `~anthropic/…-latest` alias.
 pub fn is_claude_on_openrouter(model: &str) -> bool {
     model.strip_prefix('~').unwrap_or(model).starts_with("anthropic/")

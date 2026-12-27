@@ -240,7 +240,7 @@ fn assistant(at: &Endpoint, vendor: Chat, m: &Message) -> Value {
     out.insert("content".into(), content);
     match vendor {
         Chat::Mistral | Chat::OpenAi => {}
-        Chat::OpenRouter => openrouter_reasoning(m, &parts, reasoning, &mut out),
+        Chat::OpenRouter => openrouter_reasoning(at.model, m, &parts, reasoning, &mut out),
         _ if reasoning.is_empty() => {}
         Chat::Groq | Chat::Cerebras => _ = out.insert("reasoning".into(), reasoning.into()),
         _ => _ = out.insert("reasoning_content".into(), reasoning.into()),
@@ -257,8 +257,14 @@ fn assistant(at: &Endpoint, vendor: Chat, m: &Message) -> Value {
 }
 
 /// OpenRouter takes a model's thinking back as the `reasoning_details` it sent, whole or not at all:
-/// Claude's and Gemini's need their signature.
-fn openrouter_reasoning(m: &Message, parts: &[Part], reasoning: String, out: &mut Map<String, Value>) {
+/// Claude's and Gemini's need their signature. What another vendor signed before a switch of model stays behind.
+fn openrouter_reasoning(
+    model: &str,
+    m: &Message,
+    parts: &[Part],
+    reasoning: String,
+    out: &mut Map<String, Value>,
+) {
     let details = |options| option(options, "openrouter", "reasoning_details").and_then(Value::as_array);
     let found = details(m.provider_options.as_ref()).or_else(|| {
         let of = |call: bool| {
@@ -281,6 +287,21 @@ fn openrouter_reasoning(m: &Message, parts: &[Part], reasoning: String, out: &mu
         .filter(|d| {
             let format = d["format"].as_str().unwrap_or("anthropic-claude-v1");
             let signed = d["signature"].as_str().is_some_and(|s| !s.is_empty());
+            // Some models name no vendor, or "unknown": those are kept.
+            let vendors = [
+                ("anthropic", "anthropic"),
+                ("google", "google"),
+                ("openai", "openai"),
+                ("azure-openai", "openai"),
+                ("xai", "x-ai"),
+            ];
+            let signer = d["format"]
+                .as_str()
+                .and_then(|f| vendors.iter().find(|(v, _)| f.starts_with(v)));
+            if signer.is_some_and(|(_, owner)| model.trim_start_matches('~').split('/').next() != Some(owner))
+            {
+                return false;
+            }
             d["type"] != "reasoning.text"
                 || !matches!(format, "anthropic-claude-v1" | "google-gemini-v1")
                 || signed
@@ -584,5 +605,37 @@ impl Parser for Stream {
         }
         out.push(finish(reason, self.finish.clone(), self.usage(), own));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// After a switch of model the history holds what another vendor signed.
+    #[test]
+    fn only_the_own_vendors_reasoning_goes_back() {
+        let kept = |model: &str, format: Value| {
+            let detail =
+                json!({ "type": "reasoning.text", "text": "Nghĩ", "signature": "S", "format": format });
+            let message: Message = serde_json::from_value(json!({ "role": "assistant", "content": [
+                { "type": "reasoning", "text": "Nghĩ", "providerOptions": { "openrouter": { "reasoning_details": [detail] } } },
+            ] }))
+            .unwrap();
+            let mut out = Map::new();
+            openrouter_reasoning(model, &message, &message.as_parts(), "Nghĩ".into(), &mut out);
+            let sent = out["reasoning_details"].as_array().unwrap().len();
+            // The plain text goes along with the details or not at all.
+            assert_eq!(out.contains_key("reasoning"), sent == 1);
+            sent == 1
+        };
+        let (gemini, gpt) = (json!("google-gemini-v1"), json!("openai-responses-v1"));
+        assert!(kept("google/gemini-3.8-flash", gemini.clone()) && kept("openai/gpt-6-luna", gpt.clone()));
+        assert!(!kept("openai/gpt-6-luna", gemini) && !kept("google/gemini-3.8-flash", gpt));
+        assert!(
+            kept("deepseek/deepseek-v4.1-flash", json!("unknown"))
+                && kept("deepseek/deepseek-v4.1-flash", Value::Null)
+        );
     }
 }
