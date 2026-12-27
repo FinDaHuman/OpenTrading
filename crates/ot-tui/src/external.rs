@@ -140,8 +140,14 @@ mod tests {
             (&two, "code.exe"),
             (&two, "nano"),
         ] {
-            std::fs::write(dir.path().join(name), "").unwrap();
+            let file = dir.path().join(name);
+            std::fs::write(&file, "").unwrap();
+            #[cfg(unix)]
+            std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
         }
+        // What cannot be started is no editor, though it stands in an earlier folder.
+        #[cfg(unix)]
+        std::fs::write(one.path().join("nano"), "").unwrap();
         let on_windows = |name: &str| find(name, &path, Some(".com;.exe;.bat;.cmd"));
         assert_eq!(on_windows("code").file_stem().unwrap(), "code");
         // In the order of the folders; a file without an ending is no program there.
