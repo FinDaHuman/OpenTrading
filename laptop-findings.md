@@ -133,6 +133,20 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 
 ## Findings
 
+> **New candidate: `19bd1927`, branch `feat/chat-first-tui`, pull request #511. Please review it (round 14).**
+> The release of `a28c6348` was stopped before anything was published: the owner found the interface boring, chose a new
+> chat-first design on 27/12, and asked me to build it. This time the laptop session wrote the code, so it needs your
+> eyes more than before. Only `crates/ot-tui`, its tests and the docs changed (D-19). Nothing is to be merged into the
+> migration branch, which is gone.
+>
+> Where a mistake would hurt most:
+> - `input.rs`, `turn.rs`, `run.rs`: a waiting message that is edited in its place (`amended`), when the turn ends, stops
+>   or fails meanwhile.
+> - `view.rs`, `dialogs/mod.rs`: cards and trays at every window size; an approval card must always show what it asks.
+> - `chat/mod.rs`: rows after the last entry (waiting messages), the pinned question over the first two rows, clicks and
+>   marked text near both.
+> - The rules of the approval card were not touched; `any_keys_keep_the_rules` and the others pass unchanged.
+
 > **Release candidate: `a28c6348`. Every check of mine has passed.** Review round 13 is clean for it. Missing: only the macOS jobs of its CI, Package and Release runs. R13-1 to R13-3 (low) wait for a later version.
 
 ### Checked on `a28c6348` (W-25, W-26 fixed)
