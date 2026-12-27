@@ -61,9 +61,10 @@ pub struct Call {
     pub step: Option<u32>,
 }
 
-/// The source a data tool names in its result.
-pub fn source_of(output: &str) -> Option<String> {
-    let at = output.rfind("\"provenance\"")?;
+/// The source a data tool names in its result. `trusted`: only a data server's word counts, not that of a web page, a
+/// file or another server.
+pub fn source_of(output: &str, trusted: bool) -> Option<String> {
+    let at = output.rfind("\"provenance\"").filter(|_| trusted)?;
     let named = ot_base::re!(r#""source"\s*:\s*"([^"\\]{2,24})""#).captures(&output[at..])?;
     Some(named[1].to_owned())
 }
@@ -330,6 +331,19 @@ impl Chat {
             .rev()
             .filter_map(|e| e.item.call())
             .find(|c| c.id == id)
+    }
+
+    /// The question a call belongs to.
+    pub fn turn_of(&self, call: &str) -> Option<u64> {
+        let mut turn = None;
+        for entry in &self.entries {
+            match &entry.item {
+                Item::User { .. } => turn = Some(entry.id),
+                Item::Tool(c) if c.id == call => return turn,
+                _ => {}
+            }
+        }
+        None
     }
 
     /// Every call still marked running ended without a result.

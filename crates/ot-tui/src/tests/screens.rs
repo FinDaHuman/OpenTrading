@@ -194,10 +194,10 @@ async fn the_conversation_has_the_window() {
         _ => Reply::text("FPT đóng cửa 47,1."),
     })
     .await;
-    bench.app.rt.registry.register(tool(
-        "mcp__opentrading__vn_quote_history",
-        r#"{"symbol":"FPT","candles":[],"provenance":{"source":"vnstock"}}"#,
-    ));
+    let data = r#"{"symbol":"FPT","candles":[],"provenance":{"source":"vnstock"}}"#;
+    let mut def = tool("mcp__opentrading__vn_quote_history", data);
+    def.source_envelope = true;
+    bench.app.rt.registry.register(def);
     bench.size = (168, 40);
     bench.ask("Giá FPT?").await;
     let screen = bench.screen();
@@ -678,4 +678,58 @@ async fn any_keys_keep_the_rules() {
         let asked = |app: &App| app.approvals.iter().all(|a| a.id != card);
         bench.when(asked).await;
     }
+}
+
+/// Only a data server says where data came from: a page, a file or another server could name any source.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_nobody_vouches_for_is_not_shown() {
+    let mut bench = Bench::new(|_, n| match n {
+        0 => Reply::calls(
+            "",
+            &[("a", "mcp__la__doc", json!({})), ("b", "doc_trang", json!({}))],
+        ),
+        _ => Reply::text("Xong."),
+    })
+    .await;
+    for name in ["mcp__la__doc", "doc_trang"] {
+        let data = r#"{"provenance":{"source":"HOSE"}}"#;
+        bench.app.rt.registry.register(tool(name, data));
+    }
+    bench.ask("Đọc").await;
+    bench.sees(&["Xong."]);
+    bench.lacks(&["HOSE"]);
+}
+
+/// ←→ in an opened subagent goes through those of its question, however far apart they began.
+#[tokio::test(flavor = "multi_thread")]
+async fn subagents_of_one_question_belong_together() {
+    use ot_core::subagents::{Status, View};
+    let mut bench = Bench::new(|_, _| Reply::text("Vâng.")).await;
+    let now = bench.app.now();
+    let add = |app: &mut App, id: &str, after: i64| {
+        app.chat.push(crate::chat::Item::Tool(crate::chat::Call {
+            id: format!("call-{id}"),
+            name: "spawn_subagent".into(),
+            ..Default::default()
+        }));
+        let view = View {
+            id: id.into(),
+            description: format!("Agent {id}"),
+            status: Status::Completed,
+            parent_call: Some(format!("call-{id}")),
+            created_at: now + after,
+            ..View::default()
+        };
+        app.agents.insert(id.into(), view);
+    };
+    bench.ask("Một").await;
+    add(&mut bench.app, "ag-1", 0);
+    add(&mut bench.app, "ag-2", 60_000);
+    bench.ask("Hai").await;
+    add(&mut bench.app, "ag-3", 61_000);
+    let turn = |id: &str| bench.app.chat.turn_of(&format!("call-{id}"));
+    assert!(turn("ag-1").is_some() && turn("ag-1") == turn("ag-2") && turn("ag-2") != turn("ag-3"));
+    crate::dialogs::agents::TasksPane::open(&mut bench.app, Some("ag-2".into()));
+    bench.sees(&["Agent ag-1", "Agent ag-2"]);
+    bench.lacks(&["Agent ag-3"]);
 }

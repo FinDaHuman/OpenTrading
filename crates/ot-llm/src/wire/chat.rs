@@ -240,7 +240,9 @@ fn assistant(at: &Endpoint, vendor: Chat, m: &Message) -> Value {
     out.insert("content".into(), content);
     match vendor {
         Chat::Mistral | Chat::OpenAi => {}
-        Chat::OpenRouter => openrouter_reasoning(at.model, m, &parts, reasoning, &mut out),
+        Chat::OpenRouter => {
+            openrouter_reasoning(at.openrouter.then_some(at.model), m, &parts, reasoning, &mut out)
+        }
         _ if reasoning.is_empty() => {}
         Chat::Groq | Chat::Cerebras => _ = out.insert("reasoning".into(), reasoning.into()),
         _ => _ = out.insert("reasoning_content".into(), reasoning.into()),
@@ -259,7 +261,7 @@ fn assistant(at: &Endpoint, vendor: Chat, m: &Message) -> Value {
 /// OpenRouter takes a model's thinking back as the `reasoning_details` it sent, whole or not at all:
 /// Claude's and Gemini's need their signature. What another vendor signed before a switch of model stays behind.
 fn openrouter_reasoning(
-    model: &str,
+    model: Option<&str>,
     m: &Message,
     parts: &[Part],
     reasoning: String,
@@ -282,10 +284,10 @@ fn openrouter_reasoning(
         of(true).or_else(|| of(false))
     });
     let Some(found) = found else { return };
-    // A router and a gateway without vendors in its ids do not say whose model it is: all goes back.
+    // Only OpenRouter's own ids name the vendor as below. A router, or a gateway with names of its own, does not say
+    // whose model it is: all goes back.
     let own = model
-        .trim_start_matches('~')
-        .split_once('/')
+        .and_then(|m| m.trim_start_matches('~').split_once('/'))
         .map(|m| m.0)
         .filter(|v| *v != "openrouter");
     let kept: Vec<Value> = found
@@ -621,7 +623,7 @@ mod tests {
     /// After a switch of model the history holds what another vendor signed.
     #[test]
     fn only_the_own_vendors_reasoning_goes_back() {
-        let kept = |model: &str, format: Value| {
+        let sent = |model: Option<&str>, format: Value| {
             let detail =
                 json!({ "type": "reasoning.text", "text": "Nghĩ", "signature": "S", "format": format });
             let message: Message = serde_json::from_value(json!({ "role": "assistant", "content": [
@@ -635,6 +637,9 @@ mod tests {
             assert_eq!(out.contains_key("reasoning"), sent == 1);
             sent == 1
         };
+        let kept = |model: &str, format: Value| sent(Some(model), format);
+        // A gateway may write "xai/…" or "vertex/…".
+        assert!(sent(None, json!("google-gemini-v1")));
         let (gemini, gpt) = (json!("google-gemini-v1"), json!("openai-responses-v1"));
         assert!(kept("google/gemini-3.8-flash", gemini.clone()) && kept("openai/gpt-6-luna", gpt.clone()));
         assert!(!kept("openai/gpt-6-luna", gemini) && !kept("google/gemini-3.8-flash", gpt));

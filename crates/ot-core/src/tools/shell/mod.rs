@@ -17,7 +17,7 @@ mod run;
 pub mod sandbox;
 
 pub use math::{compute_intent, is_math, is_math_here};
-pub use run::{Shell, ShellKind, child_env, finishes_with, is_secret_name, python, which};
+pub use run::{Shell, ShellKind, child_env, finishes_with, is_program, is_secret_name, python, which};
 
 use crate::diff::{DiffKind, DiffLine};
 use crate::fs::paths::Platform;

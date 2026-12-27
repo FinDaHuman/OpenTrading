@@ -285,6 +285,32 @@ fn serve_mcp(bench: &Bench, url: &str) {
     write(bench.home.path(), "mcp.json", &config.to_string());
 }
 
+/// A source that fails is told once, however often it is tried, and again after it was switched off and on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_that_is_away_is_told_once() {
+    use ot_core::mcp::ServerState;
+    let mut bench = Bench::unstarted(json!({}), quiet()).await;
+    serve_mcp(&bench, "http://127.0.0.1:9/mcp");
+    bench.start(None).await;
+    let settled = |app: &App| app.mcp.len() == 2 && app.mcp.iter().all(|s| s.state == ServerState::Failed);
+    bench.when(settled).await;
+    let some = bench.app.mcp[0].clone();
+    let now = bench.app.now();
+    let mut told = |state: ServerState| {
+        let app = &mut bench.app;
+        app.notes.dismiss("mcp:x", now);
+        let mut server = some.clone();
+        (server.name, server.state) = ("x".into(), state);
+        app.on_servers(vec![server]);
+        app.notes.toasts().any(|n| n.key == "mcp:x")
+    };
+    use ServerState::{Connected, Connecting, Disabled, Failed};
+    assert!(!told(Connecting) && told(Failed));
+    assert!(!told(Connecting) && !told(Failed));
+    assert!(!told(Disabled) && !told(Connecting) && told(Failed));
+    assert!(!told(Connected) && told(Failed));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn data_servers() {
     let server = ot_golden::mcp::Server::start(ot_golden::mcp::Options::default()).await;

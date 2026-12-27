@@ -740,7 +740,10 @@ impl App {
                     let title = self.title_of(&name);
                     let reads = self.reads(&name);
                     let call = Call {
-                        source: crate::chat::source_of(&output),
+                        source: crate::chat::source_of(
+                            &output,
+                            ok && crate::turn::names_sources(&self.rt.registry, &name),
+                        ),
                         reads,
                         id: call_id,
                         name,

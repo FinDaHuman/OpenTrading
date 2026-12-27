@@ -40,7 +40,7 @@ fn find(name: &str, path: &OsStr, kinds: Option<&str>) -> PathBuf {
                 .map(move |end| dir.join(format!("{name}{end}")))
                 .collect::<Vec<_>>()
         })
-        .find(|file| file.is_file())
+        .find(|file| ot_core::tools::shell::is_program(file))
         .unwrap_or_else(|| name.into())
 }
 

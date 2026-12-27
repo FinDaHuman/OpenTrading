@@ -15,4 +15,4 @@ pub use event::{Done, Emit, ErrorKind, Event, Outcome};
 pub use offer::{accepts_images, deferred_by_server};
 pub use prepare::{FinalTool, Harness, Turn, TurnError, summarize};
 pub use preview::{Preview, preview};
-pub use turn::run;
+pub use turn::{DEFERRED, run};

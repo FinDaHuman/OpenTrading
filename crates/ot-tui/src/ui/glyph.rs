@@ -81,24 +81,39 @@ const TABLE: &[(&str, &str, &str)] = &[
     ("↔", "↔", "="),
 ];
 
-/// Whether the font draws braille, for what looks like nothing without it.
-static DOTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// What the font lacks, for what looks like nothing without it.
+#[cfg(not(test))]
+static SHOWN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+// Each test draws on a thread of its own: one that tries other characters must not change the pictures of the rest.
+#[cfg(test)]
+thread_local!(static SHOWN: std::sync::atomic::AtomicU8 = const { std::sync::atomic::AtomicU8::new(0) });
+
+fn shown<T>(with: impl FnOnce(&std::sync::atomic::AtomicU8) -> T) -> T {
+    #[cfg(test)]
+    return SHOWN.with(with);
+    #[cfg(not(test))]
+    with(&SHOWN)
+}
 
 /// What widgets that would look like nothing without a character have to know.
 pub fn set(glyphs: Glyphs) {
-    DOTS.store(glyphs == Glyphs::Full, std::sync::atomic::Ordering::Relaxed);
-    HALVES.store(glyphs != Glyphs::Ascii, std::sync::atomic::Ordering::Relaxed);
+    let lacks = match glyphs {
+        Glyphs::Full => 0,
+        Glyphs::Safe => 1,
+        Glyphs::Ascii => 2,
+    };
+    shown(|s| s.store(lacks, std::sync::atomic::Ordering::Relaxed));
 }
 
+/// Whether the font draws braille.
 pub fn has_dots() -> bool {
-    DOTS.load(std::sync::atomic::Ordering::Relaxed)
+    shown(|s| s.load(std::sync::atomic::Ordering::Relaxed)) == 0
 }
 
 /// Whether it has half blocks.
-static HALVES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-
 pub fn has_halves() -> bool {
-    HALVES.load(std::sync::atomic::Ordering::Relaxed)
+    shown(|s| s.load(std::sync::atomic::Ordering::Relaxed)) < 2
 }
 
 impl Glyphs {

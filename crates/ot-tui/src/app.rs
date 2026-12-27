@@ -239,7 +239,8 @@ impl App {
             constraints_off: None,
             files: Files::default(),
             notes: Notifier::default(),
-            attention: Attention::new(env),
+            // Not `env`: which terminal draws the console is not known, and elsewhere the ring is a notification.
+            attention: Attention::new(|name| std::env::var(name).ok()),
             raw: Vec::new(),
             mcp: Vec::new(),
             away: Default::default(),
@@ -687,7 +688,14 @@ impl App {
         }
     }
 
-    fn on_servers(&mut self, servers: Vec<Status>) {
+    pub fn on_servers(&mut self, servers: Vec<Status>) {
+        // Switched off, removed or waiting for the user: what comes next is news again.
+        let tried = |s: &Status| {
+            use ServerState::{Connected, Connecting, Failed};
+            matches!(s.state, Connected | Connecting | Failed)
+        };
+        self.away
+            .retain(|name| servers.iter().any(|s| s.name == *name && tried(s)));
         for server in &servers {
             let was = self.mcp.iter().find(|s| s.name == server.name).map(|s| s.state);
             if was == Some(server.state) {

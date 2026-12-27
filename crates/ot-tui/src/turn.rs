@@ -371,6 +371,12 @@ impl Flow {
     }
 }
 
+/// Whether a tool's word on where its data came from counts. A server that is away when a session is opened again gets
+/// the benefit of the doubt.
+pub fn names_sources(registry: &ot_core::tools::ToolRegistry, name: &str) -> bool {
+    name.starts_with("mcp__") && registry.get(name).is_none_or(|def| def.source_envelope)
+}
+
 impl App {
     /// A turn with what every request of this conversation carries.
     pub fn turn(&self, input: String) -> Turn {
@@ -867,9 +873,11 @@ impl App {
                 chart,
                 millis,
             } => {
+                let registry = self.rt.registry.clone();
                 self.chat.edit_call(&call_id, |call| {
+                    let trusted = ok && names_sources(&registry, &call.name);
                     call.state = if ok { CallState::Ok } else { CallState::Failed };
-                    call.source = crate::chat::source_of(&output);
+                    call.source = crate::chat::source_of(&output, trusted);
                     (call.output, call.millis) = (output, Some(millis));
                 });
                 if let Some(chart) = chart.filter(|_| ok) {
@@ -881,7 +889,7 @@ impl App {
                 }
             }
             // How many tools wait to be loaded is for /context, not for the conversation.
-            Event::Notice(text) if text.starts_with("Đang hoãn") => {}
+            Event::Notice(text) if text.starts_with(ot_core::agent::DEFERRED) => {}
             Event::Notice(text) => self.info(text),
             Event::Retract(steps) => self.retract(steps),
             Event::Card(card) => self.stream.card = Some(card),

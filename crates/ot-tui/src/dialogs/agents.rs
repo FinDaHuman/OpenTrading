@@ -317,13 +317,20 @@ impl TasksPane {
     /// Those that began in the same turn, in their order: the ones ←→ goes through.
     fn beside<'a>(&'a self, app: &'a App, id: &str) -> Vec<&'a View> {
         let views = self.views(app);
-        let turn = |v: &View| v.created_at / 10_000;
-        let Some(own) = views.get(id).map(|v| turn(v)) else {
+        let Some(own) = views.get(id).copied() else {
             return Vec::new();
         };
+        let turn = |v: &View| v.parent_call.as_deref().and_then(|c| app.chat.turn_of(c));
+        let of = turn(own);
+        // Without the call on the screen only the time tells.
+        let near = |v: &View| (v.created_at - own.created_at).abs() <= 15_000;
         let mut out: Vec<&View> = views
             .into_values()
-            .filter(|v| (turn(v) - own).abs() <= 1)
+            .filter(|v| match (of, turn(v)) {
+                (Some(own), Some(other)) => own == other,
+                (None, None) => near(v),
+                _ => false,
+            })
             .collect();
         out.sort_by_key(|v| (v.created_at, v.id.clone()));
         out

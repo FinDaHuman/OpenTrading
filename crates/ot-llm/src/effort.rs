@@ -183,7 +183,11 @@ fn scheme_for(target: &Target) -> Option<Scheme> {
     match sdk.npm.as_deref()? {
         // What the catalog lists for this very model comes first; the patterns below are for models it says nothing
         // about.
-        GOOGLE if !own.is_empty() => scheme(&own, How::GeminiLevel),
+        // Gemini 2 takes a budget, whatever is listed, and no Gemini takes a level that means off.
+        GOOGLE if own.iter().any(|l| *l != Off) && !id.contains("gemini-2") => {
+            let levels: Vec<Effort> = own.iter().copied().filter(|l| *l != Off).collect();
+            scheme(&levels, How::GeminiLevel)
+        }
         GOOGLE if is_gemini_3_up(&id) => {
             // Gemini 3 Pro takes low/high; Flash and Flash-Lite also take medium.
             scheme(
@@ -203,8 +207,8 @@ fn scheme_for(target: &Target) -> Option<Scheme> {
         ANTHROPIC if sdk.is_openrouter_messages() => {
             listed(can_stop(info), How::Anthropic { off_disables: true })
         }
-        // No on/off toggle: the model always thinks, and takes every level it lists.
-        ANTHROPIC if !own.is_empty() && !has_toggle(info) => {
+        // Neither a toggle nor "none": the model always thinks, and takes every level it lists.
+        ANTHROPIC if !own.is_empty() && !can_stop(info) => {
             scheme(&own, How::Anthropic { off_disables: false })
         }
         // Above high only where thinking is always on: we never turn thinking on, and other models
@@ -250,7 +254,7 @@ fn has_toggle(info: Option<&CatalogModel>) -> bool {
     options_of(info).iter().any(|o| o["type"] == "toggle")
 }
 
-/// Whether an OpenRouter model can stop reasoning: "none" listed, or an on/off toggle.
+/// Whether a model can stop reasoning: "none" listed, or an on/off toggle.
 fn can_stop(info: Option<&CatalogModel>) -> bool {
     catalog_efforts(info).contains(&"none") || has_toggle(info)
 }
@@ -533,6 +537,16 @@ mod tests {
         assert_eq!(
             of(ANTHROPIC, "claude-sonnet-5-6", json!([])),
             "low medium high xhigh max"
+        );
+        let with_none = listed(&["none", "low", "medium", "high", "max"]);
+        assert_eq!(
+            of(ANTHROPIC, "claude-sonnet-4-6", with_none.clone()),
+            "off low medium high"
+        );
+        assert_eq!(of(GOOGLE, "gemini-4-neon", with_none), "low medium high max");
+        assert_eq!(
+            of(GOOGLE, "gemini-2.5-flash", listed(&["low", "high"])),
+            "off low medium high xhigh"
         );
         // Thinking can be off here, and then the levels above high are refused.
         let toggled = json!([{ "type": "toggle" }, { "type": "effort", "values": all }]);
