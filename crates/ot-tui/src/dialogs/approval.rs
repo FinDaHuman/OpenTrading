@@ -434,9 +434,13 @@ impl Pane for Approval {
     }
 
     fn refuse(&mut self, key: &Key) {
-        if key.is("n") {
-            let deny = self.request.choices.iter().position(|c| letter(*c) == "n");
-            self.at = deny.unwrap_or(self.at);
+        // "No, because …" is the last one, after the choices.
+        let choices = &self.request.choices;
+        let letters = choices.iter().map(|c| letter(*c)).chain(["s"]);
+        let named = letters.into_iter().position(|l| key.is(l));
+        let at = named.or(key.digit().map(|d| d - 1).filter(|at| *at < choices.len()));
+        if let Some(at) = at.filter(|at| choices.get(*at).is_none_or(|c| *c == Choice::Deny)) {
+            self.at = at;
         }
     }
 

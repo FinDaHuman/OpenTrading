@@ -115,6 +115,8 @@ impl App {
             self.asks.entry(ask).or_insert(card);
         } else {
             card.closing();
+            // Meant for this card, not for the next.
+            self.alone = false;
             if !self.is_asked() {
                 self.deliver_results();
             }

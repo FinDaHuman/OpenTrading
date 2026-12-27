@@ -393,12 +393,117 @@ async fn no_is_never_turned_into_a_yes() {
         bench.press("enter");
         bench.type_in(draft);
         bench.when(App::is_asked).await;
+        // Which number says no depends on the card.
+        let no = bench.app.approvals[0].choices.len().to_string();
         for key in keys {
+            let key = if *key == "4" { no.as_str() } else { key };
             tokio::time::sleep(Duration::from_millis(1000)).await;
             bench.app.key(&Key::named(key));
         }
         assert!(!bench.app.is_asked());
         bench.rest().await;
         assert!(!bench.work.path().join("b.txt").exists(), "{keys:?}");
+    }
+}
+
+/// Any keys, at any speed, against what must always hold: a key that says no is never followed by a run, the first
+/// enter after text never answers, and a whole session is allowed only by A alone or an arrow.
+#[tokio::test(flavor = "multi_thread")]
+async fn any_keys_keep_the_rules() {
+    use ot_core::permission::Choice;
+    use std::sync::atomic::{AtomicI64, Ordering::SeqCst};
+    let mut bench = Bench::new(|_, n| {
+        Reply::call(
+            "w",
+            "shell",
+            json!({ "command": format!("echo {n} > f{n}.txt"), "description": "x" }),
+        )
+    })
+    .await;
+    bench
+        .app
+        .rt
+        .permissions
+        .set_mode(ot_core::permission::mode::Mode::Ask);
+    static CLOCK: AtomicI64 = AtomicI64::new(0);
+    CLOCK.store(bench.app.now(), SeqCst);
+    bench.app.time = || CLOCK.load(SeqCst);
+    // The same every time, so that a failure can be played again.
+    let mut seed = 20_261_227_u64;
+    let mut pick = |n: usize| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) as usize % n
+    };
+    // Every yes starts a shell, and PowerShell takes its time.
+    for run in 0..if cfg!(windows) { 60 } else { 400 } {
+        if !bench.app.is_busy() {
+            bench.app.close();
+            bench.app.prompt.set(&plain("Chạy"));
+            bench.app.typing = false;
+            bench.app.key(&Key::named("enter"));
+        }
+        bench.when(App::is_asked).await;
+        let choices = bench.app.approvals[0].choices.clone();
+        let (card, id) = (bench.app.approvals[0].id, bench.app.approvals[0].call_id.clone());
+        let (no, all) = (
+            choices.len().to_string(),
+            choices.iter().position(|c| *c == Choice::Session),
+        );
+        let all = all.map(|i| (i + 1).to_string()).unwrap_or_default();
+        bench.app.typed = (0, 0);
+        bench.app.typing = pick(2) == 0;
+        let mut text = bench.app.typing;
+        let (mut keys, mut last, mut on_purpose) = (vec![format!("draft:{text}")], String::new(), false);
+        let mut arrowed = false;
+        for _ in 0..12 {
+            let key = [
+                "y", "a", "l", "m", "n", "s", "x", " ", "1", "2", "3", "4", "left", "right", "paste",
+                "enter", "enter",
+            ][pick(17)];
+            let gap = [100, 300, 1000, 3000][pick(4)];
+            CLOCK.fetch_add(gap, SeqCst);
+            keys.push(format!("{gap}:{key}"));
+            let says_no = [no.as_str(), "n", "s"].contains(&last.as_str());
+            if key == "paste" {
+                bench.app.paste("xem gia HPG");
+            } else {
+                bench.app.key(&Key::named(key));
+            }
+            if key == "enter" && !bench.app.is_asked() {
+                let call = bench.app.chat.call(&id).unwrap();
+                let decision = call.decision.clone().unwrap_or_default();
+                let ran = decision.contains("cho phép");
+                assert!(!(ran && says_no), "{run} no became yes: {keys:?}");
+                assert!(
+                    !ran || !text || on_purpose,
+                    "{run} the first enter answered: {keys:?}"
+                );
+                let whole = ["a", all.as_str()].contains(&last.as_str());
+                assert!(
+                    !decision.contains("cả phiên") || whole || arrowed,
+                    "{run} a whole session: {keys:?}"
+                );
+            }
+            if !bench.app.is_asked() {
+                break;
+            }
+            match key {
+                "enter" => text = false,
+                "left" | "right" => (last, arrowed) = (String::new(), true),
+                _ => {
+                    // A letter with nothing unsent before it; arrows may follow.
+                    on_purpose = !text && key != "paste";
+                    text = true;
+                    last = key.into();
+                }
+            }
+        }
+        if bench.app.is_asked() {
+            bench.app.key(&Key::named("ctrl+c"));
+        }
+        let asked = |app: &App| app.approvals.iter().all(|a| a.id != card);
+        bench.when(asked).await;
     }
 }

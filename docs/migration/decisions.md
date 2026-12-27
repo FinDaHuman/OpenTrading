@@ -106,6 +106,14 @@ CI, Package and Release passed on all three systems for that commit.
 | R9-1 question cards took only the first digit, broken by my fix for R8-1 | Fixed with the reviewer's change: questions, and the numbered cards the user calls for, keep the milder rule, as an answer there runs nothing. The old test could not fail; it now reads the answer alone |
 | R9-2 N and two enters ran the command | Fixed: N always moves to "Không" |
 
+### Review round 10 (`02bb1fe`)
+
+| Finding | Result |
+| --- | --- |
+| R10-1 S, or the number of "Không", and two enters ran the command | Fixed with the reviewer's change |
+
+The rules of the approval card are now a test of their own (`any_keys_keep_the_rules`): any keys at any speed, checked against what must always hold. 2,400 runs broke none.
+
 ### My own release checks
 
 A real 0.7.0 updated itself to this build on Linux and opened its old session. Found and fixed on the way: a blank screen after the set of characters changed. Every screen and chart is drawn at 216 window sizes in a test, down to 1 × 1.
