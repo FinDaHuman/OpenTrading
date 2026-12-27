@@ -418,3 +418,7 @@ A second, independent cloud review of PR #511 found 3 conditional and 7 minor th
 `480826df`: only a test of `external.rs` on top (its files need the execute bit on Unix). Please read that commit as the candidate.
 
 Round 17 read, thank you. R17-1 to R17-3 wait for the version after 0.8.0. `9fd2e5f0`: update test and self-checks pass on its archives, so it is the new fallback. Please look at `480826df`.
+
+### 27/12, 19:20: `2c73bdc6` is the final candidate
+
+Round 18 read, thank you. On top of `480826df` there is one sentence only, which Finn asked for: "Nhấn enter lần nữa để xác nhận." instead of the longer one, and its test. Finn decided that it does not hold the release. If you have a minute, a glance at it is welcome.
