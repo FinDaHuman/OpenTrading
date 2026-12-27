@@ -282,6 +282,12 @@ fn openrouter_reasoning(
         of(true).or_else(|| of(false))
     });
     let Some(found) = found else { return };
+    // A router and a gateway without vendors in its ids do not say whose model it is: all goes back.
+    let own = model
+        .trim_start_matches('~')
+        .split_once('/')
+        .map(|m| m.0)
+        .filter(|v| *v != "openrouter");
     let kept: Vec<Value> = found
         .iter()
         .filter(|d| {
@@ -298,8 +304,7 @@ fn openrouter_reasoning(
             let signer = d["format"]
                 .as_str()
                 .and_then(|f| vendors.iter().find(|(v, _)| f.starts_with(v)));
-            if signer.is_some_and(|(_, owner)| model.trim_start_matches('~').split('/').next() != Some(owner))
-            {
+            if own.is_some_and(|own| signer.is_some_and(|(_, owner)| own != *owner)) {
                 return false;
             }
             d["type"] != "reasoning.text"
@@ -633,6 +638,13 @@ mod tests {
         let (gemini, gpt) = (json!("google-gemini-v1"), json!("openai-responses-v1"));
         assert!(kept("google/gemini-3.8-flash", gemini.clone()) && kept("openai/gpt-6-luna", gpt.clone()));
         assert!(!kept("openai/gpt-6-luna", gemini) && !kept("google/gemini-3.8-flash", gpt));
+        // Review R15-1: an id that names no vendor.
+        for id in ["openrouter/auto", "claude-sonnet-5-6", "gemini-3.8-flash"] {
+            assert!(
+                kept(id, json!("google-gemini-v1")) && kept(id, json!("anthropic-claude-v1")),
+                "{id}"
+            );
+        }
         assert!(
             kept("deepseek/deepseek-v4.1-flash", json!("unknown"))
                 && kept("deepseek/deepseek-v4.1-flash", Value::Null)
