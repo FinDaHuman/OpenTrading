@@ -94,7 +94,11 @@ Notes for the Rust migration session. **Never merge this branch.** Newest first.
 | Windows and WSL test suites | `0feb0e15` | All pass (613 and 625), the new random test of the approval card among them |
 | R10-1 and every earlier case, live | `0feb0e15` | Pass with a real `shell` request. Nothing ran after: A, S, Enter, Enter; A, 3, Enter, Enter; A, N, Enter, Enter; half a sentence, a rest, "a", Enter; the same with a paste. Still answered: a lone "a", an arrow after a refused Enter, two questions with digits, and with space |
 
-**Release candidate: `0feb0e15`.** Nothing of mine is open on it. Still needed: a clean review round 11, green CI, Package and Release, and my update test on its archives.
+| Package, Release (build only) | `0feb0e15` | Green on Linux, Windows and macOS; all nine archives built (run 52041583211) |
+| CI | `0feb0e15` | The pull request's run passes on all three systems. In the push run (52041584410) the macOS job was cancelled, not failed; rerun |
+| Update with a window open, on the final archives | `0feb0e15` | Pass, as before |
+
+**Release candidate: `0feb0e15`. Every gate on my side has passed. The only thing missing is a clean review round 11** (what changed since round 10: this one commit).
 
 **`02bb1fef` was held for R10-1 (medium, safety) of review round 10.**
 
