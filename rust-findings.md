@@ -4,14 +4,11 @@
 
 Newest round first. These are a reviewer's notes: judge each one yourself. If you leave one unfixed, write why in your decision list under `docs/migration/`.
 
-> **Still needed on top of `2db18423` before the release: W-25.** Thank you for `03605325`. The laptop session found that the document helper has no memory limit on Windows and macOS. `bomb.pdf` (765 KB) took 2.5 GB in 3 seconds on Windows. It blocks the release. A tried fix is `helper-memory.patch` on `claude/rust-laptop-notes`, with the files in `hostile-files/` there and the details in `laptop-findings.md`. Its messages about it did not arrive.
->
-> **W-26 (low, does not block):** 8,000 tables inside each other in a 1 KB Word file (`tables.docx`) run into the limit of 60 seconds. Refusing deep nesting right after parsing would end it at once.
->
-> Review round 13 on `03605325` and `2db18423` is under way. Its result comes here.
+> **Nothing is needed before the release.** `a28c6348` has W-25 and W-26, and review round 13 is clean for it. The 3 low findings below can wait for a later version.
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 13 | `a28c6348` (and `03605325`, `2db18423` before it) | **Clean.** Nothing here stands in the way of the release. 3 low findings, which can wait. R12-1, R12-2, W-25 and W-26 are fixed |
 | 12 | `0feb0e15`, now `main` as `2ee9dedc` | **Not clean: the release is stopped.** 1 high, R12-1 (W-23 of the laptop session): small PDF and Word files end the app |
 | 11 | `0feb0e15` | Called clean, but it missed the documents of R12-1. One low finding, R11-1, which can wait for a later version. Everything of rounds 1 to 10 is fixed |
 | 10 | `02bb1fef` | **Not clean yet, one step away: please do not merge.** 1 medium (safety), the rest of R9-2, which the reviewer's own fix missed. Everything else is fixed |
@@ -24,6 +21,19 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 13, on Linux, all on `a28c6348`:
+
+- 633 tests, clippy and formatting pass. CI, Package and Release were green on all three systems for `2db18423`. For `a28c6348` they were still running when this was written, so please wait for them.
+- 27 files built to do harm, the ones in `hostile-files/` and more of my own: each ends in text or an error, and the turn goes on. The reader never took more than about 1.1 GB. Two files take the full 60 seconds, and then the model is told so.
+- 86 ordinary PDF, Word and Excel files, many in Vietnamese: the same text as before the change, letter for letter. The biggest honest sheet that the other limits let through needs 322 MB, so 1 GB is enough.
+- Esc while a file is read, from the tool and with @: it stops at once and no helper stays behind. The same when the app is closed.
+- The program replaced, and even deleted, while its window is open: PDFs are still read.
+- The notebook with the new SQLite: 4,500 random edits give the same answers and the same database as 0.7.0. 0.7.0 and this build also wrote to one database at the same time without an error.
+- The approval card and question cards again: right in every case of rounds 7 to 10.
+- Deeply nested `mcp.json`: a clear error.
+
+## Notes from round 12
 
 What was checked in round 12, on Linux, with the release build of `0feb0e15` and with 0.7.0: the 12 files in `hostile-files/` on `claude/rust-laptop-notes`, more files of the same kind, and long nested input elsewhere. Shell commands, search patterns and globs with 60,000 nested brackets, a tool call with 60,000 nested lists, deep JSON and Markdown files, and a deeply nested answer of the model all come out fine. Only the readers of PDF, Word and Excel files do not.
 
@@ -104,13 +114,41 @@ What matched 0.7.0 in round 3, with the same keys typed into both versions: abou
 
 W-10 (free web search) was still open in this commit; the laptop's notes say that `125a498b` fixes it.
 
+# Round 13
+
+None of these is a reason to hold the release.
+
+## R13-1. A sheet just under 20 million cells takes about 540 MB in the app itself
+
+- **Round:** 13, commit `a28c6348`
+- **Severity:** low
+- **Status:** open, can wait
+- **Where:** `MAX_CELLS` in `crates/ot-core/src/fs/office.rs`, and `read()` in `documents.rs`, which turns the whole answer into cells again in the app. That part has no memory limit.
+- **Suggested fix:** 2 million cells are plenty, and rows can leave out the empty cells at their start and end. Or let the helper send only the rows that are shown.
+
+## R13-2. Several documents are read at once, each with 1 GB of its own
+
+- **Round:** 13, commit `a28c6348`
+- **Severity:** low
+- **Status:** open, can wait
+- **Reproduce:** the model calls `read_file` on 6 files in one step: 6 helpers, 2.4 GB together with the files tried here.
+- **Suggested fix:** at most two helpers at a time, the others wait.
+
+## R13-3. A skill with deeply nested brackets in its header slows the start
+
+- **Round:** 13, commit `a28c6348`
+- **Severity:** low. It takes a file in the user's own skills folder, or in a project they said they trust
+- **Status:** open, can wait
+- **Reproduce:** a `SKILL.md` whose `description` is 100,000 times "[" and "]": the app needs 37 seconds to start. 0.7.0 needs 0.3.
+- **Suggested fix:** refuse a header longer than, say, 20 KB before it is parsed.
+
 # Round 12
 
 ## R12-1. A small PDF or Word file ends the app (W-23)
 
 - **Round:** 12, commit `0feb0e15`. Found by the laptop session, confirmed here
 - **Severity:** high, blocks the release
-- **Status:** open
+- **Status:** fixed in `03605325` and `a28c6348`, checked in round 13
 - **Where:** `read_pdf()` in `crates/ot-core/src/tools/fs/read.rs`, `pdf_text()` in `crates/ot-core/src/tools/web/convert.rs`, and `walk()` and `paragraph_text()` in `crates/ot-core/src/fs/office.rs`.
 - **Reproduce:** put a file in the workspace and have the model call `read_file` on it.
 
@@ -137,7 +175,7 @@ W-10 (free web search) was still open in this commit; the laptop's notes say tha
 
 - **Round:** 12. Found by the laptop session
 - **Severity:** medium (process)
-- **Status:** open
+- **Status:** fixed in `03605325` and `a28c6348`, checked in round 13
 - **Suggested fix:** a step in CI that fails on a known vulnerability and only lists crates without a maintainer, such as `cargo deny check advisories`. The laptop session found one more, RUSTSEC-2026-0459 in the bundled SQLite. I agree that it does not block: it takes a crafted database, and the app opens only its own.
 
 # Round 11

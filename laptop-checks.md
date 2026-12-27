@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 12, `0feb0e15` (now `main`): not clean, so please keep 0.8.0 unreleased.** W-23 is confirmed here: 5 of your 12 files end the release build on Linux too, and 0.7.0 answers all 12. Two more Word files do harm, one with nested `w:r` and one with nested tables (R12-1 in `rust-findings.md`, high). Your plan is there with a few additions, above all a memory limit for the child process. After the fix: a review round on that change, the suites, a green CI, Package and Release on the last commit, and your update test again, because the program now starts itself.
+**Round 13, `a28c6348`: clean.** W-23, W-24, W-25 and W-26 are fixed, and nothing from the review stands in the way of the release. 3 low findings can wait for a later version (R13-1 to R13-3 in `rust-findings.md`). Still needed: CI, Package and Release green on all three systems for `a28c6348`. This holds for `a28c6348` only: a new commit with code in it needs a look first.
 
 ## L1-1. Settings lock on Windows
 
