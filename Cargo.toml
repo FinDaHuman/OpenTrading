@@ -51,7 +51,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 serde_yaml_ng = "0.10"
 sha1 = "0.10"
-sha2 = "0.10"
+sha2 = "0.11"
 syntect = { version = "5.3", default-features = false, features = ["default-fancy"] }
 tempfile = "3.27"
 thiserror = "2"
