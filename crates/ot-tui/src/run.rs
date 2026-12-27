@@ -32,6 +32,7 @@ impl App {
             self.prompt.set(&crate::prompt::Draft::plain(&format!("/{name}")));
             self.remember();
             self.prompt.clear();
+            self.amend_off();
             self.run_command(&name.to_lowercase(), "");
             self.prompt.bring_back();
             return;
@@ -49,11 +50,18 @@ impl App {
         self.prompt.history.reset();
         if text.is_empty() && images.is_empty() {
             self.prompt.clear();
+            // Nothing left of it: it is not sent at all.
+            if let Some(at) = self.amended.take().filter(|at| *at < self.queue.len()) {
+                self.queue.remove(at);
+                self.send_waiting();
+                self.deliver_results();
+            }
             return;
         }
         let Some((name, args)) = commands::parse(&text) else {
             if text.starts_with('/') {
                 self.prompt.clear();
+                self.amend_off();
                 return;
             }
             self.remember();
@@ -67,7 +75,7 @@ impl App {
             self.prompt.clear();
             self.prompt.bring_back();
             self.chat.go_to_end();
-            self.send(Outgoing {
+            self.amend_to(Outgoing {
                 text,
                 display: shown,
                 images,
@@ -81,6 +89,7 @@ impl App {
         if is_notebook(&name) {
             // Not opened: what was typed is saved nowhere, so it stays.
             if self.notebook_command(&name, &args) {
+                self.amend_off();
                 self.prompt.clear();
                 self.prompt.bring_back();
             }
@@ -94,6 +103,7 @@ impl App {
             return;
         }
         self.prompt.clear();
+        self.amend_off();
         self.run_command(&name, &args);
         self.prompt.bring_back();
     }

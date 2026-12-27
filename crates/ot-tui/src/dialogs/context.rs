@@ -16,7 +16,7 @@ use ratatui::style::Color;
 use ratatui::text::{Line, Span};
 
 const NAMES: [(&str, &str); 25] = [
-    ("identity", "Danh tính & bất biến"),
+    ("identity", "Danh tính và nguyên tắc"),
     ("subagent", "Danh tính subagent"),
     ("chi_dan_agent", "Chỉ dẫn của agent"),
     ("tools", "Cách dùng tool"),
@@ -31,7 +31,7 @@ const NAMES: [(&str, &str); 25] = [
     ("nguon_chua_nap", "Nguồn chưa nạp"),
     ("memory", "Memory (chỉ mục)"),
     ("skill_dang_bat", "Skill bật tay"),
-    ("phien_giao_dich", "Đồng hồ phiên"),
+    ("phien_giao_dich", "Đồng hồ phiên giao dịch"),
     ("quyen_tep", "Quyền tệp"),
     ("goi_y_skill", "Gợi ý skill"),
     ("memory_policy", "Cách dùng memory"),
@@ -39,7 +39,7 @@ const NAMES: [(&str, &str); 25] = [
     ("memory_lien_quan", "Memory liên quan"),
     ("viec_can_lam", "Việc cần làm"),
     ("ultradesk", "Ultradesk"),
-    ("history", "Lịch sử hội thoại"),
+    ("history", "Lịch sử trò chuyện"),
     ("input", "Tin nhắn bạn gõ"),
 ];
 
@@ -127,116 +127,103 @@ fn parts(preview: &Preview) -> [u64; 5] {
     out
 }
 
-/// "■ Tool 12.345 · 8%", as many to a row as fit.
-fn legend(panel: &mut Panel, items: &[(String, f64, Color)], total: f64, cells: usize) {
-    let (mut row, mut used): (Vec<Span<'static>>, usize) = Default::default();
-    for (label, value, color) in items {
-        let share = if *value > 0.0 {
-            format!(" · {}", percent(*value, total))
-        } else {
-            String::new()
-        };
-        let spans = [
-            Span::styled("■ ", fg(*color)),
-            Span::styled(label.clone(), fg(theme::TX)),
-            Span::styled(format!(" {}", group_digits(*value)), fg(theme::TX2)),
-            Span::styled(share, fg(theme::TX3)),
-        ];
-        let size: usize = spans.iter().map(Span::width).sum::<usize>() + 3;
-        if used + size > cells + 3 && used > 0 {
-            panel.line(std::mem::take(&mut row));
-            used = 0;
-        }
-        used += size;
-        row.extend(spans);
-        row.push(Span::raw("   "));
-    }
-    panel.line(row);
+fn title(panel: &mut Panel, text: &str, more: String, cells: usize) {
+    let left = vec![Span::styled(text.to_owned(), fg(theme::TX2))];
+    panel.line(crate::chat::steps::ends(left, more, cells).line);
 }
 
-fn title(panel: &mut Panel, text: &str, more: String) {
-    panel.line(vec![
-        Span::styled(text.to_owned(), bold(theme::TX)),
-        Span::styled(format!("  {more}"), fg(theme::TX3)),
-    ]);
+/// "■ Tool   4.999   20%   16 tool gửi kèm"
+fn part(name: &str, value: f64, total: f64, color: Color, about: &str, cells: usize) -> Line<'static> {
+    let mut spans = vec![
+        Span::styled("■  ", fg(color)),
+        Span::styled(pad(name, 22), fg(theme::TX)),
+        Span::styled(pad_left(&group_digits(value), 11), fg(theme::TX)),
+        Span::styled(pad_left(&percent(value, total), 7), fg(theme::TX3)),
+    ];
+    if cells > 60 {
+        spans.push(Span::styled(
+            format!("   {}", truncate(about, cells - 46)),
+            fg(theme::TX3),
+        ));
+    }
+    Line::from(spans)
 }
 
 fn overview(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
-    let bar = cells.min(120);
     let small = fg(theme::TX3);
     let of = parts(p);
     let estimate = of.iter().sum::<u64>() as f64;
-    panel.line(Line::styled(
-        truncate(&format!("{} · hạng {}", p.model, p.tier.as_str()), cells),
-        fg(theme::TX2),
-    ));
-    panel.blank();
     match app.limits() {
         None => panel.text(
-            "Chưa biết cửa sổ context của model này (catalog không ghi), nên không vẽ thanh cửa sổ.",
+            "Chưa biết cửa sổ của model này (catalog không ghi), nên không vẽ thanh.",
             cells,
             small,
         ),
         Some(l) => {
-            let cap = if l.capped { " (trần compactWindow)" } else { "" };
-            title(panel, "Cửa sổ", format!("{} token{cap}", group_digits(l.window)));
             let used = app.context.tokens;
+            let word = match used {
+                Some(_) if app.context.estimated => "ước lượng đang dùng",
+                Some(_) => "đang dùng",
+                None => "ước lượng",
+            };
+            let shown = used.unwrap_or(estimate);
+            let cap = if l.capped { " (trần compactWindow)" } else { "" };
+            let more = format!(
+                "{word} {} trong {} token{cap}",
+                group_digits(shown),
+                group_digits(l.window)
+            );
+            title(panel, "Cửa sổ của model", more, cells);
             let compacts = app.compacts_itself();
             panel.line(gauge(
                 &Gauge {
                     total: l.window,
-                    used: used.unwrap_or(estimate),
+                    used: shown,
                     marker: compacts.then_some(l.threshold),
                     reserve: l.reserve,
                     sure: used.is_some(),
                 },
-                bar,
+                cells,
             ));
-            let text = match used {
-                Some(used) => format!(
-                    "đang dùng {} ({}) · {}",
-                    group_digits(used),
-                    percent(used, l.window),
-                    if app.context.estimated {
-                        "ước lượng"
-                    } else {
-                        "provider đếm"
-                    }
-                ),
-                None => format!(
-                    "chưa có request · ước lượng ~{} ({})",
-                    group_digits(estimate),
-                    percent(estimate, l.window)
-                ),
-            };
             let marker = if compacts {
                 format!(
-                    "│ tự nén ở {} ({}%)",
-                    group_digits(l.threshold),
+                    "│ tự nén ở {}%",
                     clamp_percent(app.config.number("autoCompactPercent"))
                 )
             } else {
                 "tự nén tắt".into()
             };
-            panel.text(
-                &format!(
-                    "{text}   {marker}   ▒ chừa {} cho trả lời",
-                    group_digits(l.reserve)
-                ),
-                cells,
-                fg(theme::TX2),
-            );
+            let left = vec![Span::styled(percent(shown, l.window), bold(theme::ACCENT))];
+            let right = format!("{marker}   ▒ chừa {} cho trả lời", group_digits(l.reserve));
+            panel.line(crate::chat::steps::ends(left, right, cells).line);
         }
     }
     panel.blank();
-    title(
-        panel,
-        "Lượt tới gồm",
-        format!(
-            "~{} token · ước lượng chars/4, chưa gồm tin bạn sắp gõ",
-            group_digits(estimate)
-        ),
-    );
+    let more = format!("khoảng {} token, chưa gồm tin bạn sắp gõ", group_digits(estimate));
+    title(panel, "Lượt tới gửi gì", more, cells);
+    let bars: Vec<_> = of.iter().zip(PARTS).map(|(v, c)| (*v as f64, c)).collect();
+    panel.line(stacked(&bars, cells));
+    panel.blank();
+    let tools = p
+        .sections
+        .iter()
+        .flat_map(|s| &s.rows)
+        .filter_map(|r| r.count)
+        .sum::<usize>();
+    let named = p.deferred.iter().map(|g| g.tools.len()).sum::<usize>();
+    let h = &p.history;
+    let share = percent(h.results.tokens as f64, h.total.max(1) as f64);
+    let about = [
+        "cố định, provider nhớ sẵn được".to_owned(),
+        if named > 0 {
+            format!("{tools} tool gửi kèm, {named} tool chỉ gửi tên")
+        } else {
+            format!("{tools} tool gửi kèm")
+        },
+        "hồ sơ, ràng buộc, skill đang bật".into(),
+        format!("{} lượt: {share} là kết quả tool trả về", h.turns),
+        "đồng hồ phiên, nhắc việc".into(),
+    ];
     let names = [
         "System prompt",
         "Tool",
@@ -244,32 +231,18 @@ fn overview(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
         "Lịch sử",
         "Nhắc nhở lượt mới",
     ];
-    let items: Vec<(String, f64, Color)> = names
-        .iter()
-        .zip(of)
-        .zip(PARTS)
-        .map(|((n, v), c)| ((*n).to_owned(), v as f64, c))
-        .collect();
-    panel.line(stacked(
-        &items.iter().map(|i| (i.1, i.2)).collect::<Vec<_>>(),
-        bar,
-    ));
-    legend(
-        panel,
-        &items.iter().filter(|i| i.1 > 0.0).cloned().collect::<Vec<_>>(),
-        estimate,
-        cells,
-    );
+    for (i, about) in about.iter().enumerate().filter(|(i, _)| of[*i] > 0) {
+        panel.line(part(names[i], of[i] as f64, estimate, PARTS[i], about, cells));
+    }
     panel.blank();
-    title(panel, "Cache request trước", "provider đếm".into());
     match &app.context.last {
         None => panel.text(
-            "Chưa có request nào trong phiên (hoặc vừa nén / đổi model).",
+            "Lần gửi trước: chưa có trong phiên (hoặc vừa nén, đổi model).",
             cells,
             small,
         ),
         Some(r) if r.read.is_none() && r.uncached.is_none() => panel.text(
-            "Provider không báo số token cache cho request trước.",
+            "Lần gửi trước: provider không báo số token đọc từ cache.",
             cells,
             small,
         ),
@@ -279,37 +252,43 @@ fn overview(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
             let uncached = r
                 .uncached
                 .map_or_else(|| (input - read - written).max(0.0), |u| u as f64);
-            let mut items = vec![
-                ("đọc từ cache".to_owned(), read, theme::TANG),
-                ("ghi vào cache".into(), written, theme::XANH),
-                ("uncached".into(), uncached, theme::THAM),
+            title(
+                panel,
+                "Cache của lần gửi trước",
+                format!("{} token vào, provider đếm", group_digits(input)),
+                cells,
+            );
+            let kinds = [
+                ("đọc từ cache", read, theme::ACCENT),
+                ("ghi vào cache", written, theme::BLUE),
+                ("tính đủ giá", uncached, theme::THAM),
             ];
-            items.retain(|i| i.1 > 0.0 || i.0 != "ghi vào cache");
-            panel.line(stacked(
-                &items.iter().map(|i| (i.1, i.2)).collect::<Vec<_>>(),
-                bar,
-            ));
-            legend(panel, &items, input, cells);
-            if let Some(turn) = app.context.turn {
-                let rest = turn.uncached.map_or_else(
-                    || "có request không báo phần uncached".into(),
-                    |u| {
-                        format!(
-                            "uncached {} ({})",
-                            digits(u),
-                            percent(u as f64, turn.input as f64)
-                        )
-                    },
-                );
-                panel.text(
-                    &format!(
-                        "Cả lượt trước: {} request · {} token vào · {rest}",
-                        turn.requests,
-                        digits(turn.input)
-                    ),
-                    cells,
+            panel.line(stacked(&kinds.map(|k| (k.1, k.2)), cells));
+            let mut legend = Vec::new();
+            for (name, value, color) in kinds.into_iter().filter(|k| k.1 > 0.0 || k.0 == "đọc từ cache")
+            {
+                legend.push(Span::styled("■ ", fg(color)));
+                legend.push(Span::styled(
+                    format!("{name} {}", group_digits(value)),
                     fg(theme::TX2),
+                ));
+                legend.push(Span::styled(format!(" · {}   ", percent(value, input)), small));
+            }
+            panel.line(crate::ui::chart::clip(legend, cells));
+            if let Some(turn) = app.context.turn {
+                let rest = turn.uncached.map_or_else(String::new, |u| {
+                    format!(
+                        " · tính đủ giá {} ({})",
+                        digits(u),
+                        percent(u as f64, turn.input as f64)
+                    )
+                });
+                let text = format!(
+                    "Cả lượt trước: {} request · {} token vào{rest}",
+                    turn.requests,
+                    digits(turn.input)
                 );
+                panel.text(&text, cells, small);
             }
             if let Some(change) = &r.change {
                 panel.text(&change.text(), cells, fg(theme::THAM));
@@ -318,16 +297,12 @@ fn overview(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
     }
     if !app.agents.is_empty() {
         let tokens: u64 = app.agents.values().map(|a| a.tokens.total()).sum();
-        panel.blank();
-        panel.text(
-            &format!(
-                "Subagent: {} lần · {} token tính phí (cộng mọi request của subagent, không tính vào ctx)",
-                app.agents.len(),
-                digits(tokens)
-            ),
-            cells,
-            fg(theme::TX2),
+        let text = format!(
+            "Subagent: {} lần · {} token tính phí riêng, không nằm trong cửa sổ này",
+            app.agents.len(),
+            digits(tokens)
         );
+        panel.text(&text, cells, small);
     }
     for line in &p.unreadable {
         panel.blank();
@@ -382,29 +357,28 @@ fn order(panel: &mut Panel, p: &Preview, at: usize, cells: usize) {
         .unwrap_or(8)
         .min((cells * 2 / 5).max(12));
     let bar = if cells >= 110 {
-        20
+        40
     } else if cells >= 80 {
         12
     } else {
         6
     };
     let mut n = 0;
+    // Tokens by eye: "~740" says no more than "740" under a line that calls all of it an estimate.
     for (i, section) in p.sections.iter().enumerate() {
         let (head, color, about) = match section.kind {
-            SectionKind::System => ("SYSTEM PROMPT", PARTS[0], "prefix cố định, provider cache được"),
-            SectionKind::Tools if p.tools_first => (
-                "ĐỊNH NGHĨA TOOL",
-                PARTS[1],
-                "Anthropic: đứng trước system trong cache",
-            ),
-            SectionKind::Tools => ("ĐỊNH NGHĨA TOOL", PARTS[1], "trường tools riêng của request"),
-            SectionKind::Messages => ("TIN NHẮN", PARTS[3], "ngữ cảnh → lịch sử → lượt mới"),
+            SectionKind::System => ("System prompt", PARTS[0], "cố định, provider nhớ sẵn được"),
+            SectionKind::Tools if p.tools_first => {
+                ("Định nghĩa tool", PARTS[1], "Anthropic đặt trước system prompt")
+            }
+            SectionKind::Tools => ("Định nghĩa tool", PARTS[1], "trường riêng của request"),
+            SectionKind::Messages => ("Tin nhắn", PARTS[3], "ngữ cảnh, lịch sử, rồi lượt mới"),
         };
         if i > 0 {
             panel.blank();
         }
         panel.line(vec![
-            Span::styled(format!("{} {head}", ["①", "②", "③", "④"][i.min(3)]), bold(color)),
+            Span::styled(format!("{}  {head}", ["①", "②", "③", "④"][i.min(3)]), bold(color)),
             Span::styled(format!("  {} token", digits(section.tokens)), fg(theme::TX2)),
             Span::styled(
                 truncate(&format!("  · {about}"), cells.saturating_sub(34)),
@@ -414,10 +388,7 @@ fn order(panel: &mut Panel, p: &Preview, at: usize, cells: usize) {
         for row in &section.rows {
             let on = n == at;
             let dim = row.dropped == Some(true) || row.pending;
-            let tokens = row.tokens.map_or_else(
-                || "?".into(),
-                |t| format!("{}{}", if row.pending { "" } else { "~" }, digits(t)),
-            );
+            let tokens = row.tokens.map_or_else(|| "?".into(), digits);
             let (text, note_color) = note(row);
             let value = if row.dropped == Some(true) {
                 0
@@ -425,8 +396,9 @@ fn order(panel: &mut Panel, p: &Preview, at: usize, cells: usize) {
                 row.tokens.unwrap_or(0)
             };
             let line = Line::from(vec![
-                Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
-                Span::styled(format!("{:>2} ", n + 1), fg(theme::TX3)),
+                Span::styled("│", fg(theme::mix(theme::PANEL, color, 0.6))),
+                Span::styled(if on { " › " } else { "   " }, bold(theme::ACCENT)),
+                Span::styled(format!("{:>2}  ", n + 1), fg(theme::TX3)),
                 Span::styled(
                     pad(&name(&row.id), names),
                     if on {
@@ -444,7 +416,7 @@ fn order(panel: &mut Panel, p: &Preview, at: usize, cells: usize) {
                     fg(color_of(section, row)),
                 ),
                 Span::styled(
-                    format!("  {}", truncate(&text, cells.saturating_sub(names + bar + 21))),
+                    format!("  {}", truncate(&text, cells.saturating_sub(names + bar + 24))),
                     fg(note_color),
                 ),
             ]);
@@ -454,7 +426,7 @@ fn order(panel: &mut Panel, p: &Preview, at: usize, cells: usize) {
             panel.line(if on { picked(line, cells) } else { line });
             let mut under = |text: String, color: Color| {
                 panel.line(Line::styled(
-                    truncate(&format!("       {text}"), cells),
+                    truncate(&format!("│       {text}"), cells),
                     fg(color),
                 ))
             };
@@ -488,6 +460,12 @@ fn order(panel: &mut Panel, p: &Preview, at: usize, cells: usize) {
             n += 1;
         }
     }
+    panel.blank();
+    panel.text(
+        "Gửi từ trên xuống, số token là ước lượng. Phần trên ít đổi nên lần sau rẻ hơn.",
+        cells,
+        fg(theme::TX2),
+    );
 }
 
 fn history(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
@@ -505,43 +483,43 @@ fn history(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
     } else {
         ""
     };
+    let more = format!("khoảng {} token", digits(h.total));
     title(
         panel,
-        &format!("{} lượt", h.turns),
-        format!(
-            "{summary} · {} tin nhắn · ~{} token · ước lượng chars/4",
-            h.messages,
-            digits(h.total)
-        ),
+        &format!("{} lượt{summary}, {} tin nhắn", h.turns, h.messages),
+        more,
+        cells,
     );
+    panel.blank();
     let parts = [
-        ("Bản tóm tắt nén".to_owned(), h.summary.unwrap_or(0), theme::XANH),
-        ("Bạn gõ".into(), h.user, theme::TX),
-        ("Nhắc nhở đã gửi".into(), h.reminders, theme::TX2),
-        ("Model trả lời".into(), h.assistant, theme::TANG),
         (
-            format!("Gọi tool ({})", h.calls.count),
-            h.calls.tokens,
-            theme::XANH,
+            "Bản tóm tắt nén".to_owned(),
+            h.summary.unwrap_or(0),
+            theme::ACCENT,
         ),
+        ("Bạn gõ".into(), h.user, PARTS[0]),
+        ("Nhắc nhở đã gửi".into(), h.reminders, PARTS[4]),
+        ("Model trả lời".into(), h.assistant, theme::TANG),
+        (format!("Gọi tool ({})", h.calls.count), h.calls.tokens, PARTS[1]),
         (
             format!("Kết quả tool ({})", h.results.count),
             h.results.tokens,
-            theme::THAM,
+            PARTS[1],
         ),
     ];
-    panel.line(stacked(
-        &parts.iter().map(|x| (x.1 as f64, x.2)).collect::<Vec<_>>(),
-        cells.min(120),
-    ));
-    panel.blank();
     let most = parts.iter().map(|x| x.1).max().unwrap_or(1).max(1) as f64;
     let sum = parts.iter().map(|x| x.1).sum::<u64>() as f64;
-    let bar = if cells >= 100 { 24 } else { 12 };
+    let bar = if cells >= 100 {
+        56
+    } else if cells >= 70 {
+        20
+    } else {
+        8
+    };
     let mut row = |label: &str, tokens: u64, color: Color, note: String| {
         panel.line(vec![
             Span::styled(pad(label, 26), fg(theme::TX)),
-            Span::styled(pad_left(&format!("~{}", digits(tokens)), 11), fg(theme::TX2)),
+            Span::styled(pad_left(&digits(tokens), 11), fg(theme::TX2)),
             Span::styled(
                 format!("  {}", pad(&mini(tokens as f64, most, bar), bar)),
                 fg(color),
@@ -566,7 +544,7 @@ fn history(panel: &mut Panel, app: &App, p: &Preview, cells: usize) {
                 row(
                     &format!("  · {tool} ({})", counted.count),
                     counted.tokens,
-                    *color,
+                    theme::mix(theme::PANEL, *color, 0.6),
                     String::new(),
                 );
             }
@@ -637,12 +615,12 @@ impl Pane for ContextPane {
         let preview = match &self.preview {
             Loaded::Ready(preview) => preview,
             Loaded::Waiting => {
-                let mut panel = Panel::new("Ngữ cảnh", "esc đóng");
+                let mut panel = Panel::new("/context", "esc đóng");
                 panel.line(crate::ui::busy("Đang tính…", app.now()));
                 return panel;
             }
             Loaded::Failed(why) => {
-                let mut panel = Panel::new("Ngữ cảnh", "esc đóng");
+                let mut panel = Panel::new("/context", "esc đóng");
                 panel.text(why, cells, fg(theme::GIAM));
                 return panel;
             }
@@ -673,7 +651,7 @@ impl Pane for ContextPane {
         } else {
             "↑↓ cuộn · ←/→ đổi tab · esc đóng"
         };
-        let mut panel = Panel::new("Ngữ cảnh", hint);
+        let mut panel = Panel::new("/context", hint);
         panel.tabs = Some((
             ["Tổng quan", "Thứ tự gửi", "Lịch sử"].map(str::to_owned).to_vec(),
             self.tab,

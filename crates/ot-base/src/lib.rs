@@ -4,6 +4,7 @@
 pub mod auth;
 pub mod build;
 pub mod config;
+pub mod console;
 pub mod js;
 pub mod lock;
 pub mod look;

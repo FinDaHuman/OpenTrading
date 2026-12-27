@@ -1369,7 +1369,7 @@ impl FormPane {
     fn draw_field(&self, panel: &mut Panel, i: usize, counts: &[FieldCount], cells: usize) {
         let (field, on) = (&self.fields[i], i == self.at);
         let mut head = vec![
-            Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
+            Span::styled(if on { "› " } else { "  " }, bold(theme::ACCENT)),
             Span::styled(
                 field.label.clone(),
                 if on { bold(theme::TX) } else { fg(theme::TX2) },

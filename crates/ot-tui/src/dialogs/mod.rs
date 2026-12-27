@@ -62,6 +62,11 @@ pub trait Pane: Any {
 
     fn paste(&mut self, _app: &mut App, _text: &str) {}
 
+    /// It takes the whole window, as a conversation does.
+    fn is_full(&self) -> bool {
+        false
+    }
+
     /// A second letter shows that the first was part of a word: what it did is taken back.
     fn typed_over(&mut self) {}
 
@@ -247,18 +252,35 @@ impl Air {
     pub fn of(rows: u16) -> Self {
         if rows >= 26 { Self::Roomy } else { Self::Tight }
     }
+}
 
-    /// Above the body, and under it.
-    fn around(self, hint: bool) -> (usize, usize) {
-        match self {
-            Self::Roomy => (3, if hint { 3 } else { 1 }),
-            Self::Tight => (1, usize::from(hint)),
+/// Where a panel stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    /// The lower part of the screen from edge to edge: every menu.
+    Tray,
+    /// In place of the input box, framed: what waits for an answer.
+    Card,
+}
+
+impl Shape {
+    /// Above the body, and under it: the edge, the title, the keys.
+    fn around(self, air: Air, hint: bool) -> (usize, usize) {
+        let edge = usize::from(self == Self::Card);
+        match air {
+            Air::Roomy => (3, edge + if hint { 2 } else { 1 }),
+            Air::Tight => (2, edge + usize::from(hint)),
         }
     }
 
-    pub fn rows(self) -> usize {
-        let (above, under) = self.around(true);
+    pub fn rows(self, air: Air) -> usize {
+        let (above, under) = self.around(air, true);
         above + under
+    }
+
+    /// Cells at each side of the text.
+    pub fn margin(self) -> u16 {
+        if self == Self::Tray { 3 } else { 2 }
     }
 }
 
@@ -270,26 +292,74 @@ fn foot_rows(panel: &Panel, air: Air) -> usize {
 }
 
 /// The rows a panel wants.
-pub fn height(panel: &Panel, air: Air) -> usize {
-    let (above, under) = air.around(!panel.hint.is_empty());
+pub fn height(panel: &Panel, shape: Shape, air: Air) -> usize {
+    let (above, under) = shape.around(air, !panel.hint.is_empty());
     panel.body.len() + foot_rows(panel, air) + above + under
 }
 
-/// Draws a panel, a fill without a frame; the cursor's place on the screen, if it has one.
-pub fn draw(panel: Panel, area: Rect, air: Air, buffer: &mut Buffer) -> Option<(u16, u16)> {
+/// The ground of a tray, under a line from edge to edge.
+pub fn tray(area: Rect, buffer: &mut Buffer) {
+    let line = theme::mix(theme::BG, theme::ACCENT, 0.7);
+    for y in area.y..area.bottom() {
+        for x in area.x..area.right() {
+            buffer[(x, y)].reset();
+            if y == area.y {
+                buffer[(x, y)].set_symbol("─").set_fg(line).set_bg(theme::BG);
+            } else {
+                buffer[(x, y)].set_bg(theme::PANEL);
+            }
+        }
+    }
+}
+
+/// A box with round corners.
+pub fn frame(area: Rect, line: Color, ground: Color, buffer: &mut Buffer) {
+    if area.width < 2 || area.height < 2 {
+        return;
+    }
+    let (right, bottom) = (area.right() - 1, area.bottom() - 1);
+    for y in area.y..area.bottom() {
+        for x in area.x..area.right() {
+            let symbol = match (x == area.x, x == right, y == area.y, y == bottom) {
+                (true, _, true, _) => "╭",
+                (_, true, true, _) => "╮",
+                (true, _, _, true) => "╰",
+                (_, true, _, true) => "╯",
+                (_, _, true, _) | (_, _, _, true) => "─",
+                (true, ..) | (_, true, ..) => "│",
+                _ => " ",
+            };
+            buffer[(x, y)].reset();
+            let edge = x == area.x || x == right || y == area.y || y == bottom;
+            // The line is thin: ground under it would show outside of it.
+            let under = if edge { theme::BG } else { ground };
+            buffer[(x, y)].set_symbol(symbol).set_fg(line).set_bg(under);
+        }
+    }
+}
+
+/// Draws a panel; the cursor's place on the screen, if it has one.
+pub fn draw(panel: Panel, area: Rect, shape: Shape, air: Air, buffer: &mut Buffer) -> Option<(u16, u16)> {
     let rows = usize::from(area.height);
     if area.width < 12 || rows < 3 {
         return None;
     }
-    for y in area.y..area.bottom() {
-        for x in area.x..area.right() {
-            buffer[(x, y)].reset();
-            buffer[(x, y)].set_style(Style::new().bg(theme::PANEL));
+    let accent = panel.accent.unwrap_or(theme::ACCENT);
+    let ground = match shape {
+        Shape::Tray => {
+            tray(area, buffer);
+            theme::PANEL
         }
-    }
-    let (left, inner) = (area.x + 2, area.width - 4);
+        Shape::Card => {
+            let ground = theme::mix(theme::BG2, accent, 0.04);
+            frame(area, theme::mix(theme::BG, accent, 0.7), ground, buffer);
+            ground
+        }
+    };
+    let margin = shape.margin();
+    let (left, inner) = (area.x + margin, area.width - 2 * margin);
     let cells = usize::from(inner);
-    let (above, under) = air.around(!panel.hint.is_empty());
+    let (above, under) = shape.around(air, !panel.hint.is_empty());
     let foot = foot_rows(&panel, air);
     let room = rows.saturating_sub(above + under + foot).max(1);
     let total = panel.body.len();
@@ -298,7 +368,6 @@ pub fn draw(panel: Panel, area: Rect, air: Air, buffer: &mut Buffer) -> Option<(
         .focus
         .map_or(0, |f| if f < room { 0 } else { f + 1 - room })
         .min(total.saturating_sub(room));
-    let accent = panel.accent.unwrap_or(theme::TX);
     let right = if total > room {
         format!("{}–{}/{total}", top + 1, top + room)
     } else {
@@ -307,37 +376,38 @@ pub fn draw(panel: Panel, area: Rect, air: Air, buffer: &mut Buffer) -> Option<(
     let title = truncate(&panel.title, cells.saturating_sub(width(&right) + 2));
     let mut head = vec![Span::styled(title, bold(accent))];
     if let Some((tabs, on)) = &panel.tabs {
+        head.push(Span::raw("  "));
         for (i, tab) in tabs.iter().enumerate() {
             let style = if i == *on {
-                bold(theme::XANH)
+                bold(theme::BG).bg(accent)
             } else {
-                fg(theme::TX3)
+                fg(theme::TX2)
             };
-            head.push(Span::styled(format!("   {tab}"), style));
+            head.push(Span::styled(format!(" {tab} "), style));
+            head.push(Span::raw(" "));
         }
     }
     let head = crate::chat::steps::ends(crate::ui::chart::clip(head, cells), right, cells);
-    let y = area.y + u16::from(air == Air::Roomy);
-    buffer.set_line(left, y, &head.line, inner);
+    buffer.set_line(left, area.y + 1, &head.line, inner);
+    let end = area.bottom().saturating_sub(under as u16);
     let first = area.y + above as u16;
     for (i, line) in panel.body.iter().skip(top).take(room).enumerate() {
-        buffer.set_line(left, first + i as u16, line, inner);
+        let y = first + i as u16;
+        if y < end.max(first + 1) {
+            buffer.set_line(left, y, line, inner);
+        }
     }
-    let end = area.bottom() - under as u16;
     for (i, line) in panel.foot.iter().enumerate() {
         let y = end.saturating_sub((panel.foot.len() - i) as u16);
-        if y > area.y {
+        if y > area.y + 1 {
             buffer.set_line(left, y, line, inner);
         }
     }
     if !panel.hint.is_empty() {
-        let y = area.bottom() - 1 - u16::from(air == Air::Roomy);
-        buffer.set_string(
-            left,
-            y,
-            truncate(&panel.hint, cells),
-            fg(theme::TX3).bg(theme::PANEL),
-        );
+        let y = area.bottom() - 1 - u16::from(shape == Shape::Card);
+        if y > area.y + 1 {
+            buffer.set_string(left, y, truncate(&panel.hint, cells), fg(theme::TX3).bg(ground));
+        }
     }
     let (x, y) = panel.cursor?;
     let y = y.checked_sub(top).filter(|y| *y < room)?;
@@ -369,7 +439,7 @@ impl App {
 /// A field to type in, with its cursor.
 pub fn field(panel: &mut Panel, editor: &crate::ui::editor::Editor, cells: usize, placeholder: &str) {
     let drawn = editor.draw(cells.saturating_sub(2), 1, fg(theme::TX), &[]);
-    let mut line = vec![Span::styled("› ", bold(theme::XANH))];
+    let mut line = vec![Span::styled("› ", bold(theme::ACCENT))];
     if editor.is_empty() {
         line.push(Span::styled(placeholder.to_owned(), fg(theme::TX3)));
     }

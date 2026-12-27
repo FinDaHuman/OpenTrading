@@ -10,7 +10,8 @@ pub use desk::{playbook_name, progress_of, run_id_of, run_summary, so_far, statu
 
 use crate::ui::highlight::Highlighter;
 use crate::ui::links::Links;
-use crate::ui::text::width;
+use crate::ui::text::{truncate, width};
+use crate::ui::theme::{bold, fg};
 use crate::ui::{Row, theme};
 use indexmap::IndexMap;
 use ot_core::desk::tool::DESK_RUN;
@@ -25,7 +26,7 @@ use ot_core::tools::outcome::SOURCE_FAILED_PREFIX;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -52,10 +53,28 @@ pub struct Call {
     pub state: CallState,
     pub output: String,
     pub millis: Option<u64>,
+    /// Where its data came from, by its own word.
+    pub source: Option<String>,
     /// "✓ Đã cho phép …", the user's answer to the approval card.
     pub decision: Option<String>,
     /// The model request that made it: subagents started together stand together.
     pub step: Option<u32>,
+}
+
+/// The source a data tool names in its result. `trusted`: only a data server's word counts, not that of a web page, a
+/// file or another server.
+pub fn source_of(output: &str, trusted: bool) -> Option<String> {
+    let at = output.rfind("\"provenance\"").filter(|_| trusted)?;
+    let named = ot_base::re!(r#""source"\s*:\s*"([^"\\]{2,24})""#).captures(&output[at..])?;
+    Some(named[1].to_owned())
+}
+
+/// A message that waits for the answer before it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Waiting {
+    pub text: String,
+    /// It is in the input box now.
+    pub edited: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -119,8 +138,8 @@ impl Item {
 /// Config `ui.thinking`. Only the screen: the effort decides whether the model thinks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Thinking {
-    #[default]
     Collapsed,
+    #[default]
     Full,
     Hidden,
 }
@@ -128,9 +147,9 @@ pub enum Thinking {
 impl Thinking {
     pub fn parse(value: Option<&str>) -> Self {
         match value {
-            Some("full") => Self::Full,
+            Some("collapsed") => Self::Collapsed,
             Some("hidden") => Self::Hidden,
-            _ => Self::Collapsed,
+            _ => Self::Full,
         }
     }
 }
@@ -161,6 +180,8 @@ impl Show {
 pub struct Look<'a> {
     pub now: i64,
     pub width: usize,
+    /// Cells free at each side of the column.
+    pub margin: usize,
     /// Ctrl+O.
     pub expand: bool,
     pub thinking: Thinking,
@@ -176,6 +197,9 @@ pub struct Look<'a> {
     /// Subagents running, and how many may.
     pub slots: (usize, usize),
     pub playbooks: &'a [Arc<dyn Playbook>],
+    /// What works is listed above the input box: here it takes no room.
+    pub docked: bool,
+    pub queue: Vec<Waiting>,
 }
 
 pub struct Entry {
@@ -187,7 +211,7 @@ pub struct Entry {
     cache: Option<Drawn>,
 }
 
-type Drawn = ((usize, bool), Rc<Vec<Row>>);
+type Drawn = ((usize, usize, bool, bool), Rc<Vec<Row>>);
 
 /// Where the view stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -300,12 +324,26 @@ impl Chat {
         false
     }
 
+    #[cfg(test)]
     pub fn call(&self, id: &str) -> Option<&Call> {
         self.entries
             .iter()
             .rev()
             .filter_map(|e| e.item.call())
             .find(|c| c.id == id)
+    }
+
+    /// The question a call belongs to.
+    pub fn turn_of(&self, call: &str) -> Option<u64> {
+        let mut turn = None;
+        for entry in &self.entries {
+            match &entry.item {
+                Item::User { .. } => turn = Some(entry.id),
+                Item::Tool(c) if c.id == call => return turn,
+                _ => {}
+            }
+        }
+        None
     }
 
     /// Every call still marked running ended without a result.
@@ -386,12 +424,11 @@ impl Chat {
             for i in at + 1..end {
                 match &self.entries[i].item {
                     Item::Done {
-                        millis,
-                        unanswered,
-                        background,
+                        millis, unanswered, ..
                     } => {
                         fold.millis = Some(*millis);
-                        shown[i] = *unanswered || *background > 0 || spelled;
+                        // What still runs behind is listed above the input box.
+                        shown[i] = *unanswered || spelled;
                     }
                     _ if spelled => {}
                     item if Self::folds(item, look) => {
@@ -459,6 +496,11 @@ impl Chat {
             });
         }
         let entry = &self.entries[i];
+        // Only what looks different once the talk went on.
+        let past = matches!(entry.item, Item::Chart(_))
+            && self.entries[i..]
+                .iter()
+                .any(|e| matches!(e.item, Item::User { .. }));
         let full = look.steps == Show::Full && matches!(entry.item, Item::Tool(_));
         let open = look.expand || full || entry.opened;
         let still = match &entry.item {
@@ -470,7 +512,9 @@ impl Chat {
         };
         let key = (
             look.width,
+            look.margin,
             open || (matches!(entry.item, Item::Thought { .. }) && look.thinking == Thinking::Full),
+            past,
         );
         if let Some((_, rows)) = entry.cache.as_ref().filter(|c| still && c.0 == key) {
             return rows.clone();
@@ -478,6 +522,7 @@ impl Chat {
         let mut painter = rows::Painter {
             look,
             open,
+            past,
             links: &mut self.links,
             highlighter: &mut self.highlighter.borrow_mut(),
         };
@@ -567,6 +612,13 @@ impl Chat {
             layout.total += rows.len();
             layout.rows.push(rows);
         }
+        if !look.queue.is_empty() {
+            // Not sent yet, so no entry: they stand after the last one.
+            layout.starts.push(layout.total);
+            let rows = Rc::new(waiting(&look.queue, look.width));
+            layout.total += rows.len();
+            layout.rows.push(rows);
+        }
         let end = layout.total.saturating_sub(layout.height);
         let index = |id: u64| self.entries.binary_search_by_key(&id, |e| e.id).ok();
         let now = match self.top {
@@ -597,7 +649,9 @@ impl Chat {
         self.top = if top >= end {
             Top::End
         } else {
-            place_of(&layout, top).map_or(Top::End, |(i, row)| Top::At(self.entries[i].id, row))
+            place_of(&layout, top)
+                .and_then(|(i, row)| Some(Top::At(self.entries.get(i)?.id, row)))
+                .unwrap_or(Top::End)
         };
         if self.top == Top::End {
             self.seen = layout.total;
@@ -621,7 +675,16 @@ impl Chat {
                     buffer[(x, area.y + y)].set_bg(ground);
                 }
             }
-            buffer.set_line(area.x, area.y + y, &row.line, area.width);
+            let left = area.x.saturating_sub(row.shift as u16);
+            if row.shift > 0 {
+                // Over the lines beside the column.
+                for x in left..(left + row.line.width() as u16).min(buffer.area.right()) {
+                    buffer[(x, area.y + y)].reset();
+                    buffer[(x, area.y + y)].set_bg(theme::BG);
+                }
+            }
+            let room = area.width + 2 * row.shift as u16;
+            buffer.set_line(left, area.y + y, &row.line, room.min(buffer.area.right() - left));
             let Some((from, to)) = marked.filter(|(a, b)| (a.0, a.1) <= (i, r) && (i, r) <= (b.0, b.1))
             else {
                 continue;
@@ -633,13 +696,95 @@ impl Chat {
                 usize::MAX
             }
             .min(row.line.width());
-            for x in start..end.min(usize::from(area.width)) {
-                buffer[(area.x + x as u16, area.y + y)].set_style(Style::new().bg(theme::mix(
+            for x in start..end.min(usize::from(room)) {
+                if left + x as u16 >= buffer.area.right() {
+                    break;
+                }
+                buffer[(left + x as u16, area.y + y)].set_style(Style::new().bg(theme::mix(
                     theme::BG,
-                    theme::XANH,
+                    theme::ACCENT,
                     0.4,
                 )));
             }
+        }
+        self.pin(area, buffer);
+    }
+
+    /// The question whose answer fills the top of the view, when it is out of sight itself.
+    fn asked(&self) -> Option<usize> {
+        let (at, _) = place_of(&self.layout, self.layout.top)?;
+        let is_user = |i: &usize| matches!(self.entries.get(*i).map(|e| &e.item), Some(Item::User { .. }));
+        let own = (0..=at).rev().find(is_user)?;
+        (self.layout.starts[own] + self.layout.rows[own].len() <= self.layout.top + 2).then_some(own)
+    }
+
+    fn pin(&self, area: Rect, buffer: &mut Buffer) {
+        if area.height < 8 {
+            return;
+        }
+        let Some(Item::User { text, .. }) = self.asked().map(|i| &self.entries[i].item) else {
+            return;
+        };
+        // A new question just under it needs no reminder of the one before.
+        let next = (2..5).find_map(|y| place_of(&self.layout, self.layout.top + y));
+        if next.is_some_and(|(i, _)| {
+            self.entries
+                .get(i)
+                .is_some_and(|e| matches!(e.item, Item::User { .. }))
+        }) {
+            return;
+        }
+        let cells = usize::from(area.width);
+        let hint = "ctrl+↑ lên";
+        let said = truncate(
+            text.lines().next().unwrap_or_default(),
+            cells.saturating_sub(width(hint) + 5),
+        );
+        let left = vec![
+            Span::styled("› ", bold(theme::ACCENT)),
+            Span::styled(said, fg(theme::TX2)),
+        ];
+        let rows = [
+            steps::ends(left, hint.into(), cells).line,
+            Line::styled("─".repeat(cells), fg(theme::RULE)),
+        ];
+        for (y, line) in (area.y..).zip(rows) {
+            let under = place_of(&self.layout, self.layout.top + usize::from(y - area.y));
+            let shift = under.map_or(0, |(i, r)| self.layout.rows[i][r].shift) as u16;
+            for x in area.x.saturating_sub(shift)..(area.right() + shift).min(buffer.area.right()) {
+                buffer[(x, y)].reset();
+                buffer[(x, y)].set_bg(theme::BG);
+            }
+            buffer.set_line(area.x, y, &line, area.width);
+        }
+    }
+
+    /// Another question came after the last ultradesk was started.
+    pub fn left_desk(&self) -> bool {
+        let is_desk = |e: &Entry| e.item.call().is_some_and(|c| c.name == DESK_RUN);
+        let at = self.entries.iter().rposition(is_desk);
+        at.is_some_and(|at| {
+            self.entries[at..]
+                .iter()
+                .any(|e| matches!(e.item, Item::User { .. }))
+        })
+    }
+
+    /// Up to the question above, down to the one below.
+    pub fn next_question(&mut self, down: bool) {
+        let top = self.layout.top;
+        let is_user = |i: &usize| matches!(self.entries.get(*i).map(|e| &e.item), Some(Item::User { .. }));
+        let mut all = (0..self.entries.len().min(self.layout.starts.len())).filter(is_user);
+        let start = |i: usize| self.layout.starts[i] + usize::from(is_blank(self.layout.rows[i].first()));
+        let to = if down {
+            all.find(|i| start(*i) > top)
+        } else {
+            all.rfind(|i| start(*i) < top)
+        };
+        match to {
+            Some(i) => self.scroll(start(i) as isize - top as isize),
+            None if down => self.go_to_end(),
+            None => self.go_to_start(),
         }
     }
 
@@ -696,7 +841,8 @@ impl Chat {
         let area = self.layout.area;
         let y = usize::from(y.checked_sub(area.y)?);
         let (i, row) = place_of(&self.layout, self.layout.top + y)?;
-        Some((i, row, usize::from(x.saturating_sub(area.x))))
+        let left = area.x.saturating_sub(self.layout.rows[i][row].shift as u16);
+        Some((i, row, usize::from(x.saturating_sub(left))))
     }
 
     /// A click opens or closes what it hits: a call, a group, reasoning, a block of agents.
@@ -708,10 +854,12 @@ impl Chat {
         let head = self.layout.starts[i] + blank;
         let y = usize::from(y - self.layout.area.y);
         let screen_y = head.saturating_sub(self.layout.top).min(y);
-        let id = self.entries[i].id;
+        let Some(id) = self.entries.get(i).map(|e| e.id) else {
+            return;
+        };
         let target = match &self.entries[i].item {
             Item::Tool(call) if call.name == SPAWN_SUBAGENT => self.siblings(i).start,
-            Item::Tool(_) | Item::Steps => i,
+            Item::Tool(_) | Item::Steps | Item::Chart(_) => i,
             Item::Thought { .. } if look.thinking == Thinking::Collapsed && row <= blank => i,
             _ => return,
         };
@@ -777,6 +925,35 @@ impl Chat {
         }
         Some(crate::clipboard::clean(&out)).filter(|t| !t.trim().is_empty())
     }
+}
+
+/// The words of someone who asks, for a conversation drawn elsewhere.
+pub fn bubble(text: &str, cells: usize) -> Vec<Row> {
+    rows::bubble(
+        &[Span::styled(text.trim().to_owned(), fg(theme::TX))],
+        None,
+        theme::RAISED,
+        cells,
+    )
+}
+
+/// Messages that are not sent yet, as the bubbles they will be.
+fn waiting(queue: &[Waiting], cells: usize) -> Vec<Row> {
+    let mut rows = vec![Row::default()];
+    for one in queue {
+        let (note, color) = if one.edited {
+            ("đang sửa bên dưới", theme::ACCENT)
+        } else {
+            ("chờ gửi · ↑ để sửa", theme::TX3)
+        };
+        let text = truncate(one.text.lines().next().unwrap_or_default(), cells * 3 / 5);
+        let words = [Span::styled(
+            text,
+            fg(if one.edited { theme::TX3 } else { theme::TX2 }),
+        )];
+        rows.extend(rows::bubble(&words, Some((note, color)), theme::PANEL, cells));
+    }
+    rows
 }
 
 fn is_blank(row: Option<&Row>) -> bool {

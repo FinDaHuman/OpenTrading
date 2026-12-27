@@ -231,7 +231,7 @@ impl Pane for EffortPane {
             let on = i == self.at;
             let main = if on { bold(theme::TX) } else { fg(theme::TX2) };
             let line = Line::from(vec![
-                Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
+                Span::styled(if on { "› " } else { "  " }, bold(theme::ACCENT)),
                 Span::styled(pad(label, 18), main),
                 Span::styled("◂ ", fg(theme::TX3)),
                 Span::styled(pad(&value, 14), if on { bold(theme::TX) } else { fg(theme::TX) }),

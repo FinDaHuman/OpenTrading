@@ -1,12 +1,12 @@
 //! One frame: the conversation, and under it whatever the user can do now.
 
-use crate::app::{App, DOUBLE};
+use crate::app::{App, DOUBLE, PARTS};
 use crate::cache;
-use crate::dialogs::{self, Air, Ask, Panel};
+use crate::dialogs::{self, Air, Ask, Panel, Shape};
 use crate::home;
-use crate::panel::{self, Choices};
-use crate::rail;
+use crate::panel::Choices;
 use crate::ui::clock::vietnam;
+use crate::ui::drift;
 use crate::ui::text::{paragraph, truncate, width};
 use crate::ui::theme::{self, bold, fg};
 use ot_core::compact::MAX_AUTO_FAILURES;
@@ -32,8 +32,10 @@ pub struct Areas {
     pub down: Rect,
 }
 
-/// Wider than this the text is centred: nobody reads a line of 200 letters.
-const WIDEST: u16 = 120;
+/// The column of the conversation takes the window but for this much at each side, where the lines are. In a window
+/// that has no room for both it takes it all.
+const SIDE: u16 = 16;
+const NARROW: u16 = 88;
 /// The status bar warns when this much is left before a compaction.
 const CONTEXT_WARN: f64 = 0.15;
 
@@ -41,7 +43,7 @@ pub fn mode_color(mode: Mode) -> Color {
     if mode == Mode::Bypass {
         theme::GIAM
     } else {
-        theme::XANH
+        theme::BLUE
     }
 }
 
@@ -105,15 +107,10 @@ impl App {
         let widest = self
             .config
             .number("ui.width")
-            .map_or(WIDEST, |n| n.clamp(60.0, 400.0) as u16);
-        // A wide window has a column of its own beside the conversation.
-        let beside = if area.width >= rail::FROM {
-            rail::GAP + rail::WIDE
-        } else {
-            0
-        };
-        let chat = (area.width - beside).min(widest);
-        let wide = chat + beside;
+            .map_or(area.width.saturating_sub(2 * SIDE).max(NARROW), |n| {
+                n.clamp(60.0, 400.0) as u16
+            });
+        let wide = area.width.min(widest);
         let column = Rect {
             width: wide,
             x: area.x + (area.width - wide) / 2,
@@ -126,6 +123,91 @@ impl App {
         };
         let cells = usize::from(column.width) - 4;
         let free = !self.is_asked() && self.pane.is_none();
+        if !self.is_asked() && self.pane.as_ref().is_some_and(|p| p.is_full()) {
+            self.draw_full(area, column, buffer);
+            return None;
+        }
+        let menu = if free { self.menu() } else { None };
+        // A menu takes the lower part of the screen from edge to edge, its status row with it.
+        if menu.is_some() || (!free && !self.is_asked()) {
+            let margin = Shape::Tray.margin();
+            let across = Rect {
+                x: area.x + margin,
+                width: area.width - 2 * margin,
+                ..area
+            };
+            let air = Air::of(area.height);
+            let cells = usize::from(across.width);
+            let status = self.status(cells);
+            let under = status.len() + usize::from(air == Air::Roomy);
+            // Some of the conversation stays.
+            let most = usize::from(area.height).saturating_sub(5).max(5);
+            let place = |rows: usize| {
+                let rows = rows.min(most) as u16;
+                Rect {
+                    y: area.bottom() - rows,
+                    height: rows,
+                    ..area
+                }
+            };
+            let (tray, cursor);
+            if let Some(menu) = menu {
+                // The edge, what is typed, the keys.
+                let head = 2 + usize::from(air == Air::Roomy);
+                let list = Choices {
+                    rows: most.saturating_sub(head + under + 2),
+                    ..menu.choices()
+                };
+                let lines = list.draw(cells);
+                tray = place(head + lines.len() + under);
+                dialogs::tray(tray, buffer);
+                let field = Rect {
+                    y: tray.y + 1,
+                    height: 1,
+                    ..across
+                };
+                cursor = self.draw_field(field, theme::PANEL, buffer);
+                let body = Rect {
+                    y: tray.y + head as u16,
+                    height: tray.height.saturating_sub((head + under) as u16),
+                    ..across
+                };
+                put(buffer, body, &lines);
+            } else {
+                let room = most.saturating_sub(Shape::Tray.rows(air) + under).max(1);
+                let panel = self.card((cells, room));
+                tray = place(dialogs::height(&panel, Shape::Tray, air) + under);
+                dialogs::tray(tray, buffer);
+                let inside = Rect {
+                    height: tray.height.saturating_sub(under as u16),
+                    ..tray
+                };
+                self.areas.pane = tray;
+                cursor = dialogs::draw(panel, inside, Shape::Tray, air, buffer);
+            }
+            for (i, (left, right)) in status.into_iter().rev().enumerate() {
+                let y = area.bottom().saturating_sub(1 + i as u16);
+                if y > tray.y + 1 {
+                    ends(
+                        buffer,
+                        Rect {
+                            y,
+                            height: 1,
+                            ..across
+                        },
+                        left,
+                        right,
+                    );
+                }
+            }
+            let rest = Rect {
+                height: tray.y - area.y,
+                ..area
+            };
+            self.draw_talk(rest, column, buffer);
+            self.toasts(rest, buffer);
+            return cursor;
+        }
         // Rows taken from the bottom up.
         let mut bottom = area.bottom();
         let mut take = |rows: usize| {
@@ -137,20 +219,8 @@ impl App {
                 ..column
             }
         };
-        let agents = if self.panel.is_some() {
-            self.panel_rows()
-        } else {
-            Vec::new()
-        };
-        let room = if free {
-            (usize::from(area.height) / 4).clamp(2, panel::AGENT_ROWS + 1)
-        } else {
-            0
-        };
-        let lines = panel::agents(self, &agents, room, cells);
-        if !lines.is_empty() {
-            self.areas.agents = inner(take(lines.len()));
-            put(buffer, self.areas.agents, &lines);
+        if area.height >= 30 {
+            take(1);
         }
         for (left, right) in self.status(cells).into_iter().rev() {
             let place = take(1);
@@ -158,62 +228,157 @@ impl App {
                 ends(buffer, inner(place), left, right);
             }
         }
+        if area.height >= 20 {
+            take(1);
+        }
+        if free && self.chat.is_empty() {
+            let rest = Rect {
+                height: bottom - area.y,
+                ..area
+            };
+            let cursor = home::draw(self, rest, buffer);
+            self.toasts(rest, buffer);
+            return cursor;
+        }
         let cursor;
         if free {
             let place = take(self.prompt_rows(cells));
             cursor = self.draw_prompt(place, buffer).filter(|_| self.panel.is_none());
-            for (lines, color) in self.helpers(cells) {
+            for lines in self.helpers(cells) {
                 let place = take(lines.len());
-                fill(buffer, place, color);
                 put(buffer, inner(place), &lines);
+            }
+            // At most a third of the screen: the conversation keeps the rest.
+            let dock = self.dock((usize::from(area.height) / 3).max(4), cells);
+            if !dock.is_empty() {
+                if area.height >= 30 {
+                    take(1);
+                }
+                let lines: Vec<Line> = dock.into_iter().map(|l| l.0).collect();
+                self.areas.agents = inner(take(lines.len()));
+                put(buffer, self.areas.agents, &lines);
             }
         } else {
             let air = Air::of(area.height);
-            // The header, a blank row and one of the conversation stay.
-            let most = usize::from(area.height).saturating_sub(4).max(4);
-            let panel = self.card((cells, most.saturating_sub(air.rows()).max(1)));
-            let place = take(dialogs::height(&panel, air).min(most));
+            let most = usize::from(area.height).saturating_sub(5).max(5);
+            let panel = self.card((cells, most.saturating_sub(Shape::Card.rows(air)).max(1)));
+            let place = take(dialogs::height(&panel, Shape::Card, air).min(most));
             self.areas.pane = place;
-            cursor = dialogs::draw(panel, place, air, buffer);
+            cursor = dialogs::draw(panel, place, Shape::Card, air, buffer);
         }
         if let Some(work) = self.work.as_ref().filter(|w| w.compacting && free) {
+            let now = self.now();
+            let head = work.live(Vec::new(), false, now).head(cells, now);
             let place = take(2);
-            let head = work.live(Vec::new(), false, self.now()).head(cells);
             put(buffer, inner(Rect { height: 1, ..place }), &[head.line]);
         }
         let rest = Rect {
             height: bottom - area.y,
+            ..area
+        };
+        self.draw_talk(rest, column, buffer);
+        self.toasts(rest, buffer);
+        cursor
+    }
+
+    /// A panel as a conversation of its own: where it belongs, its text, what else there is, the keys.
+    fn draw_full(&mut self, area: Rect, column: Rect, buffer: &mut Buffer) {
+        let inside = Rect {
+            x: column.x + 2,
+            width: column.width - 4,
+            ..area
+        };
+        let cells = usize::from(inside.width);
+        let under = 3 + usize::from(area.height >= 20);
+        let room = usize::from(area.height).saturating_sub(4 + under + 1).max(1);
+        let clear = Rect {
+            x: column.x.saturating_sub(1),
+            width: (column.width + 2).min(area.width),
+            ..area
+        };
+        drift::draw(area, clear, self.drifted.0, buffer);
+        let panel = self.card((cells, room));
+        self.areas.pane = area;
+        let mut head = vec![
+            Span::styled("‹ ", bold(theme::ACCENT)),
+            Span::styled(truncate(&panel.title, cells / 4), fg(theme::TX2)),
+        ];
+        for tab in panel.tabs.iter().flat_map(|t| &t.0) {
+            head.push(Span::styled("  /  ", fg(theme::TX3)));
+            let room = cells.saturating_sub(head.iter().map(Span::width).sum::<usize>());
+            head.push(Span::styled(truncate(tab, room), bold(theme::TX)));
+        }
+        let rule = || Line::styled("─".repeat(cells), fg(theme::RULE));
+        let head = crate::chat::steps::ends(crate::ui::chart::clip(head, cells), panel.right, cells);
+        put(
+            buffer,
+            Rect {
+                y: area.y + u16::from(area.height >= 20),
+                height: 2,
+                ..inside
+            },
+            &[head.line, rule()],
+        );
+        let top = panel.focus.map_or(0, |f| (f + 1).saturating_sub(room));
+        let body: Vec<Line> = panel.body.into_iter().skip(top).take(room).collect();
+        put(
+            buffer,
+            Rect {
+                y: area.y + 3,
+                height: room as u16,
+                ..inside
+            },
+            &body,
+        );
+        let foot = Rect {
+            y: area.bottom().saturating_sub(under as u16 + 1),
+            height: 3,
+            ..inside
+        };
+        let hint = Line::styled(truncate(&panel.hint, cells), fg(theme::TX3));
+        put(
+            buffer,
+            foot,
+            &[panel.foot.into_iter().next().unwrap_or_default(), rule(), hint],
+        );
+    }
+
+    /// The conversation over `rest`, in its column, with the lines at both sides.
+    fn draw_talk(&mut self, rest: Rect, column: Rect, buffer: &mut Buffer) {
+        if rest.height < 3 {
+            return;
+        }
+        let column = Rect {
+            y: rest.y,
+            height: rest.height,
             ..column
         };
+        let clear = Rect {
+            x: column.x.saturating_sub(1),
+            width: (column.width + 2).min(rest.width),
+            ..column
+        };
+        let now = self.now();
+        let clear = match self.parted {
+            Some(at) if now - at < PARTS => {
+                drift::between(home::block(rest), clear, (now - at) as f64 / PARTS as f64)
+            }
+            None => home::block(rest),
+            _ => clear,
+        };
+        drift::draw(rest, clear, self.drifted.0, buffer);
         if self.chat.is_empty() {
-            if rest.height >= 6 {
-                home::draw(self, rest, buffer);
-            }
-        } else if rest.height > 2 {
-            self.header(inner(Rect { height: 1, ..rest }), buffer);
-            let place = Rect {
-                y: rest.y + 2,
-                height: rest.height - 3,
-                ..rest
-            };
-            self.draw_chat(inner(Rect { width: chat, ..place }), buffer);
-            if beside > 0 {
-                let place = Rect {
-                    x: place.x + chat + rail::GAP,
-                    width: rail::WIDE,
-                    ..place
-                };
-                self.draw_rail(place, buffer);
-            }
+            home::greet(self, rest, buffer);
+            return;
         }
-        self.toasts(
-            Rect {
-                height: bottom - area.y,
-                ..area
-            },
-            buffer,
-        );
-        cursor
+        let place = Rect {
+            x: column.x + 2,
+            y: column.y + 1,
+            width: column.width - 4,
+            height: column.height - 2,
+        };
+        self.margin = usize::from(place.x.saturating_sub(rest.x + 2));
+        self.draw_chat(place, buffer);
     }
 
     fn draw_chat(&mut self, area: Rect, buffer: &mut Buffer) {
@@ -238,7 +403,7 @@ impl App {
                     height: 1,
                 };
                 let style = if news {
-                    bold(theme::BG).bg(theme::XANH)
+                    bold(theme::BG).bg(theme::ACCENT)
                 } else {
                     fg(theme::TX2).bg(theme::RAISED)
                 };
@@ -266,21 +431,6 @@ impl App {
     }
 
     // ---- top and bottom
-
-    /// The brand, once; the session's name, and what the exchange is doing.
-    fn header(&self, area: Rect, buffer: &mut Buffer) {
-        let right = self.market();
-        let used: usize = right.iter().map(Span::width).sum();
-        let title = truncate(
-            &self.session.title(),
-            usize::from(area.width).saturating_sub(used + 16),
-        );
-        let left = vec![
-            Span::styled("OpenTrading", bold(theme::TX)),
-            Span::styled(format!("  {title}"), fg(theme::TX2)),
-        ];
-        ends(buffer, area, left, right);
-    }
 
     pub fn market(&self) -> Vec<Span<'static>> {
         let now = self.now();
@@ -348,7 +498,13 @@ impl App {
         };
         let share = (tokens / limits.window).min(1.0) * 100.0;
         let left = (limits.threshold - tokens) / limits.threshold;
-        let text = format!("bộ nhớ {}%", share.round());
+        let short = |n: f64| crate::ui::bar::short(n).replace('.', ",");
+        let text = format!(
+            "bộ nhớ {}% · {}/{}",
+            share.round(),
+            short(tokens),
+            short(limits.window)
+        );
         // Nothing compacts by itself: only the user can.
         let manual = !self.compacts_itself()
             || self.context.failures >= MAX_AUTO_FAILURES
@@ -371,7 +527,15 @@ impl App {
             self.asks.contains_key(&Ask::Auto).then_some(Mode::Auto)
         };
         let shown = waits.unwrap_or(mode);
-        let mut left = vec![Span::styled(mode_name(shown), fg(mode_color(shown)))];
+        let brand = if self.is_asked() {
+            theme::THAM
+        } else {
+            theme::ACCENT
+        };
+        let mut left = vec![
+            Span::styled(if cells >= 76 { "▲ OpenTrading   " } else { "▲ " }, bold(brand)),
+            Span::styled(mode_name(shown), fg(mode_color(shown))),
+        ];
         let quiet = |text: String| Span::styled(text, fg(theme::TX3));
         let paused = self.rt.permissions.auto.as_ref().filter(|_| mode == Mode::Auto);
         if waits.is_some() {
@@ -379,8 +543,6 @@ impl App {
         } else if let Some(until) = paused.and_then(|a| a.status().paused) {
             let until = vietnam(until.as_millisecond()).strftime("%H:%M");
             left.push(quiet(format!(" hỏi tay tới {until}")));
-        } else if cells >= 90 {
-            left.push(quiet(" shift+tab".into()));
         }
         let who = match (&self.provider, &self.model) {
             (None, _) => "Chưa kết nối model".into(),
@@ -394,24 +556,60 @@ impl App {
         if let Some(effort) = self.target().and_then(|t| effective_effort(&t, self.effort())) {
             left.push(quiet(format!(" {}", effort.as_str())));
         }
-        if let Some((text, color)) = self.memory() {
-            left.push(Span::styled(format!("   {text}"), fg(color)));
+        // Those the user switched off are not missing.
+        let used = self.mcp.iter().filter(|s| s.state != ServerState::Disabled);
+        let (ready, all) = used.fold((0, 0), |(ready, all), s| {
+            (ready + usize::from(s.state == ServerState::Connected), all + 1)
+        });
+        if all > 0 && cells >= 76 {
+            let color = if ready == all || self.is_connecting() {
+                theme::TX3
+            } else {
+                theme::THAM
+            };
+            left.push(Span::styled(format!("   MCP {ready}/{all}"), fg(color)));
+        }
+        let memory = self.memory();
+        // At the right while nothing else is there; what needs a hand stays.
+        let mut right = self.beside();
+        match memory {
+            Some((text, color)) if color != theme::TX3 || !right.is_empty() || self.chat.is_empty() => {
+                if color != theme::TX3 || cells >= 76 {
+                    left.push(Span::styled(format!("   {text}"), fg(color)));
+                }
+            }
+            Some((text, color)) => right.push(Span::styled(text, fg(color))),
+            None => {}
         }
         if !self.sticky.is_empty() {
             left.push(quiet(format!("   {}", truncate(&self.sticky.join(", "), 30))));
         }
-        let used: usize = left.iter().map(Span::width).sum();
+        let wide = |spans: &[Span]| spans.iter().map(Span::width).sum::<usize>();
+        // Without room for all, how full the memory is goes first, then all but the last part.
+        if wide(&left) + wide(&right) + 2 > cells
+            && left.last().is_some_and(|s| s.content.starts_with("   bộ nhớ"))
+        {
+            left.pop();
+        }
+        if wide(&left) + wide(&right) + 2 > cells {
+            right.drain(..right.len().saturating_sub(1));
+        }
+        let used = wide(&left);
         match self.news() {
             Some((text, color)) if used + width(&text) + 3 <= cells && !text.contains('\n') => {
                 vec![(left, vec![Span::styled(text, fg(color))])]
             }
             Some((text, color)) => {
-                let rows = paragraph(&text, cells, fg(color))
-                    .into_iter()
-                    .map(|l| (l.spans, Vec::new()));
+                // A long error must not push a card that waits out of view.
+                let mut lines = paragraph(&text, cells, fg(color));
+                if lines.len() > 3 {
+                    lines.truncate(2);
+                    lines.push(Line::styled("… (còn nữa)", fg(color)));
+                }
+                let rows = lines.into_iter().map(|l| (l.spans, Vec::new()));
                 rows.chain([(left, Vec::new())]).collect()
             }
-            None => vec![(left, self.beside())],
+            None => vec![(left, right)],
         }
     }
 
@@ -427,10 +625,10 @@ impl App {
             return Vec::new();
         }
         if self.panel.is_some() {
-            return vec![quiet("↑↓ chọn · enter xem · x ×2 dừng · esc về ô nhập")];
+            return vec![quiet("↑↓ chọn · enter xem · x x dừng · esc về")];
         }
         if self.keyword().is_some() {
-            return vec![Span::styled("Được chạy ultradesk", fg(theme::XANH))];
+            return vec![Span::styled("Được chạy ultradesk", fg(theme::ACCENT))];
         }
         let mut out = Vec::new();
         let runs: Vec<_> = self.runs.values().filter(|r| r.status.is_live()).collect();
@@ -446,13 +644,14 @@ impl App {
             many => Some(format!("{} ultradesk", many.len())),
         };
         if let Some(text) = working {
-            out.push(Span::styled(text, fg(theme::XANH)));
-            out.push(quiet(" · ↓ mở"));
+            out.push(Span::styled(text, fg(theme::ACCENT)));
+            out.push(quiet(" · "));
+            out.push(quiet("↓ mở"));
         } else if self.is_busy() {
             // Scrolled away from the steps, their time is still in view.
             if let Some(work) = self.work.as_ref().filter(|_| self.chat.away().is_some()) {
                 let took = crate::ui::clock::spoken(work.worked(self.now()));
-                out.push(Span::styled(format!("Đang làm {took} · "), fg(theme::XANH)));
+                out.push(Span::styled(format!("Đang làm {took} · "), fg(theme::ACCENT)));
             }
             if self.is_connecting() {
                 out.push(quiet("Đang nối nguồn dữ liệu · "));
@@ -460,7 +659,7 @@ impl App {
             out.push(quiet("esc dừng"));
         } else {
             if self.desk_on {
-                out.push(Span::styled("Ultradesk bật · ", fg(theme::XANH)));
+                out.push(Span::styled("Ultradesk bật   ", fg(theme::ACCENT)));
             }
             let trouble = |s: &&ot_core::mcp::Status| {
                 matches!(
@@ -471,14 +670,17 @@ impl App {
             let count = self.mcp.iter().filter(trouble).count();
             if count > 0 {
                 out.push(Span::styled(
-                    format!("{count} nguồn dữ liệu lỗi · /mcp · "),
+                    format!("{count} nguồn dữ liệu lỗi · /mcp   "),
                     fg(theme::THAM),
                 ));
             }
             if self.is_connecting() {
-                out.push(quiet("Đang nối nguồn dữ liệu · "));
+                out.push(quiet("Đang nối nguồn dữ liệu   "));
             }
-            out.push(quiet("? phím tắt"));
+            if self.chat.is_empty() {
+                out.extend(self.market());
+                out.extend([quiet(" · "), quiet("? phím tắt")]);
+            }
         }
         out
     }
@@ -517,7 +719,7 @@ impl App {
 
     // ---- the prompt
 
-    fn prompt_rows(&self, cells: usize) -> usize {
+    pub fn prompt_rows(&self, cells: usize) -> usize {
         self.prompt
             .editor
             .draw(cells.saturating_sub(3), 8, Style::new(), &[])
@@ -527,16 +729,39 @@ impl App {
             + 2
     }
 
-    fn draw_prompt(&mut self, area: Rect, buffer: &mut Buffer) -> Option<(u16, u16)> {
+    /// The input box: a frame, which is what shows where to type.
+    pub fn draw_prompt(&mut self, area: Rect, buffer: &mut Buffer) -> Option<(u16, u16)> {
         if area.height < 3 {
             return None;
         }
-        fill(buffer, area, theme::PANEL);
+        dialogs::frame(
+            area,
+            theme::mix(theme::BG, theme::ACCENT, 0.62),
+            theme::BG2,
+            buffer,
+        );
         let field = Rect {
-            x: area.x + 4,
+            x: area.x + 2,
             y: area.y + 1,
-            width: area.width - 7,
+            width: area.width - 4,
             height: area.height - 2,
+        };
+        if self.amended.is_some() {
+            let hint = "enter lưu · esc giữ như cũ";
+            let wide = width(hint) as u16;
+            if self.prompt_rows(usize::from(area.width) - 4) == 3 && field.width > wide + 40 {
+                buffer.set_string(field.right() - wide, field.y, hint, fg(theme::TX3).bg(theme::BG2));
+            }
+        }
+        self.draw_field(field, theme::BG2, buffer)
+    }
+
+    /// What is typed, after its sign.
+    fn draw_field(&mut self, area: Rect, ground: Color, buffer: &mut Buffer) -> Option<(u16, u16)> {
+        let field = Rect {
+            x: area.x + 2,
+            width: area.width.saturating_sub(3),
+            ..area
         };
         self.areas.prompt = field;
         let sign = if self.prompt.search.is_some() {
@@ -544,10 +769,10 @@ impl App {
         } else {
             "›"
         };
-        buffer.set_string(area.x + 2, field.y, sign, bold(theme::XANH).bg(theme::PANEL));
+        buffer.set_string(area.x, field.y, sign, bold(theme::ACCENT).bg(ground));
         let marks: Vec<_> = self
             .keyword()
-            .map(|range| (range, bold(theme::XANH)))
+            .map(|range| (range, bold(theme::ACCENT)))
             .into_iter()
             .collect();
         let drawn = self.prompt.editor.draw(
@@ -558,11 +783,11 @@ impl App {
         );
         if self.prompt.is_empty() {
             let text = if self.is_busy() {
-                "Gõ câu tiếp theo để xếp hàng"
+                "Gõ tiếp, mình đọc ngay khi xong câu này"
             } else if self.runs.values().any(|r| r.status.is_live()) {
                 "Hỏi tiếp trong lúc chờ"
             } else if self.chat.is_empty() {
-                "Hỏi về một mã, một ngành, hoặc gõ / để xem lệnh"
+                "Hỏi bất cứ điều gì, hoặc gõ / để xem lệnh"
             } else {
                 "Hỏi tiếp, hoặc gõ / để xem lệnh"
             };
@@ -570,26 +795,24 @@ impl App {
                 field.x,
                 field.y,
                 truncate(text, usize::from(field.width)),
-                fg(theme::TX3).bg(theme::PANEL),
+                fg(theme::TX3).bg(ground),
             );
         }
         put(buffer, field, &drawn.lines);
         if drawn.total > usize::from(field.height) {
-            let text = format!("{} dòng", drawn.total);
+            let text = format!(" {} dòng ", drawn.total);
             buffer.set_string(
-                area.right() - width(&text) as u16 - 2,
-                area.y,
+                area.right().saturating_sub(width(&text) as u16 + 1),
+                area.y.saturating_sub(1),
                 text,
-                fg(theme::TX3).bg(theme::PANEL),
+                fg(theme::TX3).bg(theme::BG),
             );
         }
         Some((field.x + drawn.cursor.0, field.y + drawn.cursor.1))
     }
 
-    /// Rows right above the prompt, the nearest first.
-    fn helpers(&mut self, cells: usize) -> Vec<(Vec<Line<'static>>, Color)> {
-        let inner = cells;
-        let mut out = Vec::new();
+    /// The commands or files that fit what is typed.
+    fn menu(&mut self) -> Option<Menu> {
         let commands = self.command_list();
         if !commands.is_empty() {
             let query = self.prompt.command().unwrap_or_default().to_owned();
@@ -600,66 +823,53 @@ impl App {
                     format!("/{} {}", c.name, c.args)
                 }
             };
-            let names = self
-                .all_commands()
-                .iter()
-                .map(|c| width(&label(c)))
-                .max()
-                .unwrap_or(0)
-                .min(inner * 2 / 5);
-            let items: Vec<(String, String)> = commands
-                .iter()
-                .map(|c| {
-                    let via = crate::commands::alias_matched(c, &query)
-                        .map(|a| format!("(/{a}) "))
-                        .unwrap_or_default();
-                    (label(c), format!("{via}{}", c.about))
-                })
-                .collect();
-            let list = Choices {
-                items: &items,
-                at: self.prompt.picked.min(items.len() - 1),
-                names,
+            let names = self.all_commands().iter().map(|c| width(&label(c))).max();
+            let about = |c: &crate::commands::Command| {
+                let via = crate::commands::alias_matched(c, &query)
+                    .map(|a| format!("(/{a}) "))
+                    .unwrap_or_default();
+                format!("{via}{}", c.about)
+            };
+            return Some(Menu {
+                items: commands.iter().map(|c| (label(c), about(c))).collect(),
+                at: self.prompt.picked,
+                names: names.unwrap_or(0).min(36),
                 noun: "lệnh",
                 note: None,
                 hint: "↑↓ chọn · enter chạy · tab điền · esc đóng",
-            };
-            out.push((list.draw(inner), theme::PANEL));
-        } else {
-            let files = self.matching_files();
-            if !files.is_empty() {
-                let items: Vec<(String, String)> = files
-                    .iter()
-                    .map(|f| {
-                        (
-                            format!("@{}", f.rel),
-                            if f.rel.ends_with('/') {
-                                "thư mục".into()
-                            } else {
-                                String::new()
-                            },
-                        )
-                    })
-                    .collect();
-                let workspace = &self.rt.workspace;
-                let list = Choices {
-                    items: &items,
-                    at: self.prompt.picked.min(items.len() - 1),
-                    names: items
-                        .iter()
-                        .map(|i| width(&i.0))
-                        .max()
-                        .unwrap_or(0)
-                        .min(inner * 7 / 10),
-                    noun: "mục",
-                    note: workspace
-                        .fallback
-                        .map(|why| format!("tìm trong {} (mở OpenTrading ở {why})", workspace.primary)),
-                    hint: "↑↓ chọn · enter gắn file · tab điền (mở thư mục) · esc đóng",
-                };
-                out.push((list.draw(inner), theme::PANEL));
-            }
+            });
         }
+        let files = self.matching_files();
+        if files.is_empty() {
+            return None;
+        }
+        let what = |rel: &str| {
+            if rel.ends_with('/') {
+                "thư mục".into()
+            } else {
+                String::new()
+            }
+        };
+        let items: Vec<(String, String)> = files
+            .iter()
+            .map(|f| (format!("@{}", f.rel), what(&f.rel)))
+            .collect();
+        let workspace = &self.rt.workspace;
+        Some(Menu {
+            names: items.iter().map(|i| width(&i.0)).max().unwrap_or(0).min(70),
+            items,
+            at: self.prompt.picked,
+            noun: "mục",
+            note: workspace
+                .fallback
+                .map(|why| format!("tìm trong {} (mở OpenTrading ở {why})", workspace.primary)),
+            hint: "↑↓ chọn · enter gắn file · tab điền (mở thư mục) · esc đóng",
+        })
+    }
+
+    /// Rows right above the prompt, the nearest first.
+    pub fn helpers(&self, cells: usize) -> Vec<Vec<Line<'static>>> {
+        let mut out = Vec::new();
         if let Some(search) = &self.prompt.search {
             let found = self.prompt.found();
             let head = if found > 0 {
@@ -667,47 +877,23 @@ impl App {
             } else {
                 "không thấy prompt nào khớp"
             };
-            out.push((
-                vec![Line::from(vec![
-                    Span::styled(format!("{head}: "), fg(theme::TX2)),
-                    Span::styled(search.query.clone(), bold(theme::XANH)),
-                    Span::styled(
-                        "   ctrl+r cũ hơn · enter gửi · tab/esc sửa · ctrl+c huỷ",
-                        fg(theme::TX3),
-                    ),
-                ])],
-                theme::BG,
-            ));
+            let line = Line::from(vec![
+                Span::styled(format!("{head}: "), fg(theme::TX2)),
+                Span::styled(search.query.clone(), bold(theme::ACCENT)),
+                Span::styled(
+                    "   ctrl+r cũ hơn · enter gửi · tab/esc sửa · ctrl+c huỷ",
+                    fg(theme::TX3),
+                ),
+            ]);
+            out.push(vec![line]);
         }
         if let Some(command) = self.argument_hint() {
-            out.push((
-                vec![Line::from(vec![
-                    Span::styled(format!("/{} ", command.name), fg(theme::XANH)),
-                    Span::styled(command.args.clone(), fg(theme::THAM)),
-                    Span::styled(format!("  {}", truncate(&command.about, 60)), fg(theme::TX3)),
-                ])],
-                theme::BG,
-            ));
-        }
-        if !self.queue.is_empty() {
-            let head = crate::chat::steps::ends(
-                vec![Span::styled("Câu tiếp theo, tự gửi khi xong", fg(theme::TX3))],
-                "↑ sửa".into(),
-                inner,
-            );
-            let mut lines = vec![head.line];
-            lines.extend(self.queue.iter().take(4).map(|m| {
-                let text = m.display.lines().next().unwrap_or_default();
-                Line::styled(truncate(text, inner), fg(theme::TX))
-            }));
-            if self.queue.len() > 4 {
-                lines.push(Line::styled(
-                    format!("và {} câu nữa", self.queue.len() - 4),
-                    fg(theme::TX3),
-                ));
-            }
-            out.push((vec![Line::default()], theme::BG));
-            out.push((lines, theme::PANEL));
+            let about = truncate(&command.about, cells.saturating_sub(width(&command.args) + 24));
+            out.push(vec![Line::from(vec![
+                Span::styled(format!("/{} ", command.name), fg(theme::ACCENT)),
+                Span::styled(command.args.clone(), fg(theme::THAM)),
+                Span::styled(format!("  {about}"), fg(theme::TX3)),
+            ])]);
         }
         out
     }
@@ -757,6 +943,30 @@ impl App {
                 &lines,
             );
             y += tall + 1;
+        }
+    }
+}
+
+/// A list that opens while something is typed.
+struct Menu {
+    items: Vec<(String, String)>,
+    at: usize,
+    names: usize,
+    noun: &'static str,
+    note: Option<String>,
+    hint: &'static str,
+}
+
+impl Menu {
+    fn choices(&self) -> Choices<'_> {
+        Choices {
+            items: &self.items,
+            at: self.at.min(self.items.len().saturating_sub(1)),
+            names: self.names,
+            noun: self.noun,
+            note: self.note.clone(),
+            hint: self.hint,
+            rows: usize::MAX,
         }
     }
 }

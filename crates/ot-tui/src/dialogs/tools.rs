@@ -166,7 +166,7 @@ impl Pane for ToolsPane {
             let hint = format!("{state}{}", t.description.lines().next().unwrap_or_default());
             Item::new(label, t.name.clone())
                 .hint(hint)
-                .marked(mark, if t.read_only { theme::XANH } else { color })
+                .marked(mark, if t.read_only { theme::ACCENT } else { color })
                 .right(text, color)
                 .group(group(t).1)
         };

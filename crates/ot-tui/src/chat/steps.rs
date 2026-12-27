@@ -4,8 +4,9 @@
 use super::{Call, CallState, Look};
 use crate::ui::Row;
 use crate::ui::clock::{spinner, spoken};
-use crate::ui::text::{truncate, width};
+use crate::ui::text::{one_line, truncate, width};
 use crate::ui::theme::{self, bold, fg};
+use ot_core::subagents::result::short_tokens;
 use ot_core::subagents::tools::SPAWN_SUBAGENT;
 use ot_core::subagents::{Status, View};
 use ot_core::tools::todos::{Todo, TodoStatus, todo_progress};
@@ -183,6 +184,9 @@ pub fn changes(call: &Call) -> bool {
 
 /// "Lấy giá FPT" and "đang lấy giá FPT" for one that runs.
 pub fn doing(call: &Call) -> String {
+    if call.name == SPAWN_SUBAGENT {
+        return "Đang chờ subagent".into();
+    }
     let text = phrase(call).1;
     let mut letters = text.chars();
     let first: String = letters
@@ -194,8 +198,17 @@ pub fn doing(call: &Call) -> String {
 
 /// A subagent's call, of which only the label is kept.
 pub fn of_label(label: &str) -> Call {
+    let head = label.split('(').next().unwrap_or_default();
+    let name = match head.split_once(" · ") {
+        // "opentrading · stock_overview(BID)"
+        Some((server, tool)) if !server.contains(' ') => {
+            format!("mcp__{server}__{}", tool.split(' ').next().unwrap_or_default())
+        }
+        // "tool_search giá BID"
+        _ => head.split(' ').next().unwrap_or_default().to_owned(),
+    };
     Call {
-        name: label.split('(').next().unwrap_or_default().to_owned(),
+        name,
         label: label.to_owned(),
         ..Call::default()
     }
@@ -295,6 +308,17 @@ impl Steps<'_> {
         self.calls.len() + self.thoughts
     }
 
+    /// The sources its data names, each once.
+    fn sources(&self) -> String {
+        let mut names: Vec<&str> = Vec::new();
+        for name in self.calls.iter().filter_map(|c| c.source.as_deref()) {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names.join(", ")
+    }
+
     /// One line for the turn that is over.
     pub fn folded(&self, cells: usize) -> Vec<Row> {
         if self.count() == 0 {
@@ -304,17 +328,20 @@ impl Steps<'_> {
         let took = self
             .millis
             .or((own > 0).then_some(own))
-            .map(|ms| spoken(ms) + " · ")
+            .map(|ms| format!(" · {}", spoken(ms)))
             .unwrap_or_default();
+        let sources = self.sources();
         let hint = if self.open {
-            format!("{took}bấm để gập lại")
+            "bấm để gập lại".into()
+        } else if sources.is_empty() || width(&sources) > cells / 3 {
+            format!("ctrl+o xem {} bước", self.count())
         } else {
-            format!("{took}ctrl+o xem {} bước", self.count())
+            sources
         };
         let sign = if self.open { "▾ " } else { "▸ " };
-        let text = truncate(&sum(&self.calls), cells.saturating_sub(2));
+        let text = truncate(&sum(&self.calls), cells.saturating_sub(2 + width(&took)));
         let mut row = ends(
-            vec![Span::styled(format!("{sign}{text}"), fg(theme::TX3))],
+            vec![Span::styled(format!("{sign}{text}{took}"), fg(theme::TX3))],
             hint,
             cells,
         );
@@ -327,46 +354,161 @@ impl Steps<'_> {
         self.calls.iter().map(|call| step(call, look)).collect()
     }
 
-    /// Everything so far, the step that runs in bold, and what is planned.
+    /// What it does now in one line; under it the subagents, or the list of what is planned.
     pub fn live(&self, look: &Look) -> Vec<Row> {
-        let Some(live) = &look.live else {
+        let Some(live) = look.live.as_ref().filter(|_| !look.docked) else {
             return Vec::new();
         };
         let cells = look.width;
-        let mut rows = vec![live.head(cells), Row::default()];
-        let skipped = self.calls.len().saturating_sub(SHOWN);
-        if skipped > 0 {
+        let mut rows = vec![live.head(cells, look.now)];
+        let agents: Vec<&Call> = self
+            .calls
+            .iter()
+            .copied()
+            .filter(|c| c.name == SPAWN_SUBAGENT)
+            .collect();
+        let views: Vec<&View> = look
+            .agents
+            .values()
+            .filter(|v| {
+                v.parent_call
+                    .as_ref()
+                    .is_some_and(|p| agents.iter().any(|c| c.id == *p))
+            })
+            .collect();
+        if !views.is_empty() {
+            rows.push(Row::default());
+            rows.extend(of_agents(&views, look.now, cells));
+        } else if !live.todos.is_empty() {
+            rows.push(Row::default());
+            rows.extend(planned(&live.todos, SHOWN, cells));
+        } else if let Some(tip) = live.tip.filter(|_| self.calls.is_empty()) {
+            rows.push(Row::default());
             rows.push(Row::from(Line::styled(
-                format!("  {skipped} bước trước"),
+                truncate(&format!("  Mẹo: {tip}"), cells),
                 fg(theme::TX3),
             )));
-        }
-        for call in &self.calls[skipped..] {
-            rows.push(step(call, look));
-        }
-        let next = live.todos.iter().filter(|t| t.status == TodoStatus::Pending);
-        let left = next.clone().count();
-        for todo in next.take(4) {
-            let text = truncate(&todo.content, cells.saturating_sub(2));
-            rows.push(Row::from(Line::styled(format!("○ {text}"), fg(theme::TX3))));
-        }
-        if left > 4 {
-            rows.push(Row::from(Line::styled(
-                format!("  và {} việc nữa", left - 4),
-                fg(theme::TX3),
-            )));
-        }
-        if let Some(tip) = live.tip.filter(|_| self.calls.is_empty() && left == 0) {
-            rows.push(Row::from(Line::styled(
-                truncate(&format!("Mẹo: {tip}"), cells),
-                fg(theme::TX3),
-            )));
-        }
-        while rows.last().is_some_and(|r| r.line.spans.is_empty()) {
-            rows.pop();
         }
         rows
     }
+}
+
+/// The list of what is planned: done, at work, to come. A long one shows what is around the one at work.
+fn planned(todos: &[Todo], most: usize, cells: usize) -> Vec<Row> {
+    let at = todos
+        .iter()
+        .position(|t| t.status == TodoStatus::InProgress)
+        .unwrap_or(0);
+    let from = at.saturating_sub(most / 2).min(todos.len().saturating_sub(most));
+    let one = |todo: &Todo| {
+        let (sign, color, style) = match todo.status {
+            TodoStatus::Pending => ("○", theme::TX3, fg(theme::TX2)),
+            TodoStatus::InProgress => ("●", theme::ACCENT, bold(theme::TX)),
+            _ => ("✓", theme::ACCENT, fg(theme::TX3)),
+        };
+        Row::from(Line::from(vec![
+            Span::styled(format!("    {sign}  "), fg(color)),
+            Span::styled(truncate(&todo.content, cells.saturating_sub(7)), style),
+        ]))
+    };
+    let mut rows: Vec<Row> = todos.iter().skip(from).take(most).map(one).collect();
+    let more = todos.len().saturating_sub(from + most);
+    if more > 0 {
+        rows.push(Row::from(Line::styled(
+            format!("       và {more} việc nữa"),
+            fg(theme::TX3),
+        )));
+    }
+    rows
+}
+
+/// How many are done, then one line for each.
+fn of_agents(views: &[&View], now: i64, cells: usize) -> Vec<Row> {
+    let done = views.iter().filter(|v| !v.status.is_active()).count();
+    let mut rows = vec![ends(
+        vec![Span::styled(
+            format!("  {done} / {} subagent xong", views.len()),
+            bold(theme::TX),
+        )],
+        "↓ mở · x dừng".into(),
+        cells,
+    )];
+    let names = agent_names(views, cells);
+    rows.extend(views.iter().take(SHOWN).map(|v| agent_line(v, names, now, cells)));
+    if views.len() > SHOWN {
+        rows.push(Row::from(Line::styled(
+            format!("     và {} subagent nữa", views.len() - SHOWN),
+            fg(theme::TX3),
+        )));
+    }
+    rows
+}
+
+pub fn agent_names(views: &[&View], cells: usize) -> usize {
+    let widest = views.iter().map(|v| width(&v.description)).max().unwrap_or(0);
+    widest.clamp(4, (cells * 2 / 5).max(8))
+}
+
+/// "● Định giá FPT   Đang lấy giá   3 tool · 18,4k token · 21 giây"; once done, what it found.
+pub fn agent_line(view: &View, names: usize, now: i64, cells: usize) -> Row {
+    let (sign, color) = match view.status {
+        Status::Queued => ("○", theme::TX3),
+        Status::Running => ("●", crate::ui::pulse(now)),
+        Status::Completed => ("✓", theme::ACCENT),
+        Status::Failed => ("✘", theme::GIAM),
+        Status::Stopped => ("■", theme::TX3),
+    };
+    let took = view
+        .started_at
+        .map(|start| spoken(view.ended_at.unwrap_or(now) - start));
+    let tools = (view.tool_count > 0).then(|| format!("{} tool", view.tool_count));
+    let tokens = view.tokens.total();
+    let tokens = (tokens > 0).then(|| format!("{} token", short_tokens(tokens)));
+    let mut right: Vec<String> = tools.into_iter().chain(tokens).chain(took).collect();
+    let (about, about_color) = match (&view.status, &view.retry) {
+        (Status::Queued, _) => ("chờ đến lượt".to_owned(), theme::TX3),
+        (Status::Running, Some(retry)) => {
+            let left = ((retry.until - now as f64) / 1000.0).ceil().max(0.0);
+            (format!("thử lại sau {left} giây"), theme::THAM)
+        }
+        (Status::Running, None) => {
+            let call = view.tools.iter().rfind(|t| t.ok.is_none()).or(view.tools.last());
+            let text = call.map_or_else(|| "Đang suy luận".into(), |t| doing(&of_label(&t.label)));
+            (text, theme::TX2)
+        }
+        (Status::Completed, _) => (
+            super::desk::finding(&view.text).unwrap_or_else(|| "đã gửi báo cáo".into()),
+            theme::TX,
+        ),
+        (Status::Failed, _) => (view.error.clone().unwrap_or_else(|| "lỗi".into()), theme::GIAM),
+        (Status::Stopped, _) => ("đã dừng".into(), theme::TX3),
+    };
+    // What it does matters more than what it used.
+    while !right.is_empty() && cells < names + 30 + width(&right.join(" · ")) {
+        right.remove(0);
+    }
+    let right = right.join(" · ");
+    let room = cells.saturating_sub(names + 9 + width(&right));
+    let name = crate::ui::text::pad(&truncate(&view.description, names), names);
+    ends(
+        vec![
+            Span::styled(format!("  {sign}  "), fg(color)),
+            Span::styled(
+                name,
+                bold(if view.status == Status::Queued {
+                    theme::TX3
+                } else {
+                    theme::NAME
+                }),
+            ),
+            Span::styled(
+                format!("  {}", truncate(&one_line(&about), room)),
+                fg(about_color),
+            ),
+        ],
+        right,
+        cells,
+    )
 }
 
 fn step(call: &Call, look: &Look) -> Row {
@@ -394,7 +536,7 @@ fn step(call: &Call, look: &Look) -> Row {
     }
     let text = truncate(&text, cells.saturating_sub(4));
     let mut left = vec![
-        Span::styled(format!("{} ", spinner(look.now)), fg(theme::XANH)),
+        Span::styled(format!("{} ", spinner(look.now)), fg(theme::ACCENT)),
         Span::styled(text, bold(theme::TX)),
     ];
     if let Some(now) = now {
@@ -444,7 +586,7 @@ pub struct Live {
 }
 
 impl Live {
-    pub fn head(&self, cells: usize) -> Row {
+    pub fn head(&self, cells: usize, now: i64) -> Row {
         if let Some(trouble) = &self.trouble {
             let text = truncate(trouble, cells.saturating_sub(2));
             return Row::from(Line::styled(format!("△ {text}"), fg(theme::THAM)));
@@ -455,13 +597,18 @@ impl Live {
         } else {
             String::new()
         };
-        let room = cells
-            .saturating_sub(width(&self.stats) + width(&place) + 2)
-            .max(16);
-        let left = vec![
-            Span::styled(truncate(&self.doing, room), bold(theme::TX)),
-            Span::styled(place, fg(theme::TX2)),
+        let sign = crate::ui::wave(now);
+        let used = width(&sign) + width(&self.stats) + width(&place) + 5;
+        let mut left = vec![
+            Span::raw("  "),
+            Span::styled(sign, fg(theme::ACCENT)),
+            Span::raw("  "),
         ];
+        left.extend(crate::ui::shine(
+            &truncate(&self.doing, cells.saturating_sub(used).max(16)),
+            now,
+        ));
+        left.push(Span::styled(place, fg(theme::TX2)));
         ends(left, self.stats.clone(), cells)
     }
 }
@@ -504,6 +651,7 @@ mod tests {
             "Chạy watchlist add · opentrading"
         );
         assert_eq!(doing(&call("web_search", "")), "Đang tìm trên web");
+        assert_eq!(doing(&call(SPAWN_SUBAGENT, "")), "Đang chờ subagent");
         // No tool of our own is ever named to the user.
         for name in [
             "ask_user",
@@ -570,9 +718,27 @@ mod tests {
         };
         let row = steps.folded(80)[0].line.to_string();
         assert!(
-            row.starts_with("▸ Đã lấy 2") && row.ends_with("11 giây · ctrl+o xem 6 bước"),
+            row.starts_with("▸ Đã lấy 2") && row.contains(" · 11 giây") && row.ends_with("ctrl+o xem 6 bước"),
             "{row}"
         );
         assert_eq!(width(&row), 80);
+        // Where the data came from says more than how many steps there were.
+        let from = |source: &str| Call {
+            source: Some(source.into()),
+            ..call("mcp__opentrading__vn_quote", "")
+        };
+        let calls = [from("Vietstock"), from("vnstock"), from("Vietstock")];
+        let steps = Steps {
+            calls: calls.iter().collect(),
+            thoughts: 0,
+            open: false,
+            millis: None,
+        };
+        assert!(
+            steps.folded(80)[0]
+                .line
+                .to_string()
+                .ends_with("  Vietstock, vnstock")
+        );
     }
 }

@@ -1,5 +1,6 @@
-//! Colour means the market: green up, red down, yellow reference, purple ceiling, cyan floor, as on the
-//! Vietnamese price board. Blue is the app's own; the rest is three levels of grey. The terminal layer brings them down to 256 or 16 colours where it has to.
+//! Green is the app's own: the mark, focus, work in progress, and what rises. Red falls or failed, amber waits for
+//! the user, blue is the mode; each also has a sign or a word. The terminal layer brings the colours down to 256 or
+//! 16 where it has to.
 
 use ratatui::style::{Color, Modifier, Style};
 
@@ -7,35 +8,39 @@ const fn hex(rgb: u32) -> Color {
     Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
 }
 
-pub const BG: Color = hex(0x0B0F14);
-/// A shade off the page, for what is only just there.
-pub const BG2: Color = hex(0x0F141B);
-/// Panels are fills, not frames: a copy picks up no borders.
-pub const PANEL: Color = hex(0x131A23);
+pub const BG: Color = hex(0x090E14);
+/// Inside the input box.
+pub const BG2: Color = hex(0x0C131B);
+/// The tray that menus open in.
+pub const PANEL: Color = hex(0x0D151D);
 /// The user's own words, and the row under the cursor.
-pub const RAISED: Color = hex(0x1C2632);
-pub const RULE: Color = hex(0x2C3949);
-pub const TX: Color = hex(0xE6ECF3);
-pub const TX2: Color = hex(0xA9B6C6);
+pub const RAISED: Color = hex(0x17222E);
+pub const RULE: Color = hex(0x263545);
+pub const TX: Color = hex(0xDEE6EE);
+pub const TX2: Color = hex(0xA2B0BF);
 /// Still 5.2 to 1 on every ground.
-pub const TX3: Color = hex(0x8898AC);
-/// Cursor, links, focus, work in progress. Never a price.
-pub const XANH: Color = hex(0x8AB4FF);
+pub const TX3: Color = hex(0x8091A6);
+/// The mark, cursor, links, focus, work in progress.
+pub const ACCENT: Color = hex(0x3FC983);
 /// Ceiling, and nothing else.
 pub const TRAN: Color = hex(0xD596FF);
 /// Up; and a tick, beside its sign.
-pub const TANG: Color = hex(0x3DD68C);
+pub const TANG: Color = hex(0x3FC983);
 /// Reference; what waits for the user.
-pub const THAM: Color = hex(0xF2C94C);
+pub const THAM: Color = hex(0xE8BE55);
 /// Down; errors, beside their word.
-pub const GIAM: Color = hex(0xFF7373);
+pub const GIAM: Color = hex(0xEE7272);
 /// Floor, and nothing else.
 pub const SAN: Color = hex(0x4AD9E4);
 
-/// Parts of one whole, told apart without the board's colours.
-pub const PARTS: [Color; 5] = [XANH, hex(0x5F83C4), TX2, hex(0x6B7C92), hex(0x4A5A6E)];
+/// The permission mode.
+pub const BLUE: Color = hex(0x8FB2FF);
+/// Tickers in a table or a row.
+pub const NAME: Color = hex(0x8FD9B4);
+/// Parts of one whole: system prompt, tools, context, history, this turn.
+pub const PARTS: [Color; 5] = [hex(0x7FA8D8), hex(0xB79BE0), hex(0x5FB8C0), ACCENT, THAM];
 /// Series of a chart: never the board's green and red, or two tickers read as "one up, one down".
-pub const SERIES: [Color; 7] = [XANH, THAM, hex(0xF59E5B), hex(0xB8A1FF), SAN, hex(0x9AE6B4), TX2];
+pub const SERIES: [Color; 7] = [BLUE, THAM, hex(0xF59E5B), hex(0xB8A1FF), SAN, hex(0x9AE6B4), TX2];
 
 pub fn fg(color: Color) -> Style {
     Style::new().fg(color)

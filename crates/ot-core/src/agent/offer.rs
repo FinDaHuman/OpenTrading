@@ -71,7 +71,7 @@ pub fn images_in_results(target: &Target) -> bool {
     let shape = match npm {
         ANTHROPIC => true,
         OPENAI => api.is_none(),
-        GOOGLE => target.model.starts_with("gemini-3"),
+        GOOGLE => providers::is_gemini_3_up(&target.model),
         _ => false,
     };
     shape && accepts_images(target)

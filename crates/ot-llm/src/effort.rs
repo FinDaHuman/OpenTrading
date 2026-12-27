@@ -7,7 +7,8 @@ use crate::Target;
 use crate::catalog::CatalogModel;
 use crate::message::Options;
 use crate::providers::{
-    ANTHROPIC, GOOGLE, GROQ, OPENAI, OPENROUTER, is_claude_on_openrouter, is_openrouter, sdk_of,
+    ANTHROPIC, GOOGLE, GROQ, OPENAI, OPENROUTER, is_claude_on_openrouter, is_gemini_3_up, is_openrouter,
+    sdk_of,
 };
 use ot_base::re;
 use serde::{Deserialize, Serialize};
@@ -175,8 +176,19 @@ fn scheme_for(target: &Target) -> Option<Scheme> {
         let levels: Vec<Effort> = off.then_some(Off).into_iter().chain(reasoning).collect();
         (!levels.is_empty()).then_some(Scheme { levels, how })
     };
+    let own: Vec<Effort> = catalog_efforts(info)
+        .into_iter()
+        .filter_map(|n| if n == "none" { Some(Off) } else { Effort::parse(n) })
+        .collect();
     match sdk.npm.as_deref()? {
-        GOOGLE if id.contains("gemini-3") => {
+        // What the catalog lists for this very model comes first; the patterns below are for models it says nothing
+        // about.
+        // Gemini 2 takes a budget, whatever is listed, and no Gemini takes a level that means off.
+        GOOGLE if own.iter().any(|l| *l != Off) && !id.contains("gemini-2") => {
+            let levels: Vec<Effort> = own.iter().copied().filter(|l| *l != Off).collect();
+            scheme(&levels, How::GeminiLevel)
+        }
+        GOOGLE if is_gemini_3_up(&id) => {
             // Gemini 3 Pro takes low/high; Flash and Flash-Lite also take medium.
             scheme(
                 if id.contains("pro") {
@@ -195,9 +207,13 @@ fn scheme_for(target: &Target) -> Option<Scheme> {
         ANTHROPIC if sdk.is_openrouter_messages() => {
             listed(can_stop(info), How::Anthropic { off_disables: true })
         }
+        // Neither a toggle nor "none": the model always thinks, and takes every level it lists.
+        ANTHROPIC if !own.is_empty() && !can_stop(info) => {
+            scheme(&own, How::Anthropic { off_disables: false })
+        }
         // Above high only where thinking is always on: we never turn thinking on, and other models
         // reject the combination.
-        ANTHROPIC if re!(r"claude-(opus-5-5|sonnet-5-5|haiku-5-5|fable)").is_match(&id) => {
+        ANTHROPIC if re!(r"claude-(opus-5-[56]|sonnet-5-[56]|haiku-5-5|fable)").is_match(&id) => {
             scheme(&ALL, How::Anthropic { off_disables: false })
         }
         ANTHROPIC if re!(r"claude-(opus-4-[5-8]|sonnet-4-6|opus-5|sonnet-5)").is_match(&id) => {
@@ -205,6 +221,9 @@ fn scheme_for(target: &Target) -> Option<Scheme> {
         }
         // The official endpoint only: a third party behind @ai-sdk/openai may reject the field.
         OPENAI if sdk.base_url.as_deref().is_none_or(str::is_empty) => {
+            if !own.is_empty() {
+                return scheme(&own, How::OpenAi);
+            }
             // "none" turns reasoning off from gpt-5.1 on; the -pro models must reason.
             if re!(r"^gpt-5\.([2-9]|[0-9]{2,})|^gpt-([6-9]|[0-9]{2,})").is_match(&id) {
                 let levels = [Off, Low, Medium, High, Xhigh];
@@ -235,7 +254,7 @@ fn has_toggle(info: Option<&CatalogModel>) -> bool {
     options_of(info).iter().any(|o| o["type"] == "toggle")
 }
 
-/// Whether an OpenRouter model can stop reasoning: "none" listed, or an on/off toggle.
+/// Whether a model can stop reasoning: "none" listed, or an on/off toggle.
 fn can_stop(info: Option<&CatalogModel>) -> bool {
     catalog_efforts(info).contains(&"none") || has_toggle(info)
 }
@@ -396,7 +415,7 @@ pub fn low_thinking(target: &Target) -> Option<Options> {
     match sdk.npm.as_deref()? {
         GOOGLE if id.contains("gemini-2.5-pro") => google("thinkingBudget", 128.into()),
         GOOGLE if id.contains("gemini-2.5") => google("thinkingBudget", 0.into()),
-        GOOGLE if id.contains("gemini-3") => google("thinkingLevel", "low".into()),
+        GOOGLE if is_gemini_3_up(&id) => google("thinkingLevel", "low".into()),
         OPENAI if re!(r"^(gpt-5|o[0-9])").is_match(&id) => {
             object(json!({ "openai": { "reasoningEffort": "low" } }))
         }
@@ -489,6 +508,49 @@ mod tests {
 
     fn effort(value: Option<&Value>) -> Option<Effort> {
         Effort::parse(value?.as_str()?)
+    }
+
+    #[test]
+    fn what_the_catalog_lists_comes_first() {
+        let of = |npm: &str, id: &str, options: Value| {
+            let model = json!({ "id": id, "name": id, "reasoning": true, "reasoning_options": options });
+            let provider = json!({ "id": "p", "name": "p", "env": [], "npm": npm, "models": { id: model } });
+            let levels = supported_efforts(&target(&json!({ "provider": provider, "model": id })));
+            levels.iter().map(|e| e.as_str()).collect::<Vec<_>>().join(" ")
+        };
+        let listed = |names: &[&str]| json!([{ "type": "effort", "values": names }]);
+        let all = ["low", "medium", "high", "xhigh", "max"];
+        assert_eq!(
+            of(GOOGLE, "gemini-4-neon", listed(&all[..4])),
+            "low medium high xhigh"
+        );
+        assert_eq!(of(GOOGLE, "gemini-4-neon", json!([])), "low medium high");
+        assert_eq!(
+            of(OPENAI, "gpt-6.2-astra", listed(&all)),
+            "low medium high xhigh max"
+        );
+        assert_eq!(of(OPENAI, "gpt-6-luna", listed(&["none", "low"])), "off low");
+        assert_eq!(
+            of(ANTHROPIC, "claude-opus-5-6", listed(&all)),
+            "low medium high xhigh max"
+        );
+        assert_eq!(
+            of(ANTHROPIC, "claude-sonnet-5-6", json!([])),
+            "low medium high xhigh max"
+        );
+        let with_none = listed(&["none", "low", "medium", "high", "max"]);
+        assert_eq!(
+            of(ANTHROPIC, "claude-sonnet-4-6", with_none.clone()),
+            "off low medium high"
+        );
+        assert_eq!(of(GOOGLE, "gemini-4-neon", with_none), "low medium high max");
+        assert_eq!(
+            of(GOOGLE, "gemini-2.5-flash", listed(&["low", "high"])),
+            "off low medium high xhigh"
+        );
+        // Thinking can be off here, and then the levels above high are refused.
+        let toggled = json!([{ "type": "toggle" }, { "type": "effort", "values": all }]);
+        assert_eq!(of(ANTHROPIC, "claude-opus-5", toggled), "off low medium high");
     }
 
     #[test]

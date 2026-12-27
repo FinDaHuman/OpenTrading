@@ -124,13 +124,16 @@ pub fn native_tool_results(messages: &mut [Message], deferred: &HashSet<String>)
 /// Claude's thinking saved by OpenRouter's Chat Completions format, sent again through the Messages API: until
 /// 0.6.0 a reasoning part was stored with `openrouter.reasoning_details`; the Messages API reads
 /// `anthropic.signature` / `redactedData` and drops a part without them. The signature is copied over on every
-/// request, the same bytes each time.
+/// request, the same bytes each time. Only Claude's: after a switch of model the history also holds what Gemini or
+/// GPT signed.
 pub fn carry_reasoning_signatures(messages: &mut [Message]) {
     use ot_llm::message::option;
     let signature = |options: Option<&ot_llm::Options>| -> Option<(&'static str, Value)> {
         let details = option(options, "openrouter", "reasoning_details")?.as_array()?;
         let find = |kind: &str, key: &str| {
-            let of = |d: &&Value| d["type"] == kind && d[key].as_str().is_some_and(|s| !s.is_empty());
+            let claude = |d: &Value| d["format"].as_str().is_none_or(|f| f.starts_with("anthropic"));
+            let of =
+                |d: &&Value| claude(d) && d["type"] == kind && d[key].as_str().is_some_and(|s| !s.is_empty());
             details.iter().find(of).map(|d| d[key].clone())
         };
         let text = find("reasoning.text", "signature").map(|s| ("signature", s));
@@ -162,6 +165,22 @@ pub fn carry_reasoning_signatures(messages: &mut [Message]) {
 mod tests {
     use super::*;
     use ot_golden::check_plain;
+
+    #[test]
+    fn only_claudes_own_signature() {
+        let carried = |format: Value| {
+            let detail =
+                json!({ "type": "reasoning.text", "text": "Nghĩ", "signature": "S", "format": format });
+            let mut messages: Vec<Message> = serde_json::from_value(json!([{ "role": "assistant", "content": [
+                { "type": "reasoning", "text": "Nghĩ", "providerOptions": { "openrouter": { "reasoning_details": [detail] } } },
+            ] }]))
+            .unwrap();
+            carry_reasoning_signatures(&mut messages);
+            json!(messages)[0]["content"][0]["providerOptions"]["anthropic"]["signature"] == "S"
+        };
+        assert!(carried(json!("anthropic-claude-v1")) && carried(Value::Null));
+        assert!(!carried(json!("google-gemini-v1")) && !carried(json!("openai-responses-v1")));
+    }
 
     #[test]
     fn as_before() {

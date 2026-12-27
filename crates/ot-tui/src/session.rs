@@ -499,9 +499,9 @@ impl App {
         self.work = None;
         self.stream = Default::default();
         self.chat.clear();
-        self.rail = Default::default();
         (self.agents, self.runs) = Default::default();
         (self.queue, self.results, self.results_wait) = Default::default();
+        self.amended = None;
         (self.history, self.clock, self.live_todos) = Default::default();
         self.context = Context::default();
         (self.idle_since, self.idle_spent) = (self.now(), false);
@@ -740,6 +740,10 @@ impl App {
                     let title = self.title_of(&name);
                     let reads = self.reads(&name);
                     let call = Call {
+                        source: crate::chat::source_of(
+                            &output,
+                            ok && crate::turn::names_sources(&self.rt.registry, &name),
+                        ),
                         reads,
                         id: call_id,
                         name,
@@ -751,7 +755,6 @@ impl App {
                         decision: None,
                         step: None,
                     };
-                    self.rail.heard(&call);
                     self.push(Item::Tool(call));
                     if let Some(chart) = chart {
                         self.push_chart(&chart);

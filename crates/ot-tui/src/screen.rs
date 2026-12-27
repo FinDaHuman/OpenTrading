@@ -37,7 +37,7 @@ type Out = Terminal<Screen<BufWriter<Stdout>>>;
 
 fn open() -> io::Result<Out> {
     term::enter()?;
-    let env = |name: &str| std::env::var(name).ok();
+    let env = term::env;
     let screen = Screen::new(
         BufWriter::new(io::stdout()),
         Depth::of(env),
@@ -51,9 +51,10 @@ fn open() -> io::Result<Out> {
 pub(crate) fn draw<W: io::Write>(terminal: &mut Terminal<Screen<W>>, app: &mut App) -> io::Result<()> {
     // Before the frame: a cleared screen has to be drawn again, whole.
     let setting = app.config.str("ui.glyphs");
-    let glyphs = Glyphs::of(setting, |name| std::env::var(name).ok(), cfg!(windows));
+    let glyphs = Glyphs::of(setting, term::env, cfg!(windows));
     if terminal.backend().glyphs != glyphs {
         terminal.backend_mut().glyphs = glyphs;
+        crate::ui::glyph::set(glyphs);
         terminal.clear()?;
     }
     terminal.draw(|frame| {

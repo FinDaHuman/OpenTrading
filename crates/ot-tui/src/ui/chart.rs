@@ -493,10 +493,7 @@ fn candles(data: &ChartData, cells: usize) -> Option<Built> {
             head.push(Span::styled(format!("  {}%", signed(pct, 2)), fg(up)));
         }
     }
-    let longer = data
-        .times
-        .as_ref()
-        .is_some_and(|t| crate::rail::is_longer_than_a_day(t));
+    let longer = data.times.as_ref().is_some_and(|t| is_longer_than_a_day(t));
     let merged = if count < bars.len() {
         format!("{} phiên, gộp {count} cột", bars.len())
     } else {
@@ -736,7 +733,11 @@ fn bars(data: &ChartData, cells: usize) -> Option<Built> {
     let mut rows = Vec::new();
     for (label, v) in labels.iter().zip(values) {
         // Losses beside gains are red and green; amounts alone are neither.
-        let color = if below { direction(*v >= 0.0) } else { theme::XANH };
+        let color = if below {
+            direction(*v >= 0.0)
+        } else {
+            theme::ACCENT
+        };
         let mut spans = vec![Span::styled(format!("{} ", pad(label, name)), fg(theme::TX2))];
         let number = Span::styled(number(*v, 2), bold(color));
         if below {
@@ -848,7 +849,7 @@ fn donut(data: &ChartData, cells: usize) -> Option<Built> {
         title(format!("{}/{}", number(value, 2), number(max, 2))),
         shares(
             vec![
-                (name, value, theme::XANH),
+                (name, value, theme::ACCENT),
                 ("còn lại".into(), (max - value).max(0.0), theme::RULE),
             ],
             cells,
@@ -920,7 +921,7 @@ fn waterfall(data: &ChartData, cells: usize) -> Option<Built> {
             ),
         ])
     };
-    let mut rows = vec![row("Bắt đầu", lo, start, theme::XANH, number(start, 2))];
+    let mut rows = vec![row("Bắt đầu", lo, start, theme::ACCENT, number(start, 2))];
     for (i, step) in steps.iter().enumerate() {
         let sign = if *step >= 0.0 { "+" } else { "" };
         rows.push(row(
@@ -931,7 +932,7 @@ fn waterfall(data: &ChartData, cells: usize) -> Option<Built> {
             format!("{sign}{} → {}", number(*step, 2), number(sums[i + 1], 2)),
         ));
     }
-    rows.push(row("Kết thúc", lo, end, theme::XANH, number(end, 2)));
+    rows.push(row("Kết thúc", lo, end, theme::ACCENT, number(end, 2)));
     Some(built(
         title(format!(
             "{} bước, {} → {}",
@@ -1092,7 +1093,7 @@ fn heatmap(data: &ChartData, cells: usize) -> Option<Built> {
             let back = if both {
                 mix(theme::PANEL, direction(*v >= 0.0), t)
             } else {
-                mix(theme::XANH, theme::GIAM, t)
+                mix(theme::ACCENT, theme::GIAM, t)
             };
             let ink = if !both || t > 0.55 { theme::BG } else { theme::TX };
             spans.push(Span::styled(
@@ -1157,7 +1158,7 @@ fn histogram(data: &ChartData, cells: usize) -> Option<Built> {
             format!("{} ", pad_left(label, name)),
             fg(theme::TX2),
         )];
-        spans.extend(solid(*n as f64 / most, room, theme::XANH));
+        spans.extend(solid(*n as f64 / most, room, theme::ACCENT));
         spans.push(Span::styled(format!(" {n}"), bold(theme::TX)));
         Line::from(spans)
     };
@@ -1318,6 +1319,227 @@ pub fn render(data: &ChartData, cells: usize) -> Vec<Line<'static>> {
     out
 }
 
+/// Bars of a week or a month: the change between two of them is not that of a day.
+fn is_longer_than_a_day(times: &[String]) -> bool {
+    let day = |t: &String| t.get(..10)?.parse::<jiff::civil::Date>().ok();
+    let days: Vec<_> = times.iter().filter_map(day).collect();
+    let apart = |w: &[jiff::civil::Date]| w[0].until(w[1]).map_or(i32::MAX, |span| span.get_days()).abs();
+    let nearest = days.windows(2).map(apart).min();
+    days.len() == times.len() && nearest.is_some_and(|n| n > 4)
+}
+
+/// Rows of a chart inside an answer.
+const SMALL: usize = 6;
+/// Cells of the words beside it.
+const BESIDE: usize = 21;
+
+/// What a chart of prices or of one line says in short.
+struct Gist {
+    name: String,
+    bars: Vec<Bar>,
+    /// Candles, not a line.
+    candles: bool,
+    span: String,
+}
+
+fn gist(data: &ChartData) -> Option<Gist> {
+    let name = data
+        .symbol
+        .clone()
+        .or_else(|| data.title.clone())
+        .unwrap_or_else(|| "Biểu đồ".into());
+    let (bars, candles) = match data.kind.as_str() {
+        "candlestick" => (data.bars.clone()?, true),
+        "line" | "area" | "linebox" | "sparkline" => {
+            let one = |v: &f64| Bar {
+                o: *v,
+                h: *v,
+                l: *v,
+                c: *v,
+                v: None,
+            };
+            (
+                data.numbers().iter().filter(|v| v.is_finite()).map(one).collect(),
+                false,
+            )
+        }
+        _ => return None,
+    };
+    let times = data.times.clone().filter(|t| t.len() == bars.len()).map(dates);
+    let last = times
+        .as_ref()
+        .and_then(|t| t.last())
+        .filter(|t| t.contains('/') || t.contains(':'));
+    let unit = if data.times.as_ref().is_some_and(|t| is_longer_than_a_day(t)) || !candles {
+        "mốc"
+    } else {
+        "phiên"
+    };
+    let span = match last {
+        Some(last) => format!("{} {unit} đến {last}", bars.len()),
+        None => format!("{} {unit}", bars.len()),
+    };
+    (bars.len() > 1).then_some(Gist {
+        name,
+        bars,
+        candles,
+        span,
+    })
+}
+
+impl Gist {
+    fn change(&self) -> Option<(String, Color)> {
+        let (last, before) = (self.bars.last()?, self.bars.get(self.bars.len() - 2)?);
+        // A line is read from end to end, candles against the one before.
+        let from = if self.candles { before.c } else { self.bars[0].c };
+        let pct = period_change(from, last.c)?;
+        Some((format!("{}%", signed(pct, 2)), direction(pct >= 0.0)))
+    }
+
+    /// Dots of `rows` rows and `cells` cells, each cell with its colour.
+    fn dots(&self, cells: usize, rows: usize) -> Vec<Vec<(u32, Color)>> {
+        let mut out = vec![vec![(0u32, theme::BG); cells]; rows];
+        let mut dot = |x: usize, y: usize, color: Color| {
+            let bit = [[0x01, 0x08], [0x02, 0x10], [0x04, 0x20], [0x40, 0x80]][y % 4][x % 2];
+            if let Some(cell) = out.get_mut(y / 4).and_then(|r| r.get_mut(x / 2)) {
+                *cell = (cell.0 | bit, color);
+            }
+        };
+        let tall = (rows * 4 - 1) as f64;
+        // Two cells each, so that no two candles share one.
+        let bars = if self.candles {
+            resample(&self.bars, cells / 2)
+        } else {
+            self.bars.clone()
+        };
+        let (lo, hi) = range(bars.iter().flat_map(|b| [b.o, b.h, b.l, b.c]));
+        let y = |v: f64| {
+            ((hi - v) / (hi - lo).max(f64::MIN_POSITIVE) * tall)
+                .round()
+                .clamp(0.0, tall) as usize
+        };
+        if self.candles {
+            for (i, b) in bars.iter().enumerate() {
+                let color = direction(b.c >= b.o);
+                (y(b.h)..=y(b.l)).for_each(|y| dot(i * 4 + 1, y, color));
+                for row in y(b.o.max(b.c))..=y(b.o.min(b.c)) {
+                    (0..3).for_each(|x| dot(i * 4 + x, row, color));
+                }
+            }
+            return out;
+        }
+        let color = self.change().map_or(theme::BLUE, |c| c.1);
+        let (wide, last) = (cells * 2 - 1, bars.len() - 1);
+        let mut before = y(bars[0].c);
+        for x in 0..=wide {
+            let at = x as f64 / wide as f64 * last as f64;
+            let i = (at as usize).min(last - 1);
+            let now = y(bars[i].c + (bars[i + 1].c - bars[i].c) * (at - i as f64));
+            let near = if now > before {
+                (before + 1).min(now)
+            } else {
+                before.max(now + 1) - 1
+            };
+            (near.min(now)..=near.max(now)).for_each(|y| dot(x, y, color));
+            before = now;
+        }
+        out
+    }
+}
+
+fn drawn(row: &[(u32, Color)]) -> Vec<Span<'static>> {
+    let one = |(bits, color): &(u32, Color)| {
+        let symbol = char::from_u32(0x2800 + bits).filter(|_| *bits > 0).unwrap_or(' ');
+        Span::styled(symbol.to_string(), fg(*color))
+    };
+    row.iter().map(one).collect()
+}
+
+/// A chart as part of an answer: six rows, with what it says beside it. None for the kinds that need their room.
+pub fn small(data: &ChartData, cells: usize) -> Option<Vec<Line<'static>>> {
+    let gist = gist(data).filter(|_| super::glyph::has_dots())?;
+    let last = gist.bars.last()?.c;
+    let (lo, hi) = range(gist.bars.iter().flat_map(|b| [b.h, b.l]));
+    let mut head = vec![
+        Span::styled(truncate(&gist.name, 8), bold(theme::NAME)),
+        Span::styled(format!("  {}", fixed(last, 2)), bold(theme::TX)),
+    ];
+    head.extend(
+        gist.change()
+            .map(|(text, color)| Span::styled(format!("  {text}"), fg(color))),
+    );
+    let total = |spans: &[Span]| spans.iter().map(Span::width).sum::<usize>();
+    // The change whole or not at all: cut off, "+0,23%" reads "+0".
+    while head.len() > 1 && total(&head) > cells {
+        head.pop();
+    }
+    let high = format!("cao nhất {}", number(hi, 2));
+    let low = format!("thấp nhất {}", number(lo, 2));
+    let beside = [BESIDE, total(&head), width(&high), width(&low)];
+    let beside = beside.into_iter().max().unwrap_or(BESIDE);
+    let quiet = |text: String| vec![Span::styled(truncate(&text, beside), fg(theme::TX3))];
+    let unit = data.unit.clone().unwrap_or_default();
+    let wide = cells >= 56 && cells >= beside + 26;
+    // Two cells for a candle; a line takes what there is.
+    let most = if gist.candles {
+        (gist.bars.len() * 2).max(40)
+    } else {
+        cells
+    };
+    let plot = if wide {
+        (cells - beside - 2).min(most)
+    } else {
+        cells
+    };
+    let mut words = vec![
+        head,
+        quiet(high),
+        quiet(low),
+        quiet(unit),
+        quiet(gist.span.clone()),
+        quiet("ctrl+o xem to".into()),
+    ]
+    .into_iter();
+    let mut out = Vec::new();
+    if !wide {
+        out.extend(words.next().map(|w| Line::from(clip(w, cells))));
+    }
+    for row in gist.dots(plot, SMALL) {
+        let mut spans = drawn(&row);
+        if wide {
+            spans.push(Span::raw("  "));
+            spans.extend(words.next().unwrap_or_default());
+        }
+        out.push(Line::from(spans));
+    }
+    Some(out)
+}
+
+/// A chart of an earlier question, in one line.
+pub fn folded(data: &ChartData) -> Vec<Span<'static>> {
+    let quiet = |text: String| Span::styled(text, fg(theme::TX3));
+    let Some(gist) = gist(data) else {
+        let name = data
+            .title
+            .clone()
+            .or_else(|| data.symbol.clone())
+            .unwrap_or_default();
+        return vec![quiet(truncate(format!("Biểu đồ {name}").trim(), 60))];
+    };
+    let mut out = vec![quiet(format!("Biểu đồ {}  ", truncate(&gist.name, 30)))];
+    if super::glyph::has_dots() {
+        let line = Gist {
+            candles: false,
+            ..gist
+        };
+        out.extend(line.dots(15, 1).iter().flat_map(|row| drawn(row)));
+        out.push(quiet(format!("  {}", line.span)));
+    } else {
+        out.push(quiet(gist.span));
+    }
+    out
+}
+
 pub(crate) fn clip(spans: Vec<Span<'static>>, max: usize) -> Vec<Span<'static>> {
     let mut left = max;
     let mut out = Vec::new();
@@ -1365,6 +1587,51 @@ mod tests {
             .collect();
         found.dedup();
         found
+    }
+
+    /// Review R14-1: beside the picture "+0,23%" was cut to "+0".
+    #[test]
+    fn a_small_chart_never_cuts_a_figure() {
+        let bars = |close: f64| -> Vec<Value> {
+            let before = close - 3.1;
+            vec![
+                json!({ "o": before, "h": close + 2.0, "l": before - 3.0, "c": before }),
+                json!({ "o": before, "h": close + 2.0, "l": before - 3.0, "c": close }),
+            ]
+        };
+        for (symbol, close) in [
+            ("VNINDEX", 1354.7),
+            ("VN30F1M", 1420.3),
+            ("FPT", 140_200.0),
+            ("BTCUSDT", 2_512_345_678.0),
+        ] {
+            for kind in ["candlestick", "line"] {
+                let mut data = json!({ "kind": kind, "symbol": symbol, "bars": bars(close) });
+                if kind == "line" {
+                    data["series"] = json!([close - 3.1, close]);
+                }
+                let data: ChartData = serde_json::from_value(data).unwrap();
+                let change = gist(&data).unwrap().change().unwrap().0;
+                for cells in 20..=200 {
+                    let rows = small(&data, cells).unwrap();
+                    assert!(
+                        rows.iter().all(|r| r.width() <= cells),
+                        "{symbol} {cells}\n{}",
+                        text(&rows)
+                    );
+                    let first = rows[0].to_string();
+                    let price = fixed(close, 2);
+                    // After the price stands the whole change or nothing.
+                    if let Some((_, after)) = first.split_once(&price) {
+                        assert!(
+                            after.trim().is_empty() || after.trim() == change,
+                            "{symbol} {cells}: {first}"
+                        );
+                    }
+                    assert!(cells < 40 || first.contains(&change), "{symbol} {cells}: {first}");
+                }
+            }
+        }
     }
 
     #[test]

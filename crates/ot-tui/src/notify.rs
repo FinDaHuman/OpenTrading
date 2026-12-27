@@ -17,7 +17,7 @@ pub enum Level {
 impl Level {
     pub fn color(self) -> Color {
         match self {
-            Self::Info => theme::XANH,
+            Self::Info => theme::ACCENT,
             Self::Success => theme::TANG,
             Self::Warning => theme::THAM,
             Self::Error => theme::GIAM,

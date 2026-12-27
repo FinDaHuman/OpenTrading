@@ -1,18 +1,18 @@
 //! What stands around the prompt: the list of things to do, the agents at work, and the lists that help typing.
 
 use crate::app::{App, LINGER};
-use crate::ui::clock::{elapsed, spinner};
+use crate::chat::steps;
 use crate::ui::picker::picked;
-use crate::ui::text::{pad, truncate, width};
+use crate::ui::text::{pad, truncate};
 use crate::ui::theme::{self, bold, fg};
 use ot_core::desk::{RunStatus, RunView};
-use ot_core::subagents::result::short_tokens;
 use ot_core::subagents::{Status, Tokens, View};
+use ot_core::tools::todos::{Todo, TodoStatus};
 use ratatui::text::{Line, Span};
 
 /// Rows for agents; the rest are counted.
 pub const AGENT_ROWS: usize = 5;
-const LIST_ROWS: usize = 8;
+const LIST_ROWS: usize = 9;
 
 /// A desk run is one row, not one per agent.
 fn run_row(run: &RunView, agents: &indexmap::IndexMap<String, View>) -> View {
@@ -71,7 +71,8 @@ impl App {
             .chain(self.runs.values().map(|run| run_row(run, &self.agents)))
             .filter(here)
             .collect();
-        rows.sort_by_key(|v| v.created_at);
+        // The agents under each other, then the runs.
+        rows.sort_by_key(|v| (is_run(&v.id), v.created_at));
         rows
     }
 }
@@ -87,97 +88,149 @@ fn window(count: usize, at: Option<usize>, rows: usize) -> std::ops::Range<usize
     start..start + shown
 }
 
-/// The panel's lines; the first agent's place in it is row 1.
-pub fn agents(app: &App, rows: &[View], room: usize, cells: usize) -> Vec<Line<'static>> {
-    if rows.is_empty() || room < 2 {
-        return Vec::new();
-    }
-    let now = app.now();
-    let busy = app.is_busy();
-    let mut lines = vec![Line::from(vec![
-        Span::styled(
-            format!("{} ", if busy { spinner(now) } else { "●" }),
-            fg(if busy { theme::XANH } else { theme::TX3 }),
-        ),
-        Span::styled("main", bold(theme::TX)),
-    ])];
-    let names = rows
-        .iter()
-        .map(|r| width(&r.kind))
-        .max()
-        .unwrap_or(4)
-        .clamp(4, 14);
-    let shown = window(rows.len(), app.panel, room - 1);
-    for (i, row) in rows.iter().enumerate().take(shown.end).skip(shown.start) {
-        let on = app.panel == Some(i);
-        let took = elapsed(row.ended_at.unwrap_or(now) - row.started_at.unwrap_or(row.created_at));
-        let tokens = if row.tokens.output > 0 {
-            format!(" · ↓ {} token", short_tokens(row.tokens.output))
-        } else {
-            String::new()
-        };
-        let (glyph, color, right, right_color) = match row.status {
-            Status::Queued => (
-                "◌",
-                theme::TX3,
-                format!("chờ slot ({}/{})", app.slots().0, app.slots().1),
-                theme::TX3,
-            ),
-            Status::Running => match &row.retry {
-                Some(retry) => {
-                    let left = ((retry.until - now as f64) / 1000.0).ceil().max(0.0);
-                    (
-                        "△",
-                        theme::THAM,
-                        format!("△ thử lại sau {left}s (lần {}/{})", retry.attempt, retry.max),
-                        theme::THAM,
-                    )
-                }
-                None => (spinner(now), theme::XANH, format!("{took}{tokens}"), theme::TX3),
-            },
-            Status::Completed => ("✓", theme::TANG, format!("xong · {took}{tokens}"), theme::TX3),
-            Status::Failed => ("✘", theme::GIAM, format!("lỗi · {took}"), theme::GIAM),
-            Status::Stopped => ("■", theme::TX3, format!("đã dừng · {took}"), theme::TX3),
-        };
-        let doing = row
-            .tools
-            .iter()
-            .rfind(|t| t.ok.is_none())
-            .or(row.tools.last())
-            .filter(|_| row.status == Status::Running);
-        let about = doing.map_or_else(
-            || row.description.clone(),
-            |t| format!("{} · {}", row.description, t.label),
-        );
-        let room = cells.saturating_sub(names + width(&right) + 6);
-        let line = Line::from(vec![
-            Span::styled(
-                if on { "› ".into() } else { format!("{glyph} ") },
-                fg(if on { theme::TANG } else { color }),
-            ),
-            Span::styled(
-                pad(&truncate(&row.kind, names), names),
-                if on { bold(theme::TX) } else { fg(theme::TX2) },
-            ),
-            Span::styled(
-                format!("  {}", pad(&truncate(&about, room), room)),
-                fg(theme::TX2),
-            ),
-            Span::styled(format!("  {right}"), fg(right_color)),
-        ]);
-        lines.push(if on { picked(line, cells) } else { line });
-    }
-    let hidden = rows.len() - shown.len();
-    if hidden > 0 {
-        lines.push(Line::styled(format!("  … +{hidden} agent"), fg(theme::TX3)));
-    }
-    lines
-}
+/// What works, one line each above the input box; the agents under each other. With every line, the row of
+/// [`App::panel_rows`] it stands for.
+pub type Dock = Vec<(Line<'static>, Option<usize>)>;
 
-/// The agent under a row of the panel.
-pub fn agent_at(app: &App, rows: usize, row: usize, room: usize) -> Option<usize> {
-    let shown = window(rows, app.panel, room.checked_sub(1)?);
-    shown.clone().nth(row.checked_sub(1)?)
+impl App {
+    /// Whether that list shows: when the keys are in it, or when what works has no place at the end of the
+    /// conversation, because there is more than one kind or it runs behind.
+    pub fn is_docked(&self) -> bool {
+        if self.panel.is_some() {
+            return true;
+        }
+        let rows = self.panel_rows();
+        let (runs, agents): (Vec<&View>, Vec<&View>) = rows.iter().partition(|r| is_run(&r.id));
+        let runs = runs.iter().filter(|r| r.status.is_active());
+        let older = runs.clone().next().is_some() && self.chat.left_desk();
+        let plans = self.is_busy() && !self.todos().is_empty();
+        let kinds = [
+            runs.count() > 0,
+            agents.iter().any(|a| a.status.is_active()),
+            plans,
+        ];
+        older || agents.iter().any(|a| a.background) || kinds.iter().filter(|k| **k).count() > 1
+    }
+
+    pub fn dock(&self, room: usize, cells: usize) -> Dock {
+        if room < 3 || !self.is_docked() {
+            return Vec::new();
+        }
+        let now = self.now();
+        let rows = self.panel_rows();
+        let split = rows.iter().position(|r| is_run(&r.id)).unwrap_or(rows.len());
+        let (agents, runs) = rows.split_at(split);
+        let quiet = |text: String| Span::styled(text, fg(theme::TX3));
+        let named = |name: &str, open: bool| {
+            vec![
+                Span::styled(
+                    if open { " ▾ " } else { " ▸ " },
+                    fg(if open { theme::ACCENT } else { theme::TX3 }),
+                ),
+                Span::styled(pad(name, 11), if open { bold(theme::TX) } else { fg(theme::TX2) }),
+            ]
+        };
+        let mut out: Dock = vec![(Line::styled("─".repeat(cells), fg(theme::RULE)), None)];
+        let todos = self.todos();
+        let plans = self.is_busy() && !todos.is_empty();
+        if let Some(live) = self.live() {
+            out.push((live.head(cells, now).line, None));
+        }
+        let below = runs.len() + usize::from(plans);
+        if !agents.is_empty() {
+            let done = agents.iter().filter(|a| !a.status.is_active()).count();
+            let mut head = named("Subagent", true);
+            head.push(Span::styled(
+                format!("{done}/{} xong", agents.len()),
+                fg(theme::TX2),
+            ));
+            let hint = if self.panel.is_some() {
+                "enter mở · x x dừng"
+            } else {
+                "↓ chọn"
+            };
+            let head = steps::ends(head, hint.into(), cells).line;
+            out.push((
+                if self.panel.is_none() {
+                    picked(head, cells)
+                } else {
+                    head
+                },
+                None,
+            ));
+            let views: Vec<&View> = agents.iter().collect();
+            let names = steps::agent_names(&views, cells);
+            let left = room.saturating_sub(out.len() + below).max(1);
+            let shown = window(
+                agents.len(),
+                self.panel.filter(|at| *at < split),
+                left.min(AGENT_ROWS),
+            );
+            for (i, view) in agents.iter().enumerate().take(shown.end).skip(shown.start) {
+                let line = steps::agent_line(view, names, now, cells).line;
+                out.push((
+                    if self.panel == Some(i) {
+                        picked(line, cells)
+                    } else {
+                        line
+                    },
+                    Some(i),
+                ));
+            }
+            let hidden = agents.len() - shown.len();
+            if hidden > 0 {
+                out.push((Line::from(quiet(format!("     và {hidden} subagent nữa"))), None));
+            }
+        }
+        if plans {
+            let next: Vec<&Todo> = todos.iter().filter(|t| t.status == TodoStatus::Pending).collect();
+            let text = next.first().map_or_else(
+                || "đang làm việc cuối".into(),
+                |t| format!("tiếp theo: {}", t.content),
+            );
+            let mut line = named("Việc", false);
+            line.push(Span::styled(
+                truncate(&text, cells.saturating_sub(32)),
+                fg(theme::TX2),
+            ));
+            let left = if next.is_empty() {
+                String::new()
+            } else {
+                format!("còn {} việc", next.len())
+            };
+            out.push((steps::ends(line, left, cells).line, None));
+        }
+        for (i, view) in runs.iter().enumerate() {
+            let on = self.panel == Some(split + i);
+            let mut line = named("Ultradesk", on);
+            let run = self.runs.get(&view.id);
+            let name = run.map_or_else(String::new, |r| {
+                crate::chat::playbook_name(&r.playbook).to_owned()
+            });
+            line.push(Span::styled(format!("{name}  "), fg(theme::TX2)));
+            let mut place = String::new();
+            for phase in run.iter().flat_map(|r| &r.phases) {
+                let over = phase.done + phase.failed;
+                line.extend(crate::ui::bar::progress(
+                    f64::from(over),
+                    f64::from(phase.total.max(1)),
+                    8,
+                    theme::ACCENT,
+                ));
+                line.push(Span::raw(" "));
+                if phase.total > 0 {
+                    place = format!("{} {over}/{}", phase.title, phase.total);
+                }
+            }
+            if !view.status.is_active() {
+                place = run.map_or_else(String::new, |r| crate::chat::status_text(r.status).to_owned());
+            }
+            let line = steps::ends(crate::ui::chart::clip(line, cells), place, cells).line;
+            out.push((if on { picked(line, cells) } else { line }, Some(split + i)));
+        }
+        out.truncate(room);
+        out
+    }
 }
 
 /// A list above the prompt: names, what they are, and the keys.
@@ -189,27 +242,27 @@ pub struct Choices<'a> {
     pub noun: &'a str,
     pub note: Option<String>,
     pub hint: &'a str,
+    /// Rows there are for the items.
+    pub rows: usize,
 }
 
 impl Choices<'_> {
     pub fn draw(&self, cells: usize) -> Vec<Line<'static>> {
         let count = self.items.len();
-        let start = self
-            .at
-            .saturating_sub(LIST_ROWS / 2)
-            .min(count.saturating_sub(LIST_ROWS));
+        let most = self.rows.clamp(1, LIST_ROWS);
+        let start = self.at.saturating_sub(most / 2).min(count.saturating_sub(most));
         let mut lines = Vec::new();
-        for (i, (name, about)) in self.items.iter().enumerate().skip(start).take(LIST_ROWS) {
+        for (i, (name, about)) in self.items.iter().enumerate().skip(start).take(most) {
             let on = i == self.at;
             let line = Line::from(vec![
-                Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
+                Span::styled(if on { "› " } else { "  " }, bold(theme::ACCENT)),
                 Span::styled(
                     pad(&truncate(name, self.names), self.names + 2),
-                    if on { bold(theme::TX) } else { fg(theme::TX2) },
+                    if on { bold(theme::TX) } else { fg(theme::NAME) },
                 ),
                 Span::styled(
                     truncate(about, cells.saturating_sub(self.names + 4)),
-                    fg(if on { theme::TX2 } else { theme::TX3 }),
+                    fg(if on { theme::TX } else { theme::TX2 }),
                 ),
             ]);
             lines.push(if on { picked(line, cells) } else { line });
@@ -220,15 +273,20 @@ impl Choices<'_> {
                 fg(theme::TX3),
             ));
         }
-        let mut hint = format!("  {}", self.hint);
-        if count > LIST_ROWS {
-            hint += &format!(" · {}/{count}", self.at + 1);
-            let below = count.saturating_sub(start + LIST_ROWS);
-            if below > 0 {
-                hint += &format!(" · còn {below} {}", self.noun);
-            }
-        }
-        lines.push(Line::styled(truncate(&hint, cells), fg(theme::TX3)));
+        lines.push(Line::default());
+        let below = count.saturating_sub(start + most);
+        let more = if below > 0 {
+            format!(" · còn {below} {}", self.noun)
+        } else {
+            String::new()
+        };
+        let place = if count > most {
+            format!("{}/{count}{more}", self.at + 1)
+        } else {
+            String::new()
+        };
+        let hint = truncate(&format!("  {}", self.hint), cells);
+        lines.push(steps::ends(vec![Span::styled(hint, fg(theme::TX3))], place, cells).line);
         lines
     }
 }

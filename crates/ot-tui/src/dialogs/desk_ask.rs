@@ -125,7 +125,7 @@ impl Pane for DeskAsk {
             format!("Chạy ultradesk {}?", crate::chat::playbook_name(&r.playbook)),
             "↑↓ chọn · ←→ đổi quy mô/effort · enter xác nhận · esc không chạy",
         )
-        .accent(theme::XANH);
+        .accent(theme::THAM);
         panel.text(&r.summary, cells, bold(theme::TX));
         panel.text(&r.phases.join(" → "), cells, fg(theme::TX3));
         if !r.first_time {
@@ -150,7 +150,7 @@ impl Pane for DeskAsk {
                     Span::styled("▸", fg(theme::TX3)),
                 ]
             };
-            let mut spans = vec![Span::styled(if on { "› " } else { "  " }, bold(theme::XANH))];
+            let mut spans = vec![Span::styled(if on { "› " } else { "  " }, bold(theme::ACCENT))];
             match row {
                 Row::Size => {
                     spans.extend(pair("Quy mô", size_text(self.size)));

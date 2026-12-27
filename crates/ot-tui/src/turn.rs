@@ -158,7 +158,12 @@ impl Flow {
             })
             .await?;
         if projected.is_some() {
-            self.compact(Trigger::Auto, None, projected, false).await?;
+            // False only when the user stopped it: then the message does not go either.
+            if !self.compact(Trigger::Auto, None, projected, false).await? {
+                let msg = msg.clone();
+                self.with(move |app| app.return_words(msg)).await?;
+                return Some(false);
+            }
         }
         let ran = match self.ask_until_sent(msg, recover, false).await? {
             Ended::Ok(ok) => return Some(ok),
@@ -169,6 +174,10 @@ impl Flow {
         // ran is kept and goes on, so nothing runs twice.
         let size = self.with(|app| tokens_of(&app.history)).await?;
         if !self.compact(Trigger::Auto, None, None, true).await? {
+            if !ran {
+                let msg = msg.clone();
+                self.with(move |app| app.give_back(msg)).await?;
+            }
             return Some(false);
         }
         let smaller = self.with(move |app| {
@@ -362,6 +371,12 @@ impl Flow {
     }
 }
 
+/// Whether a tool's word on where its data came from counts. A server that is away when a session is opened again gets
+/// the benefit of the doubt.
+pub fn names_sources(registry: &ot_core::tools::ToolRegistry, name: &str) -> bool {
+    name.starts_with("mcp__") && registry.get(name).is_none_or(|def| def.source_envelope)
+}
+
 impl App {
     /// A turn with what every request of this conversation carries.
     pub fn turn(&self, input: String) -> Turn {
@@ -482,6 +497,8 @@ impl App {
         }
         if self.queue.is_empty() {
             self.deliver_results();
+        } else if ok && self.amended.is_some() {
+            // What is being changed goes once that is done.
         } else if ok {
             let next = self.queue.remove(0);
             self.send(next);
@@ -491,11 +508,71 @@ impl App {
         }
     }
 
+    /// What is being changed in the box goes back among those that wait.
+    fn stow(&mut self) {
+        if let Some(at) = self.amended.take()
+            && let Some(msg) = self.queue.get_mut(at)
+        {
+            msg.draft = self.prompt.draft();
+            self.prompt.clear();
+        }
+    }
+
     /// The waiting messages go into the box, before what is typed there.
     pub fn take_back_queue(&mut self) {
+        self.stow();
         let waiting = std::mem::take(&mut self.queue).into_iter().map(|m| m.draft);
         let all = Draft::join(waiting.chain([self.prompt.draft()]));
         self.prompt.set(&all);
+    }
+
+    /// A waiting message into the box: the last one first, and with it unchanged the one before.
+    pub fn amend(&mut self) -> bool {
+        let at = match self.amended {
+            None if self.prompt.is_empty() => self.queue.len().checked_sub(1),
+            Some(at)
+                if self
+                    .queue
+                    .get(at)
+                    .is_some_and(|m| m.draft.sent() == self.prompt.draft().sent()) =>
+            {
+                at.checked_sub(1)
+            }
+            _ => None,
+        };
+        let Some(draft) = at.and_then(|at| self.queue.get(at)).map(|m| m.draft.clone()) else {
+            return false;
+        };
+        self.amended = at;
+        self.prompt.set(&draft);
+        self.chat.go_to_end();
+        true
+    }
+
+    /// In its old place, not behind the others.
+    pub fn amend_to(&mut self, msg: Outgoing) {
+        match self.amended.take().and_then(|at| self.queue.get_mut(at)) {
+            Some(old) => {
+                *old = msg;
+                self.send_waiting();
+            }
+            None => self.send(msg),
+        }
+    }
+
+    /// The box is wanted for something else: the message stays as it was, and goes if it is its turn.
+    pub fn amend_off(&mut self) {
+        if self.amended.take().is_some() {
+            self.send_waiting();
+        }
+    }
+
+    /// The turn may have ended while a message was being changed.
+    pub fn send_waiting(&mut self) {
+        if !self.is_busy() && self.amended.is_none() && !self.queue.is_empty() {
+            let next = self.queue.remove(0);
+            self.send(next);
+        }
     }
 
     /// Background results go to the model by themselves when nothing else is going on.
@@ -520,7 +597,6 @@ impl App {
 
     /// A message that was not sent: its line leaves the screen, its words return to the box.
     fn give_back(&mut self, msg: Outgoing) {
-        self.results.splice(0..0, msg.results);
         if !msg.notice {
             let line = self
                 .chat
@@ -531,6 +607,15 @@ impl App {
                 .map(|e| e.id);
             self.chat
                 .retain(|id, item| Some(id) != line && !(matches!(item, Item::Steps) && Some(id) > line));
+        }
+        self.return_words(msg);
+    }
+
+    /// The words of a message that did not go, before what waits and what is typed.
+    fn return_words(&mut self, msg: Outgoing) {
+        self.results.splice(0..0, msg.results);
+        if !msg.notice {
+            self.stow();
             let waiting = std::mem::take(&mut self.queue).into_iter().map(|m| m.draft);
             let draft = if msg.draft.is_blank() {
                 Draft::plain(&msg.display)
@@ -775,6 +860,7 @@ impl App {
                     title,
                     state: CallState::Running,
                     output: String::new(),
+                    source: None,
                     millis: None,
                     decision: None,
                     step: Some(step),
@@ -787,13 +873,13 @@ impl App {
                 chart,
                 millis,
             } => {
+                let registry = self.rt.registry.clone();
                 self.chat.edit_call(&call_id, |call| {
+                    let trusted = ok && names_sources(&registry, &call.name);
                     call.state = if ok { CallState::Ok } else { CallState::Failed };
+                    call.source = crate::chat::source_of(&output, trusted);
                     (call.output, call.millis) = (output, Some(millis));
                 });
-                if let Some(call) = self.chat.call(&call_id) {
-                    self.rail.heard(call);
-                }
                 if let Some(chart) = chart.filter(|_| ok) {
                     self.note_chart(&call_id, &chart);
                     self.push_chart(&chart);
@@ -802,6 +888,8 @@ impl App {
                     self.live_todos = Some(todos);
                 }
             }
+            // How many tools wait to be loaded is for /context, not for the conversation.
+            Event::Notice(text) if text.starts_with(ot_core::agent::DEFERRED) => {}
             Event::Notice(text) => self.info(text),
             Event::Retract(steps) => self.retract(steps),
             Event::Card(card) => self.stream.card = Some(card),

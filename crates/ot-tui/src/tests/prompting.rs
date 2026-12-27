@@ -151,7 +151,7 @@ async fn lines_and_selections() {
     assert_eq!(bench.typed(), "một\nhai\n");
     bench.press("ctrl+c");
     let frame = bench.screen();
-    assert!(frame.contains("Hỏi về một mã"));
+    assert!(frame.contains("Hỏi bất cứ điều gì"));
     bench.type_in(&"dài ".repeat(60));
     let rows = bench.screen().lines().filter(|l| l.contains("dài dài")).count();
     assert!(rows >= 3, "{rows} rows");

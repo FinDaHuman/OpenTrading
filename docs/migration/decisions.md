@@ -4,6 +4,31 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 
 ## Phase 8: shipping
 
+### D-19. The interface puts the conversation first
+
+- **Chosen:** The design Finn approved on 27/12/2026 ("go with this design, full implement it"), before 0.8.0 was published. The conversation has the window; work in progress is a line at its end, or a list above the input box when there is more than one kind; menus are one tray from edge to edge; cards that wait stand at the input box. It replaces the look of D-16. The rules for answering a card did not change.
+- **Why:** Finn found the look of D-16 boring, and two richer ones childish or like a trading terminal: this is a harness that knows finance, and nothing may take over the conversation.
+- **Went:** The column of windows from 150 columns, with prices: it is what made the app look like a trading terminal. Sources are on the line of the steps instead.
+- **After trying it (27/12):** Finn wanted the lines to keep moving, the state of the data sources and the token count back in the status row, the cache's bar back in `/context`, and the reasoning shown in full by default.
+- **Not built:** A suggested next question in the empty box. It would cost a request after every answer.
+- **To undo:** The merge commit of this change; the start is `view.rs` in `crates/ot-tui`.
+
+### D-20. Old flaws fixed before 0.8.0, where the answer differs from 0.7.0
+
+A check of past problems found five that 0.7.0 had too. Finn wanted all of them fixed before the release.
+
+- **Reasoning after a switch of model:** `reasoning_details` that name another vendor are not sent (`wire/chat.rs`), and only Claude's signatures are copied for the Messages API (`native_deferral.rs`). Details without a vendor, or "unknown", still go. No provider refused the old way in a test with OpenRouter on 27/12, but nothing promises that.
+- **Effort with a provider's own key:** The levels a model lists in the models.dev catalog come before our patterns by name (`effort.rs`). Claude models with an on/off switch still stop at `high`: thinking is off there, and above it they refuse.
+- **Operand note:** Exponents of up to three digits are not checked. One recorded call of 0.7.0 differs on purpose (`1.08^3`); the test names it. A wrong exponent (10^8 for 10^9) is therefore not noticed.
+- **Holidays:** Outside `holidayRange` of `market/calendar.json` a weekday reads "may be closed, holidays not confirmed". No official HOSE or HNX notice for 2027 was found on 27/12/2026, so no 2027 date was added. **To do** when it is out: the dates, their links and the range.
+- **`/help`:** "không phải tư vấn đầu tư" went, as OpenTrading does give recommendations since 0.5.1; the line now says what the README says.
+
+### D-21. A remote server that is away at the start is tried again
+
+- **Chosen:** After a failure that may pass (no answer in time, network, 408, 429, 5xx, or a guard's "Just a moment…" page) it is connected again after 5, 10, 20, 30 and then every 60 seconds. The user is told once. A wrong address, key or config is not tried again.
+- **Why:** Found on 27/12 with four windows opened at once: Cloudflare in front of the free host answered 403 with a page, and none of them had market data for the rest of the session. 0.7.0 did the same: only a call wakes a server, and without its tools there is no call.
+- **To undo:** `McpManager::later` in `crates/ot-core/src/mcp/connect.rs`.
+
 ### D-17. Documents are read in a process of their own (W-23)
 
 - **Chosen:** PDF, Excel and Word files, from the disk, from the web and attached with @, are read by this same program started with a flag nobody types. It gets the file, answers with text, and is ended after 60 seconds, at 64 MB of text, or when the turn stops. It has at most 1 GB of memory on every system (W-25), by the small `cap` crate as the allocator, which only counts in the app itself. It is not given the environment, so no keys.
@@ -16,7 +41,7 @@ Finn asked for every decision made without them to be listed: what was chosen, w
 
 - **Chosen:** `cargo audit` in `ci.yml`. A vulnerability fails the job, an unmaintained crate is only listed (four are now: bincode, ttf-parser, unsafe-libyaml, yaml-rust).
 
-### D-16. The first redesign, as approved
+### D-16. The first redesign, as approved (its look replaced by D-19)
 
 - **Chosen:** The design Finn picked on 27/12/2026 ("just use that old design"), built whole for 0.8.0: flat fills instead of frames, steps folded into one line, colour kept for the market, a start screen with the last sessions, grouped settings, a right column from 150 columns. It replaces D-8 to D-10. The second, richer design was not built: Finn found it bloated.
 - **Details I decided while building:**

@@ -6,7 +6,7 @@ use crate::dialogs::agents::TasksPane;
 use crate::dialogs::desk::DeskPane;
 use crate::dialogs::{Ask, Flow, choice, help};
 use crate::notify::Level;
-use crate::panel::{self, is_run};
+use crate::panel::is_run;
 use crate::prompt::{self, Part};
 use crate::ui::clock::TYPING;
 use crate::ui::key::Key;
@@ -93,7 +93,7 @@ impl App {
                 if std::mem::take(&mut self.typing) {
                     self.typed.1 = now;
                 }
-                self.warn("Vừa gõ chữ nên enter chưa tính. Bấm lại để xác nhận.");
+                self.warn("Nhấn enter lần nữa để xác nhận.");
                 held = true;
             } else if is_letter(key) && close(self.typed.0) {
                 card.typed_over();
@@ -181,6 +181,7 @@ impl App {
         self.remember();
         self.prompt.history.reset();
         self.prompt.clear();
+        self.amend_off();
     }
 
     /// The arguments of a notebook command (a private thesis, a pasted key) never reach the history's file.
@@ -332,6 +333,10 @@ impl App {
             "shift+tab" | "alt+m" => self.next_mode(),
             "alt+v" | "ctrl+v" => self.paste_picture(),
             "ctrl+t" => self.next_effort(),
+            // Another text in the box would take the place of the message that is being changed.
+            "ctrl+r" | "ctrl+s" if self.amended.is_some() => {
+                self.warn("Đang sửa tin chờ gửi · enter để lưu, esc để giữ như cũ");
+            }
             "ctrl+r" => self.prompt.start_search(),
             "ctrl+s" => {
                 if self.prompt.toggle_aside() {
@@ -341,6 +346,8 @@ impl App {
             "ctrl+g" => self.editing = true,
             "pageup" => self.chat.page(false),
             "pagedown" => self.chat.page(true),
+            "ctrl+up" => self.chat.next_question(false),
+            "ctrl+down" => self.chat.next_question(true),
             "ctrl+home" => self.chat.go_to_start(),
             "ctrl+end" => self.chat.go_to_end(),
             "up" | "ctrl+p" => self.past(false),
@@ -364,6 +371,10 @@ impl App {
             self.prompt.editor.unselect();
         } else if list {
             self.prompt.dismiss();
+        } else if self.amended.is_some() {
+            self.prompt.clear();
+            self.prompt.bring_back();
+            self.amend_off();
         } else if self.is_busy() {
             self.stop();
         } else if self.prompt.is_empty() {
@@ -379,11 +390,13 @@ impl App {
 
     /// ↑ goes up a row first, then to earlier prompts; ↓ past the newest goes on to the agents.
     fn past(&mut self, down: bool) {
-        if !down && self.prompt.is_empty() && !self.queue.is_empty() {
-            self.take_back_queue();
+        if !down && self.amend() {
             return;
         }
-        if self.prompt.editor.vertical(down, false) || self.prompt.recall(down) {
+        if self.prompt.editor.vertical(down, false) {
+            return;
+        }
+        if self.amended.is_none() && self.prompt.recall(down) {
             return;
         }
         if down && !self.panel_rows().is_empty() {
@@ -555,11 +568,11 @@ impl App {
                     self.panel = None;
                     self.drag = Some(Drag::Prompt);
                 } else if inside(self.areas.agents) {
-                    let rows = self.panel_rows();
-                    let row = usize::from(at.y - self.areas.agents.y);
-                    let room = usize::from(self.areas.agents.height);
-                    if let Some(i) = panel::agent_at(self, rows.len(), row, room) {
-                        self.open_row(&rows[i].id.clone());
+                    let (rows, area) = (self.panel_rows(), self.areas.agents);
+                    let dock = self.dock(usize::from(area.height), usize::from(area.width));
+                    let hit = dock.get(usize::from(at.y - area.y)).and_then(|line| line.1);
+                    if let Some(view) = hit.and_then(|i| rows.get(i)) {
+                        self.open_row(&view.id.clone());
                     }
                 }
             }

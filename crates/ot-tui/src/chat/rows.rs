@@ -24,6 +24,8 @@ pub(super) const NEXT: &str = "    ";
 pub(super) struct Painter<'a, 'b> {
     pub look: &'a Look<'b>,
     pub open: bool,
+    /// Another question came after it.
+    pub past: bool,
     pub links: &'a mut Links,
     pub highlighter: &'a mut Highlighter,
 }
@@ -62,6 +64,7 @@ pub(super) fn hanging(glyph: &str, color: Color, spans: &[Span<'static>], width:
                 gutter: cells,
                 joins: wrapped.joins,
                 ground: None,
+                shift: 0,
             }
         })
         .collect()
@@ -73,6 +76,7 @@ fn one(gutter: &str, color: Color, spans: Vec<Span<'static>>) -> Row {
         gutter: width(gutter),
         joins: None,
         ground: None,
+        shift: 0,
     }
 }
 
@@ -82,6 +86,68 @@ pub(super) fn result(first: bool, text: String, color: Color) -> Row {
         theme::RULE,
         vec![Span::styled(text, fg(color))],
     )
+}
+
+/// Words in a box at the right end of `cells`, with a note at its left: half a row of ground above and below them.
+pub(super) fn bubble(
+    spans: &[Span<'static>],
+    note: Option<(&str, Color)>,
+    ground: Color,
+    cells: usize,
+) -> Vec<Row> {
+    let most = (cells * 4 / 5).max(12).min(cells) - 4;
+    let lines = wrap(spans, most);
+    let wide = lines
+        .iter()
+        .map(|w| w.spans.iter().map(Span::width).sum())
+        .max()
+        .unwrap_or(0);
+    let left = cells.saturating_sub(wide + 4);
+    let edge = |half: &str| {
+        let cap = if crate::ui::glyph::has_halves() {
+            half.repeat(wide + 4)
+        } else {
+            String::new()
+        };
+        Row::from(Line::from(vec![
+            Span::raw(" ".repeat(left)),
+            Span::styled(cap, fg(ground)),
+        ]))
+    };
+    let mut rows = vec![Row {
+        gutter: cells,
+        ..edge("▄")
+    }];
+    let last = lines.len().saturating_sub(1);
+    for (i, line) in lines.into_iter().enumerate() {
+        let used: usize = line.spans.iter().map(Span::width).sum();
+        let before = note.filter(|_| i == last).map(|(text, color)| {
+            let text = truncate(text, left.saturating_sub(2));
+            (width(&text), Span::styled(text, fg(color)))
+        });
+        let said = before.as_ref().map_or(0, |b| b.0 + 1);
+        let mut all = vec![Span::raw(" ".repeat(left.saturating_sub(said)))];
+        all.extend(before.into_iter().flat_map(|b| [b.1, Span::raw(" ")]));
+        all.push(Span::styled("  ", fg(ground).bg(ground)));
+        all.extend(
+            line.spans
+                .into_iter()
+                .map(|s| Span::styled(s.content, s.style.bg(ground))),
+        );
+        all.push(Span::styled(" ".repeat(wide - used + 2), fg(ground).bg(ground)));
+        rows.push(Row {
+            line: Line::from(all),
+            gutter: left + 2,
+            joins: line.joins,
+            ground: None,
+            shift: 0,
+        });
+    }
+    rows.push(Row {
+        gutter: cells,
+        ..edge("▀")
+    });
+    rows
 }
 
 struct Said {
@@ -207,13 +273,7 @@ impl Painter<'_, '_> {
                 &[Span::styled(text.clone(), fg(theme::GIAM))],
                 self.width(),
             ),
-            Item::Chart(data) => chart::render(data, self.width())
-                .into_iter()
-                .map(|line| Row {
-                    ground: Some(theme::PANEL),
-                    ..one("", theme::RULE, crate::ui::text::spans(line))
-                })
-                .collect(),
+            Item::Chart(data) => self.chart(data),
             Item::Compacted {
                 summary,
                 sizes,
@@ -272,37 +332,49 @@ impl Painter<'_, '_> {
             gutter: width(glyph),
             joins: None,
             ground: None,
+            shift: 0,
         }
     }
 
-    /// The user's words on ground of their own.
+    /// Small inside its answer; one line once the talk went on; whole when opened.
+    fn chart(&self, data: &ot_core::tools::chart::ChartData) -> Vec<Row> {
+        let cells = self.width().saturating_sub(2);
+        let under = |line: Line<'static>| one("  ", theme::RULE, crate::ui::text::spans(line));
+        if !self.open {
+            if self.past {
+                let mut left = vec![Span::styled("▸ ", fg(theme::TX3))];
+                left.extend(chart::folded(data));
+                return vec![Row {
+                    gutter: 2,
+                    ..steps::ends(left, "ctrl+o mở lại".into(), self.width())
+                }];
+            }
+            if let Some(rows) = chart::small(data, cells) {
+                return rows.into_iter().map(under).collect();
+            }
+        }
+        chart::render(data, cells).into_iter().map(under).collect()
+    }
+
+    /// The user's words, in a bubble at the right.
     fn user(&self, text: &str, files: &[ot_core::mentions::AttachedFile]) -> Vec<Row> {
-        let cells = self.width();
         let word = ot_core::desk::keyword::keyword_range(text);
         let spans = match word {
             Some(at) => vec![
                 Span::styled(text[..at.start].to_owned(), fg(theme::TX)),
-                Span::styled(text[at.clone()].to_owned(), fg(theme::XANH)),
+                Span::styled(text[at.clone()].to_owned(), fg(theme::ACCENT)),
                 Span::styled(text[at.end..].to_owned(), fg(theme::TX)),
             ],
             None => vec![Span::styled(text.to_owned(), fg(theme::TX))],
         };
-        let mut rows = vec![Row::default()];
-        rows.extend(wrap(&spans, cells.max(8)).into_iter().map(|w| Row {
-            line: Line::from(w.spans),
-            joins: w.joins,
-            ..Row::default()
-        }));
-        rows.extend(files.iter().map(|file| {
+        let mut rows = bubble(&spans, None, theme::RAISED, self.width());
+        let quiet = files.iter().map(|file| {
             let color = if file.ok { theme::TX3 } else { theme::GIAM };
-            one(
-                "",
-                color,
-                vec![Span::styled(truncate(&file.note, cells), fg(color))],
-            )
-        }));
-        rows.push(Row::default());
-        rows.iter_mut().for_each(|row| row.ground = Some(theme::RAISED));
+            let text = truncate(&file.note, self.width());
+            let left = self.width().saturating_sub(width(&text));
+            one(&" ".repeat(left), color, vec![Span::styled(text, fg(color))])
+        });
+        rows.extend(quiet);
         rows
     }
 
@@ -310,6 +382,7 @@ impl Painter<'_, '_> {
         let look = markdown::Look {
             muted,
             links: self.links.on,
+            margin: if muted { 0 } else { self.look.margin },
         };
         let cells = width(before.0);
         let rows = markdown::render(source, self.width().saturating_sub(cells), look, self.highlighter);
@@ -327,6 +400,7 @@ impl Painter<'_, '_> {
                     gutter: cells + row.gutter,
                     joins: row.joins,
                     ground: None,
+                    shift: row.shift,
                 }
             })
             .collect()
@@ -334,24 +408,27 @@ impl Painter<'_, '_> {
 
     fn answer(&mut self, text: &str, done: bool) -> Vec<Row> {
         let view = stream::view(text, done);
-        let mut rows = self.markdown(&view.markdown, ("", theme::RULE), false);
+        let mut rows = self.markdown(&view.markdown, ("▲ ", theme::ACCENT), false);
         let blink = |spans: &mut Vec<Span<'static>>, now: i64| {
             let on = (now / 500) % 2 == 0;
-            spans.push(Span::styled("▍", fg(if on { theme::XANH } else { theme::RULE })));
+            spans.push(Span::styled(
+                "▍",
+                fg(if on { theme::ACCENT } else { theme::RULE }),
+            ));
         };
         if view.held > 0 {
             if !rows.is_empty() {
                 rows.push(Row::default());
             }
             let text = format!("đang dựng bảng… {} hàng ", view.held);
-            rows.push(one("", theme::RULE, crate::ui::busy(&text, self.look.now)));
+            rows.push(one("  ", theme::RULE, crate::ui::busy(&text, self.look.now)));
         } else if !done {
             match rows.last_mut().filter(|_| view.writing) {
                 Some(last) => blink(&mut last.line.spans, self.look.now),
                 None => {
                     let mut line = Vec::new();
                     blink(&mut line, self.look.now);
-                    rows.push(one("", theme::RULE, line));
+                    rows.push(one("▲ ", theme::ACCENT, line));
                 }
             }
         }
@@ -388,6 +465,7 @@ impl Painter<'_, '_> {
             gutter: cells,
             joins: None,
             ground: None,
+            shift: 0,
         }];
         if open {
             let shown = stream::view(text, done).markdown;
@@ -399,6 +477,10 @@ impl Painter<'_, '_> {
     fn call(&mut self, call: &Call) -> Vec<Row> {
         let cells = self.width();
         if call.name == DESK_RUN && !self.open {
+            if call.state == CallState::Running && !self.look.waiting.contains_key(&call.id) {
+                // The line of the turn says so already.
+                return Vec::new();
+            }
             let card = self.desk_run(call);
             if !card.is_empty() {
                 return card;
@@ -414,7 +496,7 @@ impl Painter<'_, '_> {
         let loaded = call.state == CallState::Failed && loaded_prefix_of(&call.output).is_some();
         let (glyph, color) = match call.state {
             CallState::Running if waiting.is_some() => ("△", theme::THAM),
-            CallState::Running => (spinner(self.look.now), theme::XANH),
+            CallState::Running => (spinner(self.look.now), theme::ACCENT),
             CallState::Ok if failed_source => ("△", theme::THAM),
             CallState::Ok => ("✓", theme::TANG),
             CallState::Failed if loaded => ("●", theme::TX3),
@@ -547,7 +629,7 @@ impl Painter<'_, '_> {
             rows: 8,
             now: self.look.now,
         };
-        if run.status.is_live() || self.open {
+        if (run.status.is_live() && !self.look.docked) || self.open {
             card.draw(self.width())
         } else {
             vec![card.line(self.width())]

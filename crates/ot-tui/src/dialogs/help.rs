@@ -10,7 +10,7 @@ use ratatui::text::{Line, Span};
 
 const PASTE: &str = if cfg!(windows) { "alt+v" } else { "ctrl+v" };
 
-const KEYS: [(&str, &str); 18] = [
+const KEYS: [(&str, &str); 19] = [
     ("enter", "gửi tin nhắn · chạy lệnh đang chọn trong danh sách /"),
     (
         "ctrl+j · \\ enter",
@@ -20,6 +20,10 @@ const KEYS: [(&str, &str); 18] = [
     (
         "↑ ↓",
         "chọn trong danh sách / và các bảng · gọi lại prompt và lệnh đã dùng",
+    ),
+    (
+        "ctrl+↑ · ctrl+↓",
+        "đến câu hỏi trước · câu hỏi sau trong cuộc trò chuyện",
     ),
     ("ctrl+r", "tìm trong các prompt đã dùng"),
     (
@@ -34,7 +38,7 @@ const KEYS: [(&str, &str); 18] = [
     ),
     (
         "enter khi đang trả lời",
-        "xếp hàng tin, gửi khi câu trả lời xong · ↑ để lấy lại sửa · esc dừng thì tin quay về ô nhập",
+        "tin nằm chờ ngay trong cuộc trò chuyện, gửi khi câu trả lời xong · ↑ để sửa · esc dừng thì tin quay về ô nhập",
     ),
     (
         "alt+v · ctrl+v",
@@ -115,7 +119,7 @@ impl Pane for Help {
         let mut panel = Panel::new("Trợ giúp", "gõ để lọc · ↑↓ chọn · enter chạy lệnh · esc đóng");
         panel.line(Line::styled(
             truncate(
-                "OpenTrading · harness AI phân tích chứng khoán Việt Nam · không phải tư vấn đầu tư",
+                "OpenTrading · nghiên cứu chứng khoán Việt Nam bằng AI, không đặt lệnh · khuyến nghị có thể sai, bạn tự quyết định",
                 cells,
             ),
             fg(theme::TX3),
@@ -177,7 +181,7 @@ impl Pane for Shortcuts {
     }
 
     fn draw(&self, _app: &App, (cells, _): (usize, usize)) -> Panel {
-        let mut panel = Panel::new("Phím tắt", "phím bất kỳ để đóng").accent(theme::XANH);
+        let mut panel = Panel::new("Phím tắt", "phím bất kỳ để đóng").accent(theme::ACCENT);
         let column = cells / 3;
         panel.line(
             COLUMNS
@@ -191,7 +195,7 @@ impl Pane for Shortcuts {
                 let names = keys.iter().map(|k| width(k.0)).max().unwrap_or(0);
                 match keys.get(row) {
                     Some((key, about)) => {
-                        line.push(Span::styled(pad(key, names), bold(theme::XANH)));
+                        line.push(Span::styled(pad(key, names), bold(theme::ACCENT)));
                         line.push(Span::styled(
                             format!("  {}", pad(about, column.saturating_sub(names + 2))),
                             fg(theme::TX3),

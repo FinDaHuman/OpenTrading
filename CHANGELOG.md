@@ -13,20 +13,32 @@ notebook: 0.7.0 and 0.8.0 read the same files, also side by side. Update with `o
 
 ### Changed
 
-- The interface is redrawn. The answer stands out, and everything the agent did for it is one line
-  (`▸ Đã lấy 2 dữ liệu, vẽ biểu đồ · 11 giây`) that ctrl+o opens. Steps are named in Vietnamese instead of by tool name.
-  Errors and what you approved are never folded. `/config` → "Các bước làm việc" (`ui.toolCalls`) shows them as a list
-  or in full; who had chosen `full` keeps it.
-- Colours mean one thing each: green, red, purple and yellow belong to prices and states, blue to the cursor, links and
-  running work.
-- The start screen offers the last three sessions of the folder, three example questions and whatever is still missing.
+- The interface is redrawn around the conversation, which has the window. Your questions stand at the right, answers at
+  the left, and everything the agent did for an answer is one line (`▸ Đã lấy 2 dữ liệu, vẽ biểu đồ · 11 giây`, with the
+  sources of the data) that ctrl+o opens. Steps are named in Vietnamese instead of by tool name. Errors and what you
+  approved are never folded. `/config` → "Các bước làm việc" (`ui.toolCalls`) shows them as a list or in full; who had
+  chosen `full` keeps it.
+- What works now is one line at the end of the conversation, with the list of tasks or the subagents under it. When
+  several kinds of work run at once they are listed above the input box, on a third of the window at most.
+- Every menu opens over the lower part of the window from edge to edge, with the conversation still above it. What waits
+  for your answer stands at the input box, in amber.
+- A message sent while an answer is coming waits in the conversation as a dim bubble. ↑ edits it in its place; before, ↑
+  took all waiting messages back into the box.
+- The question that a long answer belongs to stays at the top of the window. ctrl+↑ and ctrl+↓ go from question to
+  question.
+- Thin dotted lines drift beside the conversation, faster while something works. They carry no data.
+- The model's reasoning is shown in full; `/config` → "Suy luận của model" folds or hides it. Who had chosen keeps it.
+- Opened by a double click, Windows Terminal is recognised too: finer characters, clickable paths.
+- The start screen greets you, with the input box in the middle: under it the last three sessions of the folder, three
+  example questions and whatever is still missing.
 - `/config` is in groups, and ←→ changes a value both ways. Only the chosen setting explains itself.
 - Approval asks a question ("Tạo file fpt.md?"), shows all of the content (pgdn for more). The letters Y, A, L, M, N and
   S move the choice and enter confirms. So do the numbers, which used to answer at once: a next question typed while the
   card comes up must not answer it, and the first enter after typing only asks for another. In a window too low to show
   the content nothing can be approved.
-- Charts use the whole width: last price on the axis, change against the session before, high and low marked, volume,
-  days as `25/12` and decimals with a comma. Comparisons are one chart with a line per ticker.
+- A price chart is a small picture inside its answer, with the last price, the change, high and low beside it. ctrl+o or a
+  click shows it whole: last price on the axis, volume, days as `25/12`. Once you ask something else it folds into one
+  line. Comparisons are one chart with a line per ticker.
 - The download is about a fifth of the former size (11 MB instead of 58 MB on Linux), as Bun is no longer inside.
 - Tables of web pages are always Markdown, with merged cells and two-row headers resolved, so a figure keeps its labels.
 - Model requests try IPv4 first. A refusal because of the region now says that the key is fine.
@@ -35,8 +47,7 @@ notebook: 0.7.0 and 0.8.0 read the same files, also side by side. Update with `o
 
 ### Added
 
-- Windows of 150 columns or more get a column at the right: tickers of the session with the prices already fetched, what
-  is running, the sources of the answer and changed files.
+- An opened subagent is a conversation of its own; ←→ goes to the ones that work beside it.
 - `/config` → "Biểu tượng" (`ui.glyphs`): characters that the old Windows console can draw, chosen by itself there.
   "Độ rộng nội dung" (`ui.width`) and "Chuyển động" (`ui.motion`).
 - Pasting into a terminal that sends text key by key is recognised without a setting.
@@ -46,6 +57,16 @@ notebook: 0.7.0 and 0.8.0 read the same files, also side by side. Update with `o
 - A damaged or crafted PDF, Excel or Word file cannot take the app down: such files are read in a process of their own,
   with limits on time, memory and size.
 - A form of the notebook saves everything or nothing.
+- After `/model` to another vendor, the earlier model's signed reasoning is no longer sent to the new one.
+- Effort levels of Gemini 4, GPT-6 and Claude Opus and Sonnet 5.6 used with their own keys are the ones each model
+  takes. Gemini 4 had none, some GPT-6 models offered an "off" they do not have, and the two Claude models lacked
+  `xhigh` and `max`.
+- An exponent (`Pow(10,9)`, `10^9`, `^(1/5)`) is no longer reported to the model as a number missing from the data.
+- On a date without a published holiday calendar (2027 has none yet) the model is told that the exchange may be closed,
+  instead of that it is open.
+- Esc while the conversation is compacted before a message goes puts the message back into the box; it was lost.
+- A remote data server that did not answer when the app started (asleep, overloaded, behind a "Just a moment…" page) is
+  tried again by itself, for as long as it takes. It stayed away for the whole session until `r` in `/mcp`.
 - Several `ot mcp add` at the same time keep every server; some were lost before.
 
 ### Removed

@@ -74,6 +74,11 @@ impl Attention {
         }
     }
 
+    /// As far as the terminal says.
+    pub fn is_seen(&self) -> bool {
+        self.focused != Some(false)
+    }
+
     pub fn focus(&mut self, on: bool) {
         self.focused = Some(on);
         if on {

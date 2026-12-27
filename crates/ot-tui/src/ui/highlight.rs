@@ -25,7 +25,7 @@ fn color_of(stack: &ScopeStack) -> Color {
         } else if is(&["constant"]) {
             return theme::THAM;
         } else if is(&["keyword", "storage"]) {
-            return theme::XANH;
+            return theme::ACCENT;
         } else if is(&[
             "entity.name",
             "support.function",
@@ -130,7 +130,7 @@ mod tests {
             (
                 Some(theme::TX2),
                 Some(theme::TX3),
-                Some(theme::XANH),
+                Some(theme::ACCENT),
                 Some(theme::THAM)
             )
         );

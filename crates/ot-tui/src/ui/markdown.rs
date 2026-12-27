@@ -16,6 +16,8 @@ pub struct Look {
     pub muted: bool,
     /// The terminal opens links itself; without it the address is written out.
     pub links: bool,
+    /// Cells free at each side of the column, for a table that needs them.
+    pub margin: usize,
 }
 
 struct Prefix {
@@ -89,10 +91,10 @@ fn sources(spans: Vec<Span<'static>>) -> Vec<Span<'static>> {
         // Code keeps its own colours, and so do links.
         let found = mark
             .find_iter(&span.content)
-            .filter(|_| span.style.bg.is_none() && span.style.fg != Some(theme::XANH));
+            .filter(|_| span.style.bg.is_none() && span.style.fg != Some(theme::ACCENT));
         for m in found {
             out.push(Span::styled(span.content[from..m.start()].to_owned(), span.style));
-            out.push(Span::styled(m.as_str().to_owned(), span.style.fg(theme::XANH)));
+            out.push(Span::styled(m.as_str().to_owned(), span.style.fg(theme::ACCENT)));
             from = m.end();
         }
         if from == 0 {
@@ -178,6 +180,7 @@ impl Renderer<'_> {
         line.extend(spans);
         self.out.push(Row {
             ground: None,
+            shift: 0,
             line: Line::from(line),
             gutter: if gutter > 0 { used + gutter } else { indent },
             joins,
@@ -199,6 +202,7 @@ impl Renderer<'_> {
                 gutter,
                 joins: None,
                 ground: None,
+                shift: 0,
             });
         }
     }
@@ -363,7 +367,7 @@ impl Renderer<'_> {
                 let muted = self.look.muted;
                 let opens = self.look.links && address.contains("://");
                 self.push_style(|s| {
-                    let s = if muted { s } else { s.fg(theme::XANH) };
+                    let s = if muted { s } else { s.fg(theme::ACCENT) };
                     if opens {
                         links::style(s, &address)
                     } else {
@@ -500,10 +504,42 @@ impl Renderer<'_> {
         // Space between the columns and one line under the head: no box around it.
         const BETWEEN: usize = 3;
         let gaps = BETWEEN * (columns - 1);
-        let widths = fit(&natural, &figures, self.room().saturating_sub(gaps).max(columns));
+        let longest = |row: usize, c: usize| {
+            cell(row, c)
+                .split_whitespace()
+                .map(text::width)
+                .max()
+                .unwrap_or(0)
+        };
+        let columns_of = |f: &dyn Fn(usize) -> usize| (0..columns).map(f).collect::<Vec<usize>>();
+        // What stands under the head, and the widest word: nothing is cut inside one as long as there is room.
+        let under = columns_of(&|c| body.clone().map(|r| text::width(&cell(r, c))).max().unwrap_or(0));
+        let words = columns_of(&|c| {
+            (0..table.rows.len())
+                .map(|r| longest(r, c))
+                .max()
+                .unwrap_or(1)
+                .max(1)
+        });
+        let whole = natural.iter().sum::<usize>() + gaps;
+        let column = self.room();
+        let room = if whole > column && column == self.width {
+            column + 2 * self.look.margin
+        } else {
+            column
+        };
+        let widths = fit(
+            &natural,
+            &under,
+            &words,
+            &figures,
+            room.saturating_sub(gaps).max(columns),
+        );
         let total: usize = widths.iter().sum::<usize>() + gaps;
+        let shift = total.saturating_sub(column).div_ceil(2).min(self.look.margin);
+        let first = self.out.len();
         let rule = || vec![Span::styled("─".repeat(total), fg(theme::RULE))];
-        let tall = widths.iter().zip(&natural).any(|(w, n)| w < n);
+        let tall = widths.iter().zip(&under).any(|(w, n)| w < n);
         for (r, row) in table.rows.iter().enumerate() {
             let head = r == 0;
             let cells: Vec<Vec<Wrapped>> = (0..columns)
@@ -541,18 +577,28 @@ impl Renderer<'_> {
                 self.row(Vec::new(), 0, None);
             }
         }
+        self.out.iter_mut().skip(first).for_each(|row| row.shift = shift);
     }
 }
 
-/// Widths that fit: columns of figures keep theirs, the widest words give way first.
-fn fit(natural: &[usize], figures: &[bool], room: usize) -> Vec<usize> {
+/// Widths that fit. A long head wraps before anything under it does, words before figures, and a word is cut only
+/// when nothing else is left.
+fn fit(natural: &[usize], under: &[usize], words: &[usize], figures: &[bool], room: usize) -> Vec<usize> {
     let mut out = natural.to_vec();
     while out.iter().sum::<usize>() > room {
-        let wide = |i: &usize| (out[*i] > 6, !figures[*i] || out[*i] > 14, out[*i]);
-        let Some(widest) = (0..out.len()).max_by_key(wide).filter(|i| out[*i] > 1) else {
+        let can = |i: &usize| {
+            if out[*i] > under[*i].max(words[*i]) {
+                (3, out[*i])
+            } else if out[*i] > words[*i] {
+                (2, out[*i])
+            } else {
+                (usize::from(!figures[*i] && out[*i] > 6), out[*i])
+            }
+        };
+        let Some(next) = (0..out.len()).max_by_key(can).filter(|i| out[*i] > 1) else {
             break;
         };
-        out[widest] -= 1;
+        out[next] -= 1;
     }
     out
 }
@@ -594,6 +640,7 @@ mod tests {
     const LOOK: Look = Look {
         muted: false,
         links: false,
+        margin: 0,
     };
 
     fn rows(source: &str, width: usize) -> Vec<Row> {
@@ -617,7 +664,10 @@ mod tests {
     #[test]
     fn marks_of_sources_look_like_links() {
         let drawn = sources(["Giá tăng ", "[", "1", "]", ". `[2]`"].map(Span::raw).to_vec());
-        let blue: Vec<_> = drawn.iter().filter(|s| s.style.fg == Some(theme::XANH)).collect();
+        let blue: Vec<_> = drawn
+            .iter()
+            .filter(|s| s.style.fg == Some(theme::ACCENT))
+            .collect();
         assert_eq!(
             blue.iter().map(|s| s.content.as_ref()).collect::<Vec<_>>(),
             ["[1]", "[2]"]
@@ -690,6 +740,25 @@ mod tests {
         );
         assert_eq!(narrow[2..4], ["1.234.567   rất dài và", "            nhiều chữ"]);
         assert!(narrow.iter().all(|l| text::width(l) <= 24));
+        // Long heads wrap, what is under them does not; no word and no quarter is cut in two.
+        let source = "| Quý | Doanh thu thuần (tỷ đồng) | So quý trước | LNST cổ đông mẹ (tỷ đồng) | So cùng kỳ LNST cổ đông mẹ |\n|---|---|---|---|---|\n| Q4/2025 | 20.225 | -38,3% | 2.503 | +14,4% |\n| Q1/2026 | 12.480 | +10,5% | 2.487 | +13,8% |";
+        let shown = lines(source, 60);
+        assert!(
+            shown
+                .iter()
+                .any(|l| l.starts_with("Q4/2025") && l.ends_with("+14,4%")),
+            "{shown:#?}"
+        );
+        assert!(
+            shown.iter().filter(|l| l.contains("/202")).count() == 2
+                && shown.iter().all(|l| text::width(l) <= 60)
+        );
+        // With free room beside the column it takes that before it wraps.
+        let look = Look { margin: 40, ..LOOK };
+        let wide = render(source, 60, look, &mut Highlighter::default());
+        assert_eq!(wide.len(), 4);
+        let cells = wide[0].line.width();
+        assert!(cells > 60 && wide.iter().all(|r| r.shift == (cells - 60).div_ceil(2)));
     }
 
     #[test]
@@ -709,6 +778,7 @@ mod tests {
             Look {
                 muted: true,
                 links: false,
+                margin: 0,
             },
             &mut Highlighter::default(),
         );

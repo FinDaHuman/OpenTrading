@@ -1,12 +1,12 @@
-//! The screen before the first question: where to go on, what to ask, and what is still missing. One line moves
-//! above it until the first key; it carries no number, so that nobody takes it for market data.
+//! The screen before the first question: a greeting, the input box, and under it where to go on, what to ask, and
+//! what is still missing.
 
 use crate::app::App;
 use crate::dialogs::sessions::SessionsPane;
 use crate::ui::clock::local;
 use crate::ui::key::Key;
 use crate::ui::text::{pad, truncate, width};
-use crate::ui::theme::{self, bold, fg, mix};
+use crate::ui::theme::{self, bold, fg};
 use ot_core::mcp::ServerState;
 use ot_core::session::{Summary, list_sessions};
 use ratatui::buffer::Buffer;
@@ -14,16 +14,16 @@ use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
 
 const EXAMPLES: [&str; 3] = [
-    "Phân tích cơ bản HPG, nêu 3 rủi ro lớn nhất",
+    "Đọc báo cáo trong thư mục này và tóm tắt",
+    "Phân tích FPT, vẽ biểu đồ giá",
     "Lọc cổ phiếu ngân hàng P/B dưới 1, ROE trên 15%",
-    "Hôm nay khối ngoại mua bán gì?",
 ];
 /// Sessions offered.
 const LAST: usize = 3;
-/// The line stops by itself after this many ms: a window left open must not cost anything.
-const MOVES: i64 = 60_000;
 /// The text's column.
 const WIDE: usize = 78;
+/// Rows of the greeting with the empty one under it.
+const HEAD: u16 = 4;
 
 /// What the screen offers, and which of it is chosen.
 #[derive(Default)]
@@ -31,8 +31,6 @@ pub struct Home {
     sessions: Vec<Summary>,
     total: usize,
     pub at: usize,
-    /// The line stands still from this moment on.
-    still: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -89,23 +87,9 @@ impl App {
         self.provider.is_some() && self.model.is_some()
     }
 
-    /// How long the line has been moving, in ms.
-    fn home_moved(&self) -> i64 {
-        if self.config.flag("ui.motion") == Some(false) {
-            return 0;
-        }
-        (self.home.still.unwrap_or(self.now()) - self.started).clamp(0, MOVES)
-    }
-
-    /// The screen changes by itself.
-    pub fn home_moves(&self) -> bool {
-        self.home.still.is_none() && self.config.flag("ui.motion") != Some(false) && self.home_moved() < MOVES
-    }
-
     /// Arrows and Enter while nothing is typed. True when the key was for this screen.
     pub fn home_key(&mut self, key: &Key) -> bool {
-        self.home.still.get_or_insert(self.now());
-        if !self.chat.is_empty() || !self.prompt.is_empty() {
+        if !self.chat.is_empty() || !self.prompt.is_empty() || self.is_busy() {
             return false;
         }
         let offers = self.home.offers(self.is_ready());
@@ -127,52 +111,112 @@ impl App {
     }
 }
 
-/// One line of dots across `area`.
-fn wave(area: Rect, buffer: &mut Buffer, t: f64) {
-    let (dots, color) = (f64::from(area.height) * 4.0, mix(theme::BG, theme::XANH, 0.5));
-    for x in 0..area.width {
-        // Every other column of dots, so that it reads as dotted.
-        let u = f64::from(x) + t * 6.0;
-        let y = 0.5 + 0.28 * (u * 0.105).sin() + 0.12 * (u * 0.265 + 1.0).sin();
-        let dot = (y * dots).clamp(0.0, dots - 1.0) as u32;
-        let bit = [1u32, 2, 4, 64][(dot % 4) as usize];
-        if let Some(symbol) = char::from_u32(0x2800 + bit) {
-            buffer[(area.x + x, area.y + (dot / 4) as u16)]
-                .set_char(symbol)
-                .set_fg(color);
-        }
+/// The part of the screen with words, which the lines keep clear of.
+pub fn block(area: Rect) -> Rect {
+    let wide = area.width.min(WIDE as u16 + 8);
+    let tall = area.height.min(24);
+    Rect {
+        x: area.x + (area.width - wide) / 2,
+        y: area.y + (area.height - tall) / 3,
+        width: wide,
+        height: tall,
     }
 }
 
-pub fn draw(app: &App, area: Rect, buffer: &mut Buffer) {
-    let home = &app.home;
-    let now = app.now();
+fn good_day(now: i64) -> &'static str {
+    match local(now).hour() {
+        4..11 => "Chào buổi sáng.",
+        11..13 => "Chào buổi trưa.",
+        13..18 => "Chào buổi chiều.",
+        _ => "Chào buổi tối.",
+    }
+}
+
+/// The mark and the greeting; the row under them.
+pub fn greet(app: &App, area: Rect, buffer: &mut Buffer) -> u16 {
     let cells = usize::from(area.width).saturating_sub(4).min(WIDE);
     let left = area.x + (area.width - cells as u16) / 2;
-    let quiet = fg(theme::TX3);
-    let mut lines: Vec<Line<'static>> = vec![
-        Line::from(vec![
-            Span::styled("OpenTrading", bold(theme::TX)),
-            Span::styled(format!("  {}", ot_base::build::VERSION), quiet),
-        ]),
+    let mut y = block(area).y + u16::from(area.height >= 18);
+    let lines = [
+        crate::chat::steps::ends(
+            vec![
+                Span::styled("▲ ", bold(theme::ACCENT)),
+                Span::styled("Open", bold(theme::TX)),
+                Span::styled("Trading", bold(theme::ACCENT)),
+            ],
+            ot_base::build::VERSION.to_owned(),
+            cells,
+        )
+        .line,
+        Line::default(),
         Line::styled(
             truncate(
-                "Phân tích chứng khoán Việt Nam cùng AI. Không phải tư vấn đầu tư.",
+                &format!("{} Mình giúp gì được cho bạn?", good_day(app.now())),
                 cells,
             ),
-            fg(theme::TX2),
+            bold(theme::TX),
         ),
-        Line::default(),
     ];
+    for line in &lines {
+        if y < area.bottom() {
+            buffer.set_line(left, y, line, cells as u16);
+        }
+        y += 1;
+    }
+    y + 1
+}
+
+/// Everything of it, the input box too; the cursor's place.
+pub fn draw(app: &mut App, area: Rect, buffer: &mut Buffer) -> Option<(u16, u16)> {
+    crate::ui::drift::draw(area, block(area), app.drifted.0, buffer);
+    let cells = usize::from(area.width).saturating_sub(4).min(WIDE);
+    let left = area.x + (area.width - cells as u16) / 2;
+    let lines = below(app, cells);
+    let rows = app.prompt_rows(cells) as u16;
+    // In a low window the box and what it offers matter more than the greeting.
+    let mut y = if area.height >= rows + HEAD + 3 {
+        greet(app, area, buffer)
+    } else {
+        area.y
+    };
+    let place = Rect {
+        x: left.saturating_sub(2).max(area.x),
+        y,
+        width: (cells as u16 + 4).min(area.width),
+        height: rows.min(area.bottom().saturating_sub(y)),
+    };
+    let cursor = app.draw_prompt(place, buffer).filter(|_| app.panel.is_none());
+    y += place.height;
+    let helpers = app.helpers(cells);
+    let lines: Vec<Line> = helpers
+        .into_iter()
+        .flatten()
+        .chain([Line::default()])
+        .chain(lines)
+        .collect();
+    for line in &lines {
+        if y >= area.bottom() {
+            break;
+        }
+        buffer.set_line(left, y, line, cells as u16);
+        y += 1;
+    }
+    cursor
+}
+
+/// What the screen offers under the box.
+fn below(app: &App, cells: usize) -> Vec<Line<'static>> {
+    let (home, now, quiet) = (&app.home, app.now(), fg(theme::TX3));
+    let mut lines: Vec<Line<'static>> = Vec::new();
     let offers = home.offers(app.is_ready());
     // Its cursor shows only while the arrows are its own.
-    let has_keys = app.pane.is_none() && !app.is_asked() && app.prompt.is_empty();
+    let has_keys = app.prompt.is_empty();
     let at = home.at.min(offers.len().saturating_sub(1));
     let row = |i: usize, text: &str, right: &str, color| {
         let on = has_keys && i == at;
         let room = cells.saturating_sub(width(right) + 4);
         let line = Line::from(vec![
-            Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
+            Span::styled(if on { "› " } else { "  " }, bold(theme::ACCENT)),
             Span::styled(pad(text, room), if on { bold(theme::TX) } else { fg(color) }),
             Span::styled(format!("  {right}"), quiet),
         ]);
@@ -182,36 +226,13 @@ pub fn draw(app: &App, area: Rect, buffer: &mut Buffer) {
             line
         }
     };
-    if !offers.is_empty() {
-        if !home.sessions.is_empty() {
-            lines.push(Line::styled("Tiếp tục", quiet));
-        }
-        for (i, offer) in offers.iter().enumerate() {
-            match offer {
-                Go::Resume(_) => {
-                    let s = &home.sessions[i];
-                    let right = format!("{} · {} lượt", when(&s.updated_at, now), s.turns);
-                    lines.push(row(i, &s.title, &right, theme::TX));
-                }
-                Go::Sessions => lines.push(row(i, &format!("Xem cả {} phiên", home.total), "", theme::XANH)),
-                Go::Ask(text) => {
-                    if *text == EXAMPLES[0] {
-                        if i > 0 {
-                            lines.push(Line::default());
-                        }
-                        lines.push(Line::styled("Hỏi thử", quiet));
-                    }
-                    lines.push(row(i, text, "", theme::TX2));
-                }
-            }
-        }
-    } else {
+    if offers.is_empty() {
         let step = |n: usize, done: bool, what: &str, how: &str| {
             let sign = if done { "✓ ".to_owned() } else { format!("{n} ") };
             Line::from(vec![
                 Span::styled(sign, fg(if done { theme::TANG } else { theme::THAM })),
                 Span::styled(pad(what, 34), fg(if done { theme::TX3 } else { theme::TX })),
-                Span::styled(how.to_owned(), fg(theme::XANH)),
+                Span::styled(how.to_owned(), fg(theme::ACCENT)),
             ])
         };
         lines.push(Line::styled("Bắt đầu", quiet));
@@ -223,13 +244,36 @@ pub fn draw(app: &App, area: Rect, buffer: &mut Buffer) {
         ));
         lines.push(step(2, app.model.is_some(), "Chọn model", "/model"));
         lines.push(step(3, !app.mcp.is_empty(), "Kết nối nguồn dữ liệu", "/mcp"));
+        return lines;
+    }
+    if !home.sessions.is_empty() {
+        lines.push(Line::styled("Đang dở", quiet));
+    }
+    for (i, offer) in offers.iter().enumerate() {
+        match offer {
+            Go::Resume(_) => {
+                let s = &home.sessions[i];
+                let right = format!("{} lượt   {}", s.turns, when(&s.updated_at, now));
+                lines.push(row(i, &s.title, &right, theme::TX2));
+            }
+            Go::Sessions => lines.push(row(i, &format!("Xem cả {} phiên", home.total), "", theme::ACCENT)),
+            Go::Ask(text) => {
+                if *text == EXAMPLES[0] {
+                    if i > 0 {
+                        lines.push(Line::default());
+                    }
+                    lines.push(Line::styled("Thử hỏi", quiet));
+                }
+                lines.push(row(i, text, "", theme::TX2));
+            }
+        }
     }
     // Only what is missing.
     let live = app.mcp.iter().any(|s| s.state == ServerState::Connected);
-    if app.is_ready() && app.is_connecting() {
+    if app.is_connecting() {
         lines.push(Line::default());
         lines.push(Line::styled("Đang nối nguồn dữ liệu…", quiet));
-    } else if app.is_ready() && !live {
+    } else if !live {
         lines.push(Line::default());
         let mut spans = vec![Span::styled("Chưa có nguồn dữ liệu.", fg(theme::THAM))];
         if cells >= 74 {
@@ -238,35 +282,12 @@ pub fn draw(app: &App, area: Rect, buffer: &mut Buffer) {
                 fg(theme::TX2),
             ));
         }
-        spans.push(Span::styled("  Kết nối bằng /mcp", fg(theme::XANH)));
+        spans.push(Span::styled("  Kết nối bằng /mcp", fg(theme::ACCENT)));
         lines.push(Line::from(spans));
     }
-    let rows = usize::from(area.height);
-    let hint = usize::from(!offers.is_empty() && rows > lines.len() + 1);
-    // The market at the top right, as over a conversation.
-    let market = app.market();
-    let wide = market.iter().map(Span::width).sum::<usize>() as u16;
-    if wide + 4 < area.width {
-        buffer.set_line(area.right() - 2 - wide, area.y, &Line::from(market), wide);
-    }
-    let free = rows.saturating_sub(lines.len() + hint + 1);
-    let mut y = area.y + 1;
-    if free >= 5 {
-        let t = app.home_moved();
-        wave(Rect { y, height: 4, ..area }, buffer, t as f64 / 1000.0);
-        y += 5;
-    }
-    for line in lines.iter().take(rows.saturating_sub(1 + hint)) {
-        buffer.set_line(left, y, line, cells as u16);
-        y += 1;
-        if y >= area.bottom() {
-            return;
-        }
-    }
-    if hint > 0 {
-        let text = truncate("↑↓ chọn · enter mở · gõ để hỏi câu mới", cells);
-        buffer.set_string(left, area.bottom() - 1, text, quiet.bg(theme::BG));
-    }
+    lines.push(Line::default());
+    lines.push(Line::styled("↑↓ chọn · enter mở · gõ để hỏi câu mới", quiet));
+    lines
 }
 
 #[cfg(test)]

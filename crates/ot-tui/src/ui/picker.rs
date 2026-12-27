@@ -59,7 +59,7 @@ impl<T> Item<T> {
     /// ● or ○.
     pub fn on(self, on: bool) -> Self {
         if on {
-            self.marked("●", theme::XANH)
+            self.marked("●", theme::ACCENT)
         } else {
             self.marked("○", theme::TX3)
         }
@@ -277,7 +277,7 @@ impl<T: Clone + PartialEq> Picker<T> {
             let hint = truncate(&item.hint, hint_cells);
             let gap = hint_cells.saturating_sub(width(&hint));
             let mut spans = vec![
-                Span::styled(if on { "› " } else { "  " }, bold(theme::XANH)),
+                Span::styled(if on { "› " } else { "  " }, bold(theme::ACCENT)),
                 Span::styled(pad(item.mark, 2), fg(item.mark_color)),
                 Span::styled(
                     pad(&item.label, label_cells),

@@ -43,6 +43,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SUMMARY_PROMPT: &str = "The tool-call budget for this question is used up. Call no more tools. Write the answer from the data you have, saying which parts are missing.";
 /// The result of a call cut by a dropped connection: the model may call it again.
+/// How the notice about tools that wait to be loaded begins; a UI may leave it out.
+pub const DEFERRED: &str = "Đang hoãn";
 const STREAM_CUT: &str = "Tool interrupted: the connection to the model dropped before its result came back. Call it again if you still need it.";
 const TURN_CUT: &str = "Tool interrupted because the turn was stopped midway.";
 /// Times a turn goes on after the stream broke midway; a provider that keeps dropping fails it.
@@ -236,7 +238,7 @@ fn tell_about_tools(turn: &Turn, prepared: &Prepared, emit: &Emit) {
             .chain(local.iter().map(|g| format!("{} tool có sẵn", g.tools.len())))
             .collect();
         emit(Event::Notice(format!(
-            "Đang hoãn {} tool ({}); model tự nạp bằng tool_search khi cần. Đổi trong /config.",
+            "{DEFERRED} {} tool ({}); model tự nạp bằng tool_search khi cần. Đổi trong /config.",
             deferrable.len(),
             parts.join(", ")
         )));

@@ -1,23 +1,33 @@
 # Giao diện
 
-Giao diện của bản 0.8.0 (Rust, ratatui): nền phẳng, không khung, mỗi màu một nghĩa. Xanh lơ là chỗ con trỏ, link và việc đang chạy; xanh lá, đỏ, vàng, tím chỉ dùng cho giá và trạng thái (xong, lỗi, chờ).
+Giao diện của bản 0.8.0 (Rust, ratatui). **Cuộc trò chuyện là chính**: nó chiếm cửa sổ, mọi thứ khác nhỏ hơn hoặc nằm quanh nó. Xanh lá là dấu của app, chỗ con trỏ, việc đang chạy và giá tăng; đỏ là giảm hoặc lỗi; vàng là việc đang chờ bạn; xanh lơ là chế độ quyền.
 
 ```
-  OpenTrading  Biểu đồ giá FPT                                  HOSE nghỉ · mở lại thứ Hai
+                                        Vẽ biểu đồ giá FPT 30 phiên     ← câu bạn hỏi
+▸ Đã lấy 2 dữ liệu, vẽ 1 biểu đồ · 11 giây                  vnstock     ← đã làm gì, dữ liệu từ đâu
 
-  Vẽ biểu đồ giá FPT 30 phiên                                   ← câu bạn hỏi
+▲ FPT đóng cửa 47,1 nghìn đồng, tăng 3,5% …                             ← câu trả lời
 
-  ▸ Đã lấy 2 dữ liệu, vẽ biểu đồ · 11 giây                      ctrl+o xem 4 bước
-
-  FPT đóng cửa 47,1 nghìn đồng, tăng 3,5% …                     ← câu trả lời
-
-  › Hỏi tiếp, hoặc gõ / để xem lệnh                             ← ô nhập
-  Chỉ đọc shift+tab   GPT OSS 120B high   bộ nhớ 33%            ? phím tắt
+╭──────────────────────────────────────────────────────────────────╮
+│ › Hỏi tiếp, hoặc gõ / để xem lệnh                                │    ← ô nhập
+╰──────────────────────────────────────────────────────────────────╯
+▲ OpenTrading   Chỉ đọc   GPT OSS 120B high              bộ nhớ 33%
 ```
+
+- Cuộc trò chuyện rộng theo cửa sổ. Các đường chấm hai bên là trang trí, không phải số liệu: chúng trôi chậm, nhanh hơn khi đang làm việc, và đứng yên khi cửa sổ không được chọn hoặc không ai bấm phím trong 10 phút. Tắt bằng `/config` → **Chuyển động**.
+- Khi câu trả lời dài, câu hỏi của nó ghim ở dòng đầu. `ctrl+↑` / `ctrl+↓` đi tới câu hỏi trước / sau.
 
 ## Màn hình mở
 
-Ba phiên gần nhất của thư mục, ba câu hỏi mẫu, và việc còn thiếu (chưa kết nối model, chưa có nguồn dữ liệu). `↑↓` chọn, `enter` mở; câu mẫu chỉ được điền vào ô nhập, chưa gửi. `↑` ở dòng đầu vẫn gọi lại câu cũ. Đường kẻ phía trên là trang trí, không phải số liệu; nó dừng ở phím đầu tiên hoặc sau một phút, và tắt hẳn bằng `/config` → **Chuyển động**.
+Lời chào, ô nhập, ba phiên gần nhất của thư mục (**Đang dở**), ba câu hỏi mẫu (**Thử hỏi**), và việc còn thiếu (chưa kết nối model, chưa có nguồn dữ liệu). `↑↓` chọn, `enter` mở; câu mẫu chỉ được điền vào ô nhập, chưa gửi. `↑` ở dòng đầu vẫn gọi lại câu cũ.
+
+## Menu
+
+Mọi menu (`/context`, `/model`, `/config`, danh sách lệnh khi gõ `/`, danh sách file khi gõ `@`…) mở ở phần dưới cửa sổ, hết chiều ngang; cuộc trò chuyện vẫn thấy ở trên. `esc` đóng. Thẻ cần bạn trả lời thì nằm ngay chỗ ô nhập, viền vàng.
+
+## Tin đang chờ
+
+Gửi tin khi agent đang trả lời thì tin nằm chờ ngay trong cuộc trò chuyện, màu mờ, ghi `chờ gửi · ↑ để sửa`. `↑` đưa tin cuối vào ô nhập (`↑` nữa: tin trước đó); `enter` lưu lại đúng chỗ cũ, `esc` giữ như cũ, xoá hết chữ rồi `enter` thì bỏ tin đó. Đang sửa thì tin không bị gửi đi. `esc` dừng câu trả lời thì tin quay về ô nhập.
 
 ## Thông báo
 
@@ -31,13 +41,15 @@ Ba phiên gần nhất của thư mục, ba câu hỏi mẫu, và việc còn th
 
 ## Các bước làm việc
 
-Khi agent làm, dưới câu hỏi là việc đang làm bằng lời thường, ví dụ "Đang lấy giá FPT", kèm thời gian, token và `esc dừng`. Nếu có danh sách việc thì hiện việc đang làm, `việc 2/3` và các việc sau đó.
+Khi agent làm, dưới câu hỏi có một dòng: việc đang làm bằng lời thường ("Đang lấy giá FPT"), thời gian và token. Dưới dòng đó là danh sách việc (xong, đang làm, sắp làm) hoặc các subagent, mỗi cái một dòng: đang làm gì, xong thì ghi điều tìm được.
+
+Khi nhiều loại việc chạy cùng lúc, hoặc có việc chạy nền, chúng gộp thành danh sách ngay trên ô nhập (**Subagent**, **Việc**, **Ultradesk**), nhiều nhất một phần ba cửa sổ.
 
 - Thời gian **dừng đếm** khi agent chờ bạn duyệt hoặc trả lời.
 - **Thử lại:** khi provider lỗi tạm thời (503, quá tải, 429…), dòng này báo lỗi và **đếm ngược từng giây**; thử xong thì trở lại bình thường. Hết số lần thử thì lỗi mới vào lịch sử.
 - Mẹo khi chờ lâu: tắt ở `/config` → **Mẹo khi chờ**.
 
-Trả lời xong, mọi bước gập thành một dòng: `▸ Đã lấy 2 dữ liệu, tính toán 1 lần · 11 giây`.
+Trả lời xong, mọi bước gập thành một dòng: `▸ Đã lấy 2 dữ liệu, tính 1 phép · 11 giây`, cuối dòng là nguồn của dữ liệu.
 
 - **ctrl+o** mở mọi bước: tên tool, tham số, kết quả, thời gian, suy luận. Bấm chuột vào một dòng chỉ mở dòng đó. Chỗ đang nhìn giữ nguyên.
 - Không bao giờ gập: tool có thay đổi gì đó bên ngoài, lỗi, việc bị chặn, nguồn dữ liệu lỗi, việc chờ bạn duyệt hay trả lời, biểu đồ, card ultradesk.
@@ -55,9 +67,9 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
 
 ## Dòng dưới ô nhập
 
-- **Bên trái:** chế độ quyền (Chỉ đọc, Sửa có hỏi, Tự động, Bỏ qua quyền) · model và effort đang gửi · `bộ nhớ N%`, phần cửa sổ của model đã dùng. Bấm shift+tab đổi chế độ, `ctrl+t` đổi effort (xem [effort.md](effort.md)).
-  - Cửa sổ là `limit.input` của model (không có thì `limit.context`), hoặc trần `compactWindow` nếu thấp hơn. Số đã dùng là token của request gần nhất theo provider. Con số đổi màu khi gần tới ngưỡng tự nén; `/context` có mọi chi tiết.
-- **Bên phải:** thứ đang chạy (`2 subagent`, `Ultradesk 3/6`) với `↓ mở`, `esc dừng` khi agent làm, `Đang nối nguồn dữ liệu` khi nguồn chưa sẵn sàng, hoặc `? phím tắt`. Thông báo ngắn cũng hiện ở đây.
+- **Bên trái:** chế độ quyền (Chỉ đọc, Sửa có hỏi, Tự động, Bỏ qua quyền) · model và effort đang gửi · `MCP 1/1`, số nguồn dữ liệu đã nối (vàng khi có nguồn lỗi) · `bộ nhớ 1% · 12,2k/1M`, phần cửa sổ của model đã dùng. Bấm shift+tab đổi chế độ, `ctrl+t` đổi effort (xem [effort.md](effort.md)).
+  - Cửa sổ là `limit.input` của model (không có thì `limit.context`), hoặc trần `compactWindow` nếu thấp hơn. Số đã dùng là token của request gần nhất theo provider. Con số đổi màu khi gần tới ngưỡng tự nén, và nằm bên phải khi ở đó không có gì khác; `/context` có mọi chi tiết.
+- **Bên phải:** thứ đang chạy (`2 subagent`, `Ultradesk 3/6`) với `↓ mở`, `esc dừng` khi agent làm, `Đang nối nguồn dữ liệu` khi nguồn chưa sẵn sàng, hoặc `? phím tắt` ở màn hình mở. Thông báo ngắn cũng hiện ở đây.
 - **Lần đầu Shift+Tab tới Tự động**, một hộp xác nhận giải thích chế độ Tự động, với 3 lựa chọn: Bật / Bật và đặt làm mặc định / Không, quay lại.
   - Trong lúc hộp mở, chế độ quyền chưa đổi.
   - Đoạn giải thích này cũng có trong `/permissions` khi đang ở Tự động.
@@ -65,18 +77,14 @@ Câu trả lời được vẽ bằng markdown (đậm, danh sách, bảng, code
 ## Suy luận của model
 
 - Suy luận tính là một bước làm việc, mở bằng **ctrl+o** hoặc bấm chuột. Mở lúc model đang nghĩ thì chữ chạy trực tiếp.
-- `/config` → **Suy luận của model** (`ui.thinking`): `collapsed` (mặc định), `full` (luôn in đủ), `hidden` (không hiện, kể cả khi bấm ctrl+o). Mục này chỉ đổi màn hình; model có suy luận hay không là do [effort](effort.md).
+- `/config` → **Suy luận của model** (`ui.thinking`): `full` (mặc định, in đủ), `collapsed` (gập), `hidden` (không hiện, kể cả khi bấm ctrl+o). Mục này chỉ đổi màn hình; model có suy luận hay không là do [effort](effort.md).
 - Claude 5 chỉ gửi bản tóm tắt suy luận khi được yêu cầu: OpenTrading yêu cầu trừ khi đặt `hidden`. Việc này không đổi chi phí hay prompt cache, nhưng câu trả lời bắt đầu chậm hơn một chút. Áp dụng khi gọi Anthropic trực tiếp hoặc qua OpenRouter, effort khác `off`.
 - Có provider không gửi chữ (OpenAI). Khi đó dòng chỉ có số giây, và chỉ hiện khi lâu từ 1 giây.
 - Mở lại phiên vẫn xem được, nhưng không có số giây. `/save` và `/export` không ghi phần suy luận.
 
 ## Biểu đồ
 
-Biểu đồ dùng hết chiều rộng nội dung. Nến: dòng đầu là mã, giá đóng cửa và thay đổi so với phiên trước; bên phải là đơn vị, số phiên, khoảng ngày. Giá cuối có đường kẻ và nhãn trên trục, đáy và đỉnh ghi ngay trên hình, `KL` là khối lượng. Số viết theo kiểu Việt Nam (`1.234,5`). Xanh lá là tăng, đỏ là giảm; nhiều mã trên một hình dùng màu khác để không bị hiểu nhầm.
-
-## Cột bên phải
-
-Cửa sổ rộng từ 150 cột có thêm một cột: các mã trong phiên với giá **đã lấy** từ nguồn dữ liệu trong 14 ngày gần nhất (không gọi thêm request nào; không chắc đơn vị hay ngày thì không hiện), việc đang chạy, nguồn của câu trả lời, file đã đổi. Mục nào trống thì không hiện.
+Biểu đồ giá là hình nhỏ sáu dòng trong câu trả lời, bên cạnh là giá cuối, thay đổi, cao nhất, thấp nhất. `ctrl+o` hoặc bấm chuột để xem to: giá cuối có đường kẻ và nhãn trên trục, đáy và đỉnh ghi ngay trên hình, `KL` là khối lượng. Bạn hỏi câu khác thì hình cũ gập thành một dòng. Các loại khác (cột, tròn, so sánh…) hiện đủ cỡ. Số viết theo kiểu Việt Nam (`1.234,5`). Xanh lá là tăng, đỏ là giảm; nhiều mã trên một hình dùng màu khác để không bị hiểu nhầm.
 
 ## Duyệt một việc
 
@@ -86,14 +94,14 @@ Thẻ duyệt là một câu hỏi ("Tạo file fpt.md?") kèm nội dung. `←�
 - Gõ dở câu hỏi tiếp theo thì không bao giờ thành câu trả lời: một chữ cái chỉ chuyển mục khi bấm riêng nó, và `enter` đầu tiên sau khi gõ hay dán chữ chỉ nhắc bạn bấm lại. Các thẻ hỏi khác cũng vậy.
 - Cửa sổ quá thấp để thấy nội dung thì không duyệt được.
 
-## Panel subagent
+## Subagent
 
 - Danh sách subagent của phiên: đang chạy, đang chờ slot, và vừa xong.
-- Mỗi dòng gồm loại, mô tả, việc đang làm; bên phải là thời gian và token, hoặc `chờ slot`, hoặc đếm ngược thử lại.
+- Mỗi dòng gồm mô tả, việc đang làm hoặc điều tìm được; bên phải là số tool, token và thời gian.
 - **Phím:**
   - **↓** ở cuối ô nhập (đã qua câu mới nhất trong lịch sử, con trỏ ở dòng cuối) để mở;
   - **↑↓** di chuyển;
-  - **enter** mở agent trong `/tasks`;
+  - **enter** mở agent: một cuộc trò chuyện riêng gồm yêu cầu, việc đã làm, báo cáo. `←→` sang subagent bên cạnh, `esc` quay lại;
   - **x hai lần** (hoặc **ctrl+x**) dừng agent;
   - **esc** hoặc gõ chữ: quay về ô nhập.
 - Trong lịch sử chat, một nhóm subagent gập cùng các bước khác. **ctrl+o** mở cây chi tiết: yêu cầu, các tool, báo cáo.
@@ -162,7 +170,7 @@ Gõ `@` trong ô nhập để chọn file hoặc thư mục trong thư mục là
 `/config` chia theo nhóm: `tab` đổi nhóm, `↑↓` chọn, `←→` đổi giá trị (lưu ngay), gõ để lọc trong mọi nhóm.
 
 - **Biểu tượng** (`ui.glyphs`): `auto`, `full`, `safe` (chỉ ký tự mà font của console Windows cũ có) hoặc `ascii`. `auto` chọn `safe` khi chạy trong console Windows cũ. Thấy ô vuông có dấu hỏi thì chọn **An toàn**.
-- **Độ rộng nội dung** (`ui.width`): 100, 120 (mặc định) hoặc 140 cột.
+- **Độ rộng nội dung** (`ui.width`): theo cửa sổ (mặc định, chừa hai lề hẹp), hoặc 88, 104, 120 cột. Bảng rộng hơn cột thì lấn ra hai lề.
 - **Chuyển động** (`ui.motion`): tắt thì không có gì trên màn hình tự chuyển động.
 
 ## Phím tắt

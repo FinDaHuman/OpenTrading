@@ -188,6 +188,7 @@ fn row(before: &str, text: String, style: Style) -> Row {
         gutter: width(before),
         joins: None,
         ground: None,
+        shift: 0,
     }
 }
 
@@ -290,6 +291,7 @@ pub(super) fn rows(calls: &[&Call], at: usize, open: bool, look: &Look) -> Vec<R
             gutter: 2,
             joins: None,
             ground: None,
+            shift: 0,
         });
     }
     let room = |before: &str| look.width.saturating_sub(width(before)).max(10);

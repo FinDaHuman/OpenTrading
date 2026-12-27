@@ -20,11 +20,11 @@ async fn settings_apply_at_once() {
     let rows = [
         ("Tìm tool", "toolSearch", json!("on")),
         ("Tự nén hội thoại", "autoCompact", json!("off")),
-        ("Suy luận của model", "ui", json!("full")),
+        ("Suy luận của model", "ui", json!("collapsed")),
         ("Các bước làm việc", "ui", json!("list")),
         ("Biểu tượng", "ui", json!("full")),
         ("Chuyển động", "ui", json!(false)),
-        ("Độ rộng", "ui", json!(140)),
+        ("Độ rộng", "ui", json!(88)),
         ("Tìm web qua Exa", "webSearchHostedMcp", json!(true)),
         ("Hỏi effort khi chọn model", "ui", json!(false)),
         ("Tốc độ lăn chuột", "ui", json!(8)),
@@ -174,7 +174,7 @@ async fn sessions_are_listed_and_opened() {
     bench.sees(&["Chưa có lượt nào để lưu."]);
     bench.ask("Câu của phiên cũ").await;
     bench.run("/new").await;
-    bench.until("Hỏi thử").await;
+    bench.until("Thử hỏi").await;
     bench.run("/sessions").await;
     bench.until("Định giá FPT").await;
     bench.press("enter");
@@ -199,6 +199,8 @@ async fn sessions_are_listed_and_opened() {
 async fn folders_and_rules() {
     let other = tempfile::tempdir().unwrap();
     let mut bench = Bench::with(json!({ "permissions": { "deny": [{ "tool": "read_file", "pattern": "*rieng*" }], "allow": ["web_fetch"] } }), quiet()).await;
+    // The folder's path is long on some systems.
+    bench.size = (160, 40);
     bench.run("/add-dir").await;
     bench.sees(&["Workspace: ", "Thêm thư mục: /add-dir"]);
     bench
@@ -236,26 +238,27 @@ async fn what_the_next_request_carries() {
     bench.size = (110, 40);
     bench.ask("Chào").await;
     bench.run("/context").await;
-    bench.until("Lượt tới gồm").await;
+    bench.until("Lượt tới gửi gì").await;
     bench.sees(&[
-        "Cửa sổ",
+        "/context",
+        "Cửa sổ của model",
         "131.072 token",
-        "■ System prompt",
-        "■ Tool",
-        "■ Lịch sử",
+        "■  System prompt",
+        "■  Tool",
+        "■  Lịch sử",
     ]);
     bench.press("right");
     bench.sees(&[
-        "① SYSTEM PROMPT",
-        "② ĐỊNH NGHĨA TOOL",
-        "③ TIN NHẮN",
-        "Danh tính & bất biến",
+        "①  System prompt",
+        "②  Định nghĩa tool",
+        "③  Tin nhắn",
+        "Danh tính và nguyên tắc",
     ]);
     bench.press("enter");
     bench.sees(&["đúng văn bản sẽ gửi"]);
     bench.press("esc up");
     bench.sees(&["Tin nhắn bạn gõ"]);
-    bench.pick("Lịch sử hội thoại");
+    bench.pick("Lịch sử trò chuyện");
     bench.press("enter");
     bench.sees(&["1 lượt", "Bạn gõ", "Model trả lời"]);
     bench.size = (80, 16);
@@ -282,6 +285,32 @@ fn serve_mcp(bench: &Bench, url: &str) {
     write(bench.home.path(), "mcp.json", &config.to_string());
 }
 
+/// A source that fails is told once, however often it is tried, and again after it was switched off and on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_source_that_is_away_is_told_once() {
+    use ot_core::mcp::ServerState;
+    let mut bench = Bench::unstarted(json!({}), quiet()).await;
+    serve_mcp(&bench, "http://127.0.0.1:9/mcp");
+    bench.start(None).await;
+    let settled = |app: &App| app.mcp.len() == 2 && app.mcp.iter().all(|s| s.state == ServerState::Failed);
+    bench.when(settled).await;
+    let some = bench.app.mcp[0].clone();
+    let now = bench.app.now();
+    let mut told = |state: ServerState| {
+        let app = &mut bench.app;
+        app.notes.dismiss("mcp:x", now);
+        let mut server = some.clone();
+        (server.name, server.state) = ("x".into(), state);
+        app.on_servers(vec![server]);
+        app.notes.toasts().any(|n| n.key == "mcp:x")
+    };
+    use ServerState::{Connected, Connecting, Disabled, Failed};
+    assert!(!told(Connecting) && told(Failed));
+    assert!(!told(Connecting) && !told(Failed));
+    assert!(!told(Disabled) && !told(Connecting) && told(Failed));
+    assert!(!told(Connected) && told(Failed));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn data_servers() {
     let server = ot_golden::mcp::Server::start(ot_golden::mcp::Options::default()).await;
@@ -293,6 +322,7 @@ async fn data_servers() {
     bench
         .when(|app| app.mcp.iter().any(|s| s.name == "ot" && !s.tools.is_empty()))
         .await;
+    bench.until("MCP 1/2").await;
     bench.run("/mcp").await;
     bench.sees(&[
         "Của bạn",
@@ -312,6 +342,8 @@ async fn data_servers() {
     bench.type_in(" ");
     bench.until("○ ot").await;
     bench.rest().await;
+    // Switched off is not missing.
+    bench.until("MCP 0/1").await;
     let saved = || {
         ot_base::js::parse::<Value>(&std::fs::read_to_string(bench.home.path().join("mcp.json")).unwrap())
             .unwrap()

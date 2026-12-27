@@ -4,7 +4,7 @@
 use crate::attention::{Attention, Busy, Kind};
 use crate::cache;
 use crate::chat::steps::Live;
-use crate::chat::{Chat, Item, Look, Show, Thinking};
+use crate::chat::{Chat, Item, Look, Show, Thinking, Waiting};
 use crate::commands::{self, Command};
 use crate::dialogs::{Ask, Pane, approval, choice, desk_ask, question};
 use crate::input::{Drag, Wheel};
@@ -128,6 +128,8 @@ pub struct App {
     pub raw: Vec<u8>,
 
     pub mcp: Vec<Status>,
+    /// Data sources the user was told are away.
+    away: std::collections::HashSet<String>,
     pub agents: IndexMap<String, View>,
     pub runs: IndexMap<String, RunView>,
     pub approvals: Vec<ApprovalRequest>,
@@ -143,6 +145,8 @@ pub struct App {
     /// Another conversation began: whatever still runs for the old one says nothing here.
     pub epoch: u64,
     pub queue: Vec<Outgoing>,
+    /// The one of them that is in the input box, to be changed.
+    pub amended: Option<usize>,
     /// Background results the model has not had yet.
     pub results: Vec<String>,
     /// After a failed turn they wait until the user writes: a quota error must not loop.
@@ -161,7 +165,6 @@ pub struct App {
     pub exit_armed: Option<(&'static str, i64)>,
     pub esc_armed: i64,
     pub leaving: bool,
-    pub started: i64,
     /// When the last two letters were typed, wherever they went.
     pub typed: (i64, i64),
     /// Something was typed or pasted since the last enter: every further letter belongs to it.
@@ -169,7 +172,12 @@ pub struct App {
     /// The last key was pressed on purpose for a card: an arrow, or one letter by itself.
     pub alone: bool,
     pub home: crate::home::Home,
-    pub rail: crate::rail::Rail,
+    /// Seconds the lines beside the conversation have moved, and when that was counted.
+    pub drifted: (f64, i64),
+    /// Cells free at each side of the conversation.
+    pub margin: usize,
+    /// When the first question left the start screen.
+    pub parted: Option<i64>,
     pub time: fn() -> i64,
 
     pub areas: Areas,
@@ -181,6 +189,10 @@ pub struct App {
 
 /// How long a finished agent stays on the panel.
 pub const LINGER: i64 = 5000;
+/// How long the lines of the start screen take to make room for the conversation.
+pub const PARTS: i64 = 900;
+/// Without a key for this long the lines stand still.
+const RESTS: i64 = 10 * 60_000;
 /// Two presses this close mean it.
 pub const DOUBLE: i64 = 800;
 
@@ -200,7 +212,7 @@ impl App {
             aliases: &[],
         });
         let commands = commands::with_playbooks(commands::commands(), playbooks.collect());
-        let env = |name: &str| std::env::var(name).ok();
+        let env = crate::ui::term::env;
         let mut chat = Chat::default();
         chat.links.on = crate::ui::links::supported(env);
         let now = clock::now();
@@ -227,9 +239,11 @@ impl App {
             constraints_off: None,
             files: Files::default(),
             notes: Notifier::default(),
-            attention: Attention::new(env),
+            // Not `env`: which terminal draws the console is not known, and elsewhere the ring is a notification.
+            attention: Attention::new(|name| std::env::var(name).ok()),
             raw: Vec::new(),
             mcp: Vec::new(),
+            away: Default::default(),
             agents: IndexMap::new(),
             runs: IndexMap::new(),
             approvals: Vec::new(),
@@ -241,6 +255,7 @@ impl App {
             stream: Stream::default(),
             epoch: 0,
             queue: Vec::new(),
+            amended: None,
             results: Vec::new(),
             results_wait: false,
             live_todos: None,
@@ -253,12 +268,13 @@ impl App {
             exit_armed: None,
             esc_armed: 0,
             leaving: false,
-            started: now,
             typed: (0, 0),
             typing: false,
             alone: false,
             home: Default::default(),
-            rail: Default::default(),
+            drifted: (0.0, now),
+            parted: None,
+            margin: 0,
             time: clock::now,
             areas: Areas::default(),
             drag: None,
@@ -417,6 +433,7 @@ impl App {
         LookParts {
             now: self.now(),
             width,
+            margin: self.margin,
             expand: self.expand,
             thinking: self.thinking(),
             steps: Show::parse(self.config.str("ui.toolCalls")),
@@ -429,11 +446,21 @@ impl App {
                 .map(|a| a.id.clone())
                 .collect(),
             slots: self.slots(),
+            docked: self.is_docked(),
+            queue: self
+                .queue
+                .iter()
+                .enumerate()
+                .map(|(i, m)| Waiting {
+                    text: m.display.clone(),
+                    edited: self.amended == Some(i),
+                })
+                .collect(),
         }
     }
 
     /// What the head of the running turn's steps says.
-    fn live(&self) -> Option<Live> {
+    pub fn live(&self) -> Option<Live> {
         let tips = self.config.flag("ui.tips") != Some(false);
         let work = self.work.as_ref().filter(|w| !w.compacting)?;
         Some(work.live(self.todos(), tips, self.now()))
@@ -661,14 +688,22 @@ impl App {
         }
     }
 
-    fn on_servers(&mut self, servers: Vec<Status>) {
+    pub fn on_servers(&mut self, servers: Vec<Status>) {
+        // Switched off, removed or waiting for the user: what comes next is news again.
+        let tried = |s: &Status| {
+            use ServerState::{Connected, Connecting, Failed};
+            matches!(s.state, Connected | Connecting | Failed)
+        };
+        self.away
+            .retain(|name| servers.iter().any(|s| s.name == *name && tried(s)));
         for server in &servers {
             let was = self.mcp.iter().find(|s| s.name == server.name).map(|s| s.state);
             if was == Some(server.state) {
                 continue;
             }
             let key = format!("mcp:{}", server.name);
-            if server.state == ServerState::Failed {
+            // Said once: it is tried again and again by itself.
+            if server.state == ServerState::Failed && self.away.insert(server.name.clone()) {
                 let why = server
                     .error
                     .as_ref()
@@ -683,7 +718,7 @@ impl App {
                     toast: true,
                     ..Notice::default()
                 });
-            } else if server.state == ServerState::Connected && was == Some(ServerState::Failed) {
+            } else if server.state == ServerState::Connected && self.away.remove(&server.name) {
                 self.notify(Notice {
                     key: format!("mcp-ok:{}", server.name),
                     text: format!("MCP {} đã kết nối lại", server.name),
@@ -742,7 +777,6 @@ impl App {
 
     pub fn push_chart(&mut self, data: &Value) {
         if let Ok(data) = serde_json::from_value(data.clone()) {
-            self.rail.drew(&data);
             self.push(Item::Chart(Box::new(data)));
         }
     }
@@ -934,6 +968,7 @@ impl App {
     pub fn tick(&mut self) {
         let now = self.now();
         self.notes.tick(now);
+        self.drift(now);
         self.flow_text();
         if self.exit_armed.is_some_and(|(_, at)| now - at > DOUBLE) {
             self.exit_armed = None;
@@ -958,14 +993,36 @@ impl App {
         self.compact_when_idle();
     }
 
+    /// The lines beside the conversation move: not where nobody looks, nor in a window left open for long.
+    pub fn is_moving(&self) -> bool {
+        self.config.flag("ui.motion") != Some(false)
+            && self.attention.is_seen()
+            && (self.is_busy() || self.now() - self.idle_since < RESTS)
+    }
+
+    /// Slowly while nothing works.
+    fn drift(&mut self, now: i64) {
+        let speed = if self.is_busy() && !self.is_asked() {
+            1.0
+        } else {
+            0.45
+        };
+        if self.is_moving() {
+            self.drifted.0 += (now - self.drifted.1).clamp(0, 200) as f64 / 1000.0 * speed;
+        }
+        self.drifted.1 = now;
+        if self.chat.is_empty() {
+            self.parted = None;
+        } else {
+            self.parted.get_or_insert(now);
+        }
+    }
+
     /// When the screen changes by itself next, in ms from now.
     pub fn next_change(&self) -> i64 {
         let now = self.now();
         let live = |id: &View| id.status.is_active();
-        if self.home_moves() && self.chat.is_empty() && self.pane.is_none() && !self.is_asked() {
-            return 40;
-        }
-        if self.stream.has_text() {
+        if self.stream.has_text() || self.parted.is_some_and(|at| now - at < PARTS) {
             return 30;
         }
         if self.is_busy() || self.runs.values().any(|r| r.status.is_live()) {
@@ -973,6 +1030,9 @@ impl App {
         }
         if self.agents.values().any(live) {
             return 90;
+        }
+        if self.is_moving() {
+            return 100;
         }
         let leaves = |v: &View| v.ended_at.map(|end| end + LINGER - now).filter(|ms| *ms > 0);
         let notes = self.notes.wake().map(|at| (at - now).max(10));
@@ -993,6 +1053,7 @@ impl App {
 pub struct LookParts {
     pub now: i64,
     pub width: usize,
+    pub margin: usize,
     pub expand: bool,
     pub thinking: Thinking,
     pub steps: Show,
@@ -1000,6 +1061,8 @@ pub struct LookParts {
     pub waiting: HashMap<String, &'static str>,
     pub asking: HashSet<String>,
     pub slots: (usize, usize),
+    pub docked: bool,
+    pub queue: Vec<Waiting>,
 }
 
 impl LookParts {
@@ -1007,6 +1070,7 @@ impl LookParts {
         Look {
             now: self.now,
             width: self.width,
+            margin: self.margin,
             expand: self.expand,
             thinking: self.thinking,
             steps: self.steps,
@@ -1017,6 +1081,8 @@ impl LookParts {
             agents: &app.agents,
             runs: &app.runs,
             playbooks: app.rt.desk.playbooks(),
+            docked: self.docked,
+            queue: self.queue,
         }
     }
 }
