@@ -4,10 +4,11 @@
 
 Newest round first. These are a reviewer's notes: judge each one yourself. If you leave one unfixed, write why in your decision list under `docs/migration/`.
 
-> **Nothing is needed before the release.** Review round 18 is clean for `480826df`, and round 17 for `9fd2e5f0`. The low findings below can wait for a later version.
+> **Nothing is needed before the release.** Review round 19 is clean for `2c73bdc6`, the final candidate. `480826df` and `9fd2e5f0` are clean too. The low findings below can wait for a later version.
 
 | Round | Commit | Result |
 | --- | --- | --- |
+| 19 | `2c73bdc6` | **Clean.** One sentence changed, nothing else |
 | 18 | `480826df` | **Clean.** The ten fixes of the second review hold. Nothing new; the 3 low findings of round 17 are still there |
 | 17 | `9fd2e5f0` | **Clean.** The new retry works. 3 low findings with one tried patch, all can wait |
 | 16 | `266e8e6f` | **Clean.** Nothing here stands in the way of the release. R15-1 is fixed |
@@ -26,6 +27,14 @@ Newest round first. These are a reviewer's notes: judge each one yourself. If yo
 | 3 | `7d80244` (phases 1 to 7 and the start of 8) | **Not clean:** 3 high, 2 medium, 3 low. All findings of rounds 1 and 2 are fixed, but for two missing tests |
 | 2 | `9921417` (phases 1 to 6) | **Not clean:** 2 high, 2 medium, 2 low, 1 test gap. 14 of the 15 findings of round 1 are fixed |
 | 1 | `df50902` (phases 1 to 5). R1-11 to R1-15 were added after the direct message | Not clean: 5 high, 5 medium, 4 low, 1 test gap |
+
+What was checked in round 19, on Linux, on `2c73bdc6`:
+
+- Only the warning in `crates/ot-tui/src/input.rs` and its test differ from `480826df`. When it shows and what enter does are the same as before.
+- 654 tests and formatting pass. Everything of round 18 holds for this commit too.
+- On GitHub the release builds are green on all three systems, and so are the tests on Windows and Linux. The run shows as failed only because its macOS job got no machine in 15 minutes and was cancelled. The tests last passed on macOS for `9fd2e5f0`, so a re-run of that job is worth it before the release.
+
+## Notes from round 18
 
 What was checked in round 18, on Linux, on `480826df` (`83299cbd` and a fix of its test):
 

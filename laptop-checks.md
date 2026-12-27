@@ -4,7 +4,7 @@
 
 These need Windows or real models. Use a separate `OPENTRADING_HOME`, so real sessions and memory stay untouched. Write results in the notes you share with the migration session.
 
-**Round 18, `480826df`: clean**, and round 17, `9fd2e5f0`, too. Nothing from the review stands in the way of the release. Still needed for the one you ship: CI and the release builds green on all three systems (for `480826df` all are, except the tests on macOS, which GitHub cancelled), then the self-checks and the update test from 0.7.0 on its archives. This holds for these two commits only: a new commit with code in it needs a look first.
+**Round 19, `2c73bdc6`: clean.** Nothing from the review stands in the way of the release. The release builds are green. Two things to look at before 23:45: the macOS tests, which got no machine on GitHub for this commit nor for `480826df` (they last passed for `9fd2e5f0`), and the self-checks and the update test on the archives of `2c73bdc6`. This holds for that commit only: a new commit with code in it needs a look first.
 
 ## L1-1. Settings lock on Windows
 
