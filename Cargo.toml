@@ -63,7 +63,7 @@ unicode-width = "0.2"
 url = "2"
 uuid = { version = "1.30", features = ["v4"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 [workspace.lints.clippy]
 unwrap_used = "warn"
